@@ -103,12 +103,24 @@ export async function creerEnvironnementCloud(
   depot: string | null,
   branche: string | null,
 ): Promise<EnvironnementCloud> {
+  // Sans nom choisi : un nom par défaut jamais en double (« Cloud », « Cloud 2 »…), sinon on ne s'y retrouve plus.
+  let nomFinal = nom.trim().slice(0, 60) || (depot ? depot.split('/')[1] : '');
+  if (!nomFinal) {
+    const existants = ((await rest(
+      jeton,
+      `cosinus_environnements?select=nom&user_id=eq.${id(userId)}`,
+    ).catch(() => [])) ?? []) as { nom: string }[];
+    const pris = new Set(existants.map((e) => e.nom));
+    let n = 1;
+    nomFinal = 'Cloud';
+    while (pris.has(nomFinal)) nomFinal = `Cloud ${++n}`;
+  }
   const lignes = (await rest(jeton, 'cosinus_environnements', {
     method: 'POST',
     headers: { prefer: 'return=representation' },
     body: JSON.stringify({
       user_id: userId,
-      nom: nom.trim().slice(0, 60) || (depot ? depot.split('/')[1] : 'Environnement cloud'),
+      nom: nomFinal,
       depot_github: depot,
       branche,
     }),
