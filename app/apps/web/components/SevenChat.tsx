@@ -12,6 +12,9 @@ import { UtilisationSix } from './UtilisationSix';
 import { Icon } from './Icon';
 import { useRemote } from './RemoteDiscussion';
 import { useDiscussionDistante } from '@/lib/remote-distant';
+import { ChoixOrdinateur } from './ChoixOrdinateur';
+import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
+import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement } from '@/lib/remote-direct';
@@ -449,6 +452,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const sansNavigateur = telephone || !bureau;
   // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
   const chatNavigateur = !sixtouch && !sansNavigateur;
+  // Cosinus sur téléphone et web : pas d'environnement ici, il travaille à travers un ordinateur du compte.
+  const viaOrdinateur = sixtouch && !bureau;
+  const [envOrdinateur, setEnvOrdinateur] = useState('');
+  const viaOrdinateurRef = useRef({ actif: viaOrdinateur, env: envOrdinateur });
+  useEffect(() => {
+    viaOrdinateurRef.current = { actif: viaOrdinateur, env: envOrdinateur };
+  });
   useEffect(() => {
     const surBureau = estBureau();
     setBureau(surBureau);
@@ -928,6 +938,33 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     reprise?: { index: number; pieces?: PieceAffichee[] },
   ) {
     if (enregistre && !depuisFile) return;
+    // Téléphone et web : la tâche part vers l'ordinateur appairé ; on suit ensuite sa discussion (Remote).
+    if (viaOrdinateurRef.current.actif && !distanteRef.current.actif) {
+      const t = texte.trim();
+      const appareil = ordinateurAppaire();
+      if (!t) return;
+      if (!appareil || !viaOrdinateurRef.current.env) {
+        setErreur('Choisissez d’abord un ordinateur et un environnement.');
+        return;
+      }
+      setSaisie('');
+      const discussion = nouvelId();
+      try {
+        const sb = await supabase();
+        if (!sb) throw Error();
+        await envoyerTache(sb, appareil, {
+          environnement: viaOrdinateurRef.current.env,
+          texte: t,
+          discussion,
+        });
+        sessionStorage.setItem('six-remote-envoi-' + discussion, t);
+        router.push(`/cosinus?r=${encodeURIComponent(discussion)}`);
+      } catch {
+        setSaisie(t);
+        setErreur('Message non envoyé. Réessayez.');
+      }
+      return;
+    }
     if (distanteRef.current.actif) {
       const t = texte.trim();
       if (!t) return;
@@ -1381,6 +1418,51 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       raccrocher();
     }
   }
+  // App de bureau : tâche envoyée par un téléphone appairé (?tache=…). La discussion prend l'identifiant choisi par
+  // le téléphone, son Remote privé est activé (le téléphone la suit en direct), puis la tâche part.
+  const tacheId = params.get('tache') ?? '';
+  const [, setRelance] = useState(0);
+  useEffect(() => {
+    if (!tacheId || !sixtouch) return;
+    let fini = false;
+    void (async () => {
+      const sb = await supabase();
+      if (!sb) return;
+      const { data } = await sb
+        .from('six_ordinateur_demandes')
+        .select('donnees')
+        .eq('id', tacheId)
+        .maybeSingle();
+      const d = (data as { donnees?: { texte?: string; discussion?: string } } | null)?.donnees;
+      if (fini || !d?.texte || !d.discussion) return;
+      // Laisse d'abord l'adresse ouvrir une nouvelle discussion dans l'environnement demandé.
+      await new Promise((r) => setTimeout(r, 400));
+      if (fini) return;
+      chatId.current = d.discussion;
+      await sb
+        .from('six_remotes')
+        .upsert(
+          {
+            discussion: d.discussion,
+            titre: d.texte.slice(0, 80),
+            public_lecture: false,
+            messages: [],
+          },
+          { onConflict: 'proprietaire,discussion', ignoreDuplicates: true },
+        );
+      setRelance((n) => n + 1); // le Remote relit la discussion et commence à publier
+      await new Promise((r) => setTimeout(r, 1500));
+      if (fini) return;
+      void envoyer(d.texte);
+      void sb.from('six_ordinateur_demandes').update({ etat: 'fini' }).eq('id', tacheId);
+      router.replace(envDemande ? `/cosinus?e=${encodeURIComponent(envDemande)}` : '/cosinus');
+    })();
+    return () => {
+      fini = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois par tâche reçue
+  }, [tacheId]);
+
   // La réponse est arrivée : toute la file part en un tour. Plusieurs messages deviennent une liste de tâches
   // que Six traite dans l'ordre (lib/file-messages.ts) ; un seul message part tel quel.
   useEffect(() => {
@@ -1815,7 +1897,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const actionsVue = remoteId ? distante.actions : actionsEnCours;
   const panneauSession = (
     <PanneauSession
-      cosinus={sixtouch}
+      cosinus={sixtouch && bureau}
       environnement={env?.nom}
       dossier={dossier}
       cloud={enCloud}
@@ -1953,19 +2035,28 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             {sixtouch ? (
               <>
                 <h1>On se met au travail ?</h1>
-                <p>
-                  {dossierRequis
-                    ? espace.local
-                      ? 'Choisissez l’environnement de cette discussion : un dossier de cet ordinateur, ou votre Cloud (en ligne, avec un dépôt GitHub si vous le souhaitez). Ailleurs sur l’ordinateur, je ne vais que si vous me le demandez.'
-                      : 'Choisissez l’environnement de cette discussion : votre Cloud, en ligne, avec un dépôt GitHub si vous le souhaitez.'
-                    : `Donnez-moi une tâche : une recherche, l’analyse d’un document, d’une image ou d’une vidéo, un rapport. ${sansNavigateur ? 'Vos fichiers sont en haut à droite.' : 'Le navigateur et les fichiers sont en haut à droite.'}`}
-                </p>
-                {choixEnvironnement && (
-                  <CarteEnvironnements
-                    actuel={env}
-                    defaut={espace.defaut}
-                    onChoisi={choisirEnvironnement}
+                {viaOrdinateur ? (
+                  <ChoixOrdinateur
+                    environnement={envOrdinateur}
+                    onEnvironnement={setEnvOrdinateur}
                   />
+                ) : (
+                  <>
+                    <p>
+                      {dossierRequis
+                        ? espace.local
+                          ? 'Choisissez l’environnement de cette discussion : un dossier de cet ordinateur, ou votre Cloud (en ligne, avec un dépôt GitHub si vous le souhaitez). Ailleurs sur l’ordinateur, je ne vais que si vous me le demandez.'
+                          : 'Choisissez l’environnement de cette discussion : votre Cloud, en ligne, avec un dépôt GitHub si vous le souhaitez.'
+                        : `Donnez-moi une tâche : une recherche, l’analyse d’un document, d’une image ou d’une vidéo, un rapport. ${sansNavigateur ? 'Vos fichiers sont en haut à droite.' : 'Le navigateur et les fichiers sont en haut à droite.'}`}
+                    </p>
+                    {choixEnvironnement && (
+                      <CarteEnvironnements
+                        actuel={env}
+                        defaut={espace.defaut}
+                        onChoisi={choisirEnvironnement}
+                      />
+                    )}
+                  </>
                 )}
               </>
             ) : (

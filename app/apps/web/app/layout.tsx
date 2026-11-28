@@ -3,6 +3,7 @@ import './globals.css';
 import { Suspense } from 'react';
 import { RetourParametres } from '@/components/RetourParametres';
 import { FermerMenus } from '@/components/FermerMenus';
+import { PresenceBureau } from '@/components/PresenceBureau';
 import { CompteSync } from '@/components/CompteSync';
 import { PorteCompte } from '@/components/Connexion';
 import { Clavier } from '@/components/Clavier';
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <RetourParametres />
           <FermerMenus />
+          <PresenceBureau />
         </Suspense>
         <CompteSync />
         <PontBureau />

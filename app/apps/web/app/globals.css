@@ -12521,3 +12521,59 @@ button.drawer-profile .grow .small {
   margin-right: 6px;
   color: var(--brand);
 }
+
+/* App de bureau : grand code QR pour ajouter un téléphone (Cosinus à travers cet ordinateur). */
+.appairage-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.6);
+}
+.appairage-carte {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: center;
+}
+.appairage-carte h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.appairage-carte p {
+  margin: 0;
+  color: var(--muted);
+}
+.appairage-qr {
+  width: min(300px, 70vw);
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff;
+}
+.appairage-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.appairage-code strong {
+  color: var(--ink);
+  font-size: 1.3rem;
+  letter-spacing: 0.08em;
+}
+.appairage-carte button {
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

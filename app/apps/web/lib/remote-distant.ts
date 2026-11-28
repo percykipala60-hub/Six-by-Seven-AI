@@ -83,7 +83,10 @@ export function useDiscussionDistante(id: string) {
   useEffect(() => {
     setDiscussion(null);
     setEvenements([]);
-    setEnvois([]);
+    // Première tâche envoyée depuis ce téléphone : elle s'affiche tout de suite, avant que l'ordinateur réponde.
+    const premier = id ? sessionStorage.getItem('six-remote-envoi-' + id) : null;
+    if (premier) sessionStorage.removeItem('six-remote-envoi-' + id);
+    setEnvois(premier ? [{ id: 'premier', texte: premier, avant: 0 }] : []);
     if (!id) return;
     let arreter: (() => void) | undefined;
     let fini = false;

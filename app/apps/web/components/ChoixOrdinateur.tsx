@@ -1,0 +1,205 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import {
+  appairer,
+  demanderQr,
+  ecouterOrdinateurs,
+  enLigne,
+  listerOrdinateurs,
+  memoriserAppairage,
+  ordinateurAppaire,
+  type Ordinateur,
+} from '@/lib/ordinateurs';
+import { Icon } from './Icon';
+
+/**
+ * Cosinus sur téléphone et web : il travaille à travers un ordinateur du compte. Sans ordinateur appairé :
+ * « Ajouter un ordinateur » (liste des ordinateurs du compte → l'ordinateur choisi affiche un grand QR → on le scanne
+ * ou on tape le code). Avec : l'ordinateur et le choix de l'environnement où Six travaillera.
+ */
+export function ChoixOrdinateur({
+  environnement,
+  onEnvironnement,
+}: {
+  environnement: string;
+  onEnvironnement: (id: string) => void;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [ordinateurs, setOrdinateurs] = useState<Ordinateur[]>([]);
+  const [appaire, setAppaire] = useState('');
+  const [attente, setAttente] = useState<{ demande: string; nom: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [info, setInfo] = useState('');
+  const [, setHorloge] = useState(0);
+
+  useEffect(() => {
+    const lire = () => setAppaire(ordinateurAppaire());
+    lire();
+    window.addEventListener('six-ordinateur-appaire', lire);
+    const t = setInterval(() => setHorloge((n) => n + 1), 30_000);
+    return () => {
+      window.removeEventListener('six-ordinateur-appaire', lire);
+      clearInterval(t);
+    };
+  }, []);
+
+  useEffect(() => {
+    let fini = false;
+    let arreter: (() => void) | undefined;
+    void supabase().then(async (sb) => {
+      if (!sb) return;
+      const lire = async () => {
+        const l = await listerOrdinateurs(sb).catch(() => []);
+        if (!fini) setOrdinateurs(l);
+      };
+      await lire();
+      if (!fini) arreter = ecouterOrdinateurs(sb, () => void lire());
+    });
+    return () => {
+      fini = true;
+      arreter?.();
+    };
+  }, []);
+
+  // Retour du scan : /cosinus?appairer=<demande>&code=<code> (ouvert dans l'app par le lien du QR).
+  const demandeScan = params.get('appairer') ?? '';
+  const codeScan = params.get('code') ?? '';
+  useEffect(() => {
+    if (!demandeScan || !codeScan) return;
+    void terminer(demandeScan, codeScan);
+    router.replace('/cosinus');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement quand l'adresse apporte un code
+  }, [demandeScan, codeScan]);
+
+  async function terminer(demande: string, valeur: string) {
+    setInfo('');
+    const sb = await supabase();
+    if (!sb) return;
+    const appareil = await appairer(sb, demande, valeur).catch(() => '');
+    if (!appareil) {
+      setInfo('Code incorrect ou expiré. Recommencez.');
+      return;
+    }
+    memoriserAppairage(appareil);
+    setAttente(null);
+    setCode('');
+  }
+
+  async function choisir(o: Ordinateur) {
+    setInfo('');
+    if (!enLigne(o)) {
+      setInfo(`« ${o.nom} » n’est pas en ligne : ouvrez Six sur cet ordinateur.`);
+      return;
+    }
+    const sb = await supabase();
+    if (!sb) return;
+    try {
+      setAttente({ demande: await demanderQr(sb, o.appareil), nom: o.nom });
+    } catch {
+      setInfo('Impossible de joindre cet ordinateur. Réessayez.');
+    }
+  }
+
+  const ordinateur = ordinateurs.find((o) => o.appareil === appaire);
+
+  if (ordinateur)
+    return (
+      <div className="ordi-choix">
+        <div className="ordi-ligne">
+          <span className="remote-point" data-actif={enLigne(ordinateur) || undefined} />
+          <Icon name="ordinateur" size={16} stroke={1.8} />
+          <strong>{ordinateur.nom}</strong>
+          <button type="button" className="ordi-lien" onClick={() => memoriserAppairage('')}>
+            Changer
+          </button>
+        </div>
+        {ordinateur.environnements.length ? (
+          <label className="ordi-env">
+            Environnement
+            <select value={environnement} onChange={(e) => onEnvironnement(e.target.value)}>
+              <option value="">Choisir…</option>
+              {ordinateur.environnements.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nom}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="ordi-info">
+            Créez d’abord un environnement dans Cosinus sur cet ordinateur.
+          </p>
+        )}
+        {!enLigne(ordinateur) && (
+          <p className="ordi-info">
+            Hors ligne : ouvrez Six sur cet ordinateur pour qu’il travaille.
+          </p>
+        )}
+      </div>
+    );
+
+  return (
+    <div className="ordi-choix">
+      <h2 className="ordi-titre">Ajouter un ordinateur</h2>
+      {attente ? (
+        <>
+          <p className="ordi-info">
+            Un code QR s’affiche sur « {attente.nom} ». Scannez-le avec l’appareil photo de votre
+            téléphone, ou tapez le code à 6 chiffres.
+          </p>
+          <form
+            className="ordi-code"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void terminer(attente.demande, code);
+            }}
+          >
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={7}
+              placeholder="123 456"
+              aria-label="Code à 6 chiffres"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button type="submit" disabled={code.replace(/\D/g, '').length !== 6}>
+              Valider
+            </button>
+          </form>
+          <button type="button" className="ordi-lien" onClick={() => setAttente(null)}>
+            Annuler
+          </button>
+        </>
+      ) : ordinateurs.length ? (
+        <>
+          <p className="ordi-info">
+            Cosinus travaille à travers un de vos ordinateurs. Choisissez-en un :
+          </p>
+          <ul className="ordi-liste">
+            {ordinateurs.map((o) => (
+              <li key={o.appareil}>
+                <button type="button" onClick={() => void choisir(o)}>
+                  <span className="remote-point" data-actif={enLigne(o) || undefined} />
+                  <Icon name="ordinateur" size={16} stroke={1.8} />
+                  <span>{o.nom}</span>
+                  <small>{enLigne(o) ? 'En ligne' : 'Hors ligne'}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="ordi-info">
+          Aucun ordinateur pour l’instant. Installez l’app Six sur votre ordinateur et
+          connectez-vous avec ce compte : il apparaîtra ici.
+        </p>
+      )}
+      {info && <p className="ordi-info ordi-erreur">{info}</p>}
+    </div>
+  );
+}
