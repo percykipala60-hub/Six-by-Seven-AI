@@ -7,6 +7,7 @@
  * Le chef est fait de règles : instantané, sans modèle à charger.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { styleSiteDemande } from './styles-site';
 
 export type Specialite = 'conversation' | 'rapport' | 'ordinateur' | 'web' | 'culture';
 
@@ -22,6 +23,7 @@ const CULTURE =
 /** Le chef : quelle spécialité pour cette demande ? */
 export function classer(question: string): Specialite {
   const q = question.trim();
+  if (styleSiteDemande(q)) return 'web';
   if (ORDINATEUR.test(q)) return 'ordinateur';
   if (RAPPORT.test(q)) return 'rapport';
   if (WEB.test(q)) return 'web';

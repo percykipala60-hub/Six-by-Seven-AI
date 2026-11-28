@@ -1,5 +1,5 @@
 import { THEMES } from './presentation';
-import { catalogueStyles } from './styles-site';
+import { catalogueStyles, styleSiteDemande } from './styles-site';
 
 export const SKILL_IDS = [
   'documents',
@@ -68,6 +68,7 @@ export const SKILLS: {
   },
 ];
 export function choisirSkill(choix: ChoixSkill = 'auto', question = '', images = false) {
+  if (styleSiteDemande(question)) return SKILLS.find((s) => s.id === 'web');
   if (choix !== 'auto') return SKILLS.find((s) => s.id === choix);
   return (
     SKILLS.find((s) => s.motifs.test(question)) ??

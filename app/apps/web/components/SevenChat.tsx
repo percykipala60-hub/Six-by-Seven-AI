@@ -54,6 +54,7 @@ import { Logo } from './Logo';
 import { PiecesJointes } from './PiecesJointes';
 import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
 import { avecDossier } from '@/lib/recuperer';
+import { STYLES_SITE } from '@/lib/styles-site';
 import { lireCapacites, normaliserCapacites } from '@/lib/capacites';
 import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
 import { extrairePdf } from '@/lib/lire-document';
@@ -2510,6 +2511,40 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           )}
         </div>
         <div className="seven-sous-barre">
+          <select
+            className="six-modele-site"
+            aria-label="Modèles de sites web"
+            disabled={occupe || enregistre || appel}
+            value=""
+            onChange={(e) => {
+              const style = STYLES_SITE.find((s) => s.id === e.target.value);
+              if (!style) return;
+              setSaisie((avant) => {
+                const projet = avant.replace(
+                  /^Crée un site web avec le style « [^»]+ » \([a-z-]+\)\.\n\nProjet : /,
+                  '',
+                );
+                return `Crée un site web avec le style « ${style.nom} » (${style.id}).\n\nProjet : ${projet.trim()}`;
+              });
+              champ.current?.focus();
+            }}
+          >
+            <option value="">Modèles de sites</option>
+            <optgroup label="Figma Community">
+              {STYLES_SITE.filter((s) => s.source).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nom} · {s.source?.auteur}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Six">
+              {STYLES_SITE.filter((s) => !s.source).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nom}
+                </option>
+              ))}
+            </optgroup>
+          </select>
           <UtilisationSix usage={usageDiscussion} emplacement="saisie" />
           <ChoixModele
             skill={skill}

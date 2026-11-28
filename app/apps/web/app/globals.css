@@ -2825,6 +2825,22 @@ button.avatar::after {
   margin-left: 0;
   min-width: 0;
 }
+.six-modele-site {
+  min-width: 0;
+  max-width: 45%;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 6px;
+}
+.six-modele-site option,
+.six-modele-site optgroup {
+  color: var(--ink);
+  background: var(--card);
+}
 .modele-actif {
   max-width: clamp(90px, 32vw, 230px);
   overflow: hidden;
