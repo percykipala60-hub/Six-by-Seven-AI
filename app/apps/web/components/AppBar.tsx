@@ -244,7 +244,7 @@ export function AppBar({
           onEffacer: () =>
             demanderEffacer({
               titre: 'Effacer cette discussion ?',
-              texte: `« ${d.titre || 'Discussion'} » ne sera plus suivie depuis vos appareils.`,
+              texte: `« ${d.titre || 'Discussion'} » sera supprimée de tous vos appareils.`,
               action: 'Effacer',
               danger: true,
               onConfirmer: () =>

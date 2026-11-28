@@ -245,7 +245,7 @@ function MemoireSix() {
                 onClick={() =>
                   demander({
                     titre: 'Effacer les conversations gardées ?',
-                    texte: `${nbConv} conversation${nbConv > 1 ? 's' : ''} et leurs réponses seront effacées de cet appareil. On ne peut pas revenir en arrière.`,
+                    texte: `${nbConv} conversation${nbConv > 1 ? 's' : ''} et leurs réponses seront supprimées de cet appareil. C’est définitif.`,
                     action: 'Effacer',
                     danger: true,
                     onConfirmer: () => {
@@ -645,7 +645,7 @@ function CompteVue() {
                 demander({
                   titre: 'Effacer la mémoire partout ?',
                   texte:
-                    'Votre mémoire sera effacée de votre compte et de cet appareil : habitudes, notes sur vos contacts et suivis. On ne peut pas revenir en arrière.',
+                    'Six oubliera vos habitudes, vos notes sur vos contacts et vos suivis, sur tous vos appareils. C’est définitif.',
                   action: 'Tout effacer',
                   danger: true,
                   onConfirmer: async () => {

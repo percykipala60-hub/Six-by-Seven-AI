@@ -12878,3 +12878,48 @@ button.drawer-profile .grow .small {
   opacity: 0.4;
   cursor: default;
 }
+
+/* Fenêtres de confirmation : sobres, boutons compacts alignés à droite, rouge profond pour une action risquée. */
+.confirm {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px 20px 16px;
+  border-radius: 16px;
+}
+.confirm h2 {
+  margin: 0 0 6px;
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+.confirm p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.confirm-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.confirm-acts .btn {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  padding: 7px 16px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.confirm-acts .btn.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+.confirm-acts .btn.danger {
+  border: 0;
+  background: #c4413a;
+  color: #fff;
+}
+.confirm-acts .btn.danger:hover {
+  background: #ad3731;
+}
