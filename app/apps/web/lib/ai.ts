@@ -636,7 +636,9 @@ export async function appelAgent(
     annulation?.addEventListener('abort', arreter);
     try {
       return await AVEC_OUTILS[p.id](
-        p.model('redaction', premium),
+        // IA locale : l'agent (Cosinus, contrôle de l'ordinateur) peut avoir son propre modèle spécialiste
+        // (IA_LOCALE_MODELE_AGENT), le Chat garde IA_LOCALE_MODELE (meilleur en conversation).
+        (p.id === 'local' && env('IA_LOCALE_MODELE_AGENT')) || p.model('redaction', premium),
         system,
         messages,
         outils,
