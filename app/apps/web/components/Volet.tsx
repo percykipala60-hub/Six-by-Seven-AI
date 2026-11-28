@@ -761,7 +761,10 @@ export function Volet({
       else delete html.dataset.chatFlottant;
       // Barre d'outils du volet (liste, éditeur, terminal…) : elle disparaît quand elle ne tient plus à côté.
       const outils = document.querySelector<HTMLElement>('.seven-outils-flottants');
-      if (outils && place < outils.offsetWidth + 32) html.dataset.outilsSerres = '';
+      // On mesure sa vraie position (plein écran, animation…) : si elle sort à gauche de la discussion, on la cache.
+      const sort = outils ? outils.getBoundingClientRect().left < gauche + 8 : false;
+      if (plein || sort || (outils && place < outils.offsetWidth + 32))
+        html.dataset.outilsSerres = '';
       else delete html.dataset.outilsSerres;
     };
     decider();
