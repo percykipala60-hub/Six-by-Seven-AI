@@ -254,13 +254,25 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        for contexte in URLContexts { SixRaccourcis.gererLien(contexte.url) }
+        for contexte in URLContexts {
+            // six://ouvrir?u=https://app.sixbysevenai.com/… (bandeau « Ouvrir dans l'app Six » des pages de partage).
+            if let page = pageDemandee(contexte.url) { ouvrir(page); continue }
+            SixRaccourcis.gererLien(contexte.url)
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         if let url = lienSix(userActivity) { ouvrir(url) }
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
+    }
+
+    /// six://ouvrir?u=<page de Six> : la page à ouvrir dans l'app, seulement sur app.sixbysevenai.com.
+    private func pageDemandee(_ url: URL) -> URL? {
+        guard url.scheme == "six", url.host == "ouvrir",
+              let texte = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "u" })?.value,
+              let page = URL(string: texte), page.scheme == "https", page.host == "app.sixbysevenai.com" else { return nil }
+        return page
     }
 
     /// Lien universel vers Six (https://app.sixbysevenai.com/…), sinon nil.

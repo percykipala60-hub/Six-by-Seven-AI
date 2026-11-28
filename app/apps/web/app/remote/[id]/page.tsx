@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { RemoteVue } from '@/components/RemoteVue';
+import { OuvrirDansApp } from '@/components/OuvrirDansApp';
 
 export const metadata: Metadata = {
   title: 'Discussion partagée',
@@ -12,6 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   return (
     <div className="app">
+      <OuvrirDansApp />
       <RemoteVue key={id} id={id} />
     </div>
   );
