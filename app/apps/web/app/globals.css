@@ -13274,3 +13274,14 @@ select option {
 .six-fichier-telecharger {
   text-decoration: none;
 }
+/* Panneau de session ouvert : la barre de saisie se raccourcit aussi (elle ne passe plus dessous). */
+@media (min-width: 1024px) {
+  html[data-session] .seven-composer {
+    margin-left: calc(
+      50% - (100vw - var(--decalage, 0px) - var(--volet, 0px) - var(--session)) / 2
+    );
+    margin-right: calc(
+      50% - (100vw - var(--decalage, 0px) - var(--volet, 0px) - var(--session)) / 2
+    );
+  }
+}
