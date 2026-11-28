@@ -57,6 +57,8 @@ const LARGEUR_DEFAUT = 440;
 const LARGEUR_MIN = 380;
 const DISCUSSION_MIN = 340; // place gardée à la discussion, à côté du volet
 const BARRE_VERTICALE = 64;
+/** En dessous de cette largeur, la discussion se transforme en barre flottante. */
+const CHAT_MIN_AVANT_BARRE = 460;
 export const GRAND_VOLET = '(min-width: 768px)';
 const CLE_TERMINAL = 'six-volet-terminal';
 const HAUTEUR_TERMINAL_DEFAUT = 260;
@@ -684,6 +686,22 @@ export function Volet({
       delete html.dataset.voletPlein;
     };
   }, [plein]);
+  // Plus assez de place pour la discussion (ou plein écran) : elle devient une barre flottante en bas (comme Codex).
+  useEffect(() => {
+    const html = document.documentElement;
+    const decider = () => {
+      const session = html.hasAttribute('data-session') ? 300 : 0;
+      const place = window.innerWidth - BARRE_VERTICALE - largeur - session;
+      if (plein || place < CHAT_MIN_AVANT_BARRE) html.dataset.chatFlottant = '';
+      else delete html.dataset.chatFlottant;
+    };
+    decider();
+    window.addEventListener('resize', decider);
+    return () => {
+      window.removeEventListener('resize', decider);
+      delete html.dataset.chatFlottant;
+    };
+  }, [plein, largeur]);
   const basculerAgrandi = () => {
     if (agrandi) fixerLargeur(avantAgrandi.current ?? LARGEUR_DEFAUT);
     else {
@@ -1021,17 +1039,6 @@ export function Volet({
       className="volet"
       aria-label={navigateur ? 'Navigateur' : terminal ? 'Terminal' : 'Fichiers'}
     >
-      {plein && (
-        <button
-          type="button"
-          className="volet-bulle"
-          aria-label="Revenir à la discussion"
-          title="Revenir à la discussion (Échap)"
-          onClick={() => setPlein(false)}
-        >
-          <Icon name="chat" size={20} stroke={1.8} />
-        </button>
-      )}
       {/* Un séparateur qui prend le focus et porte une valeur est un élément interactif selon ARIA (poignée de
           redimensionnement) ; la règle de lint ne connaît pas ce cas. */}
       {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}

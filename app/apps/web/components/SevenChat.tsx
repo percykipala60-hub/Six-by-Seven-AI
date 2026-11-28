@@ -416,6 +416,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Cosinus : étapes de l'agent reçues pendant la tâche en cours, et sa liste de tâches (cochée une à une).
   const [etapesEnCours, setEtapesEnCours] = useState<string[]>([]);
   const [actionsEnCours, setActionsEnCours] = useState<ActionAgent[]>([]);
+  // Discussion en barre flottante (volet large ou plein écran) : conversation dépliée ou non, réduite en bulle ou non.
+  const [chatOuvert, setChatOuvert] = useState(false);
+  const [chatReduit, setChatReduit] = useState(false);
+  useEffect(() => {
+    const html = document.documentElement;
+    if (chatOuvert) html.dataset.chatOuvert = '';
+    else delete html.dataset.chatOuvert;
+    if (chatReduit) html.dataset.chatReduit = '';
+    else delete html.dataset.chatReduit;
+    return () => {
+      delete html.dataset.chatOuvert;
+      delete html.dataset.chatReduit;
+    };
+  }, [chatOuvert, chatReduit]);
   const [demandeAccordSql, demanderAccord] = useConfirmer();
   // Le remote privé publie en direct ; on passe par une référence car l'envoi est défini avant lui.
   const remoteRef = useRef<{
@@ -2396,6 +2410,30 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         )}
       </div>
 
+      {/* Barre flottante (volet large) : voir la conversation au-dessus, ou réduire en bulle. */}
+      <div className="chat-flottant-outils">
+        <button type="button" aria-expanded={chatOuvert} onClick={() => setChatOuvert((o) => !o)}>
+          <Icon name={chatOuvert ? 'down' : 'up'} size={14} stroke={2} />
+          {chatOuvert ? 'Masquer la conversation' : 'Voir la conversation'}
+        </button>
+        <button
+          type="button"
+          aria-label="Réduire la discussion"
+          title="Réduire"
+          onClick={() => setChatReduit(true)}
+        >
+          <Icon name="reduire" size={14} stroke={2} />
+        </button>
+      </div>
+      <button
+        type="button"
+        className="chat-bulle"
+        aria-label="Afficher la discussion"
+        title="Afficher la discussion"
+        onClick={() => setChatReduit(false)}
+      >
+        <Icon name="chat" size={20} stroke={1.8} />
+      </button>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dépôt d'un fichier en option ; le bouton « + » reste accessible au clavier */}
       <form
         className={`seven-composer${depot ? ' depot' : ''}`}
