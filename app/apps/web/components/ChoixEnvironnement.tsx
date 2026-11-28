@@ -356,8 +356,8 @@ export function CarteEnvironnements({
           <Icon name={envs.length ? 'down' : 'plus'} size={13} stroke={2} />
         </button>
         {ouvert && (
+          // S'ouvre au-dessus du bouton, par-dessus la carte : jamais besoin de faire défiler la page.
           <MenuEnvironnements
-            vers="bas"
             actuel={actuel?.id}
             onChoisi={(e) => {
               setOuvert(false);
