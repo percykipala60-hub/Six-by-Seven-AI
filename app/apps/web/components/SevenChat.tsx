@@ -54,7 +54,8 @@ import { Logo } from './Logo';
 import { PiecesJointes } from './PiecesJointes';
 import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
 import { avecDossier } from '@/lib/recuperer';
-import { STYLES_SITE } from '@/lib/styles-site';
+import { brouillonSite, STYLES_SITE } from '@/lib/styles-site';
+import { THEMES } from '@/lib/presentation';
 import { lireCapacites, normaliserCapacites } from '@/lib/capacites';
 import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
 import { extrairePdf } from '@/lib/lire-document';
@@ -501,6 +502,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   });
   // Projet de la discussion : celui où elle est rangée, sinon celui de l'adresse (/chat?projet=…, /cosinus?projet=…).
   const projetDemande = params.get('projet') ?? '';
+  const modeleSite = params.get('modeleSite');
+  const themePptx = params.get('themePptx');
   const avecBrouillonProjet = params.get('brouillon') === '1';
   const brouillonProjet = useRef<{ projetId: string; texte: string } | null>(null);
   const [projetId, setProjetId] = useState('');
@@ -849,8 +852,17 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     } else {
       brouillonProjet.current = null;
     }
+    const style = !chat && STYLES_SITE.find((s) => s.id === modeleSite);
+    const theme = !chat && THEMES.find((t) => t.id === themePptx);
+    const brouillon = brouillonProjet.current;
     setSaisie(
-      brouillonProjet.current?.projetId === projetDemande ? brouillonProjet.current.texte : '',
+      style
+        ? brouillonSite(style)
+        : theme
+          ? `Crée une présentation PowerPoint avec le thème « ${theme.nom} » (champ theme : "${theme.id}").\n\nSujet : `
+          : brouillon?.projetId === projetDemande
+            ? brouillon.texte
+            : '',
     );
     setErreur('');
     setDernierEchec(undefined);
@@ -876,7 +888,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     );
     setMemOn(memoireActive());
     if (window.matchMedia('(pointer: fine)').matches) champ.current?.focus();
-  }, [demandee, projetDemande, envDemande, dossierDemande, avecBrouillonProjet]);
+  }, [
+    demandee,
+    projetDemande,
+    envDemande,
+    dossierDemande,
+    avecBrouillonProjet,
+    modeleSite,
+    themePptx,
+  ]);
 
   useEffect(() => {
     const controleur = new AbortController();
@@ -1981,7 +2001,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           setProjetId('');
           // Cosinus : une nouvelle discussion reste dans l'environnement en cours.
           if (sixtouch && env) router.replace(`${base}?e=${encodeURIComponent(env.id)}`);
-          else if (demandee || projetDemande || dossierDemande || envDemande) router.replace(base);
+          else if (
+            demandee ||
+            projetDemande ||
+            dossierDemande ||
+            envDemande ||
+            modeleSite ||
+            themePptx
+          )
+            router.replace(base);
           champ.current?.focus();
         }}
         outils={
@@ -2524,7 +2552,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   /^Crée un site web avec le style « [^»]+ » \([a-z-]+\)\.\n\nProjet : /,
                   '',
                 );
-                return `Crée un site web avec le style « ${style.nom} » (${style.id}).\n\nProjet : ${projet.trim()}`;
+                return brouillonSite(style, projet);
               });
               champ.current?.focus();
             }}

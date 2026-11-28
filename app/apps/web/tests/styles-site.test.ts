@@ -4,8 +4,8 @@ import { consignesSkill, skillLong } from '@/lib/skills-cosinus';
 import { classer } from '@/lib/routeur';
 
 describe('styles de sites web', () => {
-  it('a quinze styles distincts et complets, dont quatre références Figma attribuées', () => {
-    expect(STYLES_SITE).toHaveLength(15);
+  it('a dix-neuf styles distincts et complets, dont quatre références Figma attribuées', () => {
+    expect(STYLES_SITE).toHaveLength(19);
     expect(
       STYLES_SITE.filter((s) => s.source?.url.startsWith('https://www.figma.com/community/file/')),
     ).toHaveLength(4);

@@ -14,6 +14,10 @@ export type StyleSite = {
   source?: { titre: string; auteur: string; url: string };
 };
 
+export function brouillonSite(style: StyleSite, projet = ''): string {
+  return `Crée un site web avec le style « ${style.nom} » (${style.id}).\n\nProjet : ${projet.trim()}`;
+}
+
 export const STYLES_SITE: StyleSite[] = [
   {
     id: 'epure',
@@ -91,6 +95,34 @@ export const STYLES_SITE: StyleSite[] = [
     pour: 'architecture, studio créatif, portfolio, ONG',
     recette:
       'crème #F3F0EA, vert sapin #2F4A35, encre #1E1E1E ; titres fins et grands avec un mot en italique à empattements ; visuel du héros à coins très arrondis (40px) avec une pastille de 3 chiffres ; carrousel de projets ; 6 cartes de services #ECE7DE avec pastille sapin ; témoignages dont un sur fond sapin.',
+  },
+  {
+    id: 'restaurant-bistrot',
+    nom: 'Bistrot et réservations',
+    pour: 'bistrot, brasserie, restaurant',
+    recette:
+      'Crème #FFF7EC, bordeaux #722D3A et encre #2A201D. Menu par service, horaires lisibles, adresse et bouton de réservation. N’invente aucun plat ni prix.',
+  },
+  {
+    id: 'restaurant-cafe',
+    nom: 'Café et commande à emporter',
+    pour: 'café, boulangerie, restauration rapide',
+    recette:
+      'Fond #FFF5E3, encre #352417 et accent #946038. Carte courte, options à emporter, produits du jour et accès aux horaires. Indique les prix et allergènes seulement si fournis.',
+  },
+  {
+    id: 'boutique-catalogue',
+    nom: 'Boutique en ligne et catalogue',
+    pour: 'e-commerce, catalogue de produits',
+    recette:
+      'Fond #F8FAFC, encre #14263C, accent #17685E. Catégories, filtres et fiches produits avec variantes. Prévois un panier de démonstration, les conditions de livraison et de retour si fournies.',
+  },
+  {
+    id: 'boutique-createurs',
+    nom: 'Boutique de créateurs',
+    pour: 'artisanat, accessoires, collections en ligne',
+    recette:
+      'Toile #FAF4EC, encre #392923 et accent #A04032. Mets en avant les collections, la provenance des pièces et les matériaux. Présente les articles en grille et prévois un espace pour les délais de fabrication.',
   },
   {
     id: 'agence-positivus',
