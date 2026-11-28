@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 const MENUS = '.drawer-plus, .six-utilisation, .seven-jetons, details[data-menu]';
 
 export function fermerMenusDehors(cible: Node | null, racine: ParentNode = document): void {
+  // Un clic dans un menu flottant (components/Flottant.tsx) appartient au menu qui l'a ouvert.
+  if ((cible as Element | null)?.closest?.('[data-flottant]')) return;
   racine.querySelectorAll<HTMLDetailsElement>(MENUS).forEach((d) => {
     if (d.open && !(cible && d.contains(cible))) d.open = false;
   });

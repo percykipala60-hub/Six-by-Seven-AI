@@ -125,6 +125,8 @@ export function MenuCompte({
     boite.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const dehors = (e: PointerEvent) => {
       if (raccourcis || demande) return;
+      // Un panneau flottant ouvert depuis ce menu (Changer de compte) en fait partie.
+      if ((e.target as Element | null)?.closest?.('[data-flottant]')) return;
       if (!boite.current?.parentElement?.contains(e.target as Node)) onFermer();
     };
     const touche = (e: KeyboardEvent) => {
