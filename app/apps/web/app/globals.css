@@ -13131,3 +13131,25 @@ select option {
   color: #f0827a;
   font-size: 0.78rem;
 }
+
+/* Menus déroulants : verre dépoli, pas trop transparent, au premier plan (même style partout). */
+.env-menu,
+.recent-menu,
+.explorateur-menu,
+.modele-menu,
+.modele-sous-menu,
+.drawer-plus-menu,
+.app-plugins .catalogue-menu,
+.session-panneau:not(.session-ancre),
+.menu-compte {
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow:
+    0 18px 48px rgb(0 0 0 / 0.38),
+    inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+}
+.env-menu {
+  overflow-y: auto;
+}

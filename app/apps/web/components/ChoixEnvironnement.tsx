@@ -1,5 +1,6 @@
 'use client';
 
+import { Flottant } from './Flottant';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
@@ -128,7 +129,10 @@ function useFermeture(ouvert: boolean, fermer: () => void) {
     if (!ouvert) return;
     const f = (e: Event) => {
       if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !zone.current?.contains(e.target as Node)
+        e instanceof KeyboardEvent
+          ? e.key === 'Escape'
+          : !zone.current?.contains(e.target as Node) &&
+            !(e.target as Element | null)?.closest?.('[data-flottant]')
       )
         fermer();
     };
@@ -185,7 +189,7 @@ function MenuEnvironnements({
     </button>
   );
   return (
-    <div className={`env-menu ${vers}`} role="menu">
+    <Flottant vers={vers} className="env-menu">
       <input
         // eslint-disable-next-line jsx-a11y/no-autofocus -- le champ vient d'être ouvert par un clic
         autoFocus
@@ -231,7 +235,7 @@ function MenuEnvironnements({
       <button type="button" role="menuitem" className="env-nouveau" onClick={onNouveau}>
         <Icon name="plus" size={15} stroke={2} /> Nouvel environnement
       </button>
-    </div>
+    </Flottant>
   );
 }
 
@@ -605,7 +609,7 @@ export function NouvelEnvironnement({
                     <Icon name="plus" size={14} stroke={2} /> Ajouter
                   </button>
                   {ajout && (
-                    <div className="env-menu bas droite" role="menu">
+                    <Flottant vers="bas" aligner="droite" className="env-menu">
                       {saisie ? (
                         <form
                           className="env-saisie"
@@ -664,7 +668,7 @@ export function NouvelEnvironnement({
                           </button>
                         </>
                       )}
-                    </div>
+                    </Flottant>
                   )}
                 </div>
               </div>
