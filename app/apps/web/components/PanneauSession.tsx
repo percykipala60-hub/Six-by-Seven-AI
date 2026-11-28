@@ -63,7 +63,7 @@ export function PanneauSession({
   const [options, setOptions] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const grand = window.matchMedia('(min-width: 1024px)');
+    const grand = window.matchMedia('(min-width: 1280px)');
     const suivre = () => setAncre(grand.matches);
     suivre();
     if (grand.matches && localStorage.getItem(CLE_SESSION) === '1') setOuvert(true);

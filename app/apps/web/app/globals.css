@@ -12338,7 +12338,7 @@ button.drawer-profile .grow .small {
 }
 
 /* Panneau de session fixé à droite de l'écran de base (grand écran), à gauche du volet s'il est ouvert. */
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   html[data-session] {
     --session: 300px;
   }
@@ -13275,7 +13275,7 @@ select option {
   text-decoration: none;
 }
 /* Panneau de session ouvert : la barre de saisie se raccourcit aussi (elle ne passe plus dessous). */
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   html[data-session] .seven-composer {
     margin-left: calc(
       50% - (100vw - var(--decalage, 0px) - var(--volet, 0px) - var(--session)) / 2
@@ -13284,4 +13284,36 @@ select option {
       50% - (100vw - var(--decalage, 0px) - var(--volet, 0px) - var(--session)) / 2
     );
   }
+}
+
+/* Volet en plein écran : il prend toute la largeur, la discussion se range dans une bulle (en bas à droite). */
+html[data-volet-plein] {
+  --volet: calc(100vw - var(--decalage, 0px)) !important;
+}
+html[data-volet-plein] .seven-fil,
+html[data-volet-plein] .seven-composer,
+html[data-volet-plein] .seven-outils-flottants,
+html[data-volet-plein] .session-ancre {
+  display: none !important;
+}
+.volet-bulle {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.38);
+  color: var(--ink);
+  cursor: pointer;
+}
+.volet-bulle:hover {
+  transform: scale(1.05);
 }

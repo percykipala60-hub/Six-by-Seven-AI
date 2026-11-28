@@ -103,7 +103,9 @@ export function garderOngletVolet(onglet: OngletVolet | null) {
 }
 
 function largeurMax(): number {
-  return Math.max(LARGEUR_MIN, window.innerWidth - BARRE_VERTICALE - DISCUSSION_MIN);
+  // Le panneau de session fixé à droite prend aussi de la place : la discussion garde toujours sa largeur minimale.
+  const session = document.documentElement.hasAttribute('data-session') ? 300 : 0;
+  return Math.max(LARGEUR_MIN, window.innerWidth - BARRE_VERTICALE - DISCUSSION_MIN - session);
 }
 function borner(l: number): number {
   return Math.round(Math.min(largeurMax(), Math.max(LARGEUR_MIN, l)));
@@ -666,6 +668,22 @@ export function Volet({
     e.preventDefault();
   };
   const agrandi = largeur >= largeurMax() - 2;
+  // Plein écran : le volet prend toute la largeur, la discussion se range dans une bulle en bas à droite.
+  const [plein, setPlein] = useState(false);
+  useEffect(() => {
+    const html = document.documentElement;
+    if (plein) html.dataset.voletPlein = '';
+    else delete html.dataset.voletPlein;
+    if (!plein) return;
+    const echap = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPlein(false);
+    };
+    window.addEventListener('keydown', echap);
+    return () => {
+      window.removeEventListener('keydown', echap);
+      delete html.dataset.voletPlein;
+    };
+  }, [plein]);
   const basculerAgrandi = () => {
     if (agrandi) fixerLargeur(avantAgrandi.current ?? LARGEUR_DEFAUT);
     else {
@@ -1003,6 +1021,17 @@ export function Volet({
       className="volet"
       aria-label={navigateur ? 'Navigateur' : terminal ? 'Terminal' : 'Fichiers'}
     >
+      {plein && (
+        <button
+          type="button"
+          className="volet-bulle"
+          aria-label="Revenir à la discussion"
+          title="Revenir à la discussion (Échap)"
+          onClick={() => setPlein(false)}
+        >
+          <Icon name="chat" size={20} stroke={1.8} />
+        </button>
+      )}
       {/* Un séparateur qui prend le focus et porte une valeur est un élément interactif selon ARIA (poignée de
           redimensionnement) ; la règle de lint ne connaît pas ce cas. */}
       {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
@@ -1160,6 +1189,15 @@ export function Volet({
                 </a>
               </>
             )}
+            <button
+              type="button"
+              className="volet-action"
+              aria-label={plein ? 'Revenir à la discussion' : 'Plein écran'}
+              title={plein ? 'Revenir à la discussion (Échap)' : 'Plein écran'}
+              onClick={() => setPlein((p) => !p)}
+            >
+              <Icon name={plein ? 'reduire' : 'agrandir'} size={15} stroke={2} />
+            </button>
             <button
               type="button"
               className="volet-action"
