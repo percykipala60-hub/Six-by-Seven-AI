@@ -193,11 +193,24 @@ function preparerRequete(historique: ChatMessage[], content: string): string {
     throw new Error('Le message est trop long. Raccourcis-le avant de réessayer.');
   }
   const contexte = [dernier];
+  // Les messages vides (pièce jointe seule) sont sautés ; un message très long (un rapport) est raccourci au lieu de
+  // couper toute la mémoire de la discussion avant lui.
+  const raccourcir = (t: string, max: number) =>
+    t.length <= max
+      ? t
+      : `${t.slice(0, Math.floor(max * 0.7))}
+[…]
+${t.slice(-Math.floor(max * 0.25))}`;
   for (const message of historique.slice(-(CHAT_MAX_MESSAGES - 1)).reverse()) {
-    if (!message.content.trim() || message.content.length > CHAT_MAX_CONTENT) break;
-    const candidat = serialiser([message, ...contexte]);
-    if (encoder.encode(candidat).length > CHAT_MAX_BYTES) break;
-    contexte.unshift(message);
+    if (!message.content.trim()) continue;
+    let m = { ...message, content: raccourcir(message.content, CHAT_MAX_CONTENT) };
+    let candidat = serialiser([m, ...contexte]);
+    if (encoder.encode(candidat).length > CHAT_MAX_BYTES) {
+      m = { ...message, content: raccourcir(message.content, 1_500) };
+      candidat = serialiser([m, ...contexte]);
+      if (encoder.encode(candidat).length > CHAT_MAX_BYTES) break;
+    }
+    contexte.unshift(m);
     corps = candidat;
   }
   return corps;

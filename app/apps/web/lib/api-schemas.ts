@@ -41,7 +41,8 @@ export const TopicsBodySchema = z.object({
 // message monte à 20 000 caractères : un document importé (texte ou PDF) peut être long.
 export const CHAT_MAX_MESSAGES = 40;
 export const CHAT_MAX_CONTENT = 20_000;
-export const CHAT_MAX_BYTES = 20_000;
+/** Toute la discussion envoyée (historique compris) : assez pour garder plusieurs longs messages en mémoire. */
+export const CHAT_MAX_BYTES = 120_000;
 
 /**
  * Images jointes au dernier message du Chat (JPEG compressés côté app, en base64) : une capture du navigateur de Six,

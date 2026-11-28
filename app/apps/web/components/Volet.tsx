@@ -405,18 +405,57 @@ async function imageAvecReperes(
   const ctx = toile.getContext('2d');
   if (!ctx) return null;
   ctx.drawImage(image, 0, 0, toile.width, toile.height);
-  const svg = zone.querySelector('svg.annot-svg');
-  if (svg) {
-    const r = zone.getBoundingClientRect();
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.setAttribute('width', String(r.width));
-    clone.setAttribute('height', String(r.height));
-    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    const dessin = new Image();
-    dessin.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
-    await dessin.decode().catch(() => undefined);
-    if (dessin.naturalWidth) ctx.drawImage(dessin, 0, 0, toile.width, toile.height);
-  }
+  // Repères redessinés à la main sur l'image (traits, cadres, numéros, notes), aux couleurs de l'écran : copier le
+  // SVG tel quel perdait ses styles (le trait du crayon devenait une forme remplie de noir).
+  const r = zone.getBoundingClientRect();
+  const fx = toile.width / 100;
+  const fy = toile.height / 100;
+  const ech = toile.width / Math.max(1, r.width);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  zone.querySelectorAll<SVGElement>('svg.annot-svg rect, svg.annot-svg polyline').forEach((el) => {
+    const st = getComputedStyle(el);
+    ctx.strokeStyle = st.stroke && st.stroke !== 'none' ? st.stroke : '#ff5a36';
+    ctx.lineWidth = Math.max(2, (parseFloat(st.strokeWidth) || 3) * ech);
+    ctx.beginPath();
+    if (el.tagName.toLowerCase() === 'rect') {
+      const n = (a: string) => Number(el.getAttribute(a)) || 0;
+      ctx.rect(n('x') * fx, n('y') * fy, n('width') * fx, n('height') * fy);
+    } else {
+      const pts = (el.getAttribute('points') ?? '')
+        .trim()
+        .split(/\s+/)
+        .map((c) => c.split(',').map(Number));
+      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x * fx, y * fy) : ctx.moveTo(x * fx, y * fy)));
+    }
+    ctx.stroke();
+  });
+  zone.querySelectorAll<HTMLElement>('.annot-num').forEach((el) => {
+    const b = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    const cx = (b.left + b.width / 2 - r.left) * ech;
+    const cy = (b.top + b.height / 2 - r.top) * ech;
+    const rayon = Math.max(9, (b.width / 2) * ech);
+    ctx.fillStyle = st.backgroundColor || '#ff5a36';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rayon, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = st.color || '#fff';
+    ctx.font = `700 ${Math.round(rayon * 1.1)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(el.textContent ?? '', cx, cy + 1);
+    const note = el.parentElement?.querySelector('input')?.value;
+    if (note) {
+      ctx.font = `600 ${Math.round(rayon * 1.2)}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      const l = ctx.measureText(note).width + 16;
+      ctx.fillStyle = 'rgba(20,22,28,0.88)';
+      ctx.fillRect(cx + rayon + 4, cy - rayon, l, rayon * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(note, cx + rayon + 12, cy + 1);
+    }
+  });
   return { url: toile.toDataURL('image/jpeg', 0.85), w: toile.width, h: toile.height };
 }
 
