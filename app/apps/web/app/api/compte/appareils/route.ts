@@ -5,6 +5,7 @@ import {
   adminDisponible,
   deconnecterAppareil,
   listerAppareils,
+  listerMesAppareils,
   sessionDuJeton,
   sessionsDesAppareils,
   utilisateurDeRequete,
@@ -38,8 +39,23 @@ async function contexte(req: Request) {
 export async function GET(req: Request) {
   const blocked = await guard(req, false, 'leger');
   if (blocked) return blocked;
-  if (!adminDisponible())
-    return fail(503, 'La liste des appareils est indisponible pour le moment.');
+  // Sans clé d'administration (serveur local, par exemple) : la liste reste visible, en lecture seule.
+  if (!adminDisponible()) {
+    try {
+      const jeton = /^Bearer\s+(\S+)$/.exec(req.headers.get('authorization') ?? '')?.[1] ?? '';
+      const liste = await listerMesAppareils(jeton);
+      return NextResponse.json(
+        {
+          appareils: liste.map((a) => ({ ...a, role: 'secondaire', gerable: false })),
+          moi: null,
+          gestion: false,
+        },
+        { headers: SANS_CACHE },
+      );
+    } catch {
+      return fail(503, 'La liste des appareils est indisponible pour le moment.');
+    }
+  }
   try {
     const c = await contexte(req);
     if (!c) return fail(401, 'Connexion requise.');

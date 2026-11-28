@@ -206,3 +206,22 @@ create table if not exists public.six_github (
 );
 alter table public.six_github enable row level security;
 revoke all on table public.six_github from anon, authenticated;
+
+-- Lecture seule de SES appareils, avec sa propre session (sans clé d'administration) : la liste reste visible
+-- partout ; la déconnexion d'un appareil, elle, passe toujours par le serveur (six_appareil_deconnecter).
+create or replace function public.six_mes_appareils()
+returns table (appareil text, nom text, methode text, cree_le timestamptz, derniere_connexion timestamptz, connecte boolean)
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select a.appareil, a.nom, a.methode, a.cree_le, a.derniere_connexion,
+         (a.session_id is not null and exists (select 1 from auth.sessions s where s.id = a.session_id))
+  from public.six_appareils a
+  where a.user_id = auth.uid() and not a.bloque
+  order by a.derniere_connexion desc
+  limit 50;
+$$;
+revoke all on function public.six_mes_appareils() from public, anon;
+grant execute on function public.six_mes_appareils() to authenticated;

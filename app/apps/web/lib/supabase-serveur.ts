@@ -258,6 +258,25 @@ export async function listerAppareils(userId: string): Promise<AppareilCompte[]>
   return Array.isArray(lignes) ? (lignes as AppareilCompte[]) : [];
 }
 
+/** Ses propres appareils, lus avec la session de la personne (sans clé d'administration) : lecture seule. */
+export async function listerMesAppareils(jeton: string): Promise<AppareilCompte[]> {
+  if (!URL_SUPABASE || !CLE || !jeton) return [];
+  const res = await fetch(`${URL_SUPABASE}/rest/v1/rpc/six_mes_appareils`, {
+    method: 'POST',
+    headers: {
+      apikey: CLE,
+      authorization: `Bearer ${jeton}`,
+      'content-type': 'application/json',
+    },
+    body: '{}',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error('Liste des appareils indisponible.');
+  const lignes: unknown = await res.json();
+  return Array.isArray(lignes) ? (lignes as AppareilCompte[]) : [];
+}
+
 /** Déconnecte un appareil du compte (sa session est supprimée ; il n'est pas bloqué). */
 export async function deconnecterAppareil(userId: string, appareil: string): Promise<boolean> {
   return (
