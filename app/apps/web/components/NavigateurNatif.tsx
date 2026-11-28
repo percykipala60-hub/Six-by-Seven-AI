@@ -26,6 +26,7 @@ type PontBureau = {
     adopter?: (de: string, vers: string) => Promise<boolean>;
     afficher: (b: { x: number; y: number; largeur: number; hauteur: number }) => Promise<boolean>;
     cacher: () => Promise<boolean>;
+    capture?: () => Promise<string | null>;
     ouvrir: (url: string) => Promise<boolean>;
     retour: () => Promise<boolean>;
     avant: () => Promise<boolean>;

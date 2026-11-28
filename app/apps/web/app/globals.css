@@ -13509,3 +13509,34 @@ html[data-chat-flottant][data-chat-ouvert] .seven-fil {
   border-radius: 16px;
   object-fit: contain;
 }
+
+/* Repères dans l'app de bureau : l'image de l'onglet natif sert de fond (la vue native est cachée). */
+.annot-surface.native {
+  background-color: var(--card);
+  background-position: top left;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* Six Remote : bouton du scanner dédié (différent de celui de la connexion de compte). */
+.ordi-scanner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 10px;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ordi-scanner:hover {
+  background: color-mix(in srgb, var(--ink) 8%, var(--card));
+}

@@ -107,7 +107,12 @@ export function garderOngletVolet(onglet: OngletVolet | null) {
 function largeurMax(): number {
   // Le panneau de session fixé à droite prend aussi de la place : la discussion garde toujours sa largeur minimale.
   const session = document.documentElement.hasAttribute('data-session') ? 300 : 0;
-  return Math.max(LARGEUR_MIN, window.innerWidth - BARRE_VERTICALE - DISCUSSION_MIN - session);
+  // La barre latérale peut être ouverte (≈ 280–340 px) : on part du vrai bord gauche de la discussion.
+  const ecran = document.querySelector('.seven-screen');
+  const gauche = ecran
+    ? Math.max(BARRE_VERTICALE, ecran.getBoundingClientRect().left)
+    : BARRE_VERTICALE;
+  return Math.max(LARGEUR_MIN, window.innerWidth - gauche - DISCUSSION_MIN - session);
 }
 function borner(l: number): number {
   return Math.round(Math.min(largeurMax(), Math.max(LARGEUR_MIN, l)));
@@ -250,7 +255,22 @@ function decrire(url: string, marques: Marque[], cap: Capture | null): string {
  * être dessinée depuis l'app : on passe par le partage d'écran du navigateur, l'onglet courant est proposé d'office).
  * Chaque repère prend ensuite une image de ce partage, découpée sur la zone du navigateur de Six.
  */
-export type Partage = { flux: MediaStream; video: HTMLVideoElement };
+export type Partage =
+  | { flux: MediaStream; video: HTMLVideoElement; image?: undefined }
+  // App de bureau : image de l'onglet natif prise au début (la vue native est cachée pendant les repères).
+  | { flux?: undefined; video?: undefined; image: HTMLImageElement; url: string };
+
+/** App de bureau : capture de l'onglet affiché par le navigateur natif. */
+export async function ouvrirCaptureNative(): Promise<Partage | null> {
+  const url = await pontBureau()
+    ?.navigateur.capture?.()
+    .catch(() => null);
+  if (!url) return null;
+  const image = new Image();
+  image.src = url;
+  await image.decode().catch(() => undefined);
+  return { image, url };
+}
 
 export async function ouvrirPartage(): Promise<Partage | null> {
   const md = navigator.mediaDevices as MediaDevices | undefined;
@@ -273,10 +293,11 @@ export async function ouvrirPartage(): Promise<Partage | null> {
 }
 
 export function fermerPartage(p: Partage | null) {
-  p?.flux.getTracks().forEach((t) => t.stop());
+  p?.flux?.getTracks().forEach((t) => t.stop());
 }
 
 async function prendreImage(p: Partage, zone: HTMLElement): Promise<Capture | null> {
+  if (p.image) return imageAvecReperes(p.image, zone);
   if (p.flux.getVideoTracks().every((t) => t.readyState === 'ended')) return null;
   // Laisse le temps à l'écran de montrer le dernier repère (et de cacher la barre d'outils).
   await new Promise((r) => setTimeout(r, 180));
@@ -300,6 +321,36 @@ async function prendreImage(p: Partage, zone: HTMLElement): Promise<Capture | nu
     .getContext('2d')
     ?.drawImage(p.video, src.x, src.y, src.w, src.h, 0, 0, toile.width, toile.height);
   return { url: toile.toDataURL('image/jpeg', 0.82), w: toile.width, h: toile.height };
+}
+
+/** Image native de l'onglet + repères dessinés par-dessus (le SVG de la surface), à la taille de l'image. */
+async function imageAvecReperes(
+  image: HTMLImageElement,
+  zone: HTMLElement,
+): Promise<Capture | null> {
+  const iw = image.naturalWidth;
+  const ih = image.naturalHeight;
+  if (!iw || !ih) return null;
+  const echelle = Math.min(1, 1400 / Math.max(iw, ih));
+  const toile = document.createElement('canvas');
+  toile.width = Math.round(iw * echelle);
+  toile.height = Math.round(ih * echelle);
+  const ctx = toile.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, toile.width, toile.height);
+  const svg = zone.querySelector('svg.annot-svg');
+  if (svg) {
+    const r = zone.getBoundingClientRect();
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('width', String(r.width));
+    clone.setAttribute('height', String(r.height));
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const dessin = new Image();
+    dessin.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    await dessin.decode().catch(() => undefined);
+    if (dessin.naturalWidth) ctx.drawImage(dessin, 0, 0, toile.width, toile.height);
+  }
+  return { url: toile.toDataURL('image/jpeg', 0.85), w: toile.width, h: toile.height };
 }
 
 /**
@@ -407,7 +458,8 @@ function Annotations({
     <>
       <div
         ref={surface}
-        className={`annot-surface outil-${outil}${prise ? ' prise' : ''}`}
+        className={`annot-surface outil-${outil}${prise ? ' prise' : ''}${partage?.image ? ' native' : ''}`}
+        style={partage?.image ? { backgroundImage: `url(${partage.url})` } : undefined}
         onPointerDown={bas}
         onPointerMove={bouge}
         onPointerUp={haut}
@@ -630,7 +682,16 @@ export function Volet({
     appliquer(borner(lireReglagesVolet().largeur));
     const surRedim = () => appliquer(borner(lireReglagesVolet().largeur));
     window.addEventListener('resize', surRedim);
-    return () => window.removeEventListener('resize', surRedim);
+    // Barre latérale ouverte ou fermée, panneau de session : la place change sans redimensionner la fenêtre.
+    const obs = new MutationObserver(() => requestAnimationFrame(surRedim));
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-panneau', 'data-session'],
+    });
+    return () => {
+      window.removeEventListener('resize', surRedim);
+      obs.disconnect();
+    };
   }, [appliquer]);
   const fixerLargeur = (l: number) => {
     const b = borner(l);
@@ -691,7 +752,11 @@ export function Volet({
     const html = document.documentElement;
     const decider = () => {
       const session = html.hasAttribute('data-session') ? 300 : 0;
-      const place = window.innerWidth - BARRE_VERTICALE - largeur - session;
+      const ecran = document.querySelector('.seven-screen');
+      const gauche = ecran
+        ? Math.max(BARRE_VERTICALE, ecran.getBoundingClientRect().left)
+        : BARRE_VERTICALE;
+      const place = window.innerWidth - gauche - largeur - session;
       if (plein || place < CHAT_MIN_AVANT_BARRE) html.dataset.chatFlottant = '';
       else delete html.dataset.chatFlottant;
     };
@@ -892,11 +957,12 @@ export function Volet({
   const demarrerReperes = async () => {
     setHistorique(false);
     if (annoter) return setAnnoter(false);
-    const p = await ouvrirPartage();
+    // App de bureau : capture directe de l'onglet natif (pas de partage d'écran, qui n'y marche pas).
+    const p = natif ? await ouvrirCaptureNative() : await ouvrirPartage();
     partageRef.current = p;
     setPartage(p);
     // Si la personne arrête le partage depuis le bandeau du navigateur, les repères continuent sans image.
-    p?.flux.getVideoTracks()[0]?.addEventListener('ended', () => {
+    p?.flux?.getVideoTracks()[0]?.addEventListener('ended', () => {
       partageRef.current = null;
       setPartage(null);
     });

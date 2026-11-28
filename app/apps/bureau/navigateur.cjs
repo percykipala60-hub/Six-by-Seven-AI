@@ -451,6 +451,10 @@ function creerNavigateur(ctx) {
         placer();
         return true;
       }
+      case 'capture': {
+        // Image de l'onglet affiché (pour les repères) : la vue native est cachée pendant qu'on dessine dessus.
+        return w.capturePage().then((image) => (image.isEmpty() ? null : image.toDataURL()));
+      }
       case 'cacher':
         visible = false;
         placer();

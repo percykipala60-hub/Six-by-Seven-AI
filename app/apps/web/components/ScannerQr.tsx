@@ -12,7 +12,29 @@ type Demande = Pick<DemandeQr, 'id' | 'secret'>;
  * d'un autre appareil, puis on confirme. Lecture par le détecteur du navigateur (BarcodeDetector : Chrome, Edge,
  * Android) ou, sinon, par jsQR. Rien ne part tant que la personne n'a pas confirmé.
  */
-export function ScannerQr({ onFermer }: { onFermer: () => void }) {
+/** Code QR de Six Remote (affiché par l'ordinateur) : …/cosinus?appairer=<demande>&code=<6 chiffres>. */
+export function lireLienRemote(texte: string): { demande: string; code: string } | null {
+  try {
+    const u = new URL(texte);
+    const demande = u.searchParams.get('appairer') ?? '';
+    const code = (u.searchParams.get('code') ?? '').replace(/\D/g, '');
+    return demande && code.length === 6 ? { demande, code } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sans `onRemote` : codes de connexion de compte. Avec `onRemote` : scanner dédié à Six Remote (code QR affiché
+ * par l'ordinateur), qui refuse les codes de connexion et inversement.
+ */
+export function ScannerQr({
+  onFermer,
+  onRemote,
+}: {
+  onFermer: () => void;
+  onRemote?: (demande: string, code: string) => void;
+}) {
   const [demande, setDemande] = useState<Demande | null>(null);
   const [erreur, setErreur] = useState('');
   const video = useRef<HTMLVideoElement>(null);
@@ -60,7 +82,14 @@ export function ScannerQr({ onFermer }: { onFermer: () => void }) {
               texte = jsQR(img.data, img.width, img.height)?.data ?? '';
             }
           }
-          if (texte) {
+          if (texte && onRemote) {
+            const r = lireLienRemote(texte);
+            if (r) {
+              onRemote(r.demande, r.code);
+              return;
+            }
+            setErreur('Ce code QR n’est pas un code Six Remote.');
+          } else if (texte) {
             const d = lireLienQr(texte);
             if (d) {
               setDemande(d);
@@ -89,6 +118,7 @@ export function ScannerQr({ onFermer }: { onFermer: () => void }) {
       clearTimeout(minuterie);
       flux?.getTracks().forEach((p) => p.stop());
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la caméra ne redémarre pas si le parent se redessine
   }, [demande]);
 
   useEffect(() => {
@@ -99,9 +129,16 @@ export function ScannerQr({ onFermer }: { onFermer: () => void }) {
 
   return createPortal(
     <div className="scanner-fond" onPointerDown={(e) => e.target === e.currentTarget && onFermer()}>
-      <div className="scanner" role="dialog" aria-modal="true" aria-labelledby="scanner-titre">
+      <div
+        className={`scanner${onRemote ? ' scanner-remote' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="scanner-titre"
+      >
         <div className="scanner-tete">
-          <h2 id="scanner-titre">{demande ? 'Connecter un appareil' : 'Scanner un code QR'}</h2>
+          <h2 id="scanner-titre">
+            {onRemote ? 'Six Remote' : demande ? 'Connecter un appareil' : 'Scanner un code QR'}
+          </h2>
           <button type="button" aria-label="Fermer" onClick={onFermer}>
             <Icon name="x" size={16} stroke={2} />
           </button>
@@ -115,7 +152,9 @@ export function ScannerQr({ onFermer }: { onFermer: () => void }) {
               <span className="scanner-cadre" aria-hidden="true" />
             </div>
             <p className="scanner-aide">
-              Vise le code QR affiché sur l’écran de connexion de l’autre appareil.
+              {onRemote
+                ? 'Visez le code QR affiché sur l’ordinateur pour l’utiliser à distance.'
+                : 'Visez le code QR affiché sur l’écran de connexion de l’autre appareil.'}
             </p>
             {erreur && <p className="seven-erreur">{erreur}</p>}
           </>

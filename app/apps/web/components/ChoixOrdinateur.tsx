@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { ScannerQr } from './ScannerQr';
 import {
   appairer,
   demanderQr,
@@ -33,6 +34,7 @@ export function ChoixOrdinateur({
   const [appaire, setAppaire] = useState('');
   const [attente, setAttente] = useState<{ demande: string; nom: string } | null>(null);
   const [code, setCode] = useState('');
+  const [scanner, setScanner] = useState(false);
   const [info, setInfo] = useState('');
   const [, setHorloge] = useState(0);
 
@@ -157,6 +159,19 @@ export function ChoixOrdinateur({
             Un code QR s’affiche sur « {attente.nom} ». Scannez-le avec l’appareil photo de votre
             téléphone, ou tapez le code à 6 chiffres.
           </p>
+          <button type="button" className="ordi-scanner" onClick={() => setScanner(true)}>
+            <Icon name="qr" size={18} stroke={1.8} />
+            Scanner le code Six Remote
+          </button>
+          {scanner && (
+            <ScannerQr
+              onFermer={() => setScanner(false)}
+              onRemote={(demande, valeur) => {
+                setScanner(false);
+                void terminer(demande, valeur);
+              }}
+            />
+          )}
           <form
             className="ordi-code"
             onSubmit={(e) => {

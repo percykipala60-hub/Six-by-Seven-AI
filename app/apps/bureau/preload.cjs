@@ -86,6 +86,8 @@ contextBridge.exposeInMainWorld('sixBureau', {
     adopter: (de, vers) => piloter({ action: 'contexte-adopter', de, vers }),
     afficher: (bornes) => piloter({ action: 'afficher', bornes }),
     cacher: () => piloter({ action: 'cacher' }),
+    /** Image (data URL) de l'onglet affiché, ou null. */
+    capture: () => piloter({ action: 'capture' }),
     ouvrir: (url) => piloter({ action: 'ouvrir', url }),
     retour: () => piloter({ action: 'retour' }),
     avant: () => piloter({ action: 'avant' }),

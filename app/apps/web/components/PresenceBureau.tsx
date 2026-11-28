@@ -91,6 +91,16 @@ export function PresenceBureau() {
     };
   }, [qr]);
 
+  // Au premier plan : le navigateur intégré (vue native) se cache tant que le code est affiché.
+  useEffect(() => {
+    if (!qr) return;
+    const html = document.documentElement;
+    html.dataset.recouvre = '';
+    return () => {
+      delete html.dataset.recouvre;
+    };
+  }, [qr]);
+
   if (!qr) return null;
   return (
     <div
