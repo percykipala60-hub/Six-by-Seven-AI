@@ -46,6 +46,8 @@ export type ContexteOutils = {
    * d'urgence appliqués par l'app elle-même, voir apps/bureau/ordinateur.cjs). Renvoie l'observation en texte.
    */
   ordinateur?: { demander: (args: Record<string, unknown>) => Promise<string> };
+  /** Projet Supabase de l'environnement : appliquer du SQL, avec l'accord de la personne à chaque script. */
+  supabase?: { projet: string; appliquer: (sql: string, but: string) => Promise<string> };
   corpus?: boolean;
   /** Formats demandés en plus du texte (« en Word », « en PDF ») : produits avec chaque rapport enregistré. */
   formats?: ('docx' | 'pdf')[];
@@ -153,6 +155,26 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
           },
         },
         ...(ctx.espace ? [] : [lireFichierDef]),
+      ]
+    : [];
+  const supabaseOutils: OutilDef[] = ctx.supabase
+    ? [
+        {
+          nom: 'appliquer_sql',
+          description:
+            "Applique un script SQL dans le projet Supabase relié à cet environnement (tables, colonnes, règles d'accès, fonctions, données). La personne voit le script et doit l'accepter avant chaque exécution. Écris un script complet et relançable (if not exists, drop policy if exists…), explique-le en une phrase, et ne supprime jamais de données sans qu'elle l'ait demandé. Lis le résultat ; en cas d'erreur, corrige et propose un nouveau script.",
+          parametres: {
+            type: 'object' as const,
+            properties: {
+              sql: { type: 'string' as const, description: 'Le script SQL complet' },
+              but: {
+                type: 'string' as const,
+                description: 'Ce que fait le script, en une phrase simple (montré à la personne)',
+              },
+            },
+            required: ['sql', 'but'],
+          },
+        },
       ]
     : [];
   // Ordinateur de la personne (app de bureau seulement, avec son accord application par application).
@@ -272,6 +294,7 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
     ...memoire,
     ...navigation,
     ...ordinateur,
+    ...supabaseOutils,
     {
       nom: 'lister_espace',
       description:
@@ -351,6 +374,8 @@ export function libelleEtape(nom: string, args: Record<string, unknown>): string
     }
     case 'executer_commande':
       return `Six lance : ${s('commande')}`;
+    case 'appliquer_sql':
+      return `Six applique du SQL : ${s('but')}`;
     case 'lister_espace':
       return "Six regarde les fichiers de l'espace de travail";
     case 'chercher_mes_documents':
@@ -533,6 +558,15 @@ export async function executerOutil(
       case 'ordinateur': {
         if (!ctx.ordinateur) break;
         return { resultat: couper(await ctx.ordinateur.demander(args), TEXTE_MAX) };
+      }
+      case 'appliquer_sql': {
+        if (!ctx.supabase) break;
+        return {
+          resultat: couper(
+            await ctx.supabase.appliquer(String(args.sql ?? ''), String(args.but ?? '')),
+            TEXTE_MAX,
+          ),
+        };
       }
       case 'executer_commande': {
         if (!ctx.ordinateur) break;

@@ -50,6 +50,7 @@ const GENRES: Record<string, GenreAction> = {
   lieux_proches_rdc: 'recherche',
   ordinateur: 'ordinateur',
   executer_commande: 'commande',
+  appliquer_sql: 'commande',
 };
 
 const ECHEC =
@@ -69,7 +70,9 @@ export function actionDe(
   const code =
     nom === 'executer_commande' && typeof args.commande === 'string'
       ? args.commande.slice(0, CODE_MAX)
-      : codeDe(nom, args);
+      : nom === 'appliquer_sql' && typeof args.sql === 'string'
+        ? args.sql.slice(0, CODE_MAX)
+        : codeDe(nom, args);
   const action: ActionAgent = { genre, texte, code };
   const sortie = resultat.trim();
   if (sortie)

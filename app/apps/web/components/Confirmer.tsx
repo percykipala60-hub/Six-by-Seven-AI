@@ -8,6 +8,10 @@ export interface Demande {
   action: string; // libellé du bouton qui confirme (« Effacer », « Se déconnecter »…)
   danger?: boolean; // action qu'on ne peut pas rattraper : bouton rouge
   onConfirmer: () => void | Promise<void>;
+  /** Fermée sans confirmer (Annuler, Échap, clic à côté). */
+  onAnnuler?: () => void;
+  /** Code à montrer tel quel (un script SQL, par exemple). */
+  code?: string;
 }
 
 /**
@@ -17,17 +21,34 @@ export interface Demande {
  */
 export function useConfirmer(): [React.ReactNode, (d: Demande) => void] {
   const [d, setD] = useState<Demande | null>(null);
-  return [d ? <Confirmer demande={d} onFermer={() => setD(null)} /> : null, setD];
+  return [
+    d ? (
+      <Confirmer
+        demande={d}
+        onFermer={(confirme) => {
+          if (!confirme) d.onAnnuler?.();
+          setD(null);
+        }}
+      />
+    ) : null,
+    setD,
+  ];
 }
 
-function Confirmer({ demande, onFermer }: { demande: Demande; onFermer: () => void }) {
+function Confirmer({
+  demande,
+  onFermer,
+}: {
+  demande: Demande;
+  onFermer: (confirme?: boolean) => void;
+}) {
   const annuler = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const avant = document.activeElement as HTMLElement | null;
     annuler.current?.focus(); // le choix sûr reçoit le focus
-    const surTouche = (e: KeyboardEvent) => e.key === 'Escape' && onFermer();
+    const surTouche = (e: KeyboardEvent) => e.key === 'Escape' && onFermer(false);
     document.addEventListener('keydown', surTouche);
     return () => {
       document.removeEventListener('keydown', surTouche);
@@ -41,7 +62,7 @@ function Confirmer({ demande, onFermer }: { demande: Demande; onFermer: () => vo
       await demande.onConfirmer();
     } finally {
       setBusy(false);
-      onFermer();
+      onFermer(true);
     }
   }
 
@@ -49,7 +70,7 @@ function Confirmer({ demande, onFermer }: { demande: Demande; onFermer: () => vo
     <div
       className="confirm-voile"
       role="presentation"
-      onClick={(e) => e.target === e.currentTarget && !busy && onFermer()}
+      onClick={(e) => e.target === e.currentTarget && !busy && onFermer(false)}
     >
       <div
         className="confirm"
@@ -60,8 +81,14 @@ function Confirmer({ demande, onFermer }: { demande: Demande; onFermer: () => vo
       >
         <h2 id="confirm-titre">{demande.titre}</h2>
         <p id="confirm-texte">{demande.texte}</p>
+        {demande.code && <pre className="confirm-code">{demande.code}</pre>}
         <div className="confirm-acts">
-          <button ref={annuler} className="btn ghost" onClick={onFermer} disabled={busy}>
+          <button
+            ref={annuler}
+            className="btn ghost"
+            onClick={() => onFermer(false)}
+            disabled={busy}
+          >
             Annuler
           </button>
           <button

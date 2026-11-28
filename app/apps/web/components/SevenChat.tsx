@@ -1,4 +1,5 @@
 'use client';
+import { useConfirmer } from './Confirmer';
 import { copierTexte } from '@/lib/presse-papiers';
 import Image from 'next/image';
 import { cleHistorique, compteHistorique } from '@/lib/historique-compte';
@@ -411,6 +412,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Cosinus : étapes de l'agent reçues pendant la tâche en cours, et sa liste de tâches (cochée une à une).
   const [etapesEnCours, setEtapesEnCours] = useState<string[]>([]);
   const [actionsEnCours, setActionsEnCours] = useState<ActionAgent[]>([]);
+  const [demandeAccordSql, demanderAccord] = useConfirmer();
   // Le remote privé publie en direct ; on passe par une référence car l'envoi est défini avant lui.
   const remoteRef = useRef<{
     publier: (g: GenreEvenement, d?: EvenementDirect['donnees']) => void;
@@ -641,6 +643,27 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           // et le résultat repart vers l'agent, qui attend.
           if (o.type === 'ordinateur' && typeof o.id === 'string')
             void executerOrdinateur(o.id, o.args);
+          // Six veut appliquer du SQL dans le projet Supabase de l'environnement : il attend l'accord de la personne.
+          if (o.type === 'accord' && typeof o.id === 'string') {
+            const id = o.id;
+            const a = (o.args ?? {}) as { titre?: string; but?: string; sql?: string };
+            const repondre = async (reponse: 'oui' | 'non') => {
+              await fetch('/api/chat/ordinateur', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+                body: JSON.stringify({ id, resultat: reponse }),
+              }).catch(() => {});
+            };
+            demanderAccord({
+              titre: a.titre || 'Appliquer ce SQL dans Supabase ?',
+              texte: a.but || 'Six veut appliquer ce script dans votre projet Supabase.',
+              code: a.sql,
+              action: 'Appliquer',
+              danger: true,
+              onConfirmer: () => repondre('oui'),
+              onAnnuler: () => void repondre('non'),
+            });
+          }
           if (o.type === 'navigateur' && o.session && o.url) {
             sessionStorage.setItem(cleAgent(), JSON.stringify({ session: o.session, url: o.url }));
             // Seule l'app de bureau montre ce que Six fait dans le navigateur.
@@ -1439,17 +1462,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       await new Promise((r) => setTimeout(r, 400));
       if (fini) return;
       chatId.current = d.discussion;
-      await sb
-        .from('six_remotes')
-        .upsert(
-          {
-            discussion: d.discussion,
-            titre: d.texte.slice(0, 80),
-            public_lecture: false,
-            messages: [],
-          },
-          { onConflict: 'proprietaire,discussion', ignoreDuplicates: true },
-        );
+      await sb.from('six_remotes').upsert(
+        {
+          discussion: d.discussion,
+          titre: d.texte.slice(0, 80),
+          public_lecture: false,
+          messages: [],
+        },
+        { onConflict: 'proprietaire,discussion', ignoreDuplicates: true },
+      );
       setRelance((n) => n + 1); // le Remote relit la discussion et commence à publier
       await new Promise((r) => setTimeout(r, 1500));
       if (fini) return;
@@ -1915,6 +1936,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
 
   return (
     <main className="screen seven-screen">
+      {demandeAccordSql}
       <AppBar
         outilPanneau={<UtilisationSix usage={usageDiscussion} emplacement="panneau" />}
         page={sixtouch ? 'sixtouch' : 'seven-ai'}

@@ -13,7 +13,8 @@ import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/l
 import { executerAgent } from '@/lib/agent/boucle';
 import { espacePourDemande } from '@/lib/agent/outils';
 import { dossierChoisi } from '@/lib/espace-travail';
-import { utilisateurDeRequete, lireLienGithub } from '@/lib/supabase-serveur';
+import { utilisateurDeRequete, lireLienGithub, lireLienSupabase } from '@/lib/supabase-serveur';
+import { executerSql, ouvrir as ouvrirSecret } from '@/lib/supabase-lien';
 import {
   ErreurCloud,
   choisirAuto,
@@ -255,6 +256,34 @@ ${dernier.content}`;
             ctx: {
               espace,
               ordinateur: cloud ? undefined : ordinateurPour(envoyer),
+              // Environnement relié à un projet Supabase : Six y applique du SQL, après l'accord de la personne.
+              ...(cloud?.env.supabase_projet && compte
+                ? {
+                    supabase: {
+                      projet: cloud.env.supabase_projet,
+                      appliquer: async (sql: string, but: string) => {
+                        const projet = cloud?.env.supabase_projet ?? '';
+                        const reponse = await demanderAuClient(
+                          compte,
+                          envoyer,
+                          { titre: 'Appliquer ce SQL dans Supabase ?', but, sql, projet },
+                          req.signal,
+                          'accord',
+                        );
+                        if (reponse !== 'oui')
+                          return 'La personne a refusé ce script : ne l’applique pas et demande-lui ce qu’elle souhaite.';
+                        const chiffre = await lireLienSupabase(compte);
+                        if (!chiffre)
+                          return 'Supabase n’est pas relié : la personne doit le relier dans Réglages → Cloud.';
+                        return executerSql(
+                          ouvrirSecret(chiffre, `supabase:${compte}`),
+                          projet,
+                          sql,
+                        );
+                      },
+                    },
+                  }
+                : {}),
               horsDossier: { toutLePc: false, chemins: lecture },
               corpus: !cloud && Boolean(espace) && (await corpusDisponible()),
               ...(espace && !cloud && !process.env.VERCEL

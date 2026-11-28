@@ -1,5 +1,6 @@
 'use client';
 
+import { SupabaseCloud } from './SupabaseCloud';
 import { useRouter } from 'next/navigation';
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
@@ -1148,6 +1149,7 @@ export function Settings() {
         <>
           <CloudSix onPremium={() => ouvrir('facturation')} />
           <GithubCloud />
+          <SupabaseCloud />
         </>
       )}
       {vue === 'facturation' && <FacturationVue />}

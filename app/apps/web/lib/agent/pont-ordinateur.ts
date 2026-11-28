@@ -16,9 +16,15 @@ const attentes = new Map<string, Attente>();
 /** Envoie la demande à la page (flux de la réponse) et attend le résultat de l'app de bureau. */
 export function demanderAuClient(
   compte: string,
-  envoyer: (demande: { type: 'ordinateur'; id: string; args: Record<string, unknown> }) => void,
+  envoyer: (demande: {
+    type: 'ordinateur' | 'accord';
+    id: string;
+    args: Record<string, unknown>;
+  }) => void,
   args: Record<string, unknown>,
   annulation?: AbortSignal,
+  /** « accord » : la page demande l'accord de la personne (pas l'app de bureau) et répond « oui » ou « non ». */
+  type: 'ordinateur' | 'accord' = 'ordinateur',
 ): Promise<string> {
   const id = randomUUID();
   return new Promise<string>((resoudre) => {
@@ -41,7 +47,7 @@ export function demanderAuClient(
       ),
     });
     annulation?.addEventListener('abort', () => finir('Tâche annulée.'), { once: true });
-    envoyer({ type: 'ordinateur', id, args });
+    envoyer({ type, id, args });
   });
 }
 

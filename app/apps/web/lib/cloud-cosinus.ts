@@ -20,6 +20,7 @@ export type EnvironnementCloud = {
   nom: string;
   depot_github: string | null;
   branche: string | null;
+  supabase_projet?: string | null;
   par_defaut: boolean;
   maj: string;
 };
@@ -82,7 +83,7 @@ export async function environnementsCloud(
   const lire = async () =>
     ((await rest(
       jeton,
-      'cosinus_environnements?select=id,nom,depot_github,branche,par_defaut,maj&order=maj.desc',
+      'cosinus_environnements?select=id,nom,depot_github,branche,par_defaut,maj,supabase_projet&order=maj.desc',
     )) ?? []) as EnvironnementCloud[];
   let envs = await lire();
   if (!envs.some((e) => e.par_defaut)) {
@@ -104,7 +105,8 @@ export async function creerEnvironnementCloud(
   branche: string | null,
 ): Promise<EnvironnementCloud> {
   // Sans nom choisi : un nom par défaut jamais en double (« Cloud », « Cloud 2 »…), sinon on ne s'y retrouve plus.
-  let nomFinal = nom.trim().slice(0, 60) || (depot ? depot.split('/')[1] : '');
+  // Relié à GitHub : « GitHub · dépôt » (le nom de l'application, puis celui du dépôt).
+  let nomFinal = nom.trim().slice(0, 60) || (depot ? `GitHub · ${depot.split('/')[1]}` : '');
   if (!nomFinal) {
     const existants = ((await rest(
       jeton,

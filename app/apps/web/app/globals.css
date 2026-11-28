@@ -12968,3 +12968,101 @@ select option {
   background: var(--card);
   color: var(--ink);
 }
+.confirm-code {
+  max-height: 260px;
+  margin: -8px 0 16px;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+  font:
+    0.78rem/1.45 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.confirm:has(.confirm-code) {
+  width: min(580px, calc(100vw - 32px));
+}
+/* Réglages → Cloud → Supabase */
+.supabase-lien {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.supabase-lien input {
+  min-height: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 0.92rem;
+}
+.supabase-lien .btn {
+  justify-self: start;
+  width: auto;
+  min-height: 0;
+  padding: 7px 16px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+}
+.supabase-aide {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.supabase-erreur {
+  margin: 0;
+  padding: 4px 12px;
+  color: #f0827a;
+  font-size: 0.84rem;
+}
+.supabase-env {
+  justify-content: space-between;
+}
+.supabase-env select {
+  max-width: 55%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+/* Choix de l'ordinateur sur téléphone : tout tient dans l'écran, jamais de défilement de côté. */
+.ordi-choix,
+.ordi-liste,
+.ordi-liste li,
+.ordi-liste button {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ordi-nom {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+@media (max-width: 520px) {
+  .ordi-choix {
+    width: 100%;
+    padding: 0 4px;
+  }
+  .ordi-liste button {
+    gap: 10px;
+    padding: 10px;
+  }
+  .ordi-icone {
+    width: 30px;
+    height: 30px;
+  }
+  .ordi-etat {
+    font-size: 0;
+    gap: 0;
+  }
+}

@@ -348,6 +348,45 @@ export async function supprimerLienGithub(userId: string): Promise<void> {
   await rest(`six_github?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE' });
 }
 
+// ---------- Lien entre le compte Six et Supabase (table six_supabase_liens, serveur seulement) ----------
+
+/** Jeton d'accès Supabase chiffré (lib/supabase-lien.ts), ou null. */
+export async function lireLienSupabase(userId: string): Promise<string | null> {
+  const lignes = (await rest(
+    `six_supabase_liens?select=jeton_chiffre&user_id=eq.${encodeURIComponent(userId)}`,
+  )) as { jeton_chiffre: string }[];
+  return lignes?.[0]?.jeton_chiffre ?? null;
+}
+export async function ecrireLienSupabase(userId: string, jetonChiffre: string): Promise<void> {
+  await rest('six_supabase_liens?on_conflict=user_id', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({
+      user_id: userId,
+      jeton_chiffre: jetonChiffre,
+      maj: new Date().toISOString(),
+    }),
+  });
+}
+/** Projet Supabase d'un environnement cloud de la personne (null : aucun). */
+export async function modifierEnvironnementSupabase(
+  userId: string,
+  environnement: string,
+  projet: string | null,
+): Promise<void> {
+  await rest(
+    `cosinus_environnements?id=eq.${encodeURIComponent(environnement)}&user_id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      headers: { prefer: 'return=minimal' },
+      body: JSON.stringify({ supabase_projet: projet }),
+    },
+  );
+}
+export async function supprimerLienSupabase(userId: string): Promise<void> {
+  await rest(`six_supabase_liens?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE' });
+}
+
 export async function lireLienGmail(id: string) {
   const lignes = (await rest('six_gmail?select=jeton&user_id=eq.' + encodeURIComponent(id))) as {
     jeton: string;

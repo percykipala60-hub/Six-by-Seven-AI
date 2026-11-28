@@ -36,7 +36,10 @@ export function PresenceBureau() {
           sb,
           appareil,
           nomCetAppareil(),
-          lireEnvironnements().map((e) => ({ id: e.id, nom: e.nom })),
+          // Pas « Auto » : seulement de vrais environnements (dossiers de cet ordinateur, Cloud, GitHub).
+          lireEnvironnements()
+            .filter((e) => e.id !== 'cloud:auto')
+            .map((e) => ({ id: e.id, nom: e.nom })),
         ).catch(() => {});
       signaler();
       minuterie = setInterval(signaler, 60_000);
