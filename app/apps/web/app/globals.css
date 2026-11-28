@@ -13172,3 +13172,52 @@ select option {
 .comptes-pc-liste .menu-compte-libelle {
   white-space: nowrap;
 }
+/* Rapport joint à la réponse : une carte document, comme une pièce jointe. */
+.six-document {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(360px, 100%);
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.six-document:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.six-document-type {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #2b579a;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.six-document:has(.six-document-type:only-child) .six-document-type,
+.six-document .six-document-type:is(:empty) {
+  background: #2b579a;
+}
+.six-document-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.9rem;
+}
+.six-document > svg {
+  color: var(--muted);
+}
+.six-fichier-telecharger {
+  text-decoration: none;
+}

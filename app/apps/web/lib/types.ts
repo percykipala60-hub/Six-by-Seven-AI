@@ -118,6 +118,8 @@ export interface ChatMessage {
   /** Les mêmes étapes au format commun (lib/actions-agent.ts) : lignes compactes, réussite ou échec. */
   actions?: ActionAgent[];
   fichiers?: string[];
+  /** Rapport demandé : la réponse arrive aussi comme document joint (Word par défaut, PDF si demandé). */
+  document?: 'docx' | 'pdf';
   /** Chat : lieux trouvés dans OpenStreetMap, montrés sur une carte sous la réponse. Affichage seulement. */
   lieux?: LieuCarte[];
   /** Cosinus : la liste de tâches de l'agent, cochées une à une (lib/agent/plan.ts). */

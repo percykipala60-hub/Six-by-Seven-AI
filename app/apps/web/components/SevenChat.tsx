@@ -1,4 +1,5 @@
 'use client';
+import { formatsParDefaut } from '@/lib/routeur-regles';
 import { useConfirmer } from './Confirmer';
 import { copierTexte } from '@/lib/presse-papiers';
 import Image from 'next/image';
@@ -1181,7 +1182,19 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       if (typeof data.reponse !== 'string' || !data.reponse.trim()) {
         throw new Error('Six a renvoyé une réponse vide. Réessayez.');
       }
+      // Rapport demandé (routeur) : la réponse arrive aussi comme document joint, prêt à télécharger.
+      const formatsRapport = formatsParDefaut(
+        question,
+        /(?<![\wÀ-ÿ])pdf(?![\wÀ-ÿ])/i.test(question)
+          ? ['pdf']
+          : /(?<![\wÀ-ÿ])(word|docx)(?![\wÀ-ÿ])/i.test(question)
+            ? ['docx']
+            : [],
+      );
       const reponseSix: ChatMessage = {
+        ...(formatsRapport.length
+          ? { document: formatsRapport.includes('pdf') ? 'pdf' : 'docx' }
+          : {}),
         role: 'assistant',
         date: Date.now(),
         content: data.reponse,
@@ -2191,6 +2204,21 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   onWord={() => void telechargerWord(m)}
                 />
               )}
+              {m.role === 'assistant' && m.document && !m.fichiers?.length && (
+                <button
+                  type="button"
+                  className="six-document"
+                  onClick={() =>
+                    void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                  }
+                >
+                  <span className="six-document-type">{m.document === 'pdf' ? 'PDF' : 'DOCX'}</span>
+                  <span className="six-document-nom">
+                    {(titreDe([m]) || 'Rapport').slice(0, 60)}.{m.document}
+                  </span>
+                  <Icon name="down" size={15} stroke={2} />
+                </button>
+              )}
               {m.fichiers && m.fichiers.length > 0 && (
                 <div className="six-fichiers-crees">
                   {m.fichiers.map((f) => (
@@ -2205,6 +2233,21 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       <span>{f}</span>
                     </button>
                   ))}
+                  {/* Les documents (Word, PDF…) se téléchargent aussi directement depuis la discussion. */}
+                  {m.fichiers
+                    .filter((f) => /\.(docx|pdf|pptx|xlsx|md|txt)$/i.test(f))
+                    .map((f) => (
+                      <a
+                        key={'t-' + f}
+                        className="six-fichier-cree six-fichier-telecharger"
+                        title={`Télécharger ${f.split('/').pop()}`}
+                        download={f.split('/').pop()}
+                        href={`/api/sixtouch/espace?${dossier ? `d=${encodeURIComponent(dossier)}&` : ''}f=${encodeURIComponent(f)}`}
+                      >
+                        <Icon name="down" size={14} stroke={2} />
+                        <span>Télécharger</span>
+                      </a>
+                    ))}
                 </div>
               )}
               {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (
