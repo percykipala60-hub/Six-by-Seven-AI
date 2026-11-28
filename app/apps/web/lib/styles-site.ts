@@ -11,7 +11,12 @@ export type StyleSite = {
   pour: string;
   /** Palette, typographie et éléments de mise en page, en une ligne. */
   recette: string;
+  source?: { titre: string; auteur: string; url: string };
 };
+
+export function brouillonSite(style: StyleSite, projet = ''): string {
+  return `Crée un site web avec le style « ${style.nom} » (${style.id}).\n\nProjet : ${projet.trim()}`;
+}
 
 export const STYLES_SITE: StyleSite[] = [
   {
@@ -91,10 +96,92 @@ export const STYLES_SITE: StyleSite[] = [
     recette:
       'crème #F3F0EA, vert sapin #2F4A35, encre #1E1E1E ; titres fins et grands avec un mot en italique à empattements ; visuel du héros à coins très arrondis (40px) avec une pastille de 3 chiffres ; carrousel de projets ; 6 cartes de services #ECE7DE avec pastille sapin ; témoignages dont un sur fond sapin.',
   },
+  {
+    id: 'restaurant-bistrot',
+    nom: 'Bistrot et réservations',
+    pour: 'bistrot, brasserie, restaurant',
+    recette:
+      'Crème #FFF7EC, bordeaux #722D3A et encre #2A201D. Menu par service, horaires lisibles, adresse et bouton de réservation. N’invente aucun plat ni prix.',
+  },
+  {
+    id: 'restaurant-cafe',
+    nom: 'Café et commande à emporter',
+    pour: 'café, boulangerie, restauration rapide',
+    recette:
+      'Fond #FFF5E3, encre #352417 et accent #946038. Carte courte, options à emporter, produits du jour et accès aux horaires. Indique les prix et allergènes seulement si fournis.',
+  },
+  {
+    id: 'boutique-catalogue',
+    nom: 'Boutique en ligne et catalogue',
+    pour: 'e-commerce, catalogue de produits',
+    recette:
+      'Fond #F8FAFC, encre #14263C, accent #17685E. Catégories, filtres et fiches produits avec variantes. Prévois un panier de démonstration, les conditions de livraison et de retour si fournies.',
+  },
+  {
+    id: 'boutique-createurs',
+    nom: 'Boutique de créateurs',
+    pour: 'artisanat, accessoires, collections en ligne',
+    recette:
+      'Toile #FAF4EC, encre #392923 et accent #A04032. Mets en avant les collections, la provenance des pièces et les matériaux. Présente les articles en grille et prévois un espace pour les délais de fabrication.',
+  },
+  {
+    id: 'agence-positivus',
+    nom: 'Agence et études de cas',
+    pour: 'agence marketing, studio créatif, services',
+    recette:
+      'Encre #191A23 et accent #B9FF66 sur fond clair. Accueil à deux colonnes, grille de services à cartes alternées, études de cas, processus numéroté et formulaire de contact. Crée une illustration et une identité propres au projet.',
+    source: {
+      titre: 'Positivus Landing Page Design',
+      auteur: 'Olga',
+      url: 'https://www.figma.com/community/file/1230604708032389430/positivus-landing-page-design',
+    },
+  },
+  {
+    id: 'saas-whitepace',
+    nom: 'SaaS et collaboration',
+    pour: 'logiciel, gestion de projets, outil collaboratif',
+    recette:
+      'Bleu profond #043873, bleu clair #4F9CF9 et surfaces blanches. Alterne les blocs texte et démo, avec trois offres lisibles, intégrations et une invitation à essayer le produit.',
+    source: {
+      titre: 'Whitepace - SaaS Landing Page',
+      auteur: 'Al Razi Siam',
+      url: 'https://www.figma.com/community/file/1156860863353724933/whitepace-saas-landing-page',
+    },
+  },
+  {
+    id: 'boutique-hamza',
+    nom: 'Boutique et collections',
+    pour: 'commerce en ligne, catalogue, marque',
+    recette:
+      'Ivoire #FAF8F4, encre #211D19 et accent cuivre #A35234. Présente une collection phare, une navigation par catégorie puis une grille de produits avec prix fournis et informations de livraison.',
+    source: {
+      titre: 'E-commerce Website Template (Freebie)',
+      auteur: 'Hamza Naeem',
+      url: 'https://www.figma.com/community/file/1273571982885059508/e-commerce-website-template-freebie',
+    },
+  },
+  {
+    id: 'voyage-convertica',
+    nom: 'Voyage et destinations',
+    pour: 'agence de voyages, activités, séjours',
+    recette:
+      'Fond crème #FFF9F1, encre #233438 et accent corail #B33D25. Accueil centré sur le départ, recherche par destination, cartes de séjours et étapes de réservation, avec un paysage original en CSS.',
+    source: {
+      titre: 'Travel Website Landing Page',
+      auteur: 'Convertica Studio',
+      url: 'https://www.figma.com/community/file/993910904620677970/travel-website-landing-page',
+    },
+  },
 ];
 
 /** Catalogue des styles, ajouté aux consignes de la méthode « Pages web » (lib/skills-cosinus.ts). */
+export function styleSiteDemande(question: string): StyleSite | undefined {
+  const id = /^Crée un site web avec le style « [^»]+ » \(([a-z-]+)\)\.$/m.exec(question)?.[1];
+  return id ? STYLES_SITE.find((style) => style.id === id) : undefined;
+}
+
 export function catalogueStyles(): string {
   return `Styles de site : choisis le plus adapté au sujet (ou celui que la personne nomme) et respecte sa recette. Aucune photo : remplace-les par des visuels en dégradés CSS et formes SVG simples. Textes en français ; aucun faux chiffre, faux avis ni faux nom : écris [à compléter].
-${STYLES_SITE.map((s) => `• ${s.id} — ${s.nom} (${s.pour}) : ${s.recette}`).join('\n')}`;
+Pour un style sourcé, indique dans le pied de page « Adapté de [titre] par [auteur] », avec la source et la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Utilise des visuels originaux.
+${STYLES_SITE.map((s) => `• ${s.id} — ${s.nom} (${s.pour}) : ${s.recette}${s.source ? ` Source : ${s.source.titre} par ${s.source.auteur}, ${s.source.url}.` : ''}`).join('\n')}`;
 }

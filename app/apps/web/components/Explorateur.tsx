@@ -4,7 +4,7 @@ import { copierTexte } from '@/lib/presse-papiers';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { Afficheur } from './Afficheur';
-import { recuperer } from '@/lib/recuperer';
+import { avecDossier, recuperer } from '@/lib/recuperer';
 import {
   construireArbre,
   filtrerArbre,
@@ -34,18 +34,6 @@ type VersionFichier = { id: string; date: number; taille: number };
 type Pont = { montrerFichier?: (chemin: string) => Promise<boolean> };
 const pont = (): Pont | undefined => (window as unknown as { sixBureau?: Pont }).sixBureau;
 
-const URL_ESPACE = '/api/sixtouch/espace';
-const URL_CLOUD = '/api/cloud/espace';
-/** « cloud:<id> » : environnement cloud (API du Cloud, paramètre « e ») ; sinon un dossier de l'ordinateur. */
-const avecDossier = (dossier: string, params: Record<string, string>) => {
-  const cloud = dossier.startsWith('cloud:') ? dossier.slice(6) : '';
-  const base = cloud ? URL_CLOUD : URL_ESPACE;
-  const q = new URLSearchParams({
-    ...(cloud ? { e: cloud } : dossier ? { d: dossier } : {}),
-    ...params,
-  }).toString();
-  return q ? `${base}?${q}` : base;
-};
 const CLE_ARBRE = 'six-explorateur-arbre';
 
 function taille(o: number): string {
@@ -271,7 +259,7 @@ export function Explorateur({
   };
   const restaurer = async (chemin: string, v: VersionFichier) => {
     try {
-      const r = await fetch(URL_ESPACE, {
+      const r = await fetch(avecDossier('', {}), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

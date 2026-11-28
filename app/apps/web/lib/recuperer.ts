@@ -10,6 +10,16 @@ import { entetesCompte } from './premium-client';
  */
 export const estCloud = (url: string) => url.startsWith('/api/cloud/');
 
+export function avecDossier(dossier: string, params: Record<string, string>): string {
+  const cloud = dossier.startsWith('cloud:') ? dossier.slice(6) : '';
+  const base = cloud ? '/api/cloud/espace' : '/api/sixtouch/espace';
+  const q = new URLSearchParams({
+    ...(cloud ? { e: cloud } : dossier ? { d: dossier } : {}),
+    ...params,
+  }).toString();
+  return q ? `${base}?${q}` : base;
+}
+
 export async function recuperer(url: string, init: RequestInit = {}): Promise<Response> {
   const auth = estCloud(url) ? await entetesCompte() : {};
   return fetch(url, {

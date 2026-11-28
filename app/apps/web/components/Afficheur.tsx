@@ -24,10 +24,20 @@ import { recuperer, useSourceMedia } from '@/lib/recuperer';
 const PAGES_MAX = 60;
 const TEXTE_MAX = 400_000;
 
-export function Afficheur({ nom, url }: { nom: string; url: string }) {
+export function Afficheur({
+  nom,
+  url,
+  ouvrirAilleurs = true,
+}: {
+  nom: string;
+  url: string;
+  ouvrirAilleurs?: boolean;
+}) {
   const genre = genreApercu(nom);
   // Fichiers du Cloud : lus avec la session du compte (blob: pour les images, vidéos et sons).
-  const media = useSourceMedia(url);
+  const media = useSourceMedia(
+    ouvrirAilleurs || genre === 'image' || genre === 'video' || genre === 'audio' ? url : '',
+  );
   return (
     <div className="afficheur">
       {genre === 'image' ? (
@@ -52,7 +62,7 @@ export function Afficheur({ nom, url }: { nom: string; url: string }) {
       ) : (
         <AfficheurInconnu url={url} />
       )}
-      {media && (
+      {media && ouvrirAilleurs && (
         <a className="afficheur-ailleurs" href={media} target="_blank" rel="noopener noreferrer">
           Ouvrir ailleurs
         </a>

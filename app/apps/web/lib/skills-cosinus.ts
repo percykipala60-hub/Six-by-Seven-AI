@@ -1,5 +1,5 @@
 import { THEMES } from './presentation';
-import { catalogueStyles } from './styles-site';
+import { catalogueStyles, styleSiteDemande } from './styles-site';
 
 export const SKILL_IDS = [
   'documents',
@@ -48,7 +48,7 @@ export const SKILLS: {
     description: 'Diaporamas PowerPoint (.pptx) mis en forme.',
     motifs: /pr[ée]sentation|diaporama|powerpoint|pptx|slides?|expos[ée]|soutenance|pitch/i,
     instructions:
-      'Livre la présentation dans un seul bloc d’artefact presentation filename="titre-court.pptx". Son contenu est un JSON seul : {"theme": "...", "titre": "...", "diapositives": [...]}. L’app met les diapositives en page et la personne télécharge un vrai fichier .pptx. Chaque diapositive a un "type" et un "titre" : titre (sous_titre, auteur), sommaire (points), section (numero, texte), texte (texte et/ou points, 5 points au plus), colonnes (colonnes : 2 à 4 {titre, texte}), chiffres (chiffres : 2 à 4 {valeur, libelle}), etapes (etapes : 3 à 6 {titre, texte}), graphique (series : {libelle, valeur numérique}, texte), tableau (lignes : la première est l’en-tête), citation (texte, auteur), equipe (membres : {nom, role}), fin (sous_titre). 8 à 15 diapositives en général, une diapositive titre au début et fin à la fin, une idée par diapositive, 40 mots de texte au plus. Varie les types. N’invente ni chiffre ni nom : écris [à compléter].',
+      'Pour ouvrir le diaporama directement dans Six, livre-le dans un bloc dont la première ligne est exactement ```presentation filename="titre-court.pptx". Écris le JSON seul à partir de la ligne suivante : {"theme": "...", "titre": "...", "diapositives": [...]}. Termine par trois accents graves sur leur propre ligne. L’app affiche les diapositives et exporte un vrai fichier .pptx. Chaque diapositive a un "type" et un "titre" : titre (sous_titre, auteur), sommaire (points), section (numero, texte), texte (texte et/ou points, 5 points au plus), colonnes (colonnes : 2 à 4 {titre, texte}), chiffres (chiffres : 2 à 4 {valeur, libelle}), etapes (etapes : 3 à 6 {titre, texte}), graphique (series : {libelle, valeur numérique}, texte), tableau (lignes : la première est l’en-tête), citation (texte, auteur), equipe (membres : {nom, role}), fin (sous_titre). 8 à 15 diapositives en général, une diapositive titre au début et fin à la fin, une idée par diapositive, 40 mots de texte au plus. Varie les types. N’invente ni chiffre ni nom : écris [à compléter].',
   },
   {
     id: 'donnees',
@@ -68,6 +68,7 @@ export const SKILLS: {
   },
 ];
 export function choisirSkill(choix: ChoixSkill = 'auto', question = '', images = false) {
+  if (styleSiteDemande(question)) return SKILLS.find((s) => s.id === 'web');
   if (choix !== 'auto') return SKILLS.find((s) => s.id === choix);
   return (
     SKILLS.find((s) => s.motifs.test(question)) ??

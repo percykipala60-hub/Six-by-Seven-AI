@@ -2,6 +2,8 @@
  * Règles du routeur de Six (sans dépendance serveur) : utilisables aussi dans la page.
  * Voir lib/routeur.ts pour le choix du modèle.
  */
+import { styleSiteDemande } from './styles-site';
+
 export type Specialite = 'conversation' | 'rapport' | 'ordinateur' | 'web' | 'culture';
 
 const ORDINATEUR =
@@ -16,6 +18,7 @@ const CULTURE =
 /** Le chef : quelle spécialité pour cette demande ? */
 export function classer(question: string): Specialite {
   const q = question.trim();
+  if (styleSiteDemande(q)) return 'web';
   if (ORDINATEUR.test(q)) return 'ordinateur';
   if (RAPPORT.test(q)) return 'rapport';
   if (WEB.test(q)) return 'web';

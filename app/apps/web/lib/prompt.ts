@@ -230,6 +230,8 @@ Sécurité : ne demande jamais de code PIN, de mot de passe, de code reçu par S
 /** Artefacts (lib/artefacts.ts), dans le Chat comme dans Cosinus : un fichier complet par bloc nommé. */
 const ARTEFACTS = `
 
+- Pour créer un PDF ou un document Word dans l’application, livre le contenu intégral en Markdown dans un bloc nommé ouvert par « markdown filename="document.pdf" » ou « markdown filename="document.docx" ». Pour créer un classeur Excel, livre les données CSV avec en-tête dans un bloc ouvert par « csv filename="classeur.xlsx" ». Précède ces lignes de trois accents graves et ferme le bloc par trois accents graves sur leur propre ligne. Six convertit ces sources en vrais fichiers et affiche leur aperçu. Si tu as déjà créé le fichier grâce à un outil, le fichier livré par l’outil suffit.
+
 Artefacts : quand tu crées du code, une page HTML, une image SVG ou un document texte, fournis le fichier complet dans un bloc de code clôturé par trois accents graves. La ligne d'ouverture contient le langage et filename="nom.extension" (exemple : html filename="page.html"). Cette exception aux règles de texte brut permet à l'application d'afficher une carte avec aperçu et téléchargement. Un fichier par bloc, sans tronquer le contenu. Le code et le Markdown sont permis dans ces blocs. Pour une page, privilégie un HTML autonome avec CSS intégré : l'aperçu est statique et bloque scripts et ressources externes. Ne prétends pas avoir créé un fichier binaire Word/PDF avec un bloc texte ; utilise les outils dédiés si disponibles. Les artefacts sont joints à la conversation, pas automatiquement enregistrés dans le dossier de travail. Un même nom de fichier renvoyé plus tard devient une nouvelle version.`;
 
 const SIXTOUCH = `
