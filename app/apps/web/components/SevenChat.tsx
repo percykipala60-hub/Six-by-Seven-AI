@@ -419,6 +419,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Discussion en barre flottante (volet large ou plein écran) : conversation dépliée ou non, réduite en bulle ou non.
   const [chatOuvert, setChatOuvert] = useState(false);
   const [chatReduit, setChatReduit] = useState(false);
+  // Hauteur réelle de la barre de saisie : les outils et la conversation flottante se posent juste au-dessus.
+  useEffect(() => {
+    const barre = document.querySelector<HTMLElement>('.seven-composer');
+    if (!barre || typeof ResizeObserver === 'undefined') return;
+    const html = document.documentElement;
+    const obs = new ResizeObserver(() =>
+      html.style.setProperty('--hauteur-saisie', `${barre.offsetHeight}px`),
+    );
+    obs.observe(barre);
+    return () => {
+      obs.disconnect();
+      html.style.removeProperty('--hauteur-saisie');
+    };
+  }, []);
   useEffect(() => {
     const html = document.documentElement;
     if (chatOuvert) html.dataset.chatOuvert = '';

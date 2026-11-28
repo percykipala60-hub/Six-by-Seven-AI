@@ -23,7 +23,7 @@ export const IMAGES_MAX = 8;
 const IMAGES_VIDEO = 8;
 const COTE_IMAGE = 1400;
 const COTE_VIDEO = 768;
-const COTE_APERCU = 200;
+const COTE_APERCU = 1024;
 
 export const ICONE_PIECE: Record<Piece['genre'], string> = {
   capture: '📷',

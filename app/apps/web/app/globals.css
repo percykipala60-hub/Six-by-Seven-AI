@@ -13471,3 +13471,41 @@ html[data-chat-flottant][data-chat-reduit] .chat-bulle {
   object-fit: contain;
   box-shadow: none;
 }
+
+/* Barre flottante en ordre : saisie seule en bas, outils juste au-dessus, conversation au-dessus des outils. */
+html[data-chat-flottant] .seven-composer .seven-sous-barre,
+html[data-chat-flottant] .seven-composer .seven-mention {
+  display: none !important;
+}
+html[data-chat-flottant] .seven-composer {
+  padding: 0 !important;
+  background: none !important;
+}
+html[data-chat-flottant] .chat-flottant-outils {
+  bottom: calc(18px + var(--hauteur-saisie, 56px) + 8px);
+}
+html[data-chat-flottant][data-chat-ouvert] .seven-fil {
+  bottom: calc(18px + var(--hauteur-saisie, 56px) + 48px);
+}
+
+/* Photos envoyées (comme dans Claude) : grande image arrondie au-dessus de la bulle, à ses proportions. */
+.seven-msg > .pieces .piece-image {
+  width: auto;
+  height: auto;
+  max-width: min(320px, 80%);
+  border: 0;
+  border-radius: 16px;
+  background: none;
+}
+.seven-msg > .pieces .piece-image .piece-zoom {
+  height: auto;
+  border-radius: 16px;
+}
+.seven-msg > .pieces .piece-image img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 360px;
+  border-radius: 16px;
+  object-fit: contain;
+}
