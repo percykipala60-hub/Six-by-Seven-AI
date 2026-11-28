@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { abregerMilieu, badgeType } from '@/lib/collage';
 import type { PieceAffichee } from '@/lib/types';
@@ -28,9 +30,44 @@ export function PiecesJointes({
   petit?: boolean;
   enLecture?: number;
 }) {
+  // Clic sur une image : elle s'ouvre en grand, par-dessus tout (croix ou Échap pour fermer).
+  const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
+  useEffect(() => {
+    if (!zoom) return;
+    const echap = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoom(null);
+    };
+    window.addEventListener('keydown', echap);
+    return () => window.removeEventListener('keydown', echap);
+  }, [zoom]);
   if (!pieces.length && !enLecture) return null;
   return (
     <div className={`pieces${petit ? ' petit' : ''}`}>
+      {zoom &&
+        createPortal(
+          <div className="zoom-voile" role="dialog" aria-modal="true" aria-label={zoom.alt}>
+            {/* Clic à côté de l'image : fermer. */}
+            <button
+              type="button"
+              className="zoom-fond"
+              aria-label="Fermer"
+              tabIndex={-1}
+              onClick={() => setZoom(null)}
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL) */}
+            <img src={zoom.src} alt={zoom.alt} />
+            <button
+              type="button"
+              className="zoom-fermer"
+              aria-label="Fermer"
+              title="Fermer (Échap)"
+              onClick={() => setZoom(null)}
+            >
+              <Icon name="x" size={18} stroke={2.2} />
+            </button>
+          </div>,
+          document.body,
+        )}
       {pieces.map((p, i) => {
         const nomAffiche = p.chemin ?? p.nom;
         return (
@@ -40,8 +77,18 @@ export function PiecesJointes({
             title={`${LIBELLE[p.genre]} : ${nomAffiche}`}
           >
             {p.apercu ? (
-              // eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL)
-              <img src={p.apercu} alt={`${LIBELLE[p.genre]} : ${p.nom}`} />
+              <button
+                type="button"
+                className="piece-zoom"
+                aria-label={`Agrandir ${p.nom}`}
+                title="Agrandir"
+                onClick={() =>
+                  p.apercu && setZoom({ src: p.apercu, alt: `${LIBELLE[p.genre]} : ${p.nom}` })
+                }
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL) */}
+                <img src={p.apercu} alt={`${LIBELLE[p.genre]} : ${p.nom}`} />
+              </button>
             ) : (
               <span className="piece-fiche">
                 <span className={`piece-nom${p.extrait ? ' extrait' : ''}`}>

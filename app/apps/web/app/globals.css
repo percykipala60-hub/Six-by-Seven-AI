@@ -13381,3 +13381,60 @@ html[data-chat-flottant][data-chat-reduit] .chat-bulle {
   color: var(--ink);
   cursor: pointer;
 }
+/* Images jointes : clic pour les voir en grand. */
+.piece-zoom {
+  display: contents;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: zoom-in;
+}
+.piece-zoom img {
+  cursor: zoom-in;
+}
+.zoom-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: 48px 24px;
+  background: rgb(0 0 0 / 0.78);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+}
+.zoom-voile img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+  cursor: default;
+}
+.zoom-fermer {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.zoom-fermer:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+.zoom-fond {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-out;
+}
+.zoom-voile img {
+  position: relative;
+}
