@@ -1,5 +1,6 @@
 'use client';
 
+import { estBureau } from '@/lib/plateforme';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -403,15 +404,21 @@ export function Recents({
                         },
                       ],
                     },
-                    'separateur' as const,
-                    {
-                      libelle: 'Nouvel environnement',
-                      touche: '',
-                      faire: () => {
-                        apresLien();
-                        router.push('/cosinus?nouvel=1');
-                      },
-                    },
+                    // Créer un environnement : seulement dans l'app de bureau (les bras de Cosinus). Sur le web et le
+                    // téléphone, les environnements sont ceux de l'ordinateur appairé.
+                    ...(estBureau()
+                      ? [
+                          'separateur' as const,
+                          {
+                            libelle: 'Nouvel environnement',
+                            touche: '',
+                            faire: () => {
+                              apresLien();
+                              router.push('/cosinus?nouvel=1');
+                            },
+                          },
+                        ]
+                      : []),
                     // Retrait seulement pour un environnement vide : jamais de suppression d'un groupe qui a des
                     // discussions (le dossier et ses fichiers restent toujours sur l'ordinateur).
                     ...(g.id !== '-' && g.chats.length === 0
