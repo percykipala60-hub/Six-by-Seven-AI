@@ -759,12 +759,25 @@ export function Volet({
       const place = window.innerWidth - gauche - largeur - session;
       if (plein || place < CHAT_MIN_AVANT_BARRE) html.dataset.chatFlottant = '';
       else delete html.dataset.chatFlottant;
+      // Barre d'outils du volet (liste, éditeur, terminal…) : elle disparaît quand elle ne tient plus à côté.
+      const outils = document.querySelector<HTMLElement>('.seven-outils-flottants');
+      if (outils && place < outils.offsetWidth + 32) html.dataset.outilsSerres = '';
+      else delete html.dataset.outilsSerres;
     };
     decider();
     window.addEventListener('resize', decider);
+    const obsPanneau = new MutationObserver(() => requestAnimationFrame(decider));
+    obsPanneau.observe(html, {
+      attributes: true,
+      attributeFilter: ['data-panneau', 'data-session'],
+    });
+    document.addEventListener('transitionend', decider);
     return () => {
       window.removeEventListener('resize', decider);
+      obsPanneau.disconnect();
+      document.removeEventListener('transitionend', decider);
       delete html.dataset.chatFlottant;
+      delete html.dataset.outilsSerres;
     };
   }, [plein, largeur]);
   const basculerAgrandi = () => {

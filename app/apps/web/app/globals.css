@@ -13540,3 +13540,16 @@ html[data-chat-flottant][data-chat-ouvert] .seven-fil {
 .ordi-scanner:hover {
   background: color-mix(in srgb, var(--ink) 8%, var(--card));
 }
+
+/* Plus assez de place à côté du volet : la barre d'outils disparaît au lieu de glisser sous la barre latérale. */
+html[data-outils-serres] .seven-outils-flottants {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Le scanner Six Remote est pour les téléphones : sur un ordinateur, on tape le code. */
+@media (hover: hover) and (pointer: fine) {
+  .ordi-scanner {
+    display: none;
+  }
+}

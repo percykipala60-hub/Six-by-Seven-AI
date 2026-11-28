@@ -156,8 +156,7 @@ export function ChoixOrdinateur({
       {attente ? (
         <>
           <p className="ordi-info">
-            Un code QR s’affiche sur « {attente.nom} ». Scannez-le avec l’appareil photo de votre
-            téléphone, ou tapez le code à 6 chiffres.
+            Un code QR s’affiche sur « {attente.nom} » : scannez-le, ou tapez le code à 6 chiffres.
           </p>
           <button type="button" className="ordi-scanner" onClick={() => setScanner(true)}>
             <Icon name="qr" size={18} stroke={1.8} />
