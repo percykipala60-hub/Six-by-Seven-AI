@@ -13553,3 +13553,19 @@ html[data-outils-serres] .seven-outils-flottants {
     display: none;
   }
 }
+
+/* Outils des repères : colonne à l'extrême gauche de la page (ne se cache plus sous la barre de saisie). */
+.annot-barre {
+  top: 50%;
+  bottom: auto;
+  left: 12px;
+  flex-direction: column;
+  max-width: none;
+  max-height: calc(100% - 20px);
+  transform: translateY(-50%);
+}
+.annot-barre .annot-sep {
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+}

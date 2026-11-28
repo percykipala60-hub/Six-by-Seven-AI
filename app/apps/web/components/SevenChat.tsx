@@ -419,6 +419,19 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Discussion en barre flottante (volet large ou plein écran) : conversation dépliée ou non, réduite en bulle ou non.
   const [chatOuvert, setChatOuvert] = useState(false);
   const [chatReduit, setChatReduit] = useState(false);
+  // Dès que la discussion devient une barre flottante (volet agrandi, plein écran), la barre s'affiche directement
+  // au-dessus de la page : pas besoin d'appuyer sur la bulle.
+  useEffect(() => {
+    const html = document.documentElement;
+    let avant = html.hasAttribute('data-chat-flottant');
+    const obs = new MutationObserver(() => {
+      const maintenant = html.hasAttribute('data-chat-flottant');
+      if (maintenant && !avant) setChatReduit(false);
+      avant = maintenant;
+    });
+    obs.observe(html, { attributes: true, attributeFilter: ['data-chat-flottant'] });
+    return () => obs.disconnect();
+  }, []);
   // Hauteur réelle de la barre de saisie : les outils et la conversation flottante se posent juste au-dessus.
   useEffect(() => {
     const barre = document.querySelector<HTMLElement>('.seven-composer');
