@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { messagesAPartager } from '@/lib/cloud';
 import type { ChatMessage } from '@/lib/types';
-import { publicateurDirect, type EvenementDirect, type GenreEvenement } from '@/lib/remote-direct';
+import {
+  publicateurDirect,
+  type EvenementDirect,
+  type GenreEvenement,
+  type PieceEnvoyee,
+} from '@/lib/remote-direct';
 
 type Activation = { lien: string; public_lecture: boolean; ecrivains: string[] };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -62,7 +67,7 @@ export function useRemote({
   messages: ChatMessage[];
   titre: string;
   disponible: boolean;
-  recevoir: (texte: string) => Promise<unknown>;
+  recevoir: (texte: string, pieces?: PieceEnvoyee[]) => Promise<unknown>;
   /** Six travaille sur cette discussion (montré en direct au téléphone). */
   travail?: boolean;
   /** Chat : seulement un partage en lecture seule (personne d'autre n'écrit, pas de remote). */
@@ -175,7 +180,10 @@ export function useRemote({
               60_000,
             );
             try {
-              if (!fini) reussi = Boolean(await courant.current.recevoir(envoi.texte));
+              if (!fini)
+                reussi = Boolean(
+                  await courant.current.recevoir(envoi.texte, envoi.pieces ?? undefined),
+                );
             } finally {
               clearInterval(vivant);
               await sb

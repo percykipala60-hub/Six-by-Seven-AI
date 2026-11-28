@@ -16,6 +16,7 @@ import {
   listerDirect,
   type DiscussionDirecte,
   type EvenementDirect,
+  type PieceEnvoyee,
 } from './remote-direct';
 import type { ActionAgent } from './actions-agent';
 import type { ChatMessage } from './types';
@@ -129,7 +130,13 @@ export function useDiscussionDistante(id: string) {
 
   const messages: ChatMessage[] = useMemo(
     () => [
-      ...recus.map((m) => ({ role: m.role, content: m.content })),
+      ...recus.map((m): ChatMessage => ({
+        role: m.role,
+        content: m.content,
+        ...(m.pieces?.length ? { pieces: m.pieces as ChatMessage['pieces'] } : {}),
+        ...(m.document ? { document: m.document } : {}),
+        ...(m.fichiersDistants?.length ? { fichiersDistants: m.fichiersDistants } : {}),
+      })),
       ...envois.map((e) => ({ role: 'user' as const, content: e.texte })),
     ],
     [recus, envois],
@@ -137,15 +144,15 @@ export function useDiscussionDistante(id: string) {
   const travail = useMemo(() => travailEnCours(evenements), [evenements]);
 
   /** Envoie au poste. Faux si le message n'a pas pu partir (il faut le remettre dans la barre). */
-  async function envoyer(texte: string): Promise<boolean> {
-    const propre = texte.trim();
+  async function envoyer(texte: string, pieces: PieceEnvoyee[] = []): Promise<boolean> {
+    const propre = texte.trim() || (pieces.length ? 'Pièce jointe' : '');
     if (!propre || !idRef.current) return false;
     const envoi = { id: crypto.randomUUID(), texte: propre, avant: recus.length };
     setEnvois((l) => [...l, envoi]);
     try {
       const sb = await supabase();
       if (!sb) throw Error();
-      if ((await envoyerDirect(sb, idRef.current, propre)) !== 'envoye') throw Error();
+      if ((await envoyerDirect(sb, idRef.current, propre, pieces)) !== 'envoye') throw Error();
       return true;
     } catch {
       setEnvois((l) => l.filter((e) => e.id !== envoi.id));

@@ -19,7 +19,8 @@ import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
 import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
-import type { EvenementDirect, GenreEvenement } from '@/lib/remote-direct';
+import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
+import { lienTelechargement, televerserFichiers } from '@/lib/remote-fichiers';
 import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
 import {
@@ -1084,10 +1085,22 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     }
     if (distanteRef.current.actif) {
       const t = texte.trim();
-      if (!t) return;
+      if (!t && !jointes.length) return;
+      // Les photos jointes sur le téléphone partent aussi vers l'ordinateur.
+      const envoyees: PieceEnvoyee[] = jointes.map((p) => ({
+        genre: p.genre,
+        nom: p.nom,
+        images: p.images,
+        ...(p.apercu ? { apercu: p.apercu } : {}),
+        ...(p.texte ? { texte: p.texte.slice(0, 200_000) } : {}),
+        ...(p.contexte ? { contexte: p.contexte } : {}),
+      }));
       setSaisie('');
-      if (!(await distanteRef.current.envoyer(t))) {
+      const avant = pieces;
+      setPieces([]);
+      if (!(await distanteRef.current.envoyer(t, envoyees))) {
         setSaisie(t);
+        setPieces(avant);
         setErreur('Message non envoyé. Réessayez.');
       }
       return;
@@ -1306,6 +1319,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       const suite = [...fil, reponseSix].slice(-MAX_MSG);
       setAnimee(suite.length - 1); // seule la réponse qui arrive s'écrit progressivement
       pousser(suite);
+      // Fichiers créés : copiés aussi pour les téléphones du compte (Remote), où ils se téléchargent.
+      if (data.fichiers?.length && chatId.current) {
+        const cloud = data.cloudFichiers;
+        void televerserFichiers(chatId.current, data.fichiers, (f) =>
+          avecDossier(cloud ? `cloud:${cloud}` : vueFichiers, { f }),
+        ).then((distants) => {
+          if (!distants.length) return;
+          pousser(
+            messagesRef.current.map((x) =>
+              x === reponseSix ? { ...x, fichiersDistants: distants } : x,
+            ),
+          );
+        });
+      }
       // Un fichier livré (artefact) s'ouvre aussitôt dans le panneau, avec ses versions précédentes.
       const { artefacts } = extraireArtefacts(data.reponse);
       const nouveau =
@@ -2011,8 +2038,18 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Les messages du téléphone rejoignent la file comme ceux tapés ici (pendant un enregistrement vocal, ils
     // attendent sur le serveur).
     disponible: !enregistre,
-    recevoir: async (texte) => {
-      void envoyer(texte, undefined, undefined, []);
+    recevoir: async (texte, recues) => {
+      // Photos envoyées depuis le téléphone : elles partent à Six avec le message, comme si on les avait jointes ici.
+      const jointes: Piece[] = (recues ?? []).map((p) => ({
+        id: nouvelId(),
+        genre: p.genre as Piece['genre'],
+        nom: p.nom,
+        images: Array.isArray(p.images) ? p.images.slice(0, 8) : [],
+        ...(p.apercu ? { apercu: p.apercu } : {}),
+        ...(p.texte ? { texte: p.texte } : {}),
+        ...(p.contexte ? { contexte: p.contexte } : {}),
+      }));
+      void envoyer(texte, undefined, undefined, jointes);
       return true;
     },
     travail: occupe,
@@ -2354,6 +2391,28 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                         <span>Télécharger</span>
                       </a>
                     ))}
+                </div>
+              )}
+              {/* Téléphone (Remote) : les fichiers créés sur l'ordinateur se téléchargent ici. */}
+              {!m.fichiers?.length && m.fichiersDistants && m.fichiersDistants.length > 0 && (
+                <div className="six-fichiers-crees">
+                  {m.fichiersDistants.map((f) => (
+                    <button
+                      key={f.stockage}
+                      type="button"
+                      className="six-fichier-cree six-fichier-telecharger"
+                      title={`Télécharger ${f.nom}`}
+                      onClick={() =>
+                        void lienTelechargement(f).then((lien) => {
+                          if (lien) window.location.href = lien;
+                          else setErreur('Fichier indisponible pour le moment.');
+                        })
+                      }
+                    >
+                      <Icon name="down" size={14} stroke={2} />
+                      <span>{f.nom}</span>
+                    </button>
+                  ))}
                 </div>
               )}
               {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (

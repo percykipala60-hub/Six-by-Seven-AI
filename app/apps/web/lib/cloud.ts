@@ -12,7 +12,16 @@ import type { ChatMessage } from './types';
  */
 
 export type Partage = { id: string; titre: string; cree_le: string; expire_le: string };
-export type MessagePartage = { role: 'user' | 'assistant'; content: string };
+export type MessagePartage = {
+  role: 'user' | 'assistant';
+  content: string;
+  /** Photos et pièces jointes (aperçu en data URL), pour les voir aussi sur le téléphone ou par le lien. */
+  pieces?: { genre: string; nom: string; apercu?: string }[];
+  /** Rapport rendu en Word ou PDF : le téléphone peut le télécharger aussi (fabriqué à partir du texte). */
+  document?: 'docx' | 'pdf';
+  /** Fichiers créés par Six, copiés dans le stockage du compte (Remote). */
+  fichiersDistants?: { nom: string; stockage: string }[];
+};
 export type PartageLu = {
   titre: string;
   type: string;
@@ -39,11 +48,45 @@ function messageErreur(e: { message?: string; code?: string } | null): string {
 }
 
 /** Texte seul, borné : ce qui part dans le Cloud. */
-export function messagesAPartager(messages: ChatMessage[]): MessagePartage[] {
-  return messages
-    .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
-    .slice(-MESSAGES_MAX)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, TEXTE_MAX) }));
+/**
+ * Fil à partager. Par lien public : le texte seulement (jamais les pièces jointes, une photo peut être une pièce
+ * d'identité). Remote privé (mêmes appareils du compte, `avecPieces`) : aussi les photos, documents et fichiers.
+ */
+export function messagesAPartager(messages: ChatMessage[], avecPieces = false): MessagePartage[] {
+  const choisis = messages
+    .filter(
+      (m) =>
+        (m.role === 'user' || m.role === 'assistant') &&
+        (m.content.trim() || (avecPieces && m.pieces?.length)),
+    )
+    .slice(-MESSAGES_MAX);
+  // Les images pèsent lourd : seules les plus récentes gardent leur aperçu (budget d'environ 2,5 Mo en tout).
+  let budget = 2_500_000;
+  const avecImages = new Set<number>();
+  for (let i = choisis.length - 1; i >= 0; i--) {
+    const poids = (choisis[i].pieces ?? []).reduce((n, p) => n + (p.apercu?.length ?? 0), 0);
+    if (poids && poids <= budget) {
+      avecImages.add(i);
+      budget -= poids;
+    }
+  }
+  if (!avecPieces)
+    return choisis.map((m) => ({ role: m.role, content: m.content.slice(0, TEXTE_MAX) }));
+  return choisis.map((m, i) => ({
+    role: m.role,
+    content: m.content.slice(0, TEXTE_MAX),
+    ...(m.pieces?.length
+      ? {
+          pieces: m.pieces.slice(0, 10).map((p) => ({
+            genre: p.genre,
+            nom: p.nom.slice(0, 200),
+            ...(p.apercu && avecImages.has(i) ? { apercu: p.apercu } : {}),
+          })),
+        }
+      : {}),
+    ...(m.document ? { document: m.document } : {}),
+    ...(m.fichiersDistants?.length ? { fichiersDistants: m.fichiersDistants.slice(0, 20) } : {}),
+  }));
 }
 
 export async function partagerDiscussion(

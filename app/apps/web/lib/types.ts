@@ -106,6 +106,9 @@ export interface UsageJetons {
   sortie: number;
 }
 
+/** Fichier créé sur l'ordinateur, copié dans le stockage privé du compte (lib/remote-fichiers.ts). */
+export type FichierDistant = { nom: string; stockage: string };
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -118,6 +121,8 @@ export interface ChatMessage {
   /** Les mêmes étapes au format commun (lib/actions-agent.ts) : lignes compactes, réussite ou échec. */
   actions?: ActionAgent[];
   fichiers?: string[];
+  /** Les mêmes fichiers copiés pour les téléphones du compte (Remote), téléchargeables là-bas. */
+  fichiersDistants?: FichierDistant[];
   /** Rapport demandé : la réponse arrive aussi comme document joint (Word par défaut, PDF si demandé). */
   document?: 'docx' | 'pdf';
   cloudFichiers?: string;

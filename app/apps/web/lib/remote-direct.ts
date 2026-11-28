@@ -61,7 +61,7 @@ export function publicateurDirect(discussion: string) {
         titre: titre.slice(0, 200),
         appareil: nomAppareil(),
         occupe,
-        messages: messagesAPartager(messages),
+        messages: messagesAPartager(messages, true),
         maj: new Date().toISOString(),
       };
       const cle = JSON.stringify([ligne.titre, occupe, ligne.messages]);
@@ -147,7 +147,17 @@ export function ecouterDirect(
         if (p.eventType === 'DELETE') {
           const ancien = p.old as { discussion?: string };
           if (ancien.discussion) surDiscussion({ discussion: ancien.discussion, retiree: true });
-        } else surDiscussion(p.new as DiscussionDirecte);
+          return;
+        }
+        const d = p.new as DiscussionDirecte;
+        // Fil trop lourd pour le direct (photos) : il arrive sans messages, on relit la ligne.
+        if (Array.isArray(d.messages)) return surDiscussion(d);
+        void sb
+          .from('six_direct_discussions')
+          .select('discussion,titre,appareil,occupe,messages,maj')
+          .eq('discussion', d.discussion)
+          .maybeSingle()
+          .then(({ data }) => data && surDiscussion(data as DiscussionDirecte));
       },
     )
     .on(
@@ -163,10 +173,21 @@ export function ecouterDirect(
  * Le téléphone écrit à Six : le message part dans la file du remote de cette discussion, et le PC le traite dès
  * que Six est libre (« mettre en file » pendant qu'il travaille).
  */
+/** Photo envoyée du téléphone à l'ordinateur : aperçu pour l'affichage, images pour Six. */
+export type PieceEnvoyee = {
+  genre: string;
+  nom: string;
+  apercu?: string;
+  images: string[];
+  texte?: string;
+  contexte?: string;
+};
+
 export async function envoyerDirect(
   sb: SupabaseClient,
   discussion: string,
   texte: string,
+  pieces: PieceEnvoyee[] = [],
 ): Promise<'envoye' | 'inactif'> {
   const { data } = await sb
     .from('six_remotes')
@@ -176,9 +197,12 @@ export async function envoyerDirect(
     .maybeSingle();
   const lien = (data as { lien?: string } | null)?.lien;
   if (!lien) return 'inactif';
-  const { error } = await sb
-    .from('six_remote_envois')
-    .insert({ id: crypto.randomUUID(), lien, texte: texte.trim().slice(0, 20000) });
+  const { error } = await sb.from('six_remote_envois').insert({
+    id: crypto.randomUUID(),
+    lien,
+    texte: (texte.trim() || 'Pièce jointe').slice(0, 20000),
+    ...(pieces.length ? { pieces: pieces.slice(0, 8) } : {}),
+  });
   if (error) throw error;
   return 'envoye';
 }
