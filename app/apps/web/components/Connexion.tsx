@@ -854,6 +854,7 @@ const PAGES_PUBLIQUES = [
   '/connexion/nouveau-mot-de-passe',
   '/compte/alerte',
   '/partage',
+  '/apercu-site',
   '/remote',
 ];
 
