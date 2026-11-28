@@ -9,6 +9,22 @@ import {
   versionsDe,
 } from '../lib/artefacts';
 import { sansMarkdown } from '../lib/agent/boucle';
+import { versClasseur } from '../lib/agent/classeur';
+import { lireXlsx } from '../lib/xlsx';
+
+it('ouvre dans Six le classeur Excel généré à partir du CSV', async () => {
+  const octets = Uint8Array.from(versClasseur('Nom;Quantité\nÉté & hiver;12\n=1+1;3,5'));
+  expect(await lireXlsx(octets.buffer)).toEqual([
+    {
+      nom: 'Feuille 1',
+      lignes: [
+        ['Nom', 'Quantité'],
+        ['Été & hiver', '12'],
+        ['=1+1', '3.5'],
+      ],
+    },
+  ]);
+});
 it('extrait plusieurs fichiers complets sans altérer leur contenu', () => {
   const texte =
     'Voici.\n```html filename="index.html"\n<h1>Bonjour</h1>\n```\n```python filename="../test.py"\nprint("你好")\n```';
@@ -61,6 +77,20 @@ it('reconnaît le genre d’un artefact par son nom', () => {
   expect(genreArtefact({ nom: 'plan.md', langage: 'markdown' })).toBe('document');
   expect(genreArtefact({ nom: 'calcul.py', langage: 'python' })).toBe('code');
   expect(typeMime({ nom: 'expose.pptx', langage: 'presentation' })).toContain('presentationml');
+});
+
+it('ouvre en diaporama les présentations livrées en JSON', () => {
+  const json = JSON.stringify({
+    titre: 'Horizons',
+    diapositives: [{ type: 'titre', titre: 'Horizons' }],
+  });
+  const resultat = extraireArtefacts('Voici.\n```json\n' + json + '\n```');
+  expect(resultat.texte).toBe('Voici.');
+  expect(resultat.artefacts[0]).toMatchObject({ nom: 'creation-1.pptx', langage: 'presentation' });
+  expect(extraireArtefacts(json).artefacts[0]?.nom).toBe('presentation.pptx');
+  expect(
+    extraireArtefacts('```json filename="donnees.json"\n' + json + '\n```').artefacts[0]?.langage,
+  ).toBe('json');
 });
 
 it('fait une nouvelle version quand un même fichier revient avec un autre contenu', () => {

@@ -3,12 +3,16 @@
 import { copierTexte } from '@/lib/presse-papiers';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Diapositives } from './Diapositives';
+import { Afficheur } from './Afficheur';
+import type { FichierApercu } from './Artefacts';
+import { recuperer } from '@/lib/recuperer';
 import { Icon } from './Icon';
-import { THEMES, lirePresentation } from '@/lib/presentation';
+import { THEMES, lirePresentation, theme as trouverTheme } from '@/lib/presentation';
 import {
   LIBELLE_GENRE,
   blocsDocument,
   documentApercu,
+  formatDocument,
   genreArtefact,
   iconeArtefact,
   lireTableau,
@@ -27,11 +31,13 @@ import {
 export default function ArtefactPanneau({
   versions,
   version: versionInitiale,
+  fichier,
   onFermer,
 }: {
   /** Versions du même fichier, de la plus ancienne à la plus récente. */
   versions: Artefact[];
   version?: number;
+  fichier?: FichierApercu;
   onFermer: () => void;
 }) {
   const dernier = versions.length - 1;
@@ -57,6 +63,71 @@ export default function ArtefactPanneau({
   const [theme, setTheme] = useState('');
   useEffect(() => setTheme(presentation?.theme ?? ''), [presentation]);
   const [export_, setExport] = useState<'' | 'encours' | 'erreur'>('');
+  const [urlBlob, setUrlBlob] = useState('');
+  const format = fichier ? undefined : formatDocument(artefact);
+  const [preparation, setPreparation] = useState(false);
+  const [blobDocument, setBlobDocument] = useState<Blob | null>(null);
+  useEffect(() => {
+    setBlobDocument(null);
+    setExport('');
+    if (!format) return;
+    const ctl = new AbortController();
+    setPreparation(true);
+    const nom = artefact.nom.slice(0, -(format.length + 1));
+    async function creer() {
+      if (format === 'pdf') {
+        const { construirePdfSeven } = await import('@/lib/pdf-seven');
+        return (await construirePdfSeven([{ role: 'assistant', content: contenu }], nom)).output(
+          'blob',
+        );
+      }
+      const r = await fetch('/api/document', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contenu, nom, format }),
+        signal: ctl.signal,
+      });
+      if (!r.ok) throw new Error('Document indisponible.');
+      return r.blob();
+    }
+    void creer()
+      .then((blob) => {
+        if (!ctl.signal.aborted) setBlobDocument(blob);
+      })
+      .catch(() => {
+        if (!ctl.signal.aborted) setExport('erreur');
+      })
+      .finally(() => {
+        if (!ctl.signal.aborted) setPreparation(false);
+      });
+    return () => ctl.abort();
+  }, [artefact.nom, contenu, format]);
+  const blobApercu = fichier && 'blob' in fichier ? fichier.blob : blobDocument;
+  useEffect(() => {
+    if (!blobApercu) {
+      setUrlBlob('');
+      return;
+    }
+    const url = URL.createObjectURL(blobApercu);
+    setUrlBlob(url);
+    return () => URL.revokeObjectURL(url);
+  }, [blobApercu]);
+  const urlFichier = fichier && 'url' in fichier ? fichier.url : urlBlob;
+  const estSite = /\.html?$/i.test(artefact.nom);
+  const [siteLu, setSiteLu] = useState<{ url: string; contenu: string } | null>(null);
+  useEffect(() => {
+    if (!fichier || !estSite || !urlFichier) return;
+    const ctl = new AbortController();
+    recuperer(urlFichier, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.text() : undefined))
+      .then((texte) => {
+        if (typeof texte === 'string' && !ctl.signal.aborted)
+          setSiteLu({ url: urlFichier, contenu: texte });
+      })
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [fichier, estSite, urlFichier]);
+  const htmlSite = fichier ? (siteLu?.url === urlFichier ? siteLu.contenu : undefined) : contenu;
 
   useEffect(() => {
     const html = document.documentElement;
@@ -92,12 +163,26 @@ export default function ArtefactPanneau({
     }
   }
 
-  function telecharger() {
+  async function telecharger() {
     if (presentation) {
       void telechargerPresentation();
       return;
     }
-    const url = URL.createObjectURL(new Blob([contenu], { type: typeMime(artefact) }));
+    let blob: Blob;
+    try {
+      if (blobApercu) blob = blobApercu;
+      else if (fichier && 'url' in fichier) {
+        setExport('encours');
+        const r = await recuperer(fichier.url);
+        if (!r.ok) throw new Error('Fichier indisponible.');
+        blob = await r.blob();
+      } else blob = new Blob([contenu], { type: typeMime(artefact) });
+      setExport('');
+    } catch {
+      setExport('erreur');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = artefact.nom;
@@ -109,6 +194,17 @@ export default function ArtefactPanneau({
 
   const apercu =
     genre === 'page' || genre === 'tableau' || (genre === 'presentation' && presentation !== null);
+  const versEdge = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
+  function ouvrirSite() {
+    if (htmlSite === undefined) return;
+    const url = new URL('/apercu-site', window.location.origin);
+    url.hash = encodeURIComponent(htmlSite);
+    window.open(
+      versEdge ? `microsoft-edge:${url.href}` : url.href,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  }
   return (
     <aside
       ref={panneau}
@@ -125,8 +221,8 @@ export default function ArtefactPanneau({
             {artefact.nom}
           </h2>
           <p className="artefact-sous">
-            {LIBELLE_GENRE[genre]}
-            {artefact.langage && genre === 'code' ? ` · ${artefact.langage}` : ''}
+            {fichier ? 'Fichier' : LIBELLE_GENRE[genre]}
+            {!fichier && artefact.langage && genre === 'code' ? ` · ${artefact.langage}` : ''}
           </p>
         </div>
         <button
@@ -165,7 +261,7 @@ export default function ArtefactPanneau({
             </button>
           </div>
         )}
-        {apercu && (
+        {!fichier && !format && apercu && (
           <div className="artefact-onglets" role="group" aria-label="Affichage">
             <button
               type="button"
@@ -185,19 +281,7 @@ export default function ArtefactPanneau({
             </button>
           </div>
         )}
-        {presentation && !source && (
-          <label className="artefact-theme">
-            <span className="sr">Thème de la présentation</span>
-            <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-              {THEMES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nom}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {genre === 'page' && !source && (
+        {!fichier && genre === 'page' && !source && (
           <div className="artefact-ecrans" role="group" aria-label="Taille de l’aperçu">
             <button
               type="button"
@@ -221,22 +305,34 @@ export default function ArtefactPanneau({
             </button>
           </div>
         )}
+        {estSite && (
+          <button
+            type="button"
+            className="volet-onglet"
+            onClick={ouvrirSite}
+            disabled={htmlSite === undefined}
+          >
+            {versEdge ? 'Ouvrir dans Edge' : 'Ouvrir dans le navigateur'}
+          </button>
+        )}
         <span className="grow" />
-        <button
-          type="button"
-          className="volet-action"
-          aria-label={copie ? 'Copié' : 'Copier'}
-          title={copie ? 'Copié' : 'Copier'}
-          onClick={() => void copier()}
-        >
-          <Icon name={copie ? 'check' : 'copy'} size={17} />
-        </button>
+        {!fichier && (
+          <button
+            type="button"
+            className="volet-action"
+            aria-label={copie ? 'Copié' : 'Copier'}
+            title={copie ? 'Copié' : 'Copier'}
+            onClick={() => void copier()}
+          >
+            <Icon name={copie ? 'check' : 'copy'} size={17} />
+          </button>
+        )}
         <button
           type="button"
           className="volet-action"
           aria-label={`Télécharger (${artefact.nom})`}
           title={presentation ? 'Télécharger en PowerPoint (.pptx)' : 'Télécharger'}
-          disabled={export_ === 'encours'}
+          disabled={export_ === 'encours' || Boolean(format && !blobDocument)}
           onClick={telecharger}
         >
           <Icon name="down" size={17} />
@@ -244,12 +340,64 @@ export default function ArtefactPanneau({
       </div>
       {export_ === 'erreur' && (
         <p role="alert" className="seven-erreur artefact-alerte">
-          Le fichier PowerPoint n’a pas pu être créé. Réessayez.
+          Le fichier n’a pas pu être téléchargé. Réessayez.
         </p>
       )}
       <div className="artefact-corps">
-        {presentation && !source ? (
-          <Diapositives presentation={presentation} theme={theme || presentation.theme} />
+        {fichier && estSite && htmlSite !== undefined ? (
+          <iframe
+            className="artefact-cadre"
+            title={`Aperçu de ${artefact.nom}`}
+            sandbox=""
+            referrerPolicy="no-referrer"
+            srcDoc={documentApercu(htmlSite)}
+          />
+        ) : fichier || format ? (
+          urlFichier ? (
+            <Afficheur
+              key={urlFichier}
+              nom={artefact.nom}
+              url={urlFichier}
+              ouvrirAilleurs={false}
+            />
+          ) : preparation ? (
+            <p role="status" className="volet-rien">
+              Préparation de l’aperçu…
+            </p>
+          ) : null
+        ) : presentation && !source ? (
+          <>
+            <details className="artefact-themes" key={artefact.nom}>
+              <summary>
+                <strong>Thèmes PowerPoint</strong>
+                <span>{trouverTheme(theme || presentation.theme).nom}</span>
+              </summary>
+              <div className="artefact-themes-grille" role="group" aria-label="Thèmes PowerPoint">
+                {THEMES.map((t) => (
+                  <button
+                    type="button"
+                    key={t.id}
+                    aria-pressed={t.id === (theme || presentation.theme)}
+                    onClick={() => setTheme(t.id)}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="artefact-theme-apercu"
+                      style={{
+                        background: t.fondFort ?? t.fond,
+                        color: t.encreFort,
+                        borderBottomColor: t.accent,
+                      }}
+                    >
+                      Aa
+                    </span>
+                    <span>{t.nom}</span>
+                  </button>
+                ))}
+              </div>
+            </details>
+            <Diapositives presentation={presentation} theme={theme || presentation.theme} />
+          </>
         ) : genre === 'page' && !source ? (
           <iframe
             className={`artefact-cadre${telephone ? ' artefact-cadre-telephone' : ''}`}

@@ -52,9 +52,10 @@ import { PlanTaches } from './PlanTaches';
 import { AccordBureau } from './AccordBureau';
 import { Logo } from './Logo';
 import { PiecesJointes } from './PiecesJointes';
-import { ArtefactPanneau, Artefacts, type ArtefactOuvert } from './Artefacts';
+import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
+import { avecDossier } from '@/lib/recuperer';
 import { lireCapacites, normaliserCapacites } from '@/lib/capacites';
-import { extraireArtefacts, versionsDe } from '@/lib/artefacts';
+import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
 import { extrairePdf } from '@/lib/lire-document';
 import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixModele } from './ChoixModele';
@@ -512,6 +513,18 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     },
     [setVolet],
   );
+  function ouvrirFichier(nom: string, fichier: FichierApercu) {
+    ouvrirArtefact({
+      versions: [{ nom: nom.split(/[\\/]/).pop() || 'fichier', contenu: '', langage: '' }],
+      version: 0,
+      fichier,
+    });
+  }
+  function ouvrirFichierCree(chemin: string, cloud?: string) {
+    ouvrirFichier(chemin, {
+      url: avecDossier(cloud ? `cloud:${cloud}` : vueFichiers, { f: chemin }),
+    });
+  }
   useEffect(() => {
     if (volet) setArtefactOuvert(null);
   }, [volet]);
@@ -589,6 +602,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       etapes?: string[];
       actions?: ActionAgent[];
       fichiers?: string[];
+      cloudFichiers?: string;
       plan?: { texte: string; faite: boolean }[];
     }
   > {
@@ -609,6 +623,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       if (!lecteur) throw new Error('Réponse vide. Réessayez.');
       const decodeur = new TextDecoder();
       let reste = '';
+      let resultat: Awaited<ReturnType<typeof requeteAgent>> | undefined;
       for (;;) {
         const { done, value } = await lecteur.read();
         if (done) break;
@@ -629,6 +644,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             actions?: ActionAgent[];
             action?: ActionAgent;
             fichiers?: string[];
+            cloudFichiers?: string;
             error?: string;
             session?: string;
             url?: string;
@@ -681,7 +697,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           } else if (o.type === 'erreur')
             throw new Error(o.error ?? 'Erreur inattendue. Réessayez.');
           else if (o.type === 'fin')
-            return {
+            resultat = {
               reponse: o.reponse ?? '',
               demo: false,
               usage: o.usage,
@@ -689,10 +705,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               etapes: o.etapes,
               actions: o.actions,
               fichiers: o.fichiers,
+              cloudFichiers: o.cloudFichiers,
               plan: o.plan,
             };
         }
       }
+      if (resultat) return resultat;
       throw new Error('La tâche s’est interrompue avant la fin. Réessayez.');
     } catch (error) {
       if (controleur.signal.aborted)
@@ -1170,6 +1188,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         etapes?: string[];
         actions?: ActionAgent[];
         fichiers?: string[];
+        cloudFichiers?: string;
         plan?: { texte: string; faite: boolean }[];
       };
       if (sixtouch || navigateurChat) data = await requeteAgent('/api/chat', initEnvoi);
@@ -1190,6 +1209,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ...(data.etapes?.length ? { etapes: data.etapes } : {}),
         ...(data.actions?.length ? { actions: data.actions } : {}),
         ...(data.fichiers?.length ? { fichiers: data.fichiers } : {}),
+        ...(data.cloudFichiers ? { cloudFichiers: data.cloudFichiers } : {}),
         ...(data.lieux?.length ? { lieux: data.lieux } : {}),
         ...(data.plan?.length ? { plan: data.plan } : {}),
       };
@@ -1199,13 +1219,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       setAnimee(suite.length - 1); // seule la réponse qui arrive s'écrit progressivement
       pousser(suite);
       // Un fichier livré (artefact) s'ouvre aussitôt dans le panneau, avec ses versions précédentes.
-      const nouveau = extraireArtefacts(data.reponse).artefacts.at(-1);
+      const { artefacts } = extraireArtefacts(data.reponse);
+      const nouveau =
+        artefacts.findLast((a) => genreArtefact(a) === 'presentation') ?? artefacts.at(-1);
       if (nouveau) {
         const toutes = versionsDe(
           suite.filter((x) => x.role === 'assistant').map((x) => x.content),
         ).get(nouveau.nom) ?? [nouveau];
         ouvrirArtefact({ versions: toutes, version: toutes.length - 1 });
-      }
+      } else if (data.fichiers?.length) ouvrirFichierCree(data.fichiers[0], data.cloudFichiers);
       if (docEnvoye) {
         documentActif.current = docEnvoye;
         setDocumentAReimporter(false);
@@ -1811,9 +1833,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Export PDF d'une réponse : le PDF est construit sur l'appareil (jsPDF, chargé à la demande).
   async function exporterMessage(m: ChatMessage) {
     setErreur('');
+    const discussion = chatId.current;
     try {
-      const { telechargerPdfSeven } = await import('@/lib/pdf-seven');
-      await telechargerPdfSeven([m], 'Réponse de Six');
+      const { construirePdfSeven } = await import('@/lib/pdf-seven');
+      const pdf = await construirePdfSeven([m], 'Réponse de Six');
+      if (chatId.current === discussion)
+        ouvrirFichier('Réponse de Six.pdf', { blob: pdf.output('blob') });
     } catch {
       setErreur('Export PDF impossible sur cet appareil. Réessayez.');
     }
@@ -1855,6 +1880,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   /** Le Chat comme Cosinus produisent un fichier Word à partir d'une réponse (sans agent). */
   async function telechargerWord(m: ChatMessage) {
     setErreur('');
+    const discussion = chatId.current;
     try {
       const nom = titreDe(messagesRef.current) || 'Réponse de Six';
       const r = await fetch('/api/document', {
@@ -1866,12 +1892,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const d = (await r.json().catch(() => ({}))) as { error?: string };
         throw new Error(d.error ?? 'Création du document Word impossible.');
       }
-      const url = URL.createObjectURL(await r.blob());
-      const lien = window.document.createElement('a');
-      lien.href = url;
-      lien.download = `${nom}.docx`;
-      lien.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const blob = await r.blob();
+      if (chatId.current === discussion) ouvrirFichier(`${nom}.docx`, { blob });
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Création du document Word impossible.');
     }
@@ -2039,6 +2061,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         <ArtefactPanneau
           versions={artefactOuvert.versions}
           version={artefactOuvert.version}
+          fichier={artefactOuvert.fichier}
           onFermer={fermerArtefact}
         />
       )}
@@ -2198,8 +2221,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       key={f}
                       type="button"
                       className="six-fichier-cree"
-                      title="Voir dans les fichiers"
-                      onClick={() => setVolet('fichiers')}
+                      title="Ouvrir l’aperçu"
+                      onClick={() => ouvrirFichierCree(f, m.cloudFichiers)}
                     >
                       <Icon name="file" size={14} stroke={1.8} />
                       <span>{f}</span>

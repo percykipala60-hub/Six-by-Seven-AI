@@ -312,6 +312,7 @@ ${dernier.content}`;
             etapes: r.etapes,
             actions: r.actions,
             fichiers: r.fichiers,
+            cloudFichiers: cloud?.env.id,
             plan: r.plan,
             usage: lireUsage(),
             modele: lireModele(),

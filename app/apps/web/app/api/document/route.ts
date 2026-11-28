@@ -1,5 +1,6 @@
 import { fail, guard, readJson } from '@/lib/http';
 import { versWord } from '@/lib/agent/documents';
+import { versClasseur } from '@/lib/agent/classeur';
 
 // Le Chat et Cosinus génèrent un document Word à partir d'une réponse (titres, listes, paragraphes), sans agent :
 // rien n'est enregistré sur le serveur, le fichier part directement au téléchargement.
@@ -26,16 +27,24 @@ export async function POST(req: Request) {
   if (!b || typeof b.contenu !== 'string' || !b.contenu.trim() || b.contenu.length > CONTENU_MAX)
     return fail(400, 'Rien à mettre dans le document, ou texte trop long.');
   const nom = nomSur(b.nom);
+  const excel = b.format === 'xlsx';
   try {
-    const octets = versWord(b.contenu, { nomFichier: `${nom}.md` });
+    const octets = excel
+      ? versClasseur(b.contenu)
+      : versWord(b.contenu, { nomFichier: `${nom}.md` });
     return new Response(new Uint8Array(octets), {
       headers: {
-        'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${nom}.docx`)}`,
+        'content-type': excel
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${nom}.${excel ? 'xlsx' : 'docx'}`)}`,
         'cache-control': 'no-store',
       },
     });
   } catch {
-    return fail(500, 'Création du document Word impossible.');
+    return fail(
+      500,
+      excel ? 'Création du classeur Excel impossible.' : 'Création du document Word impossible.',
+    );
   }
 }

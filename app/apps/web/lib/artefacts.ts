@@ -6,7 +6,15 @@
  * Les artefacts vivent dans les messages de la discussion : rien de plus à stocker. Un même nom de fichier renvoyé plus
  * tard dans la discussion est une nouvelle version (versionsDe).
  */
+import { lirePresentation } from './presentation';
+
 export type Artefact = { nom: string; langage: string; contenu: string };
+
+export function formatDocument(a: Pick<Artefact, 'nom' | 'langage'>) {
+  const ext = a.nom.toLowerCase().split('.').pop();
+  if (a.langage === 'csv' && ext === 'xlsx') return ext;
+  if (a.langage === 'markdown' && (ext === 'pdf' || ext === 'docx')) return ext;
+}
 const extensions: Record<string, string> = {
   javascript: 'js',
   typescript: 'ts',
@@ -71,7 +79,11 @@ export function extraireArtefacts(texte: string): { texte: string; artefacts: Ar
   const restant = texte.replace(
     /^```([\w+-]*)[^\S\r\n]*(?:filename="([^"\r\n]+)")?[^\S\r\n]*\r?\n([\s\S]*?)^```[^\S\r\n]*(?=\r?$)/gm,
     (_, langue: string, nom: string | undefined, contenu: string) => {
-      const langage = langue.toLowerCase();
+      const type = langue.toLowerCase();
+      const langage =
+        (!type || type === 'json') && (!nom || /\.pptx$/i.test(nom)) && lirePresentation(contenu)
+          ? 'presentation'
+          : type;
       const propre = nom
         ?.split(/[\\/]/)
         .pop()
@@ -102,6 +114,12 @@ export function extraireArtefacts(texte: string): { texte: string; artefacts: Ar
   );
   if (!artefacts.length && blocOuvert < 0) {
     const propre = sansHtml.trim();
+    if (propre.startsWith('{') && propre.endsWith('}') && lirePresentation(propre)) {
+      return {
+        texte: '',
+        artefacts: [{ nom: 'presentation.pptx', langage: 'presentation', contenu: propre }],
+      };
+    }
     const separateur = /\r?\n[ \t]*\r?\n/.exec(propre);
     const candidats = [{ contenu: propre, texte: '' }];
     if (separateur)
@@ -141,8 +159,9 @@ export function genreArtefact(a: Pick<Artefact, 'nom' | 'langage'>): GenreArtefa
   const ext = a.nom.toLowerCase().split('.').pop() ?? '';
   if (ext === 'pptx' || a.langage === 'presentation') return 'presentation';
   if (ext === 'html' || ext === 'htm' || ext === 'svg') return 'page';
-  if (ext === 'csv' || ext === 'tsv') return 'tableau';
-  if (ext === 'md' || ext === 'txt' || ext === 'markdown') return 'document';
+  if (ext === 'csv' || ext === 'tsv' || ext === 'xlsx') return 'tableau';
+  if (ext === 'md' || ext === 'txt' || ext === 'markdown' || ext === 'pdf' || ext === 'docx')
+    return 'document';
   return 'code';
 }
 

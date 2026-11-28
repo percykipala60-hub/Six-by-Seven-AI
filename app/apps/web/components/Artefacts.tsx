@@ -10,7 +10,8 @@ import styles from './Artefacts.module.css';
 export const ArtefactPanneau = dynamic(() => import('./ArtefactPanneau'), { ssr: false });
 
 /** Artefact ouvert dans le panneau : toutes les versions du fichier, et celle à montrer. */
-export type ArtefactOuvert = { versions: Artefact[]; version: number };
+export type FichierApercu = { url: string } | { blob: Blob };
+export type ArtefactOuvert = { versions: Artefact[]; version: number; fichier?: FichierApercu };
 
 /**
  * Cartes des artefacts d'une réponse. Un appui ouvre le panneau : celui de l'écran (`onOuvrir`, discussion) ou, sans

@@ -517,6 +517,13 @@ function creerFenetre() {
   });
   wc.setWindowOpenHandler(({ url }) => {
     if (web(url)) void shell.openExternal(url);
+    else if (process.platform === 'win32' && url.startsWith('microsoft-edge:')) {
+      const cible = URL.canParse(url.slice('microsoft-edge:'.length))
+        ? new URL(url.slice('microsoft-edge:'.length))
+        : null;
+      if (cible?.origin === ORIGINE_APP && cible.pathname === '/apercu-site' && cible.hash)
+        void shell.openExternal(url).catch(() => {});
+    }
     return { action: 'deny' };
   });
   // Nouvelle page de l'app (rechargement, autre espace) : le navigateur se cache jusqu'à ce que le volet le replace.
