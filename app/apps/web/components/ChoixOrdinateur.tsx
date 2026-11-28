@@ -177,17 +177,19 @@ export function ChoixOrdinateur({
         </>
       ) : ordinateurs.length ? (
         <>
-          <p className="ordi-info">
-            Cosinus travaille à travers un de vos ordinateurs. Choisissez-en un :
-          </p>
+          <p className="ordi-info">Sélectionnez l’ordinateur sur lequel Cosinus doit travailler.</p>
           <ul className="ordi-liste">
             {ordinateurs.map((o) => (
               <li key={o.appareil}>
                 <button type="button" onClick={() => void choisir(o)}>
-                  <span className="remote-point" data-actif={enLigne(o) || undefined} />
-                  <Icon name="ordinateur" size={16} stroke={1.8} />
-                  <span>{o.nom}</span>
-                  <small>{enLigne(o) ? 'En ligne' : 'Hors ligne'}</small>
+                  <span className="ordi-icone" aria-hidden="true">
+                    <Icon name="ordinateur" size={18} stroke={1.7} />
+                  </span>
+                  <span className="ordi-nom">{o.nom}</span>
+                  <span className="ordi-etat" data-actif={enLigne(o) || undefined}>
+                    {enLigne(o) ? 'En ligne' : 'Hors ligne'}
+                  </span>
+                  <Icon name="chevron" size={14} stroke={2} />
                 </button>
               </li>
             ))}
@@ -195,8 +197,8 @@ export function ChoixOrdinateur({
         </>
       ) : (
         <p className="ordi-info">
-          Aucun ordinateur pour l’instant. Installez l’app Six sur votre ordinateur et
-          connectez-vous avec ce compte : il apparaîtra ici.
+          Aucun ordinateur n’est encore associé à ce compte. Installez l’application Six sur votre
+          ordinateur et connectez-vous avec ce compte : il apparaîtra ici.
         </p>
       )}
       {info && <p className="ordi-info ordi-erreur">{info}</p>}

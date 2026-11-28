@@ -12710,3 +12710,171 @@ button.drawer-profile .grow .small {
 .reglages-contenu .lg + .lg {
   margin-top: -6px;
 }
+
+/* Cosinus sur téléphone et web : choix de l'ordinateur (liste sobre, comme les Réglages). */
+.ordi-choix {
+  display: grid;
+  gap: 12px;
+  width: min(460px, 100%);
+  margin: 8px auto 0;
+  text-align: left;
+}
+.ordi-titre {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+.ordi-info {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.ordi-erreur {
+  color: #f0827a;
+}
+.ordi-liste {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.ordi-liste button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ordi-liste button:hover,
+.ordi-liste button:focus-visible {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  outline: none;
+}
+.ordi-liste button > svg:last-child {
+  color: var(--muted);
+}
+.ordi-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.ordi-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.94rem;
+}
+.ordi-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.ordi-etat::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.ordi-etat[data-actif]::before {
+  background: #3fb950;
+}
+.ordi-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.ordi-ligne strong {
+  flex: 1;
+  font-weight: 500;
+}
+.ordi-lien {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.ordi-lien:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.ordi-env {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.ordi-env select {
+  max-width: 60%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.ordi-code {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.ordi-code input {
+  width: 140px;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.05rem;
+  letter-spacing: 0.15em;
+  text-align: center;
+  box-shadow: none;
+}
+.ordi-code button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--card);
+  font: inherit;
+  cursor: pointer;
+}
+.ordi-code button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
