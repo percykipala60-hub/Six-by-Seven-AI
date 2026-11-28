@@ -14,6 +14,8 @@ import { AvatarContenu } from './AvatarContenu';
 import { MenuCompte, useRaccourciReglages } from './MenuCompte';
 import { effacerChat, ecouterChats, lireChats, type ChatSeven } from '@/lib/seven-chats';
 import { useDiscussionsDistantes } from '@/lib/remote-distant';
+import { effacerDirect } from '@/lib/remote-direct';
+import { supabase } from '@/lib/supabase';
 import { Recents, type ElementRecent } from './Recents';
 import {
   effacerConversationGardee,
@@ -239,7 +241,15 @@ export function AppBar({
           href: `${baseRemote}?r=${encodeURIComponent(d.discussion)}`,
           actif: false,
           remote: true,
-          onEffacer: () => {},
+          onEffacer: () =>
+            demanderEffacer({
+              titre: 'Effacer cette discussion ?',
+              texte: `« ${d.titre || 'Discussion'} » ne sera plus suivie depuis vos appareils.`,
+              action: 'Effacer',
+              danger: true,
+              onConfirmer: () =>
+                void supabase().then((sb) => (sb ? effacerDirect(sb, d.discussion) : undefined)),
+            }),
         })),
     );
   // Discussions archivées de l'espace ouvert (section « Archivées » en bas de « Récents »).

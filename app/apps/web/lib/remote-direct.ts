@@ -208,3 +208,12 @@ export async function demanderArret(sb: SupabaseClient, discussion: string): Pro
     .eq('discussion', discussion);
   if (error) throw error;
 }
+
+/** Efface une discussion Remote de partout : son fil en direct, ses événements et son remote (lien compris). */
+export async function effacerDirect(sb: SupabaseClient, discussion: string): Promise<void> {
+  await Promise.all([
+    sb.from('six_direct_discussions').delete().eq('discussion', discussion),
+    sb.from('six_direct_evenements').delete().eq('discussion', discussion),
+    sb.from('six_remotes').delete().eq('discussion', discussion),
+  ]);
+}
