@@ -437,14 +437,53 @@ function CompteVue() {
   return (
     <>
       <div className="compte-head">
-        <span className="avatar avatar-lg" aria-hidden="true">
+        {/* Toucher l'avatar change la photo (plus de gros bouton). */}
+        <input
+          ref={champPhoto}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          onChange={(e) => {
+            const fichier = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (fichier) void changerPhoto(fichier);
+          }}
+        />
+        <button
+          type="button"
+          className="avatar avatar-lg avatar-modifier"
+          disabled={photoEnCours}
+          aria-label={
+            c.photoPersonnalisee ? 'Changer la photo de profil' : 'Ajouter une photo de profil'
+          }
+          title={c.photoPersonnalisee ? 'Changer la photo' : 'Ajouter une photo'}
+          onClick={() => champPhoto.current?.click()}
+        >
           <AvatarContenu c={c} taille={34} />
           <span className={`avatar-dot${c.statut === 'connecte' ? ' on' : ''}`} />
-        </span>
+          <span className="avatar-photo" aria-hidden="true">
+            <Icon name="image" size={13} stroke={2} />
+          </span>
+        </button>
         <b className="compte-nom">
           {c.prenom || (c.statut === 'connecte' ? 'Connecté' : 'Invité')}
         </b>
         <span className="badge">{c.statut === 'connecte' ? c.identifiant : 'Mode invité'}</span>
+        {c.photoPersonnalisee && (
+          <button
+            type="button"
+            className="compte-retirer-photo"
+            disabled={photoEnCours}
+            onClick={() => void changerPhoto()}
+          >
+            Retirer la photo
+          </button>
+        )}
+        {erreurPhoto && (
+          <p role="alert" className="auth-alert-erreur">
+            {erreurPhoto}
+          </p>
+        )}
       </div>
 
       <InterAppOnboarding connected={c.statut === 'connecte'} />
@@ -457,44 +496,7 @@ function CompteVue() {
             : 'Gardé sur cet appareil seulement.'
         }
       >
-        <div className="lg-ligne lg-statique lg-saisie">
-          <span className="lg-label lg-cle">Photo de profil</span>
-          <input
-            ref={champPhoto}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            hidden
-            onChange={(e) => {
-              const fichier = e.currentTarget.files?.[0];
-              e.currentTarget.value = '';
-              if (fichier) void changerPhoto(fichier);
-            }}
-          />
-          <button
-            type="button"
-            className="btn"
-            disabled={photoEnCours}
-            onClick={() => champPhoto.current?.click()}
-          >
-            {c.photoPersonnalisee ? 'Changer la photo' : 'Ajouter une photo'}
-          </button>
-          {c.photoPersonnalisee && (
-            <button
-              type="button"
-              className="btn"
-              disabled={photoEnCours}
-              onClick={() => void changerPhoto()}
-            >
-              Retirer la photo
-            </button>
-          )}
-        </div>
-        {erreurPhoto && (
-          <p role="alert" className="auth-alert-erreur">
-            {erreurPhoto}
-          </p>
-        )}
-        <div className="lg-ligne lg-statique lg-saisie">
+        <div className="lg-ligne lg-statique lg-saisie compte-prenom">
           <label htmlFor="prenom" className="lg-label lg-cle">
             Prénom
           </label>

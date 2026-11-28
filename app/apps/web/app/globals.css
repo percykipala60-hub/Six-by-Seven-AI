@@ -12577,3 +12577,110 @@ button.drawer-profile .grow .small {
   font: inherit;
   cursor: pointer;
 }
+
+/* Menu du compte (app de bureau) : « Changer de compte », discret, comme les autres éléments du menu. */
+.comptes-pc > summary {
+  list-style: none;
+}
+.comptes-pc > summary::-webkit-details-marker {
+  display: none;
+}
+.comptes-pc > summary > svg:last-child {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.comptes-pc[open] > summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.comptes-pc-liste {
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 4px 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.comptes-pc-pastille {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.comptes-pc-ajout {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+.comptes-pc-danger {
+  color: #f0827a;
+}
+.comptes-pc-erreur {
+  margin: 4px 10px;
+  color: #f0827a;
+  font-size: 0.82rem;
+}
+
+/* Compte : on touche l'avatar pour changer la photo (pastille discrète), prénom sur une ligne sobre. */
+.avatar-modifier {
+  position: relative;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  transition: filter 0.15s;
+}
+.avatar-modifier:hover {
+  filter: brightness(0.9);
+}
+.avatar-modifier:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.avatar-photo {
+  position: absolute;
+  left: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--bg, var(--card));
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--card);
+}
+.compte-retirer-photo {
+  margin-top: 2px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.compte-retirer-photo:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.compte-prenom input,
+.compte-prenom input:focus {
+  min-height: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  text-align: right;
+  font-size: 0.95rem;
+}
+.compte-prenom input:focus {
+  border-bottom-color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
