@@ -104,9 +104,9 @@ export async function creerEnvironnementCloud(
   depot: string | null,
   branche: string | null,
 ): Promise<EnvironnementCloud> {
-  // Sans nom choisi : un nom par défaut jamais en double (« Cloud », « Cloud 2 »…), sinon on ne s'y retrouve plus.
+  // Sans nom choisi : le nom de l'application, jamais en double (« Six Cloud », « Six Cloud 2 »…), sinon on ne s'y retrouve plus.
   // Relié à GitHub : « GitHub · dépôt » (le nom de l'application, puis celui du dépôt).
-  let nomFinal = nom.trim().slice(0, 60) || (depot ? `GitHub · ${depot.split('/')[1]}` : '');
+  let nomFinal = nom.trim().slice(0, 60) || (depot ? `GitHub · ${depot}` : '');
   if (!nomFinal) {
     const existants = ((await rest(
       jeton,
@@ -114,8 +114,8 @@ export async function creerEnvironnementCloud(
     ).catch(() => [])) ?? []) as { nom: string }[];
     const pris = new Set(existants.map((e) => e.nom));
     let n = 1;
-    nomFinal = 'Cloud';
-    while (pris.has(nomFinal)) nomFinal = `Cloud ${++n}`;
+    nomFinal = 'Six Cloud';
+    while (pris.has(nomFinal)) nomFinal = `Six Cloud ${++n}`;
   }
   const lignes = (await rest(jeton, 'cosinus_environnements', {
     method: 'POST',
