@@ -142,7 +142,7 @@ export async function chat(
       history,
       // Un rapport, un site ou une présentation demande plus de place qu'une réponse de discussion ; une réponse
       // orale tient en quelques phrases.
-      vocal ? 300 : long ? 4500 : mode === 'sixtouch' ? 4000 : 1500,
+      vocal ? 300 : long ? 7000 : mode === 'sixtouch' ? 4000 : 1500,
       premium,
       images,
       fournisseur,
@@ -151,7 +151,10 @@ export async function chat(
   if (!reponse) throw new ProviderError('La réponse de Six était vide. Réessayez.');
   // Mode vocal : la réponse est lue tout de suite. La relecture (un second appel au modèle) doublerait l'attente
   // pour quelques phrases de conversation sans outil ni fichier.
-  if (vocal || fournisseur) return { reponse: corrigerIdentite(reponse), demo: false };
+  // Réponse avec un fichier (site, code…) : la relecture ne voit qu'un extrait et pourrait le remplacer par une
+  // version raccourcie. Un fichier coupé (réponse trop longue) est fermé, avec un mot pour la personne.
+  if (vocal || fournisseur || /^```/m.test(reponse))
+    return { reponse: corrigerIdentite(fermerFichierCoupe(reponse)), demo: false };
   return {
     reponse: corrigerIdentite(await verifierReponse({ question: user, reponse, premium })),
     demo: false,
@@ -249,4 +252,17 @@ function demoReplies(ton: Ton): [string, string, string] {
 
 function demoAdjust(reponse: string, consigne: string): string {
   return `${reponse} (démonstration : consigne « ${consigne} » non appliquée sans IA)`;
+}
+
+/**
+ * Bloc de code ouvert mais jamais fermé : la réponse a été coupée (trop longue). On le ferme pour que l'app puisse
+ * en montrer l'aperçu, et on prévient la personne.
+ */
+export function fermerFichierCoupe(reponse: string): string {
+  const clotures = reponse.match(/^```/gm)?.length ?? 0;
+  if (clotures % 2 === 0) return reponse;
+  return `${reponse.trimEnd()}
+\`\`\`
+
+Le fichier est incomplet : la réponse a dépassé la longueur permise. Demandez « continue » pour la suite, ou une version plus simple.`;
 }

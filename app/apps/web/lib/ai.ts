@@ -375,10 +375,10 @@ export async function callChat(
   const providers = chain('redaction').filter((p) => !fournisseur || p.id === fournisseur);
   if (!providers.length) throw new ProviderError("Aucun service d'IA n'est configuré.");
   // Une réponse longue (rapport de Cosinus) prend plus de temps à écrire : le délai suit la longueur demandée
-  // (environ 18 ms par jeton), sans descendre sous PROVIDER_TIMEOUT_MS. L'app attend 120 s au plus.
+  // (environ 18 ms par jeton), sans descendre sous PROVIDER_TIMEOUT_MS. L'app attend 120 s au plus : 110 s ici.
   const timeout = Math.max(
     Number(process.env.PROVIDER_TIMEOUT_MS) || 30000,
-    Math.min(80000, maxTokens * 18),
+    Math.min(110000, maxTokens * 18),
   );
   let lastStatus = 0;
 
