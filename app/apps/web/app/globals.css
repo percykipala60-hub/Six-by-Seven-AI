@@ -13569,3 +13569,27 @@ html[data-outils-serres] .seven-outils-flottants {
   height: 1px;
   margin: 4px 0;
 }
+
+/* Repères : colonne d'outils toujours visible à gauche de la page ; la surface de dessin commence après elle. */
+.annot-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 42px;
+  padding: 6px 0;
+  border-right: 1px solid var(--line);
+  background: var(--card);
+}
+.annot-rail .annot-sep {
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+}
+.volet-scene:has(> .annot-rail) > .annot-surface {
+  left: 42px;
+}
+.volet-natif {
+  background: var(--card);
+}

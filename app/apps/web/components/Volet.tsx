@@ -187,6 +187,73 @@ export function BoutonsVolet({
 }
 
 // ---------- Annotations ----------
+/**
+ * Outils des repères, toujours visibles en colonne à gauche de la page (hors de la vue native, donc jamais cachés
+ * sous elle ni sous la barre de saisie). Choisir un outil démarre les repères directement.
+ */
+function RailReperes({
+  actif,
+  outil,
+  marques,
+  onOutil,
+  onEffacer,
+  onQuitter,
+}: {
+  actif: boolean;
+  outil: Outil;
+  marques: number;
+  onOutil: (o: Outil) => void;
+  onEffacer: () => void;
+  onQuitter: () => void;
+}) {
+  return (
+    <div
+      className="annot-rail"
+      role="toolbar"
+      aria-label="Repères pour Six"
+      aria-orientation="vertical"
+    >
+      {OUTILS.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          className="volet-action"
+          aria-pressed={actif && outil === o.id}
+          aria-label={o.label}
+          title={o.label}
+          onClick={() => onOutil(o.id)}
+        >
+          <Icon name={o.icone} size={16} stroke={1.9} />
+        </button>
+      ))}
+      {actif && (
+        <>
+          <span className="annot-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="volet-action"
+            aria-label="Effacer les repères"
+            title="Effacer les repères"
+            disabled={!marques}
+            onClick={onEffacer}
+          >
+            <Icon name="undo" size={16} stroke={1.9} />
+          </button>
+          <button
+            type="button"
+            className="volet-action"
+            aria-label="Quitter les repères"
+            title="Quitter les repères (Échap)"
+            onClick={onQuitter}
+          >
+            <Icon name="x" size={16} stroke={2} />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 type Outil = 'pointeur' | 'crayon' | 'cadre' | 'texte';
 type Point = { x: number; y: number }; // en % de la vue
 type Marque =
@@ -361,15 +428,17 @@ function Annotations({
   url,
   partage,
   onRepere,
-  onQuitter,
+  outil,
+  marques,
+  setMarques,
 }: {
   url: string;
   partage: Partage | null;
   onRepere: (description: string, capture: Capture | null) => void;
-  onQuitter: () => void;
+  outil: Outil;
+  marques: Marque[];
+  setMarques: React.Dispatch<React.SetStateAction<Marque[]>>;
 }) {
-  const [outil, setOutil] = useState<Outil>('pointeur');
-  const [marques, setMarques] = useState<Marque[]>([]);
   const [enCours, setEnCours] = useState<Marque | null>(null);
   const [prise, setPrise] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
@@ -523,45 +592,6 @@ function Annotations({
             </span>
           );
         })}
-      </div>
-      <div
-        className={`annot-barre${prise ? ' cache' : ''}`}
-        role="toolbar"
-        aria-label="Repères pour Six"
-      >
-        {OUTILS.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            className="volet-action"
-            aria-pressed={outil === o.id}
-            aria-label={o.label}
-            title={o.label}
-            onClick={() => setOutil(o.id)}
-          >
-            <Icon name={o.icone} size={16} stroke={1.9} />
-          </button>
-        ))}
-        <span className="annot-sep" aria-hidden="true" />
-        <button
-          type="button"
-          className="volet-action"
-          aria-label="Effacer les repères"
-          title="Effacer les repères"
-          disabled={!marques.length}
-          onClick={() => setMarques([])}
-        >
-          <Icon name="undo" size={16} stroke={1.9} />
-        </button>
-        <button
-          type="button"
-          className="volet-action"
-          aria-label="Quitter les repères"
-          title="Quitter les repères"
-          onClick={onQuitter}
-        >
-          <Icon name="x" size={16} stroke={2} />
-        </button>
       </div>
       {!partage && (
         <p className="annot-echec">
@@ -970,6 +1000,11 @@ export function Volet({
     }
   }, []);
   useEffect(() => () => fermerPartage(partageRef.current), []);
+  const [outilRepere, setOutilRepere] = useState<Outil>('pointeur');
+  const [marquesRepere, setMarquesRepere] = useState<Marque[]>([]);
+  useEffect(() => {
+    if (!annoter) setMarquesRepere([]);
+  }, [annoter]);
   const demarrerReperes = async () => {
     setHistorique(false);
     if (annoter) return setAnnoter(false);
@@ -1310,6 +1345,19 @@ export function Volet({
             </div>
           ) : url ? (
             <div className="volet-scene">
+              {!modeLecture && (
+                <RailReperes
+                  actif={annoter}
+                  outil={outilRepere}
+                  marques={marquesRepere.length}
+                  onOutil={(o) => {
+                    setOutilRepere(o);
+                    if (!annoter) void demarrerReperes();
+                  }}
+                  onEffacer={() => setMarquesRepere([])}
+                  onQuitter={() => setAnnoter(false)}
+                />
+              )}
               {modeLecture && lecture ? (
                 <article className="volet-lecture" aria-label="Version lecture">
                   {!lecture.integrable && (
@@ -1387,8 +1435,10 @@ export function Volet({
                 <Annotations
                   url={url}
                   partage={partage}
-                  onQuitter={() => setAnnoter(false)}
                   onRepere={onAnnoter}
+                  outil={outilRepere}
+                  marques={marquesRepere}
+                  setMarques={setMarquesRepere}
                 />
               )}
             </div>
