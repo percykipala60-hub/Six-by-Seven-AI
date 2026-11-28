@@ -118,17 +118,23 @@ export function ChoixOrdinateur({
           </button>
         </div>
         {ordinateur.environnements.length ? (
-          <label className="ordi-env">
-            Environnement
-            <select value={environnement} onChange={(e) => onEnvironnement(e.target.value)}>
-              <option value="">Choisir…</option>
-              {ordinateur.environnements.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.nom}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="ordi-envs" role="radiogroup" aria-label="Environnement">
+            <span className="ordi-envs-titre">Environnement</span>
+            {ordinateur.environnements.map((e) => (
+              <button
+                type="button"
+                key={e.id}
+                role="radio"
+                aria-checked={environnement === e.id}
+                className="ordi-env-choix"
+                onClick={() => onEnvironnement(e.id)}
+              >
+                <Icon name="dossier" size={15} stroke={1.8} />
+                <span>{e.nom}</span>
+                {environnement === e.id && <Icon name="check" size={15} stroke={2.2} />}
+              </button>
+            ))}
+          </div>
         ) : (
           <p className="ordi-info">
             Créez d’abord un environnement dans Cosinus sur cet ordinateur.

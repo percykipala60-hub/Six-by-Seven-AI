@@ -12923,3 +12923,48 @@ button.drawer-profile .grow .small {
 .confirm-acts .btn.danger:hover {
   background: #ad3731;
 }
+/* Choix de l'environnement de l'ordinateur : liste au style de l'app (plus de menu natif illisible). */
+.ordi-envs {
+  display: grid;
+  gap: 2px;
+  padding: 6px 2px 2px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.ordi-envs-titre {
+  padding: 0 10px 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.ordi-env-choix {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+.ordi-env-choix span {
+  flex: 1;
+}
+.ordi-env-choix:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.ordi-env-choix[aria-checked='true'] {
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+}
+.ordi-env-choix > svg:last-child:not(:first-child) {
+  color: var(--brand);
+}
+/* Menus déroulants natifs : options lisibles en thème sombre. */
+select option {
+  background: var(--card);
+  color: var(--ink);
+}
