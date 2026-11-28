@@ -55,10 +55,10 @@ const CLE_REGLAGES = 'six-volet';
 const HISTORIQUE_MAX = 60;
 const LARGEUR_DEFAUT = 440;
 const LARGEUR_MIN = 380;
-const DISCUSSION_MIN = 460; // place gardée à la discussion, à côté du volet (en dessous, elle serait trop serrée)
+const DISCUSSION_MIN = 410; // place gardée à la discussion, à côté du volet (limite jugée acceptable)
 const BARRE_VERTICALE = 64;
 /** En dessous de cette largeur, la discussion se transforme en barre flottante. */
-const CHAT_MIN_AVANT_BARRE = 460;
+const CHAT_MIN_AVANT_BARRE = 400;
 export const GRAND_VOLET = '(min-width: 768px)';
 const CLE_TERMINAL = 'six-volet-terminal';
 const HAUTEUR_TERMINAL_DEFAUT = 260;
