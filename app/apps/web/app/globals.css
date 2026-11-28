@@ -12684,3 +12684,29 @@ button.drawer-profile .grow .small {
 .compte-prenom input:focus {
   border-bottom-color: color-mix(in srgb, var(--ink) 35%, transparent);
 }
+
+/* Réglages : groupes légers, sans gros cadre (fond à peine marqué, arrondis fins). */
+.reglages-contenu .lg-liste {
+  padding: 2px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.reglages-contenu .lg-ligne {
+  border-radius: 10px;
+}
+/* Réglages plus serrés. */
+.reglages-contenu .lg-ligne {
+  min-height: 0;
+  padding: 9px 12px;
+}
+.reglages-contenu .lg-titre {
+  padding-bottom: 5px;
+  font-size: 0.86rem;
+}
+.reglages-contenu .lg-pied {
+  padding-top: 5px;
+}
+.reglages-contenu .lg + .lg {
+  margin-top: -6px;
+}

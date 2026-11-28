@@ -638,6 +638,7 @@ function CompteVue() {
           <Groupe>
             <Ligne
               danger
+              icon="trash"
               disabled={busy}
               label="Effacer la mémoire partout"
               onClick={() =>
