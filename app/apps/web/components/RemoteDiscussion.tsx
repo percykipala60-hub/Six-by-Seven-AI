@@ -32,6 +32,7 @@ export function useRemote({
   recevoir,
   travail = false,
   arreter,
+  lectureSeule = false,
 }: {
   discussion: string | null;
   messages: ChatMessage[];
@@ -40,6 +41,8 @@ export function useRemote({
   recevoir: (texte: string) => Promise<unknown>;
   /** Six travaille sur cette discussion (montré en direct au téléphone). */
   travail?: boolean;
+  /** Chat : seulement un partage en lecture seule (personne d'autre n'écrit, pas de remote). */
+  lectureSeule?: boolean;
   /** Arrête la tâche en cours (demandé depuis le téléphone). */
   arreter?: () => void;
 }) {
@@ -189,7 +192,7 @@ export function useRemote({
           .insert({
             discussion,
             titre,
-            public_lecture: publique,
+            public_lecture: lectureSeule || publique,
             ecrivains,
             messages: messagesAPartager(messages),
           })
@@ -230,7 +233,7 @@ export function useRemote({
       setOccupe(false);
     }
   }
-  const prive = !(remote?.public_lecture ?? publique);
+  const prive = !(remote?.public_lecture ?? (lectureSeule || publique));
   const lien = remote
     ? (process.env.NEXT_PUBLIC_REMOTE_ORIGIN || window.location.origin).replace(/\/$/, '') +
       '/remote/' +

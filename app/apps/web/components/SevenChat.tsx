@@ -1788,8 +1788,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   );
 
   const remote = useRemote({
-    // Activable dès l'ouverture, même sans message : le téléphone voit la discussion et peut y écrire.
-    discussion: remoteId ? null : chatId.current,
+    // Cosinus seulement (le Chat suit déjà le compte partout, et se partage avec son bouton « Partager ») ;
+    // activable dès l'ouverture, même sans message.
+    discussion: remoteId || !sixtouch ? null : chatId.current,
     messages,
     titre: titreDe(messages),
     // Les messages du téléphone rejoignent la file comme ceux tapés ici (pendant un enregistrement vocal, ils

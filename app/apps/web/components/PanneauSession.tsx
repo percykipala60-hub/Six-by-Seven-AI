@@ -104,87 +104,103 @@ export function PanneauSession({
           role={ancre ? 'complementary' : 'dialog'}
           aria-label="Session"
         >
-          <section>
-            <h3>Environnement</h3>
-            {cosinus && (
-              <>
-                <p>
-                  <Icon name="ordinateur" size={16} stroke={1.8} />
-                  <span>{environnement || 'Sans environnement'}</span>
-                </p>
-                <p title={dossier}>
-                  <Icon name="file" size={16} stroke={1.8} />
-                  <span>
-                    {cloud
-                      ? 'Fichiers du compte (cloud)'
-                      : dossier
-                        ? court(dossier)
-                        : 'Aucun dossier'}
-                  </span>
-                </p>
-              </>
-            )}
-            <div className="session-remote">
-              <Icon name="phone" size={16} stroke={1.8} />
-              <span>Remote</span>
-              <button
-                type="button"
-                className="session-plus"
-                aria-expanded={options}
-                aria-label="Options du remote"
-                title="Options du remote"
-                onClick={() => setOptions((o) => !o)}
-              >
-                <Icon name="points" size={16} stroke={2.4} />
-              </button>
-              <button
-                type="button"
-                role="switch"
-                className="session-interrupteur"
-                aria-checked={remote.actif}
-                aria-label={remote.actif ? 'Désactiver le remote' : 'Activer le remote'}
-                disabled={remote.occupe || !remote.possible}
-                title={remote.possible ? undefined : 'Envoyez d’abord un message'}
-                onClick={() => void remote.basculer()}
-              />
-            </div>
-            {options && (
-              <div className="session-options">
-                <label>
-                  Accès
-                  <select
-                    disabled={remote.actif || remote.occupe}
-                    value={remote.prive ? 'prive' : 'public'}
-                    onChange={(e) => remote.setPublique(e.target.value === 'public')}
-                  >
-                    <option value="prive">Privé · lire et écrire</option>
-                    <option value="public">Public · lecture seule</option>
-                  </select>
-                </label>
-                {remote.prive && (
-                  <label>
-                    Adresses autorisées à écrire
-                    <textarea
-                      rows={2}
-                      placeholder="nom@exemple.com, autre@exemple.com"
-                      value={remote.adresses}
-                      disabled={remote.occupe}
-                      onChange={(e) => remote.setAdresses(e.target.value)}
-                      onBlur={() => {
-                        if (remote.actif) void remote.enregistrerAdresses();
-                      }}
+          {cosinus && (
+            <section>
+              <h3>Environnement</h3>
+              {cosinus && (
+                <>
+                  <p>
+                    <Icon name="ordinateur" size={16} stroke={1.8} />
+                    <span>{environnement || 'Sans environnement'}</span>
+                  </p>
+                  <p title={dossier}>
+                    <Icon name="file" size={16} stroke={1.8} />
+                    <span>
+                      {cloud
+                        ? 'Fichiers du compte (cloud)'
+                        : dossier
+                          ? court(dossier)
+                          : 'Aucun dossier'}
+                    </span>
+                  </p>
+                </>
+              )}
+              {cosinus && (
+                <>
+                  <div className="session-remote">
+                    <Icon name={cosinus ? 'phone' : 'up'} size={16} stroke={1.8} />
+                    <span>{cosinus ? 'Remote' : 'Partager (lecture seule)'}</span>
+                    {cosinus && (
+                      <button
+                        type="button"
+                        className="session-plus"
+                        aria-expanded={options}
+                        aria-label="Options du remote"
+                        title="Options du remote"
+                        onClick={() => setOptions((o) => !o)}
+                      >
+                        <Icon name="points" size={16} stroke={2.4} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="switch"
+                      className="session-interrupteur"
+                      aria-checked={remote.actif}
+                      aria-label={
+                        cosinus
+                          ? remote.actif
+                            ? 'Désactiver le remote'
+                            : 'Activer le remote'
+                          : remote.actif
+                            ? 'Arrêter le partage'
+                            : 'Partager en lecture seule'
+                      }
+                      disabled={remote.occupe || !remote.possible}
+                      title={remote.possible ? undefined : 'Envoyez d’abord un message'}
+                      onClick={() => void remote.basculer()}
                     />
-                    <small>En plus de votre compte, avec cette adresse sur Six.</small>
-                  </label>
-                )}
-              </div>
-            )}
-            {remote.erreur && (
-              <p role="alert" className="session-erreur">
-                {remote.erreur}
-              </p>
-            )}
-          </section>
+                  </div>
+                  {cosinus && options && (
+                    <div className="session-options">
+                      <label>
+                        Accès
+                        <select
+                          disabled={remote.actif || remote.occupe}
+                          value={remote.prive ? 'prive' : 'public'}
+                          onChange={(e) => remote.setPublique(e.target.value === 'public')}
+                        >
+                          <option value="prive">Privé · lire et écrire</option>
+                          <option value="public">Public · lecture seule</option>
+                        </select>
+                      </label>
+                      {remote.prive && (
+                        <label>
+                          Adresses autorisées à écrire
+                          <textarea
+                            rows={2}
+                            placeholder="nom@exemple.com, autre@exemple.com"
+                            value={remote.adresses}
+                            disabled={remote.occupe}
+                            onChange={(e) => remote.setAdresses(e.target.value)}
+                            onBlur={() => {
+                              if (remote.actif) void remote.enregistrerAdresses();
+                            }}
+                          />
+                          <small>En plus de votre compte, avec cette adresse sur Six.</small>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  {remote.erreur && (
+                    <p role="alert" className="session-erreur">
+                      {remote.erreur}
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+          )}
           <section>
             <h3>Contexte</h3>
             <p className={jetons ? undefined : 'session-vide'}>

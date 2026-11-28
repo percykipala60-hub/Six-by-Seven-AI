@@ -223,15 +223,13 @@ export function AppBar({
         }))
       : page === 'sixtouch'
         ? chats.filter((c) => c.mode === 'sixtouch' && !c.archive).map(versRecent)
-        : page === 'seven-ai'
-          ? chats.filter((c) => c.mode !== 'sixtouch' && !c.archive).map(versRecent)
-          : chats.filter((c) => !c.archive).map(versRecent);
+        : chats.filter((c) => c.mode !== 'sixtouch' && !c.archive).map(versRecent);
   // Remote : les discussions des autres appareils du compte s'ajoutent aux Récents (logo Remote) et s'ouvrent dans
   // l'écran de discussion normal (?r=…). Celles de cet appareil y sont déjà.
-  const distantes = useDiscussionsDistantes(page !== 'accueil');
+  const distantes = useDiscussionsDistantes(page === 'sixtouch');
   const locales = new Set(chats.map((c) => c.id));
-  const baseRemote = page === 'sixtouch' ? '/cosinus' : '/chat';
-  if (page !== 'accueil')
+  const baseRemote = '/cosinus';
+  if (page === 'sixtouch')
     recents.unshift(
       ...distantes
         .filter((d) => !locales.has(d.discussion))
@@ -251,12 +249,7 @@ export function AppBar({
       : chats
           .filter(
             (c) =>
-              c.archive &&
-              (page === 'sixtouch'
-                ? c.mode === 'sixtouch'
-                : page === 'seven-ai'
-                  ? c.mode !== 'sixtouch'
-                  : true),
+              c.archive && (page === 'sixtouch' ? c.mode === 'sixtouch' : c.mode !== 'sixtouch'),
           )
           .map(versRecent);
   const panel = useRef<HTMLDivElement>(null);
