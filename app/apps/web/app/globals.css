@@ -13383,10 +13383,15 @@ html[data-chat-flottant][data-chat-reduit] .chat-bulle {
 }
 /* Images jointes : clic pour les voir en grand. */
 .piece-zoom {
-  display: contents;
-  border: 0;
-  background: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0;
+  border: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: none;
   cursor: zoom-in;
 }
 .piece-zoom img {

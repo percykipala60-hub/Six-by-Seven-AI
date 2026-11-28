@@ -50,7 +50,10 @@ function Confirmer({
     annuler.current?.focus(); // le choix sûr reçoit le focus
     const surTouche = (e: KeyboardEvent) => e.key === 'Escape' && onFermer(false);
     document.addEventListener('keydown', surTouche);
+    // Le navigateur natif de l'app de bureau se cache tant que la fenêtre est ouverte (sinon il passe devant).
+    document.documentElement.dataset.recouvre = '';
     return () => {
+      delete document.documentElement.dataset.recouvre;
       document.removeEventListener('keydown', surTouche);
       avant?.focus?.();
     };

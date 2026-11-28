@@ -97,11 +97,23 @@ export function NavigateurNatif({
     [pont],
   );
 
+  // Un écran recouvre la page (image agrandie, fenêtre de confirmation…) : le navigateur natif, qui passerait
+  // par-dessus, se cache le temps qu'il soit ouvert.
+  const [recouvert, setRecouvert] = useState(false);
+  useEffect(() => {
+    const html = document.documentElement;
+    const lire = () => setRecouvert(html.hasAttribute('data-recouvre'));
+    lire();
+    const obs = new MutationObserver(lire);
+    obs.observe(html, { attributes: true, attributeFilter: ['data-recouvre'] });
+    return () => obs.disconnect();
+  }, []);
+
   // Place et taille : suivies en continu (redimensionnement du volet, de la fenêtre) ; retiré en quittant la vue.
   useEffect(() => {
     const el = zone.current;
     if (!pont || !el) return;
-    if (masque) {
+    if (masque || recouvert) {
       void pont.navigateur.cacher();
       return;
     }
@@ -128,7 +140,7 @@ export function NavigateurNatif({
       window.removeEventListener('resize', placer);
       void pont.navigateur.cacher();
     };
-  }, [pont, masque]);
+  }, [pont, masque, recouvert]);
 
   useEffect(() => {
     if (!pont) return;

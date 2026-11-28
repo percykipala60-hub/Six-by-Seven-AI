@@ -38,7 +38,12 @@ export function PiecesJointes({
       if (e.key === 'Escape') setZoom(null);
     };
     window.addEventListener('keydown', echap);
-    return () => window.removeEventListener('keydown', echap);
+    // Le navigateur interne de l'app de bureau est une fenêtre native : il se cache tant que l'image est ouverte.
+    document.documentElement.dataset.recouvre = '';
+    return () => {
+      window.removeEventListener('keydown', echap);
+      delete document.documentElement.dataset.recouvre;
+    };
   }, [zoom]);
   if (!pieces.length && !enLecture) return null;
   return (
