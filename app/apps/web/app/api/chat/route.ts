@@ -1,4 +1,5 @@
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
+import { classer, fixerSpecialite } from '@/lib/routeur';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
@@ -77,6 +78,8 @@ async function traiterChat(
   const a = await appelant(req);
   // Question telle que tapée : elle seule décide s'il faut naviguer ou piloter l'ordinateur.
   const questionBrute = parsed.data.messages.at(-1)?.content ?? '';
+  // Le chef (lib/routeur.ts) choisit le spécialiste de cette demande ; tout ce qui suit l'utilise.
+  fixerSpecialite(classer(questionBrute));
   const fournisseur = parsed.data.fournisseur;
   if (fournisseur && parsed.data.mode === 'sixtouch')
     return fail(400, 'Cosinus utilise la sélection automatique du fournisseur.');

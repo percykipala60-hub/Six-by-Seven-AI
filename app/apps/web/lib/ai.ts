@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { modeleLocalSpecialiste } from './routeur';
 import type { MessageAgent, OutilSchema, ReponseAgent } from './agent/types';
 import { compterJetons, noterModele } from './jetons-serveur';
 
@@ -202,8 +203,11 @@ const local: Provider = {
   id: 'local',
   label: 'IA locale (Ollama)',
   configured: () => Boolean(env('IA_LOCALE_MODELE')),
+  // Le routeur (lib/routeur.ts) confie chaque demande à son spécialiste local, s'il en a un.
   model: (role) =>
-    (role === 'analyse' && env('IA_LOCALE_MODELE_ANALYSE')) || env('IA_LOCALE_MODELE'),
+    (role === 'analyse' && env('IA_LOCALE_MODELE_ANALYSE')) ||
+    modeleLocalSpecialiste(env) ||
+    env('IA_LOCALE_MODELE'),
   async call(model, system, user, maxTokens, signal, history, images, surModele) {
     const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
     let res: Response;
@@ -636,9 +640,8 @@ export async function appelAgent(
     annulation?.addEventListener('abort', arreter);
     try {
       return await AVEC_OUTILS[p.id](
-        // IA locale : l'agent (Cosinus, contrôle de l'ordinateur) peut avoir son propre modèle spécialiste
-        // (IA_LOCALE_MODELE_AGENT), le Chat garde IA_LOCALE_MODELE (meilleur en conversation).
-        (p.id === 'local' && env('IA_LOCALE_MODELE_AGENT')) || p.model('redaction', premium),
+        // IA locale : le spécialiste choisi par le routeur (lib/routeur.ts).
+        p.model('redaction', premium),
         system,
         messages,
         outils,

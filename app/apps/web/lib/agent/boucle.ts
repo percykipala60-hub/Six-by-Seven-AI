@@ -1,4 +1,5 @@
 import { appelAgent } from '@/lib/ai';
+import { formatsParDefaut } from '@/lib/routeur';
 import { actionDe, type ActionAgent } from '@/lib/actions-agent';
 import { sevenAiSystem } from '@/lib/prompt';
 import { verifierReponse } from '@/lib/verification-reponse';
@@ -257,7 +258,8 @@ export async function executerAgent({
     ...ctx,
     // Internet coupé : le navigateur interne n'est pas donné à Six (ni ses consignes).
     navigateur: retires.has('naviguer') ? undefined : ctx.navigateur,
-    formats: formatsDemandes(question),
+    // Rapport sans format demandé : Word par défaut, envoyé dans la discussion (« va sur Word » = l'ordinateur).
+    formats: formatsParDefaut(question, formatsDemandes(question)),
     // Hors du dossier de l'environnement : seulement ce que cette demande cite ou autorise (jamais de lui-même).
     // Les autres dossiers de l'environnement (ctx.horsDossier) restent lisibles, en plus de ce que la demande cite.
     horsDossier: await accesDeLaDemande(question).then((a) => ({
