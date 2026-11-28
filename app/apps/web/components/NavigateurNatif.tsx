@@ -134,10 +134,13 @@ export function NavigateurNatif({
     const obs = new ResizeObserver(placer);
     obs.observe(el);
     window.addEventListener('resize', placer);
+    // Le volet peut bouger sans changer de taille (barre latérale repliée, animation) : on se recale aussi à la fin des transitions.
+    document.addEventListener('transitionend', placer);
     return () => {
       cancelAnimationFrame(image);
       obs.disconnect();
       window.removeEventListener('resize', placer);
+      document.removeEventListener('transitionend', placer);
       void pont.navigateur.cacher();
     };
   }, [pont, masque, recouvert]);

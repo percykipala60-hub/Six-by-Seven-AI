@@ -185,7 +185,7 @@ function creerNavigateur(ctx) {
         spellcheck: false,
       },
     });
-    v.setBackgroundColor('#ffffff');
+    v.setBackgroundColor('#15171c'); // sombre comme l'app : pas de bande blanche pendant un redimensionnement
     v.setVisible(false);
     f.contentView.addChildView(v);
     const id = suivant++;
