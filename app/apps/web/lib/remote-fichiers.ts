@@ -10,8 +10,15 @@ const COMPARTIMENT = 'six-remote';
 const TAILLE_MAX = 50 * 1024 * 1024;
 
 function nomPropre(chemin: string): string {
-  const nom = chemin.split(/[\\/]/).pop() || 'fichier';
-  return nom.replace(/[^\w.\- ()À-ÿ]/g, '_').slice(0, 120);
+  return (chemin.split(/[\\/]/).pop() || 'fichier').slice(0, 120);
+}
+
+/** Clé de stockage : lettres sans accents, chiffres, « . », « - », « _ » seulement (exigé par le stockage). */
+function cle(nom: string): string {
+  return nom
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^\w.-]/g, '_');
 }
 
 /** Copie les fichiers (lus à `adresse(chemin)`) dans le stockage du compte. Ceux qui échouent sont ignorés. */
@@ -33,7 +40,7 @@ export async function televerserFichiers(
       const blob = await r.blob();
       if (!blob.size || blob.size > TAILLE_MAX) continue;
       const nom = nomPropre(chemin);
-      const stockage = `${compte}/${discussion.replace(/[^\w-]/g, '_').slice(0, 80)}/${nom}`;
+      const stockage = `${compte}/${discussion.replace(/[^\w-]/g, '_').slice(0, 80)}/${cle(nom)}`;
       const { error } = await sb.storage.from(COMPARTIMENT).upload(stockage, blob, {
         upsert: true,
         contentType: blob.type || 'application/octet-stream',
