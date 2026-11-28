@@ -13066,3 +13066,68 @@ select option {
     gap: 0;
   }
 }
+/* Panneau de session : personnes autorisées à écrire, en étiquettes. */
+.adresses {
+  display: grid;
+  gap: 6px;
+}
+.adresses-titre {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.adresses-champ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.adresses-champ:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.adresse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 4px 3px 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.adresse button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.adresse button:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+.adresses-champ input,
+.adresses-champ input:focus {
+  flex: 1;
+  min-width: 120px;
+  min-height: 0;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+.adresses-erreur {
+  color: #f0827a;
+  font-size: 0.78rem;
+}

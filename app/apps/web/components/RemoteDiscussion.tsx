@@ -22,6 +22,29 @@ export function lireAdresses(texte: string): string[] | null {
 }
 export type EtatRemote = ReturnType<typeof useRemote>;
 
+/** Discussions que la personne a choisi de ne pas montrer sur ses téléphones (gardé sur cet appareil). */
+const CLE_MASQUEES = 'six-remote-masquees';
+function masquees(): string[] {
+  try {
+    const l = JSON.parse(localStorage.getItem(CLE_MASQUEES) ?? '[]') as unknown;
+    return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function estMasquee(id: string): boolean {
+  return masquees().includes(id);
+}
+function masquer(id: string, oui: boolean): void {
+  const l = masquees().filter((x) => x !== id);
+  if (oui) l.push(id);
+  try {
+    localStorage.setItem(CLE_MASQUEES, JSON.stringify(l.slice(-500)));
+  } catch {
+    /* stockage plein : sans effet durable */
+  }
+}
+
 /** Remote d'une discussion : la synchronisation tourne tant que la discussion est ouverte ; l'interface
  *  (interrupteur, options, bouton Partager) vit dans le panneau de session. */
 export function useRemote({
@@ -33,6 +56,7 @@ export function useRemote({
   travail = false,
   arreter,
   lectureSeule = false,
+  auto = false,
 }: {
   discussion: string | null;
   messages: ChatMessage[];
@@ -45,17 +69,21 @@ export function useRemote({
   lectureSeule?: boolean;
   /** Arrête la tâche en cours (demandé depuis le téléphone). */
   arreter?: () => void;
+  /** App de bureau, Cosinus : la discussion apparaît d'office sur les téléphones du compte (sauf si masquée). */
+  auto?: boolean;
 }) {
   const [remote, setRemote] = useState<Activation | null>(null);
   const [publique, setPublique] = useState(false);
   const [adresses, setAdresses] = useState('');
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
+  const [charge, setCharge] = useState(false);
+  const [masque, setMasque] = useState(false);
   const courant = useRef({ messages, titre, disponible, recevoir, travail, arreter });
   // Remote privé : la discussion et les actions de Six partent en direct vers les appareils du compte (sans lien).
   const direct = useMemo(
-    () => (remote && !remote.public_lecture && discussion ? publicateurDirect(discussion) : null),
-    [remote, discussion],
+    () => (remote && !masque && discussion ? publicateurDirect(discussion) : null),
+    [remote, masque, discussion],
   );
   useEffect(() => {
     if (!direct) return;
@@ -70,6 +98,8 @@ export function useRemote({
     setRemote(null);
     setAdresses('');
     setErreur('');
+    setCharge(false);
+    setMasque(discussion ? estMasquee(discussion) : false);
     if (!discussion) return;
     void supabase().then(async (sb) => {
       if (!sb) return;
@@ -82,6 +112,7 @@ export function useRemote({
         setRemote(data as Activation);
         setAdresses((data as Activation).ecrivains.join(', '));
       }
+      if (actif) setCharge(true);
     });
     return () => {
       actif = false;
@@ -118,7 +149,7 @@ export function useRemote({
           publie = etat.messages;
         }
         // Remote privé : le téléphone a-t-il demandé l'arrêt depuis la dernière fois ?
-        if (!remote.public_lecture && discussion) {
+        if (discussion) {
           const { data: d } = await sb
             .from('six_direct_discussions')
             .select('arret')
@@ -132,7 +163,7 @@ export function useRemote({
             if (!premier && courant.current.travail) courant.current.arreter?.();
           } else if (dernierArret === undefined) dernierArret = arret ?? null;
         }
-        if (!remote.public_lecture && courant.current.disponible) {
+        if (courant.current.disponible) {
           const { data, error } = await sb.rpc('six_remote_prendre', { p_lien: remote.lien });
           if (error) throw error;
           const envoi = data?.[0];
@@ -166,6 +197,69 @@ export function useRemote({
       clearTimeout(timer);
     };
   }, [remote, discussion]);
+
+  // App de bureau, Cosinus : dès que la discussion a un message, elle part d'office vers les téléphones du compte.
+  useEffect(() => {
+    if (!auto || !charge || remote || masque || !discussion || !messages.length) return;
+    let fini = false;
+    void supabase().then(async (sb) => {
+      if (!sb || fini) return;
+      const { data } = await sb
+        .from('six_remotes')
+        .insert({
+          discussion,
+          titre: courant.current.titre,
+          public_lecture: false,
+          ecrivains: [],
+          messages: messagesAPartager(courant.current.messages),
+        })
+        .select('lien,public_lecture,ecrivains')
+        .maybeSingle();
+      if (!fini && data) setRemote(data as Activation);
+    });
+    return () => {
+      fini = true;
+    };
+  }, [auto, charge, remote, masque, discussion, messages.length]);
+
+  /** « Sur mes téléphones » : montrer ou cacher cette discussion sur les téléphones du compte. */
+  async function montrer(oui: boolean) {
+    if (!discussion) return;
+    masquer(discussion, !oui);
+    setMasque(!oui);
+    if (!oui && remote) {
+      setOccupe(true);
+      try {
+        const sb = await supabase();
+        await direct?.retirer();
+        await sb?.from('six_remotes').delete().eq('lien', remote.lien);
+        setRemote(null);
+      } finally {
+        setOccupe(false);
+      }
+    }
+  }
+
+  /** Lien de partage pour d'autres personnes : lecture seule (et écriture pour les adresses autorisées). */
+  async function partagerLien(oui: boolean) {
+    if (!remote) return;
+    setOccupe(true);
+    setErreur('');
+    try {
+      const sb = await supabase();
+      if (!sb) throw Error();
+      const { error } = await sb
+        .from('six_remotes')
+        .update({ public_lecture: oui })
+        .eq('lien', remote.lien);
+      if (error) throw error;
+      setRemote({ ...remote, public_lecture: oui });
+    } catch {
+      setErreur('Impossible de modifier le partage. Vérifiez la connexion.');
+    } finally {
+      setOccupe(false);
+    }
+  }
 
   async function basculer() {
     if (!discussion) return;
@@ -209,9 +303,9 @@ export function useRemote({
       setOccupe(false);
     }
   }
-  async function enregistrerAdresses() {
+  async function enregistrerAdresses(texte = adresses) {
     if (!remote) return;
-    const ecrivains = lireAdresses(adresses);
+    const ecrivains = lireAdresses(texte);
     if (!ecrivains) {
       setErreur(
         'Adresses invalides : une adresse e-mail par ligne ou séparées par des virgules, 20 au plus.',
@@ -245,6 +339,13 @@ export function useRemote({
       void direct?.evenement(genre, donnees),
     possible: Boolean(discussion),
     actif: Boolean(remote),
+    /** Visible sur les téléphones du compte (bureau, Cosinus). */
+    visible: Boolean(remote) && !masque,
+    masque,
+    montrer,
+    /** Lien public de lecture actif. */
+    lienPublic: Boolean(remote?.public_lecture),
+    partagerLien,
     lien,
     prive,
     publique,

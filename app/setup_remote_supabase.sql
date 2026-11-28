@@ -16,14 +16,15 @@ alter table public.six_remotes add constraint six_remotes_ecrivains_max check (c
 alter table public.six_remotes enable row level security;
 revoke all on public.six_remotes from public, anon, authenticated;
 grant select, delete on public.six_remotes to authenticated;
-grant insert(discussion, public_lecture, titre, messages, ecrivains), update(messages,titre,ecrivains) on public.six_remotes to authenticated;
+grant insert(discussion, public_lecture, titre, messages, ecrivains), update(messages,titre,ecrivains,public_lecture) on public.six_remotes to authenticated;
 drop policy if exists remote_proprietaire on public.six_remotes;
 create policy remote_proprietaire on public.six_remotes to authenticated
 using (proprietaire = auth.uid()) with check (proprietaire = auth.uid());
 
 create or replace function public.six_remote_peut_ecrire(p_lien uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists(select 1 from public.six_remotes r where r.lien=p_lien and not r.public_lecture
+  -- Le propriétaire (ses téléphones) et les adresses autorisées écrivent, même si le lien est aussi public en lecture.
+  select exists(select 1 from public.six_remotes r where r.lien=p_lien
     and (r.proprietaire=auth.uid() or lower(coalesce(auth.jwt()->>'email','')) = any(r.ecrivains)))
 $$;
 revoke all on function public.six_remote_peut_ecrire(uuid) from public;
@@ -65,7 +66,7 @@ language sql volatile security definer set search_path = '' as $$
   -- Reprend aussi un message resté « traitement » sans nouvelles depuis 3 minutes (poste fermé en route).
   update public.six_remote_envois t set etat='traitement', pris=now() where t.id=(
     select e.id from public.six_remote_envois e join public.six_remotes r on r.lien=e.lien
-    where e.lien=p_lien and r.proprietaire=auth.uid() and not r.public_lecture
+    where e.lien=p_lien and r.proprietaire=auth.uid()
       and (e.etat='attente' or (e.etat='traitement' and coalesce(e.pris, e.cree) < now() - interval '3 minutes'))
     order by e.cree,e.id limit 1 for update of e skip locked
   ) returning t.id,t.texte

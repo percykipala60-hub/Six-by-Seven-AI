@@ -127,69 +127,57 @@ export function PanneauSession({
               )}
               {cosinus && (
                 <>
+                  {/* Sur mes téléphones : la discussion apparaît d'office sur les téléphones appairés. */}
                   <div className="session-remote">
-                    <Icon name={cosinus ? 'phone' : 'up'} size={16} stroke={1.8} />
-                    <span>{cosinus ? 'Remote' : 'Partager (lecture seule)'}</span>
-                    {cosinus && (
-                      <button
-                        type="button"
-                        className="session-plus"
-                        aria-expanded={options}
-                        aria-label="Options du remote"
-                        title="Options du remote"
-                        onClick={() => setOptions((o) => !o)}
-                      >
-                        <Icon name="points" size={16} stroke={2.4} />
-                      </button>
-                    )}
+                    <Icon name="phone" size={16} stroke={1.8} />
+                    <span>Sur mes téléphones</span>
                     <button
                       type="button"
                       role="switch"
                       className="session-interrupteur"
-                      aria-checked={remote.actif}
+                      aria-checked={!remote.masque}
                       aria-label={
-                        cosinus
-                          ? remote.actif
-                            ? 'Désactiver le remote'
-                            : 'Activer le remote'
-                          : remote.actif
-                            ? 'Arrêter le partage'
-                            : 'Partager en lecture seule'
+                        remote.masque ? 'Montrer sur mes téléphones' : 'Cacher sur mes téléphones'
                       }
                       disabled={remote.occupe || !remote.possible}
-                      title={remote.possible ? undefined : 'Envoyez d’abord un message'}
-                      onClick={() => void remote.basculer()}
+                      onClick={() => void remote.montrer(remote.masque)}
                     />
                   </div>
-                  {cosinus && options && (
+                  {/* Lien de partage : pour d'autres personnes (lecture seule, écriture pour les adresses autorisées). */}
+                  <div className="session-remote">
+                    <Icon name="partager" size={16} stroke={1.8} />
+                    <span>Lien de partage</span>
+                    <button
+                      type="button"
+                      className="session-plus"
+                      aria-expanded={options}
+                      aria-label="Personnes autorisées à écrire"
+                      title="Personnes autorisées à écrire"
+                      onClick={() => setOptions((o) => !o)}
+                    >
+                      <Icon name="points" size={16} stroke={2.4} />
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      className="session-interrupteur"
+                      aria-checked={remote.lienPublic}
+                      aria-label={remote.lienPublic ? 'Couper le lien' : 'Créer un lien de partage'}
+                      disabled={remote.occupe || !remote.actif}
+                      title={remote.actif ? undefined : 'Disponible dès le premier message'}
+                      onClick={() => void remote.partagerLien(!remote.lienPublic)}
+                    />
+                  </div>
+                  {options && (
                     <div className="session-options">
-                      <label>
-                        Accès
-                        <select
-                          disabled={remote.actif || remote.occupe}
-                          value={remote.prive ? 'prive' : 'public'}
-                          onChange={(e) => remote.setPublique(e.target.value === 'public')}
-                        >
-                          <option value="prive">Privé · lire et écrire</option>
-                          <option value="public">Public · lecture seule</option>
-                        </select>
-                      </label>
-                      {remote.prive && (
-                        <label>
-                          Adresses autorisées à écrire
-                          <textarea
-                            rows={2}
-                            placeholder="nom@exemple.com, autre@exemple.com"
-                            value={remote.adresses}
-                            disabled={remote.occupe}
-                            onChange={(e) => remote.setAdresses(e.target.value)}
-                            onBlur={() => {
-                              if (remote.actif) void remote.enregistrerAdresses();
-                            }}
-                          />
-                          <small>En plus de votre compte, avec cette adresse sur Six.</small>
-                        </label>
-                      )}
+                      <AdressesAutorisees
+                        adresses={remote.adresses}
+                        desactive={remote.occupe || !remote.actif}
+                        onChanger={(texte) => {
+                          remote.setAdresses(texte);
+                          void remote.enregistrerAdresses(texte);
+                        }}
+                      />
                     </div>
                   )}
                   {remote.erreur && (
@@ -284,6 +272,71 @@ export function BoutonRemote({ remote }: { remote: EtatRemote }) {
           </section>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Adresses autorisées à écrire, en étiquettes : Entrée (ou virgule) ajoute, la croix retire. */
+function AdressesAutorisees({
+  adresses,
+  desactive,
+  onChanger,
+}: {
+  adresses: string;
+  desactive: boolean;
+  onChanger: (texte: string) => void;
+}) {
+  const [saisie, setSaisie] = useState('');
+  const [erreur, setErreur] = useState('');
+  const liste = adresses
+    .split(/[\s,;]+/)
+    .map((a) => a.trim())
+    .filter(Boolean);
+  const ajouter = () => {
+    const a = saisie.trim().toLowerCase().replace(/[,;]$/, '');
+    if (!a) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) {
+      setErreur('Adresse e-mail invalide.');
+      return;
+    }
+    setErreur('');
+    setSaisie('');
+    if (!liste.includes(a)) onChanger([...liste, a].join(', '));
+  };
+  return (
+    <div className="adresses">
+      <span className="adresses-titre">Personnes autorisées à écrire</span>
+      <div className="adresses-champ">
+        {liste.map((a) => (
+          <span key={a} className="adresse">
+            {a}
+            <button
+              type="button"
+              aria-label={`Retirer ${a}`}
+              disabled={desactive}
+              onClick={() => onChanger(liste.filter((x) => x !== a).join(', '))}
+            >
+              <Icon name="x" size={11} stroke={2.4} />
+            </button>
+          </span>
+        ))}
+        <input
+          type="email"
+          placeholder={liste.length ? 'Ajouter…' : 'nom@exemple.com'}
+          value={saisie}
+          disabled={desactive}
+          aria-label="Ajouter une adresse e-mail"
+          onChange={(e) => setSaisie(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              ajouter();
+            }
+          }}
+          onBlur={ajouter}
+        />
+      </div>
+      {erreur && <small className="adresses-erreur">{erreur}</small>}
     </div>
   );
 }
