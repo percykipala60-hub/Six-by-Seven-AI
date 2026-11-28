@@ -376,6 +376,8 @@ export async function synchroniser(
   env: string,
   dossier: string,
   avant: Map<string, string>,
+  /** Appelé avec les fichiers créés ou modifiés, avant l'effacement du dossier (dépôt GitHub). */
+  apres?: (changes: { chemin: string; octets: Buffer }[]) => Promise<void>,
 ): Promise<string[]> {
   try {
     const changes: { chemin: string; octets: Buffer }[] = [];
@@ -392,7 +394,9 @@ export async function synchroniser(
       }
     };
     await parcourir(dossier);
-    return await ecrireFichiersCloud(jeton, userId, env, changes);
+    const ecrits = await ecrireFichiersCloud(jeton, userId, env, changes);
+    if (apres && changes.length) await apres(changes);
+    return ecrits;
   } finally {
     await fs.rm(dossier, { recursive: true, force: true }).catch(() => {});
   }

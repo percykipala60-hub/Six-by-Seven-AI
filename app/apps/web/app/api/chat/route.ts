@@ -1,4 +1,6 @@
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
+import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
+import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
 import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
@@ -11,7 +13,7 @@ import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/l
 import { executerAgent } from '@/lib/agent/boucle';
 import { espacePourDemande } from '@/lib/agent/outils';
 import { dossierChoisi } from '@/lib/espace-travail';
-import { utilisateurDeRequete } from '@/lib/supabase-serveur';
+import { utilisateurDeRequete, lireLienGithub } from '@/lib/supabase-serveur';
 import {
   ErreurCloud,
   choisirAuto,
@@ -289,6 +291,7 @@ ${dernier.content}`;
           });
         }
         if (cloud) {
+          const travail = cloud;
           // Ce que Six a créé ou modifié repart dans le Cloud ; le dossier temporaire est effacé.
           await synchroniser(
             cloud.jeton,
@@ -296,6 +299,33 @@ ${dernier.content}`;
             cloud.env.id,
             cloud.dossier,
             cloud.avant,
+            // Environnement relié à un dépôt GitHub : le travail de Six y est aussi enregistré, en un commit.
+            cloud.env.depot_github
+              ? async (changes) => {
+                  const env = travail.env;
+                  try {
+                    const lien = await lireLienGithub(travail.userId);
+                    if (!lien) throw new ErreurGithub('Reliez GitHub dans Réglages → Cloud.');
+                    const url = await publierSurGithub(
+                      await jetonInstallation(lien.installation_id),
+                      env.depot_github ?? '',
+                      env.branche ?? '',
+                      changes,
+                      `Six : ${derniere.content.replace(/\s+/g, ' ').slice(0, 72)}`,
+                    );
+                    if (url)
+                      envoyer({
+                        type: 'etape',
+                        texte: `Travail enregistré sur GitHub (${env.depot_github}) : ${url}`,
+                      });
+                  } catch (e) {
+                    envoyer({
+                      type: 'etape',
+                      texte: `Pas d’enregistrement sur GitHub : ${e instanceof Error ? e.message : 'erreur'}`,
+                    });
+                  }
+                }
+              : undefined,
           ).catch(() =>
             envoyer({
               type: 'etape',
