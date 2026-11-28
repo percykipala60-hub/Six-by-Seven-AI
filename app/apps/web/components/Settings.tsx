@@ -461,7 +461,7 @@ function CompteVue() {
         >
           <AvatarContenu c={c} taille={34} />
           <span className={`avatar-dot${c.statut === 'connecte' ? ' on' : ''}`} />
-          <span className="avatar-photo" aria-hidden="true">
+          <span className="avatar-camera" aria-hidden="true">
             <Icon name="image" size={13} stroke={2} />
           </span>
         </button>
