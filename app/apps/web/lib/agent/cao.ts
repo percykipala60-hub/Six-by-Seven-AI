@@ -93,7 +93,10 @@ export function dimensionsConformes(question: string, boite: number[] | null): b
   const diametres = [
     ...question.matchAll(/(?:Ø|⌀|diam[eè]tre(?:\s+ext[ée]rieur)?(?:\s+de)?)\s*(\d+(?:[.,]\d+)?)/gi),
   ].map((m) => Number(m[1].replace(',', '.')));
-  const n = [...nombresDe(question), ...diametres].filter((x) => x > 0);
+  // Un cube n'a qu'une cote pour trois dimensions : chaque nombre peut alors servir trois fois.
+  const cube = /(?<![\wÀ-ÿ])cud?b?es?(?![\wÀ-ÿ])/i.test(question);
+  const base = nombresDe(question);
+  const n = [...base, ...(cube ? [...base, ...base] : []), ...diametres].filter((x) => x > 0);
   if (!boite || boite.length !== 3 || n.length < 2) return null;
   const proche = (a: number, b: number) => Math.abs(a - b) <= 0.05;
   // Chaque cote de la demande ne sert qu'une fois (50 x 50 ne passe pas pour 100 x 50).
@@ -265,9 +268,11 @@ export async function modeliser(
     ? path.join(dossierEspace, 'pieces')
     : path.join(homedir(), 'Documents', 'Six', 'pieces');
   await mkdir(dossier, { recursive: true }).catch(() => {});
-  // Le spécialiste des calculs donne le volume attendu (calculé par Python à partir de la demande) : c'est le
-  // contrôle le plus sûr de la FORME (des dimensions hors-tout justes ne suffisent pas, ex. un T trop épais).
-  const volumeCible = await volumeAttendu(question, env, appeler);
+  // Volume attendu calculé par le spécialiste des calculs : désactivé par défaut (IA_LOCALE_CAO_VOLUME=1 pour
+  // l'activer). Le petit modèle de calcul invente des trous ou se trompe d'unité : plus de fausses alertes que
+  // d'erreurs évitées depuis que le modélisateur est entraîné (100 % à l'examen).
+  const volumeCible =
+    env('IA_LOCALE_CAO_VOLUME') === '1' ? await volumeAttendu(question, env, appeler) : null;
   let retour = '';
   let dernier: PieceConstruite | null = null;
   for (let essai = 1; essai <= 3; essai++) {
@@ -313,6 +318,90 @@ export async function modeliser(
   return dernier;
 }
 
+/** Fermer / quitter SolidWorks (action faite par code, pas en cliquant). */
+export const FERMER_SOLIDWORKS =
+  /(?<![\wÀ-ÿ])(ferme[rz]?|quitte[rz]?|arr[êe]te[rz]?|coupe[rz]?)(?![\wÀ-ÿ])[^.?!]{0,40}solidworks|solidworks[^.?!]{0,20}(?<![\wÀ-ÿ])(ferm[ée]|quitt[ée])/i;
+
+export type ResultatAction = { action: string; ok: boolean; detail: string };
+
+/** Exécute une action simple sur SolidWorks (fermer) et renvoie son résultat VÉRIFIÉ, ou null si non concerné. */
+export async function actionSolidWorks(question: string, env: Env): Promise<ResultatAction | null> {
+  if (process.platform !== 'win32' || !FERMER_SOLIDWORKS.test(question)) return null;
+  const executeur = cheminExecuteur(env);
+  if (!executeur) return null;
+  const script = path.join(path.dirname(executeur), 'solidworks-action.ps1');
+  if (!existsSync(script)) return null;
+  const sortie = await new Promise<string>((resolve) => {
+    const p = spawn(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Action', 'fermer'],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let texte = '';
+    const minuterie = setTimeout(() => p.kill(), 60_000);
+    p.stdout?.on('data', (d: Buffer) => (texte += d.toString()));
+    p.on('error', () => resolve(''));
+    p.on('close', () => {
+      clearTimeout(minuterie);
+      resolve(texte);
+    });
+  });
+  const ligne = sortie
+    .split(/\r?\n/)
+    .reverse()
+    .find((l) => l.trim().startsWith('{'));
+  try {
+    return ligne
+      ? (JSON.parse(ligne) as ResultatAction)
+      : { action: 'fermer', ok: false, detail: 'Aucune réponse de SolidWorks.' };
+  } catch {
+    return { action: 'fermer', ok: false, detail: 'Réponse illisible de SolidWorks.' };
+  }
+}
+
+export function consigneAction(r: ResultatAction): string {
+  return (
+    `Action exécutée par Six sur l'ordinateur (par code, résultat vérifié) : ${r.ok ? 'RÉUSSIE' : 'ÉCHEC'}. ${r.detail}\n` +
+    'Réponds en une ou deux phrases avec ce résultat exact, sans rien ajouter ni inventer.'
+  );
+}
+
+/** Six n'a rien pu faire sur l'ordinateur pour cette demande : interdiction d'annoncer une action faite. */
+export const CONSIGNE_SANS_ACTION =
+  "IMPORTANT : pour cette demande, Six n'a exécuté AUCUNE action sur l'ordinateur (il n'en a pas le moyen ici). " +
+  "N'affirme JAMAIS l'avoir faite (« c'est fait », « j'ai fermé », « est fermé »…). Dis honnêtement que tu ne peux pas " +
+  "le faire depuis ici et propose une solution (l'app de bureau Six, ou la personne elle-même).";
+
+/** Nombre écrit à la française (12,167 ; 12 167) : un point se lirait comme un séparateur de milliers. */
+function fr(n: number | null | undefined): string {
+  return typeof n === 'number' ? n.toLocaleString('fr-FR', { maximumFractionDigits: 3 }) : '?';
+}
+
+/**
+ * Correction courte d'une pièce juste demandée (« j'ai dit 23 mm », « 45 », « plutôt 60 de long ») : renvoie la
+ * demande d'origine complétée par la correction, ou null si ce n'est pas le cas.
+ */
+export function demandePieceAvecCorrection(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (DEMANDE_CAO.test(q) || q.length > 80 || !/\d/.test(q)) return null;
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 3); i--) {
+    const m = precedentes[i].content;
+    if (!DEMANDE_CAO.test(m) || m.length >= 1500) continue;
+    // Sans ambiguïté (une cote avant, une cote dans la correction) : on remplace la cote dans la demande même.
+    // Un petit modèle garde sinon l'ancienne cote (essai : « cube de 40 » + « j'ai dit 23 » donnait 40).
+    const avant = m.match(/\d+(?:[.,]\d+)?/g) ?? [];
+    const nouvelle = q.match(/\d+(?:[.,]\d+)?/g) ?? [];
+    if (avant.length === 1 && nouvelle.length === 1)
+      return m.replace(/\d+(?:[.,]\d+)?/, nouvelle[0]);
+    return `${m}\nCorrection de la personne (elle remplace les cotes concernées) : ${q}`;
+  }
+  return null;
+}
+
 /** Ce que la réponse doit dire : les mesures réelles de la pièce, pas une supposition. */
 export function consigneCao(p: PieceConstruite): string {
   const r = p.resultat;
@@ -326,9 +415,10 @@ export function consigneCao(p: PieceConstruite): string {
   return (
     `Pièce modélisée par Six dans SolidWorks (par code, ${p.essais} essai${p.essais > 1 ? 's' : ''}).\n${etat}\n` +
     (r.ok
-      ? `Mesures réelles : boîte ${r.boite_mm?.join(' x ')} mm, volume ${r.volume_cm3} cm³, surface ${r.aire_cm2} cm².\n` +
+      ? `Mesures réelles (données par SolidWorks, à recopier telles quelles) : boîte ${r.boite_mm?.map(fr).join(' x ')} mm, ` +
+        `volume ${fr(r.volume_cm3)} cm³ (soit ${fr(Math.round((r.volume_cm3 ?? 0) * 1000))} mm³), surface ${fr(r.aire_cm2)} cm².\n` +
         (p.volumeCible
-          ? `Volume attendu d'après la demande (calculé par Python) : ${p.volumeCible} cm³.\n`
+          ? `Volume attendu d'après la demande (calculé par Python) : ${fr(p.volumeCible)} cm³.\n`
           : '') +
         `Fichier enregistré dans : ${p.dossier}\n`
       : '') +

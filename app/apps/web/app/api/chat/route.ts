@@ -1,7 +1,14 @@
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
 import { classerAvecChef, fixerSpecialite, specialiteCourante } from '@/lib/routeur';
 import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
-import { consigneCao, modeliser } from '@/lib/agent/cao';
+import {
+  actionSolidWorks,
+  CONSIGNE_SANS_ACTION,
+  consigneAction,
+  consigneCao,
+  demandePieceAvecCorrection,
+  modeliser,
+} from '@/lib/agent/cao';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
@@ -146,11 +153,31 @@ ${dernier.content}`;
   // SolidWorks, par code, mesurée et vérifiée ; la réponse s'appuie sur ces mesures.
   // Seulement pour une demande faite depuis l'ordinateur lui-même, dans un dossier autorisé de l'espace.
   let pieceConstruite = false;
-  if (specialiteCourante() === 'arriere_plan' && dernierMessage && demandeLocale(req)) {
+  // Correction courte juste après une demande de pièce (« j'ai dit 23 mm », « 45 ») : on reconstruit vraiment, avec
+  // la demande d'origine (sinon le modèle de conversation « refait » la pièce de tête, sans rien construire).
+  const demandePiece = demandePieceAvecCorrection(parsed.data.messages, questionBrute);
+  if (demandePiece && specialiteCourante() !== 'arriere_plan') fixerSpecialite('arriere_plan');
+  // Actions simples sur SolidWorks (fermer…) : faites par code et vérifiées, pas en cliquant.
+  const actionSw =
+    dernierMessage && demandeLocale(req) ? await actionSolidWorks(questionBrute, lireEnv) : null;
+  if (actionSw && dernierMessage) {
+    pieceConstruite = true; // rien à piloter à la souris
+    dernierMessage.content = `${consigneAction(actionSw)}\n\nDemande actuelle :\n${dernierMessage.content}`;
+  }
+  if (
+    !actionSw &&
+    specialiteCourante() === 'arriere_plan' &&
+    dernierMessage &&
+    demandeLocale(req)
+  ) {
     const dossierLocal = parsed.data.pontEspace
       ? ''
       : await espaceAutorise(req, parsed.data.dossier).catch(() => '');
-    const piece = await modeliser(questionBrute, lireEnv, dossierLocal || undefined);
+    const piece = await modeliser(
+      demandePiece ?? questionBrute,
+      lireEnv,
+      dossierLocal || undefined,
+    );
     pieceConstruite = Boolean(piece?.resultat.ok);
     if (piece)
       dernierMessage.content = `${consigneCao(piece)}\n\nDemande actuelle :\n${dernierMessage.content}`;
@@ -170,6 +197,15 @@ ${dernier.content}`;
   // Pièce déjà construite par code : pas besoin de piloter la souris pour cette demande.
   const ordinateurPermis =
     parsed.data.ordinateur === true && Boolean(compte) && !process.env.VERCEL && !pieceConstruite;
+  // Honnêteté : une action sur l'ordinateur demandée alors que Six n'a aucun moyen de la faire ici (Chat dans le
+  // navigateur, pas d'app de bureau) ne doit jamais être annoncée comme faite (« SolidWorks est fermé » inventé).
+  const sansMoyenDAgir =
+    !ordinateurPermis &&
+    !pieceConstruite &&
+    (specialiteCourante() === 'ordinateur' ||
+      (specialiteCourante() === 'arriere_plan' && parsed.data.mode !== 'sixtouch'));
+  if (sansMoyenDAgir && dernierMessage)
+    dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
     console.info(`[ordinateur] demandé par l'app de bureau ; compte connecté : ${Boolean(compte)}`);
   const ordinateurPour = (envoyer: (o: unknown) => void) =>
