@@ -13649,3 +13649,12 @@ html[data-outils-serres] .seven-outils-flottants {
   font-size: 0.74rem;
   white-space: nowrap;
 }
+
+/* Compte en bas de la barre latérale : fond plein, au-dessus des Récents qui défilent (rien ne se voit à travers). */
+.drawer .drawer-profile-ancre {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: var(--bg);
+  box-shadow: 0 -10px 16px var(--bg);
+}
