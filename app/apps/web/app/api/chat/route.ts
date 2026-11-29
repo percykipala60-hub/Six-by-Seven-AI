@@ -19,6 +19,11 @@ import {
   planAConfirmer,
   planifierObjet,
 } from '@/lib/agent/projet-cao';
+import {
+  chercherFichiers,
+  demandeRechercheFichiers,
+  messageRecherche,
+} from '@/lib/agent/chercher-fichiers';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
@@ -168,6 +173,14 @@ ${dernier.content}`;
   // la demande d'origine (sinon le modèle de conversation « refait » la pièce de tête, sans rien construire).
   const demandePiece = demandePieceAvecCorrection(parsed.data.messages, questionBrute);
   if (demandePiece && specialiteCourante() !== 'arriere_plan') fixerSpecialite('arriere_plan');
+  // Recherche de fichiers DEMANDÉE (« va dans le dossier X, cherche-moi le fichier Y ») : seulement là où la
+  // personne le dit, sur son ordinateur ; le chercheur ne fouille jamais ses fichiers de lui-même.
+  const rechercheFichiers = demandeLocale(req) ? demandeRechercheFichiers(questionBrute) : null;
+  if (rechercheFichiers)
+    return NextResponse.json({
+      reponse: messageRecherche(rechercheFichiers, await chercherFichiers(rechercheFichiers)),
+      demo: false,
+    });
   // Actions simples sur SolidWorks (fermer…) : faites par code et vérifiées, pas en cliquant.
   const actionSw =
     dernierMessage && demandeLocale(req)
