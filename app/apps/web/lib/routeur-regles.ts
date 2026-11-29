@@ -31,7 +31,7 @@ const F = '(?![\\wÀ-ÿ])';
 
 // Travail par code, sans toucher à l'écran : modélisation, fichiers et dossiers, scripts, automatisation.
 const ARRIERE_PLAN = new RegExp(
-  `${B}(mod[ée]lise[rz]?|pi[eè]ce (3d|m[ée]canique)|esquisse|extrusion|macro|script|automatise[rz]?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|` +
+  `${B}(mod[ée]lise[rz]?|pi[eè]ce (3d|m[ée]canique)|esquisse|extrusion|macro|script|automatise[rz]?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?|` +
     `en arri[eè]re-plan|par code|renomme[rz]?|d[ée]place[rz]? (le|la|les|ce|ces|mes|un|une) (fichier|dossier|document)s?|` +
     `cr[ée]e[rz]? (un|le|les|des) dossiers?|range[rz]? (mes|les) (fichiers|documents|dossiers))${F}`,
   'i',

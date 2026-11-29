@@ -29,7 +29,7 @@ export type ResultatCao = {
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
 export const DEMANDE_CAO =
-  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
 
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
@@ -38,7 +38,9 @@ Opérations :
 - {"op": "esquisse", "plan": "face" | "dessus" | "droite", "elements": [ ... ]} : nouvelle esquisse sur un plan de base.
 - {"op": "extrusion", "profondeur": P, "depart": D (facultatif), "inverser": true (facultatif), "symetrique": true (facultatif)} : ajoute de la matière à partir de la dernière esquisse.
 - {"op": "enlevement", "profondeur": P | "traversant": true, "depart": D, "inverser": true} : enlève de la matière à partir de la dernière esquisse.
-Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]}.
+- {"op": "revolution", "angle": 360} : fait TOURNER la dernière esquisse autour de son « axe » (sphère, cône, axe épaulé, poulie…). L'esquisse contient un profil fermé + un élément « axe ».
+Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]} ; {"type": "arc", "centre": [x, y], "rayon": R, "debut": angle°, "fin": angle°} ; {"type": "ligne", "de": [x, y], "a": [x, y]} ; {"type": "axe", "de": [x, y], "a": [x, y]} (axe de révolution).
+Révolution : le profil est d'un seul côté de l'axe ; une sphère = demi-cercle (arc de -90 à 90) fermé par une ligne sur l'axe ; un cône = triangle dont un côté est sur l'axe.
 Un cercle à l'intérieur d'un rectangle (ou d'un autre cercle) dans la même esquisse fait un trou.
 Les éléments d'une même esquisse ne doivent JAMAIS se chevaucher ni se toucher (sauf un trou entièrement à l'intérieur). Une forme en L, T ou U = UN SEUL polygone qui suit son contour.
 Extrusion et enlèvement vont vers l'avant du plan ; « inverser » vers l'arrière ; « depart » décale le début.
@@ -53,7 +55,11 @@ Tube Ø50 / Ø30, longueur 100 :
 Bloc 80 x 60 x 20 avec une poche 40 x 30 profonde de 8 au centre du dessus :
 {"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 80, "hauteur": 60}]}, {"op": "extrusion", "profondeur": 20}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 40, "hauteur": 30}]}, {"op": "enlevement", "depart": 20, "profondeur": 8, "inverser": true}], "attendu": {"boite_mm": [80, 60, 20]}}
 Base 90 x 40 épaisse de 15 avec un bossage Ø16 haut de 22 au centre du dessus :
-{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 90, "hauteur": 40}]}, {"op": "extrusion", "profondeur": 15}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "cercle", "centre": [0, 0], "diametre": 16}]}, {"op": "extrusion", "depart": 15, "profondeur": 22}], "attendu": {"boite_mm": [90, 40, 37]}}`;
+{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 90, "hauteur": 40}]}, {"op": "extrusion", "profondeur": 15}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "cercle", "centre": [0, 0], "diametre": 16}]}, {"op": "extrusion", "depart": 15, "profondeur": 22}], "attendu": {"boite_mm": [90, 40, 37]}}
+Sphère de diamètre 50 (révolution d'un demi-cercle autour de son diamètre) :
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "arc", "centre": [0, 0], "rayon": 25, "debut": -90, "fin": 90}, {"type": "ligne", "de": [0, -25], "a": [0, 25]}, {"type": "axe", "de": [0, -25], "a": [0, 25]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [50, 50, 50]}}
+Cône de base Ø40, hauteur 60 :
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [20, 0], [0, 60]]}, {"type": "axe", "de": [0, 0], "a": [0, 60]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [40, 60, 40]}}`;
 
 /** Premier objet JSON de la réponse qui contient une liste « operations ». */
 export type Programme = { operations: unknown[]; attendu?: { boite_mm?: number[] } };
@@ -94,7 +100,7 @@ export function dimensionsConformes(question: string, boite: number[] | null): b
     ...question.matchAll(/(?:Ø|⌀|diam[eè]tre(?:\s+ext[ée]rieur)?(?:\s+de)?)\s*(\d+(?:[.,]\d+)?)/gi),
   ].map((m) => Number(m[1].replace(',', '.')));
   // Un cube n'a qu'une cote pour trois dimensions : chaque nombre peut alors servir trois fois.
-  const cube = /(?<![\wÀ-ÿ])cud?b?es?(?![\wÀ-ÿ])/i.test(question);
+  const cube = /(?<![\wÀ-ÿ])(cud?b?es?|sph[eè]res?|boules?)(?![\wÀ-ÿ])/i.test(question);
   const base = nombresDe(question);
   const n = [...base, ...(cube ? [...base, ...base] : []), ...diametres].filter((x) => x > 0);
   if (!boite || boite.length !== 3 || n.length < 2) return null;
@@ -364,6 +370,36 @@ export function consigneAction(r: ResultatAction): string {
     `Action exécutée par Six sur l'ordinateur (par code, résultat vérifié) : ${r.ok ? 'RÉUSSIE' : 'ÉCHEC'}. ${r.detail}\n` +
     'Réponds en une ou deux phrases avec ce résultat exact, sans rien ajouter ni inventer.'
   );
+}
+
+/** Réponse à la personne pour une action, écrite à partir du résultat vérifié (aucun modèle de langage). */
+export function resumeAction(r: ResultatAction): string {
+  return r.ok ? r.detail : `Je n'ai pas réussi : ${r.detail}`;
+}
+
+/**
+ * Réponse à la personne pour une pièce, écrite à partir des mesures réelles de SolidWorks (aucun modèle de langage :
+ * un petit modèle déformait les chiffres ou annonçait une pièce jamais construite).
+ */
+export function resumeCao(p: PieceConstruite, question: string): string {
+  const r = p.resultat;
+  if (!r.ok)
+    return (
+      `Je n'ai pas réussi à construire cette pièce dans SolidWorks (${r.erreur ?? 'erreur inconnue'}), ` +
+      `après ${p.essais} essai${p.essais > 1 ? 's' : ''}. Pouvez-vous préciser la forme ou les dimensions ?`
+    );
+  const dims = `${r.boite_mm?.map(fr).join(' × ')} mm`;
+  const volume = `${fr(r.volume_cm3)} cm³ (${fr(Math.round((r.volume_cm3 ?? 0) * 1000))} mm³)`;
+  const sansCote = !/\d/.test(question)
+    ? ` Vous n'aviez pas donné de dimensions : j'en ai choisi ; dites-moi celles que vous voulez et je la refais.`
+    : '';
+  const ouverte = ` Elle est ouverte dans SolidWorks et enregistrée dans « ${p.dossier} ».`;
+  if (p.conforme === false)
+    return (
+      `J'ai construit une pièce dans SolidWorks, mais elle ne correspond pas exactement à votre demande : ` +
+      `elle mesure ${dims} hors-tout, pour un volume de ${volume}.${ouverte} Voulez-vous que je la corrige ?`
+    );
+  return `C'est fait : la pièce est construite dans SolidWorks. Dimensions hors-tout : ${dims}, volume : ${volume}.${ouverte}${sansCote}`;
 }
 
 /** Six n'a rien pu faire sur l'ordinateur pour cette demande : interdiction d'annoncer une action faite. */

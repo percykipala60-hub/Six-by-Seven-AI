@@ -4,8 +4,9 @@ import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
 import {
   actionSolidWorks,
   CONSIGNE_SANS_ACTION,
-  consigneAction,
-  consigneCao,
+  resumeAction,
+  resumeCao,
+  DEMANDE_CAO,
   demandePieceAvecCorrection,
   modeliser,
 } from '@/lib/agent/cao';
@@ -153,6 +154,7 @@ ${dernier.content}`;
   // SolidWorks, par code, mesurée et vérifiée ; la réponse s'appuie sur ces mesures.
   // Seulement pour une demande faite depuis l'ordinateur lui-même, dans un dossier autorisé de l'espace.
   let pieceConstruite = false;
+  let pieceTentee = false; // une pièce a été lancée dans SolidWorks (réussie ou non : la consigne le dit)
   // Correction courte juste après une demande de pièce (« j'ai dit 23 mm », « 45 ») : on reconstruit vraiment, avec
   // la demande d'origine (sinon le modèle de conversation « refait » la pièce de tête, sans rien construire).
   const demandePiece = demandePieceAvecCorrection(parsed.data.messages, questionBrute);
@@ -160,10 +162,9 @@ ${dernier.content}`;
   // Actions simples sur SolidWorks (fermer…) : faites par code et vérifiées, pas en cliquant.
   const actionSw =
     dernierMessage && demandeLocale(req) ? await actionSolidWorks(questionBrute, lireEnv) : null;
-  if (actionSw && dernierMessage) {
-    pieceConstruite = true; // rien à piloter à la souris
-    dernierMessage.content = `${consigneAction(actionSw)}\n\nDemande actuelle :\n${dernierMessage.content}`;
-  }
+  // La réponse d'une action ou d'une pièce est écrite par Six à partir de ce qui s'est VRAIMENT passé, pas par le
+  // petit modèle de conversation (il déformait les mesures, oubliait le résultat ou inventait « j'ai créé »).
+  if (actionSw) return NextResponse.json({ reponse: resumeAction(actionSw), demo: false });
   if (
     !actionSw &&
     specialiteCourante() === 'arriere_plan' &&
@@ -179,8 +180,12 @@ ${dernier.content}`;
       dossierLocal || undefined,
     );
     pieceConstruite = Boolean(piece?.resultat.ok);
+    pieceTentee = Boolean(piece);
     if (piece)
-      dernierMessage.content = `${consigneCao(piece)}\n\nDemande actuelle :\n${dernierMessage.content}`;
+      return NextResponse.json({
+        reponse: resumeCao(piece, demandePiece ?? questionBrute),
+        demo: false,
+      });
   }
   if (!parsed.data.projetId && styleSiteSansProjet(questionBrute))
     return NextResponse.json({ reponse: QUESTION_PROJET_SITE, demo: false });
@@ -199,11 +204,15 @@ ${dernier.content}`;
     parsed.data.ordinateur === true && Boolean(compte) && !process.env.VERCEL && !pieceConstruite;
   // Honnêteté : une action sur l'ordinateur demandée alors que Six n'a aucun moyen de la faire ici (Chat dans le
   // navigateur, pas d'app de bureau) ne doit jamais être annoncée comme faite (« SolidWorks est fermé » inventé).
+  // Une pièce demandée mais jamais lancée dans SolidWorks (non reconnue, ordinateur distant…) : idem, jamais
+  // « j'ai créé » (cas réel : « fais une sphère… » a reçu « J'ai créé la sphère » sans rien construire).
   const sansMoyenDAgir =
-    !ordinateurPermis &&
     !pieceConstruite &&
-    (specialiteCourante() === 'ordinateur' ||
-      (specialiteCourante() === 'arriere_plan' && parsed.data.mode !== 'sixtouch'));
+    !pieceTentee &&
+    ((!ordinateurPermis &&
+      (specialiteCourante() === 'ordinateur' ||
+        (specialiteCourante() === 'arriere_plan' && parsed.data.mode !== 'sixtouch'))) ||
+      DEMANDE_CAO.test(questionBrute));
   if (sansMoyenDAgir && dernierMessage)
     dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
