@@ -46,16 +46,16 @@ export const contact = {
 export const nav = {
   links: [
     { href: "/#comment", label: "Comment ça marche" },
+    { href: "/#espaces", label: "Les trois espaces" },
     { href: "/#securite", label: "Arnaques" },
     { href: "/#confidentialite", label: "Confidentialité" },
-    { href: "/#seven-ai", label: "Seven.AI" },
     { href: "/#questions", label: "Questions" },
   ],
 };
 
 export const hero = {
   title: "L'IA propose. Tu décides.",
-  lead: "Un message auquel tu ne sais pas quoi répondre ? Colle-le dans Six. Il te propose trois réponses, tu prends celle qui te ressemble et tu l'envoies toi-même.",
+  lead: "Un message auquel tu ne sais pas quoi répondre, une question, un travail à faire sur ton ordinateur : Six t'aide pour les trois. Il propose, il prépare, il agit quand tu le lui demandes. C'est toujours toi qui décides.",
   meta: "Sur iPhone, Android, Mac, Windows et dans le navigateur.",
 };
 
@@ -73,6 +73,31 @@ export const maskExample = {
     { original: "0123-4567", masked: "[COMPTE]" },
     ", mais ne le dis à personne.",
   ] satisfies MaskSegment[],
+};
+
+// Les trois espaces de Six, sur un seul compte et un seul forfait.
+export const espaces = {
+  id: "espaces",
+  title: "Trois espaces, un seul Six.",
+  text: "Six n'est plus seulement là pour tes messages. Passe d'un espace à l'autre en un geste : ton compte, ton forfait et tes appareils sont les mêmes partout.",
+  points: [
+    {
+      title: "Responsive",
+      text: "Colle une conversation : Six masque tes informations, te dit ce qu'il a compris, repère les arnaques et propose trois réponses dans le ton que tu veux.",
+    },
+    {
+      title: "Chat",
+      text: "Parle de tout avec Six. Pose une question, fais un calcul, demande un rapport en Word ou en PDF, prêt à télécharger.",
+    },
+    {
+      title: "Cosinus",
+      text: "Six travaille sur ton ordinateur : il range et crée tes fichiers, navigue sur le web, pilote tes logiciels. Tu suis chaque étape en direct, même depuis ton téléphone.",
+    },
+    {
+      title: "Un seul forfait",
+      text: "Responsive, Chat et Cosinus partagent le même forfait. Dans les réglages, tu vois la part de chaque appareil.",
+    },
+  ],
 };
 
 // Remarque affichée à l'étape « arnaques » du guide.
@@ -106,14 +131,6 @@ export const privacy = {
   ],
 };
 
-export const sevenAi = {
-  id: "seven-ai",
-  label: "Seven.AI",
-  title: "Deux traits côte à côte.",
-  text: "Le blanc, c'est l'humain qui trace. Le bleu, c'est l'IA qui l'accompagne sans jamais passer devant. C'est l'idée derrière Seven.AI, et derrière chacun de ses produits.",
-  sixStory: "Six naît du 7 : la barre du 7 descend et s'enroule en 6. Le trait bleu marche à côté.",
-};
-
 // Un réseau sans `href` s'affiche grisé : ajoute le lien ici dès qu'il existe.
 export type SocialId = "whatsapp" | "instagram" | "linkedin" | "tiktok" | "facebook";
 export const socials: { id: SocialId; name: string; handle?: string; href?: string }[] = [
@@ -143,12 +160,20 @@ export const faq = {
       a: "Oui : famille, amis, travail, commerces ou inconnus. Six tient compte de la relation et du contexte, car une même phrase ne se reçoit pas de la même façon partout, d'une personne, d'un pays ou d'une culture à l'autre.",
     },
     {
+      q: "Qu'est-ce que Cosinus ?",
+      a: "L'espace où Six agit sur ton ordinateur, avec l'application installée : il crée et range des fichiers, fait des recherches sur le web, pilote des logiciels. Il ne cherche dans tes dossiers que si tu lui dis lesquels.",
+    },
+    {
+      q: "Faut-il payer chaque espace ?",
+      a: "Non. Responsive, Chat et Cosinus sont dans le même forfait, pour tout ton compte et tous tes appareils.",
+    },
+    {
       q: "Faut-il une bonne connexion ?",
       a: "Non. Six s'installe depuis un simple lien, sans passer par un store, et s'ouvre même quand le réseau coupe. Il a été pensé pour les petits écrans et les vieux téléphones.",
     },
     {
       q: "Sur quels appareils fonctionne Six ?",
-      a: "Sur iPhone, Android, Mac et Windows, et dans n'importe quel navigateur avec la version web. Toutes les versions font la même chose.",
+      a: "Sur iPhone, Android, Mac et Windows, et dans n'importe quel navigateur avec la version web. Responsive et le Chat marchent partout. Cosinus travaille sur l'ordinateur où l'application est installée ; depuis ton téléphone, tu peux lui confier une tâche et la suivre en direct.",
     },
   ],
 };
@@ -226,8 +251,8 @@ export const downloadPage = {
 
 export const launch = {
   title: "Télécharger Six.",
-  text: "Choisis comment tu veux l'utiliser. Les deux versions font exactement la même chose.",
-  follow: "Suis Seven.AI pour ne rien manquer.",
+  text: "Choisis comment tu veux l'utiliser. Responsive et le Chat marchent partout ; Cosinus agit sur l'ordinateur où l'application est installée.",
+  follow: "Suis-nous pour ne rien manquer.",
 };
 
 export const footer = {
@@ -259,9 +284,9 @@ export const footer = {
       ],
     },
     {
-      title: "Seven.AI",
+      title: "À propos",
       links: [
-        { label: "À propos", href: "/#seven-ai" },
+        { label: "Les trois espaces", href: "/#espaces" },
         { label: "Télécharger Six", href: "/#telecharger" },
         { label: "Mentions légales", href: "/legal/mentions-legales" },
       ],

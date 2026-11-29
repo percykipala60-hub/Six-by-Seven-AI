@@ -76,35 +76,19 @@ export function SixAppIcon({ size = 40, className }: { size?: number; className?
   );
 }
 
-// Logo complet « Six by Seven.AI » : icône, nom, puis la signature Seven.AI sur la même ligne.
+// Logo de Six : l'icône et le nom. L'entreprise reste discrète (pied de page, mentions légales).
 export function SixLogo({ className, size = 30 }: { className?: string; size?: number }) {
   return (
     <span
       className={className}
       style={{ display: "inline-flex", alignItems: "center", gap: size * 0.3 }}
       role="img"
-      aria-label="Six by Seven.AI"
+      aria-label="Six"
       // Nom de marque : jamais traduit.
       translate="no"
     >
       <SixMark size={size} />
       <span style={{ font: `800 ${size * 0.82}px/1 var(--font-wordmark)`, letterSpacing: "-0.03em" }}>Six</span>
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: size * 0.16,
-          marginLeft: size * 0.05,
-          paddingLeft: size * 0.3,
-          borderLeft: "1px solid currentColor",
-          borderColor: "color-mix(in srgb, currentColor 25%, transparent)",
-          font: `500 ${size * 0.42}px/1 var(--font-body)`,
-        }}
-      >
-        <span style={{ opacity: 0.65 }}>by</span>
-        <SevenMark size={size * 0.5} withAI={false} />
-        <span style={{ fontWeight: 600 }}>Seven.AI</span>
-      </span>
     </span>
   );
 }

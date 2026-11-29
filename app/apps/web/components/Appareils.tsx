@@ -25,7 +25,7 @@ import {
  *   simplement éteint reste, avec « Vu pour la dernière fois … » ;
  * - chacun peut retirer un AUTRE appareil, après un code à 6 chiffres envoyé par e-mail (et le mot de passe du
  *   compte s'il en a un) ; un appareil ne se retire pas lui-même : il se déconnecte ;
- * - jetons utilisés par chaque appareil ce mois-ci, sur le forfait unique du compte (Chat et Cosinus).
+ * - jetons utilisés par chaque appareil ce mois-ci, sur le forfait unique du compte (Responsive, Chat et Cosinus).
  * Sur téléphone seulement, « Associer un appareil » ouvre le scanner de code QR.
  */
 /** Téléphone ou tablette d'après son nom (« Android · Chrome », « iPhone · Safari »…), ordinateur sinon. */
@@ -203,7 +203,7 @@ export function AppareilsVue() {
       {totalJetons > 0 && (
         <Groupe
           titre="Jetons ce mois-ci"
-          pied="Un seul forfait pour tout le compte (Chat et Cosinus) : voici la part de chaque appareil."
+          pied="Un seul forfait pour tout le compte (Responsive, Chat et Cosinus) : voici la part de chaque appareil."
         >
           {[...tous]
             .filter((a) => (a.jetons ?? 0) > 0)

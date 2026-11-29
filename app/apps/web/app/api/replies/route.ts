@@ -1,3 +1,5 @@
+import { mesurerJetons } from '@/lib/jetons-serveur';
+import { surJetonsAppareil } from '@/lib/appareils-serveur';
 import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { RepliesBodySchema } from '@/lib/api-schemas';
@@ -14,7 +16,7 @@ const CHAMPS_REDACTION: Record<string, string> = {
   canal: 'réseau',
 };
 
-export async function POST(req: Request) {
+async function traiter(req: Request) {
   const blocked = await guard(req, true);
   if (blocked) return blocked;
   const b = await readJson(req);
@@ -47,4 +49,9 @@ export async function POST(req: Request) {
   } catch (e) {
     return providerFail(e);
   }
+}
+
+/** Responsive compte sur le même forfait que le Chat et Cosinus : jetons notés par appareil. */
+export function POST(req: Request) {
+  return mesurerJetons(() => traiter(req), surJetonsAppareil(req));
 }

@@ -6,7 +6,7 @@ import { useLocation } from "react-router";
 // Les aperçus des réseaux sociaux (og:…) restent ceux d'index.html : leurs robots ne lisent pas le JavaScript.
 // L'adresse est celle où le site est ouvert : elle reste juste quel que soit l'hébergeur ou le nom de domaine.
 const SITE = typeof window !== "undefined" ? window.location.origin : "";
-const SUFFIX = "Six by Seven.AI";
+const SUFFIX = "Six";
 
 function meta(selector: string, create: () => HTMLElement) {
   return (document.head.querySelector(selector) as HTMLElement | null) ?? document.head.appendChild(create());

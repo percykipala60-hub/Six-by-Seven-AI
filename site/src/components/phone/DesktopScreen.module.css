@@ -57,7 +57,8 @@
   flex-direction: column;
   border-radius: 12px;
   overflow: hidden;
-  background: #fff;
+  background: #10141c;
+  color: #eef1f6;
   box-shadow:
     0 0 0 0.5px rgb(0 0 0 / 0.3),
     0 24px 60px rgb(0 0 0 / 0.45);
@@ -75,8 +76,8 @@
   align-items: center;
   height: 36px;
   padding: 0 14px;
-  background: #ececee;
-  border-bottom: 1px solid #d8d8dc;
+  background: #0c1017;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
   font-size: 13px;
 }
 
@@ -102,7 +103,7 @@
 
 .macTitle {
   font-weight: 600;
-  color: #3c3c43;
+  color: #cfd6e4;
 }
 
 .winTitle {
@@ -121,7 +122,7 @@
 }
 
 .desktop[data-os="windows"] .titleBar {
-  background: #f3f3f3;
+  background: #0c1017;
 }
 
 /* ---------- Application ---------- */
@@ -445,4 +446,11 @@
 
 .trayClock small {
   font-size: 11px;
+}
+
+/* Contenu de la fenêtre : l'espace Responsive de l'appli (thème sombre). */
+.resp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }

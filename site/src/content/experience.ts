@@ -21,8 +21,8 @@ export const experience = {
     done: { title: "Envoyé. Par toi.", text: "Six propose, tu décides. Il n'envoie jamais rien à ta place." },
   },
   laptop: {
-    arrive: { title: "Sur ordinateur aussi.", text: "La même appli, avec plus de place pour tes conversations." },
-    done: { title: "Ton téléphone, ton ordinateur.", text: "Les deux versions font exactement la même chose." },
+    arrive: { title: "Sur ordinateur aussi.", text: "Responsive, le Chat et Cosinus, avec plus de place." },
+    done: { title: "Ton téléphone, ton ordinateur.", text: "Un seul compte, un seul forfait, sur tous tes appareils." },
   },
   // Un seul guide d'utilisation, numéroté en continu : les étapes 1 à 4 se jouent sur le téléphone,
   // puis le guide passe sur l'ordinateur pour les étapes 5 à 7.
@@ -46,12 +46,12 @@ export const experience = {
   ],
   desktopGuide: [
     {
-      title: "Toutes tes conversations.",
-      text: "WhatsApp, Messenger, Telegram, Instagram, SMS : tout est réuni au même endroit.",
+      title: "Responsive, sur grand écran.",
+      text: "Colle une conversation WhatsApp, Telegram, SMS ou autre. Elle est masquée sur ton appareil avant que l'IA ne la lise.",
     },
     {
       title: "Le bon ton, à chaque fois.",
-      text: "Une cliente mécontente ? Six passe en ton professionnel et propose trois réponses.",
+      text: "Une cliente mécontente ? Six dit ce qu'il a compris, passe en ton professionnel et propose trois réponses.",
     },
     {
       title: "Les arnaques, il les voit venir.",

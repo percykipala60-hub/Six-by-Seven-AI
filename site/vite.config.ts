@@ -74,7 +74,7 @@ function pagesStatiques(): PageStatique[] {
   ].join(" · ")}</nav>`;
   const accueil: PageStatique = {
     path: "/",
-    title: `${hero.title} · ${brand.product} by ${brand.company}`, // comme usePageMeta
+    title: `${hero.title} · ${brand.product}`, // comme usePageMeta
     description:
       "Colle une discussion. Six comprend la situation, repère les arnaques et te propose trois réponses dans ton ton. Tu choisis, tu ajustes, tu envoies.",
     corps: [
@@ -94,7 +94,7 @@ function pagesStatiques(): PageStatique[] {
   };
   const telecharger: PageStatique = {
     path: app.downloadPage,
-    title: `${downloadPage.title} · Six by Seven.AI`,
+    title: `${downloadPage.title} · Six`,
     description: downloadPage.intro,
     corps: [
       `<h1>${echapper(downloadPage.title)}</h1>`,
@@ -105,7 +105,7 @@ function pagesStatiques(): PageStatique[] {
   };
   const legales: PageStatique[] = legalPages.map((l) => ({
     path: `/legal/${l.slug}`,
-    title: `${l.title} · Six by Seven.AI`,
+    title: `${l.title} · Six`,
     description: l.summary,
     corps: [
       `<h1>${echapper(l.title)}</h1>`,
@@ -119,7 +119,7 @@ function pagesStatiques(): PageStatique[] {
   }));
   const introuvable: PageStatique = {
     path: "/404",
-    title: `${notFound.title} · Six by Seven.AI`,
+    title: `${notFound.title} · Six`,
     description: notFound.text,
     noindex: true,
     corps: [`<h1>${echapper(notFound.title)}</h1>`, p(notFound.text)].join("\n"),
@@ -136,7 +136,7 @@ function donneesStructurees(site: string): string {
         "@type": "WebSite",
         "@id": `${site}/#site`,
         url: `${site}/`,
-        name: "Six by Seven.AI",
+        name: "Six",
         alternateName: noms,
         inLanguage: "fr",
         publisher: { "@id": `${site}/#organisation` },

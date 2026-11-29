@@ -1,4 +1,5 @@
-import { Check, Copy, Minus, Search, Square, X } from "lucide-react";
+import { Minus, Search, Square, X } from "lucide-react";
+import { ResponsiveApp } from "./ResponsiveApp";
 import { scenes } from "../../content/phoneScenes";
 import { SixAppIcon } from "../brand/Logos";
 import { Edge, FileExplorer, Finder, Mail, Messages, MicrosoftStore, Photos, Safari, TaskView } from "./AppIcons";
@@ -6,7 +7,7 @@ import type { LaptopKind } from "../phone3d/LaptopModel";
 import { APPLE_PATH, WINDOWS_PATH } from "../phone3d/brandLogos";
 import styles from "./DesktopScreen.module.css";
 
-// Écran d'ordinateur : l'appli de bureau Six ouverte, sur un bureau macOS ou Windows.
+// Écran d'ordinateur : l'appli de bureau Six ouverte (Responsive, tel qu'aujourd'hui), sur un bureau macOS ou Windows.
 
 function Glyph({ path, size, className }: { path: string; size: number; className?: string }) {
   return (
@@ -56,60 +57,8 @@ export function DesktopScreen({ os, width, height }: { os: LaptopKind; width: nu
           )}
         </div>
 
-        <div className={styles.app}>
-          <aside className={styles.sidebar}>
-            <div className={styles.search}>
-              <Search size={13} />
-              Rechercher
-            </div>
-            {scenes.map((s, i) => (
-              <div key={s.app} className={styles.conv} data-on={i === 0 || undefined}>
-                <span className={styles.avatar} style={{ background: s.contact.color }}>
-                  {s.contact.initials}
-                </span>
-                <span className={styles.convText}>
-                  <b>{s.contact.name}</b>
-                  <small>{s.incoming.text}</small>
-                </span>
-                <span className={styles.convMeta}>{s.appName}</span>
-              </div>
-            ))}
-          </aside>
-
-          <main className={styles.main}>
-            <header className={styles.mainHead}>
-              <b>{scene.contact.name}</b>
-              <span>via {scene.appName}</span>
-            </header>
-            <div className={styles.mainBody}>
-              <div className={styles.bubble}>{scene.incoming.text}</div>
-              <span className={styles.time}>Reçu à {scene.incoming.time}</span>
-              <p className={styles.context}>{scene.understood}</p>
-              {scene.setting && (
-                <div className={styles.group}>
-                  <div className={styles.row}>
-                    <span>{scene.setting.label}</span>
-                    <span className={styles.value}>{scene.setting.value}</span>
-                  </div>
-                </div>
-              )}
-              <p className={styles.groupHeader}>Réponses proposées</p>
-              <div className={styles.group}>
-                {scene.suggestions?.map((t, i) => (
-                  <div key={t} className={styles.reply} data-on={i === scene.pick || undefined}>
-                    <span className={styles.radio}>{i === scene.pick && <Check size={10} strokeWidth={3.4} />}</span>
-                    {t}
-                  </div>
-                ))}
-              </div>
-              <div className={styles.actions}>
-                <span className={styles.copy}>
-                  <Copy size={14} />
-                  Copier la réponse
-                </span>
-              </div>
-            </div>
-          </main>
+        <div className={styles.resp}>
+          <ResponsiveApp scene={scene} etape="reponses" />
         </div>
       </div>
 

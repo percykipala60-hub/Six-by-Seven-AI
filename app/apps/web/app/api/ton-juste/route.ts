@@ -1,3 +1,5 @@
+import { mesurerJetons } from '@/lib/jetons-serveur';
+import { surJetonsAppareil } from '@/lib/appareils-serveur';
 import { NextResponse } from 'next/server';
 import { dailyCounter, hasAI } from '@/lib/ai';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
@@ -7,7 +9,7 @@ import { evaluer, lireDemande } from '@/lib/ton-juste';
 // par défaut, TON_JUSTE_DAILY_LIMIT=0 pour le couper) garde le reste du budget AI_DAILY_LIMIT pour Six.
 const plafondJeu = dailyCounter('TON_JUSTE_DAILY_LIMIT', 400);
 
-export async function POST(req: Request) {
+async function traiter(req: Request) {
   const blocked = await guard(req);
   if (blocked) return blocked;
   const lu = lireDemande(await readJson(req));
@@ -22,4 +24,9 @@ export async function POST(req: Request) {
   } catch (e) {
     return providerFail(e);
   }
+}
+
+/** Responsive compte sur le même forfait que le Chat et Cosinus : jetons notés par appareil. */
+export function POST(req: Request) {
+  return mesurerJetons(() => traiter(req), surJetonsAppareil(req));
 }

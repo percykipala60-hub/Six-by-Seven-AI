@@ -1,0 +1,293 @@
+/* Responsive de Six, comme dans l'appli d'aujourd'hui : thème sombre, barre des espaces à gauche. */
+.app {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background:
+    radial-gradient(70% 60% at 90% 10%, rgb(70 110 220 / 0.22), transparent 70%),
+    linear-gradient(180deg, #151a24, #10141c);
+  color: #eef1f6;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 40px;
+  padding: 10px 0;
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.railIcon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #9aa3b5;
+}
+
+.railIcon[data-on] {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: auto;
+  border-radius: 50%;
+  background: #4a5568;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 8px;
+}
+
+.accueil {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.accueil h3 {
+  margin: 6px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.accueil p {
+  max-width: 230px;
+  margin: 0;
+  color: #9aa3b5;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #0b0f18;
+  box-shadow: 0 0 24px rgb(80 120 255 / 0.35);
+}
+
+.fil {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+[data-show] {
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
+[data-show="off"] {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.envoi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-end;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: #232835;
+  color: #c9d1e0;
+}
+
+.envoi span {
+  display: flex;
+  flex-direction: column;
+}
+
+.envoi small {
+  color: #8b94a7;
+  font-size: 10.5px;
+}
+
+.envoi em {
+  margin-left: 6px;
+  color: #7ea0ff;
+  font-style: normal;
+  font-size: 11px;
+}
+
+.six p {
+  margin: 0 0 4px;
+}
+
+.lbl {
+  color: #8b94a7;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.faits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+}
+
+.faits div {
+  display: flex;
+  gap: 5px;
+}
+
+.faits dt {
+  color: #8b94a7;
+}
+
+.faits dd {
+  margin: 0;
+  font-weight: 600;
+  color: #7fd6a1;
+}
+
+.faits dd[data-risque] {
+  color: #ff8a80;
+}
+
+.faits div:first-child dd {
+  color: #eef1f6;
+}
+
+.pick {
+  margin-top: 5px;
+}
+
+.reply {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 12px;
+  background: #1c212c;
+}
+
+.reply b {
+  color: #8b94a7;
+  font-size: 10px;
+}
+
+.reply[data-on] {
+  border-color: #4f7cff;
+  background: rgb(79 124 255 / 0.14);
+}
+
+.acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.acts i {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #262c39;
+  font-style: normal;
+  font-size: 10.5px;
+}
+
+.acts i[data-plein] {
+  background: #4f7cff;
+  color: #fff;
+}
+
+.alerte {
+  display: flex;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 120 110 / 0.4);
+  border-radius: 12px;
+  background: rgb(255 90 80 / 0.12);
+  color: #ffb3ab;
+}
+
+.alerte b {
+  color: #ffd0ca;
+}
+
+.alerte p {
+  margin: 3px 0 6px;
+  color: #f1c4be;
+}
+
+.liens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.liens i {
+  color: #9db6ff;
+  font-style: normal;
+  text-decoration: underline;
+}
+
+.saisie {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  margin: 8px auto 0;
+  padding: 9px 12px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 999px;
+  background: #1f2430;
+  color: #8b94a7;
+}
+
+.saisie span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 5px 0 0;
+  color: #737c8f;
+  font-size: 9.5px;
+}

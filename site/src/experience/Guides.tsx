@@ -1,17 +1,16 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, Copy, Minus, Search, Square, TriangleAlert, X } from "lucide-react";
+import { ChevronLeft, Minus, Square, X } from "lucide-react";
 import { experience } from "../content/experience";
 import { howScreens, scenes } from "../content/phoneScenes";
-import { maskExample, security } from "../content/site";
+import { maskExample } from "../content/site";
 import { SixAppIcon } from "../components/brand/Logos";
-import { MessagingAppIcon } from "../components/brand/MessagingAppIcon";
+import { ResponsiveApp } from "../components/phone/ResponsiveApp";
 import { AppChat as AppChatScreen, SixScreen as SixScreenBase, StatusBar } from "../components/phone/Screens";
 import { PHONE_SCREEN_PX } from "../components/phone/screenSize";
 import type { LaptopId } from "./ExperienceScene";
 import { phoneOverlayAt, laptopOverlayAt } from "./overlays";
 import { T, stepAt, useTimeline, useTimelineEffect } from "./timeline";
 import how from "../components/phone/HowScreens.module.css";
-import desk from "../components/phone/DesktopScreen.module.css";
 import styles from "./Experience.module.css";
 
 // ---------- Outils communs ----------
@@ -238,11 +237,9 @@ export function DesktopGuide({ os }: { os: LaptopId }) {
   const shown = useOverlay(ref, laptopOverlayAt);
   const portrait = usePortrait();
   const { i, s } = useGuideStep(T.laptopGuide, experience.desktopGuide.length);
-  // Conversation ouverte : aucune, puis la cliente (Telegram), puis le SMS d'arnaque.
+  // Responsive d'aujourd'hui : l'accueil, puis la cliente (Telegram) collée, puis le SMS d'arnaque.
   const open = i === 0 ? -1 : i === 1 ? 2 : 4;
   const scene = open >= 0 ? scenes[open] : null;
-  // Sur téléphone, la fenêtre est étroite : la liste, puis la conversation en plein écran.
-  const pane = portrait ? (i === 0 ? "list" : "main") : "both";
   // Sur téléphone, une fenêtre étroite et haute : elle remplit l'écran sous le texte.
   const W = portrait ? 360 : 860;
   const H = portrait ? 600 : 560;
@@ -275,128 +272,12 @@ export function DesktopGuide({ os }: { os: LaptopId }) {
                 </span>
               )}
             </div>
-            <div className={styles.deskApp} data-pane={pane}>
-              <aside className={desk.sidebar}>
-                <div className={desk.search}>
-                  <Search size={13} />
-                  Rechercher
-                </div>
-                {scenes.map((sc, k) => (
-                  <div
-                    key={sc.app}
-                    className={`${desk.conv} ${styles.conv}`}
-                    data-on={k === open || undefined}
-                    data-in={i > 0 || s >= 0.08 + k * 0.12 || undefined}
-                  >
-                    <span className={styles.convAvatar}>
-                      <span className={desk.avatar} style={{ background: sc.contact.color }}>
-                        {sc.contact.initials}
-                      </span>
-                      <span className={styles.convApp}>
-                        <MessagingAppIcon app={sc.app} size={15} />
-                      </span>
-                    </span>
-                    <span className={desk.convText}>
-                      <b>{sc.contact.name}</b>
-                      <small>{sc.incoming.text}</small>
-                    </span>
-                    <span className={desk.convMeta}>{sc.incoming.time}</span>
-                  </div>
-                ))}
-              </aside>
-              <main className={desk.main}>
-                {scene ? (
-                  <>
-                    <header className={desk.mainHead}>
-                      <b>{scene.contact.name}</b>
-                      <span>via {scene.appName}</span>
-                    </header>
-                    <div className={`${desk.mainBody} ${styles.deskBody}`} key={open}>
-                      <div className={desk.bubble}>{scene.incoming.text}</div>
-                      <span className={desk.time}>Reçu à {scene.incoming.time}</span>
-                      {scene.scam ? <ScamPane scene={scene} s={s} /> : <RepliesPane scene={scene} s={s} os={os} />}
-                    </div>
-                  </>
-                ) : (
-                  <div className={styles.empty}>
-                    <SixAppIcon size={56} />
-                    <p>{experience.labels.empty}</p>
-                  </div>
-                )}
-              </main>
+            <div className={styles.deskResp}>
+              <ResponsiveApp scene={scene} etape={i === 0 ? "accueil" : scene?.scam ? "arnaque" : "reponses"} s={s} />
             </div>
           </div>
         </Fit>
       </div>
     </div>
-  );
-}
-
-function RepliesPane({ scene, s, os }: { scene: (typeof scenes)[number]; s: number; os: LaptopId }) {
-  const chosen = s >= 0.82;
-  return (
-    <>
-      <p className={desk.context} data-show={s >= 0.18 ? "on" : "off"}>
-        {scene.understood}
-      </p>
-      {scene.setting && (
-        <div className={desk.group} data-show={s >= 0.32 ? "on" : "off"}>
-          <div className={desk.row}>
-            <span>{scene.setting.label}</span>
-            <span className={desk.value}>{scene.setting.value}</span>
-          </div>
-        </div>
-      )}
-      <p className={desk.groupHeader} data-show={s >= 0.44 ? "on" : "off"}>
-        Réponses proposées
-      </p>
-      <div className={desk.group}>
-        {scene.suggestions?.map((t, k) => (
-          <div key={t} className={desk.reply} data-show={s >= 0.5 + k * 0.1 ? "on" : "off"} data-on={(chosen && k === scene.pick) || undefined}>
-            <span className={desk.radio}>{chosen && k === scene.pick && <Check size={10} strokeWidth={3.4} />}</span>
-            {t}
-          </div>
-        ))}
-      </div>
-      <div className={desk.actions} data-show={s >= 0.82 ? "on" : "off"}>
-        <span className={styles.keys} data-show={s >= 0.9 ? "on" : "off"}>
-          <kbd>{os === "mac" ? "⌘" : "Ctrl"}</kbd>
-          <kbd>V</kbd>
-          {experience.labels.paste} {scene.appName}
-        </span>
-        <span className={desk.copy}>
-          {s >= 0.9 ? <Check size={14} /> : <Copy size={14} />}
-          {s >= 0.9 ? "Copié" : "Copier la réponse"}
-        </span>
-      </div>
-    </>
-  );
-}
-
-function ScamPane({ scene, s }: { scene: (typeof scenes)[number]; s: number }) {
-  const scam = scene.scam!;
-  return (
-    <>
-      <div className={styles.alert} data-show={s >= 0.22 ? "on" : "off"}>
-        <TriangleAlert size={20} />
-        <div>
-          <b>{scam.title}</b>
-          <p>{scam.text}</p>
-        </div>
-      </div>
-      <p className={desk.groupHeader} data-show={s >= 0.48 ? "on" : "off"}>
-        Que faire ?
-      </p>
-      <div className={desk.group}>
-        {scam.actions.map((a, k) => (
-          <div key={a} className={desk.row} data-show={s >= 0.55 + k * 0.1 ? "on" : "off"} style={{ color: "#2d5fe6" }}>
-            {a}
-          </div>
-        ))}
-      </div>
-      <p className={desk.context} data-show={s >= 0.8 ? "on" : "off"}>
-        {security.note}
-      </p>
-    </>
   );
 }

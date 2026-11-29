@@ -8,12 +8,13 @@ import {
   lireValeur,
   supprimerValeur,
 } from './stockage-court';
+import { utilisateurDeRequete } from './supabase-serveur';
 
 /**
  * Appareils du compte, côté serveur :
  * - code à 6 chiffres pour retirer un autre appareil (10 minutes, 5 essais, 5 envois par heure) ;
  * - « vu à » de chaque appareil (dernière demande à Six) ;
- * - jetons utilisés par chaque appareil ce mois-ci, sur le forfait unique du compte (Chat et Cosinus) ;
+ * - jetons utilisés par chaque appareil ce mois-ci, sur le forfait unique du compte (Responsive, Chat et Cosinus) ;
  * - derniers retraits, visibles par tous les appareils du compte.
  */
 
@@ -155,4 +156,16 @@ export async function lireRetraits(userId: string): Promise<Retrait[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Compteur de jetons par appareil pour une requête (Chat, Cosinus, Responsive : un seul forfait par compte).
+ * L'appareil vient de l'en-tête x-six-appareil (lib/premium-client.ts), le compte de la session. Note aussi « vu à ».
+ */
+export function surJetonsAppareil(req: Request): ((n: number) => void) | undefined {
+  const appareil = req.headers.get('x-six-appareil') ?? '';
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(appareil)) return undefined;
+  const compte = utilisateurDeRequete(req).catch(() => null);
+  void compte.then((u) => u && noterVu(u.id, appareil));
+  return (n: number) => void compte.then((u) => u && noterJetonsAppareil(u.id, appareil, n));
 }

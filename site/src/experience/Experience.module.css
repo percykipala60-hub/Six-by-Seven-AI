@@ -372,10 +372,10 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 12px;
-  background: #fff;
+  background: #10141c;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
-  color: #000;
+  color: #eef1f6;
   letter-spacing: -0.01em;
   box-shadow:
     0 0 0 1px rgb(14 21 38 / 0.08),
@@ -393,13 +393,13 @@
   align-items: center;
   height: 38px;
   padding: 0 14px;
-  background: #f0f0f2;
-  border-bottom: 1px solid #e3e3e8;
+  background: #0c1017;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
   flex: none;
 }
 
 .window[data-os="windows"] .titleBar {
-  background: #f3f3f3;
+  background: #0c1017;
   padding-right: 0;
 }
 
@@ -446,6 +446,12 @@
 .winControls svg {
   box-sizing: content-box;
   padding: 0 16px;
+}
+
+.deskResp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .deskApp {
