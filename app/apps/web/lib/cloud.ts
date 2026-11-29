@@ -16,7 +16,7 @@ export type MessagePartage = {
   role: 'user' | 'assistant';
   content: string;
   /** Photos et pièces jointes (aperçu en data URL), pour les voir aussi sur le téléphone ou par le lien. */
-  pieces?: { genre: string; nom: string; apercu?: string }[];
+  pieces?: { genre: string; nom: string; apercu?: string; stockage?: string }[];
   /** Rapport rendu en Word ou PDF : le téléphone peut le télécharger aussi (fabriqué à partir du texte). */
   document?: 'docx' | 'pdf';
   /** Fichiers créés par Six, copiés dans le stockage du compte (Remote). */
@@ -81,6 +81,7 @@ export function messagesAPartager(messages: ChatMessage[], avecPieces = false): 
             genre: p.genre,
             nom: p.nom.slice(0, 200),
             ...(p.apercu && avecImages.has(i) ? { apercu: p.apercu } : {}),
+            ...(p.stockage ? { stockage: p.stockage } : {}),
           })),
         }
       : {}),

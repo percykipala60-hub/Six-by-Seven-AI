@@ -35,3 +35,13 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 revoke all on function public.six_remote_prendre(uuid) from public;
 grant execute on function public.six_remote_prendre(uuid) to authenticated;
+
+-- 3) Bouton Arrêter du téléphone : les messages encore en attente pour cette discussion sont abandonnés.
+create or replace function public.six_remote_annuler(p_discussion text) returns void
+language sql volatile security definer set search_path = '' as $$
+  update public.six_remote_envois e set etat = 'echec'
+  from public.six_remotes r
+  where r.lien = e.lien and r.discussion = p_discussion and r.proprietaire = auth.uid() and e.etat = 'attente'
+$$;
+revoke all on function public.six_remote_annuler(text) from public;
+grant execute on function public.six_remote_annuler(text) to authenticated;

@@ -196,6 +196,7 @@ export type PieceEnvoyee = {
   images: string[];
   texte?: string;
   contexte?: string;
+  stockage?: string;
 };
 
 export async function envoyerDirect(
@@ -245,6 +246,8 @@ export async function demanderArret(sb: SupabaseClient, discussion: string): Pro
     .from('six_direct_discussions')
     .update({ arret: new Date().toISOString() })
     .eq('discussion', discussion);
+  // Les messages pas encore pris par l'ordinateur ne partiront pas non plus.
+  await sb.rpc('six_remote_annuler', { p_discussion: discussion });
   if (error) throw error;
 }
 

@@ -20,7 +20,13 @@ import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
-import { imageEnDataUrl, lienTelechargement, televerserFichiers } from '@/lib/remote-fichiers';
+import {
+  imageEnDataUrl,
+  lienTelechargement,
+  televerserFichiers,
+  televerserPiece,
+} from '@/lib/remote-fichiers';
+import { lirePptx } from '@/lib/lire-pptx';
 import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
 import {
@@ -126,7 +132,7 @@ import {
 // Un document importé (texte ou PDF) est envoyé dans le message : on le borne pour
 // rester dans la limite du serveur (20 000 caractères) et raisonnable côté coûts.
 const TAILLE_DOC_MAX = 12_000;
-const MAX_FICHIER = 20 * 1024 * 1024;
+const MAX_FICHIER = 50 * 1024 * 1024;
 const MAX_VIDEO = 500 * 1024 * 1024; // lue sur l'appareil, seules quelques images partent
 // Document joint sans question : Six dit en bref ce qu'il a compris, sans reproduire le fichier.
 const CONSIGNE_DOCUMENT =
@@ -1100,6 +1106,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ...(p.apercu ? { apercu: p.apercu } : {}),
         ...(p.texte ? { texte: p.texte.slice(0, 200_000) } : {}),
         ...(p.contexte ? { contexte: p.contexte } : {}),
+        ...(p.stockage ? { stockage: p.stockage } : {}),
       }));
       setSaisie('');
       const avant = pieces;
@@ -1668,7 +1675,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           fichier.type.startsWith('image/') ||
           /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif|svg)$/i.test(fichier.name);
         if (fichier.size > (estVideo ? MAX_VIDEO : MAX_FICHIER))
-          throw new Error(`le fichier dépasse ${estVideo ? '500' : '20'} Mo.`);
+          throw new Error(`le fichier dépasse ${estVideo ? '500' : '50'} Mo.`);
         const nom = fichier.webkitRelativePath || fichier.name;
         if (estImage)
           nouvelles.push({ ...(await lireImage(fichier)), nom, ...(chemin ? { chemin } : {}) });
@@ -1677,16 +1684,26 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         else {
           const estPdf = fichier.type === 'application/pdf' || /\.pdf$/i.test(fichier.name);
           const estDocx = /\.docx$/i.test(fichier.name);
-          let texte = estPdf
-            ? await extrairePdf(fichier)
-            : estDocx
-              ? texteDeBlocs(await lireDocx(await fichier.arrayBuffer()))
-              : await fichier.text();
-          if (!estPdf && !estDocx && (texte.includes('\0') || texte.includes('\uFFFD')))
-            throw new Error(
-              'format binaire non pris en charge. Utilisez un PDF, un document Word ou un fichier texte UTF-8.',
-            );
-          if (!texte.trim()) throw new Error('ce fichier ne contient pas de texte lisible.');
+          // Tout type de fichier est accept\u00E9. Six lit le texte qu'il peut (PDF, Word, PowerPoint, texte) ; pour les
+          // autres (binaire, CAO\u2026), il sait qu'un fichier est joint, et le fichier lui-m\u00EAme voyage intact.
+          const estPptx = /\.pptx$/i.test(fichier.name);
+          const resume = `[Fichier joint : ${fichier.name}, ${Math.max(1, Math.round(fichier.size / 1024))} ko. Son contenu n'est pas lisible directement.]`;
+          let texte = '';
+          try {
+            texte = estPdf
+              ? await extrairePdf(fichier)
+              : estDocx
+                ? texteDeBlocs(await lireDocx(await fichier.arrayBuffer()))
+                : estPptx
+                  ? (await lirePptx(await fichier.arrayBuffer()))
+                      .map((d) => `Diapositive ${d.numero} : ${d.titre}\n${d.lignes.join('\n')}`)
+                      .join('\n\n')
+                  : await fichier.text();
+          } catch {
+            texte = '';
+          }
+          if (texte.includes('\0') || texte.includes('\uFFFD') || !texte.trim()) texte = resume;
+          const stockage = await televerserPiece(fichier, fichier.name);
           while (encoder.encode(JSON.stringify(texte)).length > TAILLE_DOC_MAX)
             texte = `${texte.slice(0, Math.floor(texte.length * 0.8))}\n\n[… document tronqué]`;
           nouvelles.push({
@@ -1696,6 +1713,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             texte,
             images: [],
             ...(chemin ? { chemin } : {}),
+            ...(stockage ? { stockage } : {}),
             ...(fichier.name === NOM_TEXTE_COLLE ? { extrait: extraitTexte(texte) } : {}),
           });
         }
@@ -2063,6 +2081,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             ...(apercu ? { apercu } : images[0] ? { apercu: images[0] } : {}),
             ...(p.texte ? { texte: p.texte } : {}),
             ...(p.contexte ? { contexte: p.contexte } : {}),
+            ...(p.stockage ? { stockage: p.stockage } : {}),
           };
         }),
       );
@@ -2076,8 +2095,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       return true;
     },
     travail: occupe,
+    // Arrêt demandé depuis le téléphone : la réponse en cours s'arrête et les messages en attente aussi.
     arreter: () => {
       arretVolontaire.current = true;
+      setFile([]);
       operation.current?.abort();
     },
   });
@@ -2628,7 +2649,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           <input
             ref={docInput}
             type="file"
-            accept={sixtouch ? undefined : '.txt,.md,.csv,.json,.log,.pdf,.docx,image/*,video/*'}
+            accept={undefined}
             multiple
             className="seven-doc-input"
             aria-hidden="true"

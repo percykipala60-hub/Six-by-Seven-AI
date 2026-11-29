@@ -215,6 +215,8 @@ export function useDiscussionDistante(id: string) {
   }
 
   async function arreter() {
+    // Ce qui n'est pas encore parti s'efface tout de suite ici (sinon le téléphone resterait « au travail »).
+    setEnvois([]);
     const sb = await supabase();
     if (sb && idRef.current) await demanderArret(sb, idRef.current).catch(() => {});
   }

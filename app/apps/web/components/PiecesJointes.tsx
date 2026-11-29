@@ -94,6 +94,23 @@ export function PiecesJointes({
                 {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL) */}
                 <img src={p.apercu} alt={`${LIBELLE[p.genre]} : ${p.nom}`} />
               </button>
+            ) : p.stockage ? (
+              // Fichier copié dans le stockage du compte : un clic l'ouvre (PDF, images…) ou le télécharge,
+              // sur l'appareil qui l'a envoyé comme sur les autres.
+              <button
+                type="button"
+                className="piece-zoom piece-fiche piece-ouvrir"
+                title={`Ouvrir ${p.nom}`}
+                onClick={() => {
+                  const s = p.stockage;
+                  if (s) void import('@/lib/remote-fichiers').then((m) => m.ouvrirPiece(s, p.nom));
+                }}
+              >
+                <span className="piece-nom">{abregerMilieu(nomAffiche, petit ? 34 : 52)}</span>
+                <span className="piece-ext">
+                  {p.genre === 'document' ? badgeType(p.nom) : LIBELLE[p.genre]}
+                </span>
+              </button>
             ) : (
               <span className="piece-fiche">
                 <span className={`piece-nom${p.extrait ? ' extrait' : ''}`}>

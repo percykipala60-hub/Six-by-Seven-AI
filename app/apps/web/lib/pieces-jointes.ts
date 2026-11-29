@@ -151,5 +151,6 @@ export function versAffichage(p: Piece): PieceAffichee {
     ...(p.apercu ? { apercu: p.apercu } : {}),
     ...(p.chemin ? { chemin: p.chemin } : {}),
     ...(p.extrait ? { extrait: p.extrait } : {}),
+    ...(p.stockage ? { stockage: p.stockage } : {}),
   };
 }

@@ -13614,3 +13614,20 @@ html[data-outils-serres] .seven-outils-flottants {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Fichier joint ouvrable (stocké dans le compte) : la carte entière est un bouton. */
+.pieces .piece .piece-ouvrir {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.pieces.petit .piece .piece-ouvrir {
+  padding: 7px;
+}
+.pieces .piece .piece-ouvrir:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}

@@ -132,3 +132,46 @@ export async function imageEnDataUrl(ref: string): Promise<string | null> {
     lecteur.readAsDataURL(data);
   });
 }
+
+/** Fichier joint (tout type) : copié dans le stockage du compte pour s'ouvrir ou se télécharger sur les autres
+ *  appareils. Renvoie son chemin, ou null (hors connexion, trop gros). */
+export async function televerserPiece(fichier: Blob, nom: string): Promise<string | null> {
+  if (!fichier.size || fichier.size > TAILLE_MAX) return null;
+  const sb = await supabase();
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  const compte = data.session?.user.id;
+  if (!compte) return null;
+  try {
+    const h = await crypto.subtle.digest('SHA-256', await fichier.arrayBuffer());
+    const id = Array.from(new Uint8Array(h).slice(0, 10), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    const chemin = `${compte}/pieces/${id}-${cle(nom.split(/[\\/]/).pop() || 'fichier').slice(0, 100)}`;
+    const { error } = await sb.storage
+      .from(COMPARTIMENT)
+      .upload(chemin, fichier, {
+        upsert: true,
+        contentType: fichier.type || 'application/octet-stream',
+      });
+    return error ? null : chemin;
+  } catch {
+    return null;
+  }
+}
+
+/** Ouvre un fichier du stockage : affiché par le navigateur s'il sait (PDF, images…), sinon téléchargé. */
+export async function ouvrirPiece(
+  stockage: string,
+  nom: string,
+  telecharger = false,
+): Promise<boolean> {
+  const sb = await supabase();
+  if (!sb) return false;
+  const { data } = await sb.storage
+    .from(COMPARTIMENT)
+    .createSignedUrl(stockage, 600, telecharger ? { download: nom } : undefined);
+  if (!data?.signedUrl) return false;
+  window.open(data.signedUrl, '_blank', 'noopener');
+  return true;
+}

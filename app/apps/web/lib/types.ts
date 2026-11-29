@@ -99,6 +99,8 @@ export interface PieceAffichee {
   chemin?: string;
   /** Début d'un texte collé, montré sur la carte. */
   extrait?: string;
+  /** Fichier copié dans le stockage privé du compte : il s'ouvre ou se télécharge sur tous les appareils. */
+  stockage?: string;
 }
 
 export interface UsageJetons {
