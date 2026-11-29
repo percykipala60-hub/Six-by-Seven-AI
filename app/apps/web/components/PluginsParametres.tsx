@@ -88,14 +88,33 @@ export function PluginsParametres() {
     ...(etatConnu && github.relie ? [] : [git]),
     ...(supabaseRelie ? [] : [supabase]),
   ]);
-  const externes = visibles(
-    connecteursExternes.map((outil) => ({
+  const externes = visibles([
+    ...connecteursExternes.map((outil) => ({
       nom: outil.nom,
       meta: 'Connecteur',
       detail: outil.aide,
       href: '/reglages?v=plugins&connecteur=' + outil.service,
     })),
-  );
+    {
+      nom: 'ElevenLabs',
+      meta: 'Synthèse vocale',
+      detail: 'Choisissez et écoutez les voix disponibles dans Six.',
+      logo: '/plugins/elevenlabs.svg',
+      href: '/reglages?v=voix',
+    },
+    {
+      nom: 'Canva',
+      meta: 'Présentation',
+      detail: 'Créez un PowerPoint à télécharger puis importer dans Canva.',
+      href: '/chat?creerArtefact=canva',
+    },
+    {
+      nom: 'Remotion',
+      meta: 'Composition vidéo',
+      detail: 'Préparez les fichiers source à ouvrir dans Remotion Studio.',
+      href: '/cosinus?creerArtefact=remotion',
+    },
+  ]);
   const inclus = visibles(skills);
   function ligne(e: Entree, connecter = false) {
     return (

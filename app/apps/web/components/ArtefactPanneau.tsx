@@ -316,6 +316,16 @@ export default function ArtefactPanneau({
           </button>
         )}
         <span className="grow" />
+        {presentation && (
+          <a
+            className="volet-onglet"
+            href="https://www.canva.com/help/powerpoint-import/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Guide d’import Canva
+          </a>
+        )}
         {!fichier && (
           <button
             type="button"

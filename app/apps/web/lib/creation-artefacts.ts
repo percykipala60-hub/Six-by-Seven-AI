@@ -14,6 +14,20 @@ export const CREATIONS_ARTEFACTS = [
     texte: 'Crée une présentation PowerPoint sur le sujet suivant.\n\nSujet : ',
   },
   {
+    id: 'canva',
+    nom: 'Présentation Canva',
+    icone: 'palette',
+    texte:
+      'Crée une présentation PowerPoint importable dans Canva, avec des textes éditables et une mise en page simple. Évite les objets SmartArt et les graphiques natifs. Si le sujet manque, demande-le avant de créer le fichier.\n\nSujet : ',
+  },
+  {
+    id: 'remotion',
+    nom: 'Vidéo Remotion',
+    icone: 'ordinateur',
+    texte:
+      'Prépare une composition vidéo Remotion. Si le sujet manque, demande le sujet, le format et la durée. Une fois le brief connu, livre des artefacts nommés pour le code TypeScript/React (composition, point d’entrée et package.json), à télécharger. Utilise Composition, registerRoot, useCurrentFrame et useVideoConfig. N’utilise que les médias fournis et n’annonce un MP4 que si un rendu a réellement été effectué.\n\nBrief : ',
+  },
+  {
     id: 'tableur',
     nom: 'Feuilles de calcul',
     icone: 'clavier',
