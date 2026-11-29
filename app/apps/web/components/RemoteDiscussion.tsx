@@ -98,6 +98,18 @@ export function useRemote({
   useEffect(() => {
     courant.current = { messages, titre, disponible, recevoir, travail, arreter };
   });
+  // Discussion ouverte (et Six occupé ou non) : l'app de bureau sait qu'elle traite déjà ses messages du téléphone.
+  useEffect(() => {
+    const html = document.documentElement;
+    if (remote && discussion) html.dataset.remoteOuverte = discussion;
+    else delete html.dataset.remoteOuverte;
+    if (travail) html.dataset.sixOccupe = '';
+    else delete html.dataset.sixOccupe;
+    return () => {
+      delete html.dataset.remoteOuverte;
+      delete html.dataset.sixOccupe;
+    };
+  }, [remote, discussion, travail]);
   useEffect(() => {
     let actif = true;
     setRemote(null);

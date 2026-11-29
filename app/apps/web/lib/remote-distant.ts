@@ -70,7 +70,8 @@ export function useDiscussionsDistantes(actif = true): DiscussionDirecte[] {
   return liste;
 }
 
-type Envoi = { id: string; texte: string; avant: number };
+/** Message parti du téléphone, affiché tout de suite (avec ses photos) jusqu'à ce que l'ordinateur le reprenne. */
+type Envoi = { id: string; texte: string; avant: number; apercus?: string[] };
 
 /** Une discussion Remote ouverte : fil, travail en cours, envoi et arrêt. Inactif si id est vide. */
 export function useDiscussionDistante(id: string) {
@@ -124,7 +125,14 @@ export function useDiscussionDistante(id: string) {
   useEffect(() => {
     setEnvois((l) =>
       l.filter(
-        (e) => !recus.slice(e.avant).some((m) => m.role === 'user' && m.content.trim() === e.texte),
+        (e) =>
+          !recus
+            .slice(e.avant)
+            .some(
+              (m) =>
+                m.role === 'user' &&
+                (m.content.trim() === e.texte || (!e.texte && Boolean(m.pieces?.length))),
+            ),
       ),
     );
   }, [recus]);
@@ -156,7 +164,19 @@ export function useDiscussionDistante(id: string) {
         ...(m.document ? { document: m.document } : {}),
         ...(m.fichiersDistants?.length ? { fichiersDistants: m.fichiersDistants } : {}),
       })),
-      ...envois.map((e) => ({ role: 'user' as const, content: e.texte })),
+      ...envois.map((e): ChatMessage => ({
+        role: 'user',
+        content: e.texte,
+        ...(e.apercus?.length
+          ? {
+              pieces: e.apercus.map((apercu) => ({
+                genre: 'image' as const,
+                nom: 'Photo',
+                apercu,
+              })),
+            }
+          : {}),
+      })),
     ],
     [recus, envois, liens],
   );
@@ -164,9 +184,14 @@ export function useDiscussionDistante(id: string) {
 
   /** Envoie au poste. Faux si le message n'a pas pu partir (il faut le remettre dans la barre). */
   async function envoyer(texte: string, pieces: PieceEnvoyee[] = []): Promise<boolean> {
-    const propre = texte.trim() || (pieces.length ? 'Pièce jointe' : '');
-    if (!propre || !idRef.current) return false;
-    const envoi = { id: crypto.randomUUID(), texte: propre, avant: recus.length };
+    const propre = texte.trim();
+    if ((!propre && !pieces.length) || !idRef.current) return false;
+    const envoi: Envoi = {
+      id: crypto.randomUUID(),
+      texte: propre,
+      avant: recus.length,
+      apercus: pieces.map((p) => p.apercu ?? p.images[0]).filter((a): a is string => Boolean(a)),
+    };
     setEnvois((l) => [...l, envoi]);
     try {
       const sb = await supabase();

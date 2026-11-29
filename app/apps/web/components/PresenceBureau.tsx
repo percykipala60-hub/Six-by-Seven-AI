@@ -21,6 +21,48 @@ export function PresenceBureau() {
   const router = useRouter();
   const [qr, setQr] = useState<{ id: string; image: string; code: string } | null>(null);
 
+  // Un téléphone a écrit dans une discussion qui n'est pas ouverte ici : on l'ouvre pour que Six la traite (sauf si
+  // Six travaille déjà sur la discussion affichée ; il la reprendra ensuite).
+  useEffect(() => {
+    if (!estBureau()) return;
+    let fini = false;
+    // Une discussion déjà ouverte pour cette raison n'est pas rouverte avant 2 minutes (pas de va-et-vient).
+    const essais = new Map<string, number>();
+    const verifier = async () => {
+      const html = document.documentElement;
+      if (fini || html.hasAttribute('data-six-occupe')) return;
+      const sb = await supabase();
+      if (!sb) return;
+      const { data: remotes } = await sb
+        .from('six_remotes')
+        .select('discussion,lien')
+        .eq('public_lecture', false);
+      const liste = (remotes ?? []) as { discussion: string; lien: string }[];
+      if (!liste.length) return;
+      const { data: attente } = await sb
+        .from('six_remote_envois')
+        .select('lien')
+        .eq('etat', 'attente')
+        .in(
+          'lien',
+          liste.map((r) => r.lien),
+        )
+        .limit(1);
+      const lien = (attente as { lien: string }[] | null)?.[0]?.lien;
+      const discussion = liste.find((r) => r.lien === lien)?.discussion;
+      if (!discussion || fini || html.dataset.remoteOuverte === discussion) return;
+      if (html.hasAttribute('data-six-occupe')) return;
+      if (Date.now() - (essais.get(discussion) ?? 0) < 120_000) return;
+      essais.set(discussion, Date.now());
+      router.push(`/cosinus?c=${encodeURIComponent(discussion)}`);
+    };
+    const t = setInterval(() => void verifier().catch(() => {}), 5000);
+    return () => {
+      fini = true;
+      clearInterval(t);
+    };
+  }, [router]);
+
   useEffect(() => {
     if (!estBureau()) return;
     let fini = false;
