@@ -2513,20 +2513,18 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     </button>
                   ))}
                   {/* Les documents (Word, PDF…) se téléchargent aussi directement depuis la discussion. */}
-                  {m.fichiers
-                    .filter((f) => /\.(docx|pdf|pptx|xlsx|md|txt)$/i.test(f))
-                    .map((f) => (
-                      <a
-                        key={'t-' + f}
-                        className="six-fichier-cree six-fichier-telecharger"
-                        title={`Télécharger ${f.split('/').pop()}`}
-                        download={f.split('/').pop()}
-                        href={avecDossier(dossier, { f })}
-                      >
-                        <Icon name="down" size={14} stroke={2} />
-                        <span>Télécharger</span>
-                      </a>
-                    ))}
+                  {m.fichiers.map((f) => (
+                    <a
+                      key={'t-' + f}
+                      className="six-fichier-cree six-fichier-telecharger"
+                      title={`Télécharger ${f.split('/').pop()}`}
+                      download={f.split('/').pop()}
+                      href={avecDossier(dossier, { f })}
+                    >
+                      <Icon name="down" size={14} stroke={2} />
+                      <span>Télécharger</span>
+                    </a>
+                  ))}
                 </div>
               )}
               {/* Téléphone (Remote) : les fichiers créés sur l'ordinateur se téléchargent ici. */}

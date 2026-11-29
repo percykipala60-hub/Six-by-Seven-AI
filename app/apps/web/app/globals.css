@@ -13771,3 +13771,20 @@ html[data-outils-serres] .seven-outils-flottants {
   width: 8px;
   height: 8px;
 }
+
+/* Bouton « Télécharger » sous chaque fichier affiché (tout type). */
+.afficheur-telecharger {
+  align-self: center;
+  margin: 14px auto 6px;
+  padding: 8px 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.afficheur-telecharger:hover {
+  background: color-mix(in srgb, var(--ink) 8%, var(--card));
+}

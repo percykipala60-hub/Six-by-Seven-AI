@@ -67,8 +67,33 @@ export function Afficheur({
           Ouvrir ailleurs
         </a>
       )}
+      {/* Tout type de fichier se télécharge, qu'il soit lisible ici ou non. */}
+      <button
+        type="button"
+        className="afficheur-telecharger"
+        onClick={() => void telecharger(url, nom)}
+      >
+        Télécharger
+      </button>
     </div>
   );
+}
+
+async function telecharger(url: string, nom: string): Promise<void> {
+  try {
+    const r = await recuperer(url);
+    if (!r.ok) return;
+    const lien = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a');
+    a.href = lien;
+    a.download = nom.split(/[\\/]/).pop() || 'fichier';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(lien), 60_000);
+  } catch {
+    /* hors ligne : rien à télécharger */
+  }
 }
 
 /** Charge un fichier (octets ou texte) et suit l'état de chargement. */
