@@ -13792,3 +13792,12 @@ html[data-outils-serres] .seven-outils-flottants {
 .drawer .drawer-profile-ancre {
   bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
 }
+/* « Télécharger » toujours visible : il reste en bas de l'aperçu, même quand le document défile. */
+.afficheur-telecharger {
+  position: sticky;
+  bottom: 12px;
+  z-index: 3;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
