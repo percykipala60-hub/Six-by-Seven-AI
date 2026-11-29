@@ -145,11 +145,13 @@ ${dernier.content}`;
   // Spécialiste de l'arrière-plan (local, Windows) : une pièce demandée est construite pour de vrai dans
   // SolidWorks, par code, mesurée et vérifiée ; la réponse s'appuie sur ces mesures.
   // Seulement pour une demande faite depuis l'ordinateur lui-même, dans un dossier autorisé de l'espace.
+  let pieceConstruite = false;
   if (specialiteCourante() === 'arriere_plan' && dernierMessage && demandeLocale(req)) {
     const dossierLocal = parsed.data.pontEspace
       ? ''
       : await espaceAutorise(req, parsed.data.dossier).catch(() => '');
     const piece = await modeliser(questionBrute, lireEnv, dossierLocal || undefined);
+    pieceConstruite = Boolean(piece?.resultat.ok);
     if (piece)
       dernierMessage.content = `${consigneCao(piece)}\n\nDemande actuelle :\n${dernierMessage.content}`;
   }
@@ -165,8 +167,9 @@ ${dernier.content}`;
   // App de bureau, compte connecté : Six peut piloter l'ordinateur (le résultat de chaque action revient du même
   // compte, voir lib/agent/pont-ordinateur.ts).
   const compte = a.utilisateur?.id;
+  // Pièce déjà construite par code : pas besoin de piloter la souris pour cette demande.
   const ordinateurPermis =
-    parsed.data.ordinateur === true && Boolean(compte) && !process.env.VERCEL;
+    parsed.data.ordinateur === true && Boolean(compte) && !process.env.VERCEL && !pieceConstruite;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
     console.info(`[ordinateur] demandé par l'app de bureau ; compte connecté : ${Boolean(compte)}`);
   const ordinateurPour = (envoyer: (o: unknown) => void) =>

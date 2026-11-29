@@ -29,7 +29,7 @@ export type ResultatCao = {
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
 export const DEMANDE_CAO =
-  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?)(?![\wÀ-ÿ])/i;
 
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}

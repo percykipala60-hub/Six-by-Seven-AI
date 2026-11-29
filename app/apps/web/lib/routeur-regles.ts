@@ -31,7 +31,7 @@ const F = '(?![\\wÀ-ÿ])';
 
 // Travail par code, sans toucher à l'écran : modélisation, fichiers et dossiers, scripts, automatisation.
 const ARRIERE_PLAN = new RegExp(
-  `${B}(mod[ée]lise[rz]?|pi[eè]ce (3d|m[ée]canique)|esquisse|extrusion|macro|script|automatise[rz]?|` +
+  `${B}(mod[ée]lise[rz]?|pi[eè]ce (3d|m[ée]canique)|esquisse|extrusion|macro|script|automatise[rz]?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|` +
     `en arri[eè]re-plan|par code|renomme[rz]?|d[ée]place[rz]? (le|la|les|ce|ces|mes|un|une) (fichier|dossier|document)s?|` +
     `cr[ée]e[rz]? (un|le|les|des) dossiers?|range[rz]? (mes|les) (fichiers|documents|dossiers))${F}`,
   'i',
@@ -51,10 +51,19 @@ const CALCUL = new RegExp(
 const CULTURE =
   /^(qui|quand|o[uù]|pourquoi|comment|combien|quel(le)?s?|qu'est-ce|qu’est-ce|c'est quoi|c’est quoi|explique|d[ée]finis|d[ée]finition|raconte|histoire de|parle-moi de)(?![\wÀ-ÿ])/i;
 
+// Créer quelque chose DANS un logiciel de CAO (« va sur SolidWorks et fais-moi… ») : construit par code, en
+// arrière-plan, plutôt qu'en cliquant (le premier plan reste pour « clique », « tape »… dans ces logiciels).
+const LOGICIEL_CAO = /(?<![\wÀ-ÿ])(solidworks|cao|catia|inventor|fusion 360|freecad)(?![\wÀ-ÿ])/i;
+const CREER =
+  /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|dessine[rz]?|mod[ée]lise[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir)(?![\wÀ-ÿ])/i;
+const GESTE_ECRAN =
+  /(?<![\wÀ-ÿ])(clique[rz]?|tape[rz]?|appuie|survole|glisse|fais d[ée]filer)(?![\wÀ-ÿ])/i;
+
 /** Le chef (règles) : quelle spécialité pour cette demande ? */
 export function classer(question: string): Specialite {
   const q = question.trim();
   if (styleSiteDemande(q)) return 'web';
+  if (LOGICIEL_CAO.test(q) && CREER.test(q) && !GESTE_ECRAN.test(q)) return 'arriere_plan';
   if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
   if (ORDINATEUR.test(q)) return 'ordinateur';
   if (RAPPORT.test(q)) return 'rapport';

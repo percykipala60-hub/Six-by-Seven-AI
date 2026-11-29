@@ -8,6 +8,8 @@ describe('routeur de Six', () => {
     expect(classer('Ouvre Word et corrige le titre')).toBe('ordinateur');
     expect(classer('Clique sur le bouton Enregistrer à l’écran')).toBe('ordinateur');
     expect(classer('Va sur SolidWorks et modélise un cube')).toBe('arriere_plan');
+    expect(classer('Va sur solidworks et fais moi un cude de 40 mm de côté')).toBe('arriere_plan');
+    expect(classer('Va sur SolidWorks et clique sur Fichier')).toBe('ordinateur');
     expect(classer('Crée un dossier Photos 2026 et renomme mes images')).toBe('arriere_plan');
     expect(classer('Fais-moi un rapport de 10 pages sur le solaire en RDC')).toBe('rapport');
     expect(classer('Cherche en ligne le prix du cuivre')).toBe('web');
