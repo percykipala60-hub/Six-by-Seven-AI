@@ -7,7 +7,13 @@ import { supabase } from './supabase';
 import { televerserPiece } from './remote-fichiers';
 import type { FichierEspace } from './espace-travail';
 
-export type EspaceDistant = { nom: string; fichiers: FichierEspace[]; maj: number };
+/** Environnements locaux de l'ordinateur (nom, dossier, fichiers), publiés pour les téléphones du compte. */
+export type EspaceDistant = {
+  envs: { nom: string; dossier: string; fichiers: FichierEspace[] }[];
+  maj: number;
+};
+/** Fichier demandé : « <dossier de l'environnement>|<chemin dans le dossier> ». */
+export const SEPARATEUR = '|';
 
 /** PC : liste des fichiers de l'environnement, pour les téléphones du compte. */
 export async function publierEspace(discussion: string, espace: EspaceDistant): Promise<void> {
@@ -15,7 +21,12 @@ export async function publierEspace(discussion: string, espace: EspaceDistant): 
   if (!sb || !discussion) return;
   await sb
     .from('six_direct_discussions')
-    .update({ espace: { ...espace, fichiers: espace.fichiers.slice(0, 2000) } })
+    .update({
+      espace: {
+        ...espace,
+        envs: espace.envs.slice(0, 12).map((e) => ({ ...e, fichiers: e.fichiers.slice(0, 800) })),
+      },
+    })
     .eq('discussion', discussion);
 }
 

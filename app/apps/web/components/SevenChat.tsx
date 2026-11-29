@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
-import { demanderFichier, publierEspace, servirDemandes } from '@/lib/remote-espace';
+import { demanderFichier, publierEspace, SEPARATEUR, servirDemandes } from '@/lib/remote-espace';
 import {
   imageEnDataUrl,
   lienTelechargement,
@@ -2117,29 +2117,46 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // fichiers qu'ils demandent leur sont envoyés (lib/remote-espace.ts).
   const avecFil = messages.length > 0;
   useEffect(() => {
-    if (!estBureau() || remoteId || !sixtouch || !dossier || enCloud || !avecFil) return;
+    if (!estBureau() || remoteId || !sixtouch || !avecFil) return;
     let fini = false;
-    const morceaux = dossier.split('/').flatMap((p) => p.split(String.fromCharCode(92)));
-    const nomEspace = env?.nom || morceaux.filter(Boolean).pop() || 'Espace de travail';
+    // Tous les environnements locaux de l'ordinateur (pas seulement celui de la discussion) : le téléphone voit
+    // tout l'espace de travail, même depuis une discussion « Sans dossier ».
+    const locaux = () => {
+      const l = lireEnvironnements()
+        .filter((e) => e.type !== 'cloud' && e.dossiers[0])
+        .map((e) => ({ nom: e.nom, dossier: e.dossiers[0] }));
+      if (dossier && !enCloud && !l.some((e) => e.dossier === dossier))
+        l.unshift({ nom: env?.nom || 'Espace de travail', dossier });
+      return l;
+    };
     const publier = async () => {
       const id = chatId.current;
       if (!id || fini) return;
-      try {
-        const r = await fetch(avecDossier(dossier, {}), { cache: 'no-store' });
-        const j = (await r.json()) as {
-          fichiers?: { chemin: string; taille: number; maj: number }[];
-        };
-        if (j.fichiers)
-          await publierEspace(id, { nom: nomEspace, fichiers: j.fichiers, maj: Date.now() });
-      } catch {
-        /* dossier indisponible : la liste du téléphone reste l'ancienne */
+      const envs = [];
+      for (const e of locaux()) {
+        try {
+          const r = await fetch(avecDossier(e.dossier, {}), { cache: 'no-store' });
+          const j = (await r.json()) as {
+            fichiers?: { chemin: string; taille: number; maj: number }[];
+          };
+          if (j.fichiers) envs.push({ ...e, fichiers: j.fichiers });
+        } catch {
+          /* dossier indisponible : on passe au suivant */
+        }
       }
+      if (envs.length) await publierEspace(id, { envs, maj: Date.now() });
     };
     const servir = () => {
       const id = chatId.current;
       if (!id || fini) return;
-      void servirDemandes(id, async (chemin) => {
-        const r = await fetch(avecDossier(dossier, { f: chemin }), { cache: 'no-store' });
+      void servirDemandes(id, async (demande) => {
+        const i = demande.indexOf(SEPARATEUR);
+        const racine = demande.slice(0, i);
+        // Seulement les dossiers des environnements de cet ordinateur.
+        if (i < 1 || !locaux().some((e) => e.dossier === racine)) return null;
+        const r = await fetch(avecDossier(racine, { f: demande.slice(i + 1) }), {
+          cache: 'no-store',
+        });
         return r.ok ? await r.blob() : null;
       }).catch(() => {});
     };
@@ -2279,10 +2296,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           espaceDistant={
             remoteId
               ? {
-                  nom: distante.espace?.nom || 'Espace de travail de l’ordinateur',
-                  fichiers: distante.espace?.fichiers ?? null,
+                  nom: 'Espace de travail de l’ordinateur',
+                  // Chaque environnement de l'ordinateur devient un dossier de premier niveau.
+                  fichiers: distante.espace?.envs
+                    ? distante.espace.envs.flatMap((e) =>
+                        e.fichiers.map((f) => ({ ...f, chemin: `${e.nom}/${f.chemin}` })),
+                      )
+                    : null,
                   ouvrir: async (chemin) => {
-                    const stockage = await demanderFichier(remoteId, chemin);
+                    const e = distante.espace?.envs?.find((x) => chemin.startsWith(`${x.nom}/`));
+                    if (!e) return false;
+                    const stockage = await demanderFichier(
+                      remoteId,
+                      `${e.dossier}${SEPARATEUR}${chemin.slice(e.nom.length + 1)}`,
+                    );
                     return stockage
                       ? ouvrirPiece(stockage, chemin.split('/').pop() || 'fichier')
                       : false;

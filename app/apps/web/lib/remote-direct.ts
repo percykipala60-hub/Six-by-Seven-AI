@@ -33,8 +33,11 @@ export type DiscussionDirecte = {
   maj: string;
   /** Espace de travail de l'ordinateur (liste des fichiers), publié par le PC. */
   espace?: {
-    nom: string;
-    fichiers: { chemin: string; taille: number; maj: number }[];
+    envs?: {
+      nom: string;
+      dossier: string;
+      fichiers: { chemin: string; taille: number; maj: number }[];
+    }[];
     maj: number;
   } | null;
 };
