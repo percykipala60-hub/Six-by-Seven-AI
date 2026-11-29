@@ -20,7 +20,8 @@ import ast, sys, io, contextlib
 PERMIS = {"math", "cmath", "fractions", "decimal", "statistics", "itertools", "functools", "datetime"}
 INTERDITS = {"open", "exec", "eval", "compile", "__import__", "input", "globals", "locals", "vars", "getattr",
              "setattr", "delattr", "breakpoint", "help", "exit", "quit", "memoryview", "type", "object"}
-source = sys.stdin.read()
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+source = sys.stdin.buffer.read().decode("utf-8", "replace")
 arbre = ast.parse(source)
 for n in ast.walk(arbre):
     if isinstance(n, ast.Import):
