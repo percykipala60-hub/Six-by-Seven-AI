@@ -40,7 +40,7 @@ export const app = {
 
 // Coordonnées de Seven.AI : utilisées dans le pied de page et les pages légales.
 export const contact = {
-  email: "sevenai.dc@gmail.com",
+  email: "contact@sixbysevenai.com",
 };
 
 export const nav = {

@@ -19,7 +19,7 @@ export const legalMeta = {
   manageCookies: "Gérer mes cookies",
 };
 
-const EMAIL = "sevenai.dc@gmail.com";
+const EMAIL = "contact@sixbysevenai.com";
 
 export const legalPages: LegalPage[] = [
   {
