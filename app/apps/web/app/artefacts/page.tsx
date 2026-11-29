@@ -39,7 +39,7 @@ export default function Page() {
     )
     .filter((f) => correspond(`${f.nom} ${f.titre}`));
   return (
-    <div className="app">
+    <div className={`app ${styles.app}`}>
       <main className="screen">
         <AppBar page="artefacts" titre="Artéfacts" />
         <section className={`catalogue-six ${styles.page}`}>
@@ -77,7 +77,11 @@ export default function Page() {
           <h2>Créer un artéfact</h2>
           <div className={styles.creations}>
             {CREATIONS_ARTEFACTS.map(({ id, nom, icone }) => (
-              <Link key={id} href={{ pathname: '/chat', query: { creerArtefact: id } }}>
+              <Link
+                key={id}
+                data-type={id}
+                href={{ pathname: '/chat', query: { creerArtefact: id } }}
+              >
                 <span className={styles.icone} aria-hidden="true">
                   <Icon name={icone} size={23} />
                 </span>
@@ -88,7 +92,7 @@ export default function Page() {
           {filtre !== 'fichiers' && (
             <>
               <h2>Modèles de sites web</h2>
-              <div className="catalogue-grille">
+              <div className={`catalogue-grille ${styles.modeles}`}>
                 {STYLES_SITE.filter((s) =>
                   correspond(`${s.nom} ${s.pour} ${s.source?.auteur ?? ''}`),
                 ).map((style) => (

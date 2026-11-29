@@ -1,6 +1,10 @@
-.page {
-  width: 100%;
-  max-width: 1080px;
+.app:global(.app) {
+  max-width: none;
+}
+.page:global(.catalogue-six) {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: clamp(0px, 2.8vw, 42px);
 }
 .outils,
 .filtres,
@@ -12,7 +16,7 @@
 .outils {
   flex-wrap: wrap;
   justify-content: space-between;
-  margin: 18px 0 24px;
+  margin: 16px 0 26px;
 }
 .filtres button,
 .recherche {
@@ -30,17 +34,21 @@
   color: var(--brand);
   border-color: var(--brand);
 }
-.recherche input {
+.recherche input[type='search'] {
   min-width: 0;
   width: 130px;
   color: inherit;
   font: inherit;
   background: transparent;
   border: 0;
+  padding: 0;
+  min-height: 24px;
+  height: 24px;
+  box-shadow: none;
 }
 .creations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
   gap: 10px;
   margin: 10px 0 24px;
 }
@@ -48,8 +56,8 @@
   display: grid;
   gap: 10px;
   align-content: start;
-  min-height: 95px;
-  padding: 12px;
+  padding: 0 0 10px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card);
@@ -60,12 +68,45 @@
 .creations a:hover {
   border-color: var(--brand);
 }
+.creations a strong {
+  padding-inline: 10px;
+}
 .icone {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--brand) 12%, var(--card));
-  color: var(--brand);
+  min-height: 82px;
+  background: color-mix(in srgb, var(--teinte, var(--brand)) 21%, var(--card));
+  color: var(--ink);
+}
+.creations a[data-type='document'] {
+  --teinte: #478ed3;
+}
+.creations a[data-type='diapos'] {
+  --teinte: #d48440;
+}
+.creations a[data-type='tableur'] {
+  --teinte: #269e76;
+}
+.creations a[data-type='design'] {
+  --teinte: #865ccb;
+}
+.creations a[data-type='donnees'] {
+  --teinte: #ca6053;
+}
+.creations a[data-type='tableau'] {
+  --teinte: #bb6598;
+}
+.modeles:global(.catalogue-grille) {
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin: 10px 0 20px;
+}
+.modeles:global(.catalogue-grille) a {
+  align-items: flex-start;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.modeles:global(.catalogue-grille) a:hover {
+  border-color: var(--brand);
 }
