@@ -1,27 +1,65 @@
 /**
  * Règles du routeur de Six (sans dépendance serveur) : utilisables aussi dans la page.
  * Voir lib/routeur.ts pour le choix du modèle.
+ *
+ * Les rôles (plan du 29/11) :
+ * - conversation : l'expression, parler à la personne ;
+ * - rapport : rapports, mémoires, plans (fond et forme) ;
+ * - arriere_plan : tout logiciel qui se pilote par code (SolidWorks par API, fichiers, dossiers, scripts) ;
+ * - ordinateur : le premier plan, souris et clavier dans une application à l'écran ;
+ * - calcul : les calculs (faits par code, pas de tête) ;
+ * - web : navigation et recherche en ligne ;
+ * - culture : questions de connaissance générale.
  */
 import { styleSiteDemande } from './styles-site';
 
-export type Specialite = 'conversation' | 'rapport' | 'ordinateur' | 'web' | 'culture';
+export type Specialite =
+  'conversation' | 'rapport' | 'arriere_plan' | 'ordinateur' | 'calcul' | 'web' | 'culture';
 
+export const SPECIALITES: Specialite[] = [
+  'conversation',
+  'rapport',
+  'arriere_plan',
+  'ordinateur',
+  'calcul',
+  'web',
+  'culture',
+];
+
+const B = '(?<![\\wÀ-ÿ])';
+const F = '(?![\\wÀ-ÿ])';
+
+// Travail par code, sans toucher à l'écran : modélisation, fichiers et dossiers, scripts, automatisation.
+const ARRIERE_PLAN = new RegExp(
+  `${B}(mod[ée]lise[rz]?|pi[eè]ce (3d|m[ée]canique)|esquisse|extrusion|macro|script|automatise[rz]?|` +
+    `en arri[eè]re-plan|par code|renomme[rz]?|d[ée]place[rz]? (le|la|les|ce|ces|mes|un|une) (fichier|dossier|document)s?|` +
+    `cr[ée]e[rz]? (un|le|les|des) dossiers?|range[rz]? (mes|les) (fichiers|documents|dossiers))${F}`,
+  'i',
+);
 const ORDINATEUR =
-  /(?<![\wÀ-ÿ])(ouvre|ouvrir|lance|lancer|clique|cliquer|tape|taper|ferme|fermer|va sur|vas sur|aller sur)\s+(le |la |l'|l’|les |sur )?(word|excel|powerpoint|solidworks|ltspice|bloc-notes|notepad|paint|explorateur|application|appli|logiciel|fenêtre|dossier|fichier)|(?<![\wÀ-ÿ])(sur (mon|l'|l’)\s*(ordinateur|pc)|contrôle de l'ordinateur|dans (word|excel|powerpoint|solidworks))(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(ouvre|ouvrir|lance|lancer|clique|cliquer|tape|taper|ferme|fermer|va sur|vas sur|aller sur)\s+(le |la |l'|l’|les |sur )?(word|excel|powerpoint|solidworks|ltspice|bloc-notes|notepad|paint|explorateur|application|appli|logiciel|fenêtre|dossier|fichier)|(?<![\wÀ-ÿ])(sur (mon|l'|l’)\s*(ordinateur|pc)|contrôle de l'ordinateur|à l'écran|à l’écran|dans (word|excel|powerpoint|solidworks))(?![\wÀ-ÿ])/i;
 const WEB =
   /(?<![\wÀ-ÿ])(navigue|naviguer|site web|sur internet|sur le web|page web|https?:\/\/|www\.|google|youtube|wikip[ée]dia|cherche en ligne|recherche en ligne)(?![\wÀ-ÿ])/i;
 const RAPPORT =
   /(?<![\wÀ-ÿ])(rapport|m[ée]moire|tfc|th[eè]se|synth[eè]se|plan d[eu]|r[ée]dige|r[ée]diger|dissertation|expos[ée]|pr[ée]sentation|diaporama|powerpoint|cahier des charges|compte rendu|compte-rendu|article)(?![\wÀ-ÿ])/i;
+const CALCUL = new RegExp(
+  `${B}(calcule[rz]?|calcul|combien (font|fait|vaut)|r[ée]sous|r[ée]soudre|[ée]quations?|d[ée]riv[ée]e|int[ée]grale|` +
+    `pourcentage|moyenne de|pgcd|ppcm|racine carr[ée]e|convertis|conversion|int[ée]r[eê]ts? compos[ée]s)${F}` +
+    `|\\d\\s*[-+*×÷/^]\\s*\\d`,
+  'i',
+);
 const CULTURE =
   /^(qui|quand|o[uù]|pourquoi|comment|combien|quel(le)?s?|qu'est-ce|qu’est-ce|c'est quoi|c’est quoi|explique|d[ée]finis|d[ée]finition|raconte|histoire de|parle-moi de)(?![\wÀ-ÿ])/i;
 
-/** Le chef : quelle spécialité pour cette demande ? */
+/** Le chef (règles) : quelle spécialité pour cette demande ? */
 export function classer(question: string): Specialite {
   const q = question.trim();
   if (styleSiteDemande(q)) return 'web';
+  if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
   if (ORDINATEUR.test(q)) return 'ordinateur';
   if (RAPPORT.test(q)) return 'rapport';
   if (WEB.test(q)) return 'web';
+  if (CALCUL.test(q)) return 'calcul';
   if (CULTURE.test(q) && q.length > 12) return 'culture';
   return 'conversation';
 }

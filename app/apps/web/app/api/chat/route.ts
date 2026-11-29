@@ -1,5 +1,6 @@
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
-import { classer, fixerSpecialite } from '@/lib/routeur';
+import { classerAvecChef, fixerSpecialite, specialiteCourante } from '@/lib/routeur';
+import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
@@ -94,7 +95,9 @@ async function traiterChat(
   if (dernierMessage && styleRepris && !styleSiteSansProjet(questionBrute))
     dernierMessage.content = brouillonSite(styleRepris, questionBrute);
   // Le chef (lib/routeur.ts) choisit le spécialiste de cette demande ; tout ce qui suit l'utilise.
-  fixerSpecialite(classer(dernierMessage?.content ?? questionBrute));
+  // Règles d'abord ; si elles ne reconnaissent rien, le modèle chef local (s'il est configuré) tranche.
+  const lireEnv = (n: string) => process.env[n];
+  fixerSpecialite(await classerAvecChef(dernierMessage?.content ?? questionBrute, lireEnv));
   const fournisseur = parsed.data.fournisseur;
   if (fournisseur && parsed.data.mode === 'sixtouch')
     return fail(400, 'Cosinus utilise la sélection automatique du fournisseur.');
@@ -132,6 +135,12 @@ ${dernier.content}`;
   }
   if (!a.illimite && (await depasse('messages', a.cle, limitesGratuites().messages)))
     return fail(402, MESSAGE_LIMITE.messages);
+  // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
+  if (specialiteCourante() === 'calcul' && dernierMessage) {
+    const calcul = await calculerParCode(questionBrute, lireEnv);
+    if (calcul)
+      dernierMessage.content = `${consigneCalcul(calcul)}\n\nDemande actuelle :\n${dernierMessage.content}`;
+  }
   if (!parsed.data.projetId && styleSiteSansProjet(questionBrute))
     return NextResponse.json({ reponse: QUESTION_PROJET_SITE, demo: false });
   const identite = reponseCreateur(questionBrute);
