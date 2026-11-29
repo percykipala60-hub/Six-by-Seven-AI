@@ -551,7 +551,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const demandee = params.get('c') ?? ''; // discussion ouverte depuis le menu ; vide : nouvelle discussion
   // Remote : discussion d'un autre appareil du compte (?r=…), affichée ici comme une discussion normale.
   const remoteId = params.get('r') ?? '';
-  const distante = useDiscussionDistante(remoteId);
+  // App de bureau : une discussion de CET ordinateur ne s'ouvre jamais « à distance » (sinon les photos et le
+  // bouton Arrêter partiraient vers lui-même sans être traités) ; elle s'ouvre normalement.
+  const remoteLocal = Boolean(remoteId) && estBureau() && Boolean(lireChat(remoteId));
+  useEffect(() => {
+    if (remoteLocal) router.replace(`/cosinus?c=${encodeURIComponent(remoteId)}`);
+  }, [remoteLocal, remoteId, router]);
+  const distante = useDiscussionDistante(remoteLocal ? '' : remoteId);
   const distanteRef = useRef(distante);
   useEffect(() => {
     distanteRef.current = distante;
