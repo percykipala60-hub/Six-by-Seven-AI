@@ -177,3 +177,11 @@ export async function ouvrirPiece(
   else window.location.href = data.signedUrl;
   return true;
 }
+
+/** Contenu d'un fichier du stockage (pour l'afficher dans Six, centré, au lieu d'une page du navigateur). */
+export async function lirePiece(stockage: string): Promise<Blob | null> {
+  const sb = await supabase();
+  if (!sb) return null;
+  const { data } = await sb.storage.from(COMPARTIMENT).download(stockage);
+  return data ?? null;
+}

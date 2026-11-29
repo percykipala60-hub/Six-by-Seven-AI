@@ -24,6 +24,7 @@ import { demanderFichier, publierEspace, SEPARATEUR } from '@/lib/remote-espace'
 import {
   imageEnDataUrl,
   lienTelechargement,
+  lirePiece,
   ouvrirPiece,
   televerserFichiers,
   televerserPiece,
@@ -2304,9 +2305,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       remoteId,
                       `${e.dossier}${SEPARATEUR}${chemin.slice(e.nom.length + 1)}`,
                     );
-                    return stockage
-                      ? ouvrirPiece(stockage, chemin.split('/').pop() || 'fichier')
-                      : false;
+                    if (!stockage) return false;
+                    // Affiché dans Six (aperçu centré) ; ouvert à part seulement s'il ne peut pas être lu ici.
+                    const nom = chemin.split('/').pop() || 'fichier';
+                    const blob = await lirePiece(stockage);
+                    if (!blob) return ouvrirPiece(stockage, nom);
+                    ouvrirFichier(nom, { blob });
+                    return true;
                   },
                 }
               : undefined

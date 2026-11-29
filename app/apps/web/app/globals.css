@@ -13689,3 +13689,27 @@ html[data-outils-serres] .seven-outils-flottants {
     calc(14px + env(safe-area-inset-left, 0px));
   border-radius: 0;
 }
+
+/* Fichiers affichés dans Six (espace de travail partagé, pièces jointes) : centrés dans le panneau. */
+.afficheur {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.afficheur > .afficheur-image,
+.afficheur > .afficheur-media {
+  display: block;
+  max-width: 100%;
+  margin: auto;
+  object-fit: contain;
+}
+.afficheur > .afficheur-pdf,
+.afficheur > .afficheur-page,
+.afficheur > .afficheur-diapos {
+  width: 100%;
+  margin-inline: auto;
+}
+.afficheur-pdf canvas {
+  display: block;
+  margin-inline: auto;
+}
