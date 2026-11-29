@@ -30,6 +30,7 @@ import {
 } from '@/lib/cloud-cosinus';
 import { corpusDisponible } from '@/lib/agent/memoire-documents';
 import { corrigerIdentite, reponseCreateur } from '@/lib/identite';
+import { brouillonSite, QUESTION_PROJET_SITE, styleSiteSansProjet } from '@/lib/styles-site';
 import { transcriptionLocaleDisponible } from '@/lib/transcription-locale';
 import { modifierTravail } from '@/lib/travail-serveur';
 import { contexteDuProjet } from '@/lib/travail';
@@ -81,9 +82,19 @@ async function traiterChat(
     return fail(400, 'Requête illisible ou trop volumineuse. Raccourcissez votre message.');
   const a = await appelant(req);
   // Question telle que tapée : elle seule décide s'il faut naviguer ou piloter l'ordinateur.
-  const questionBrute = parsed.data.messages.at(-1)?.content ?? '';
+  const dernierMessage = parsed.data.messages.at(-1);
+  const questionBrute = dernierMessage?.content ?? '';
+  const [choixSite, clarification] = parsed.data.messages.slice(-3, -1);
+  const styleRepris =
+    choixSite?.role === 'user' &&
+    clarification?.role === 'assistant' &&
+    clarification.content === QUESTION_PROJET_SITE
+      ? styleSiteSansProjet(choixSite.content)
+      : undefined;
+  if (dernierMessage && styleRepris && !styleSiteSansProjet(questionBrute))
+    dernierMessage.content = brouillonSite(styleRepris, questionBrute);
   // Le chef (lib/routeur.ts) choisit le spécialiste de cette demande ; tout ce qui suit l'utilise.
-  fixerSpecialite(classer(questionBrute));
+  fixerSpecialite(classer(dernierMessage?.content ?? questionBrute));
   const fournisseur = parsed.data.fournisseur;
   if (fournisseur && parsed.data.mode === 'sixtouch')
     return fail(400, 'Cosinus utilise la sélection automatique du fournisseur.');
@@ -121,6 +132,8 @@ ${dernier.content}`;
   }
   if (!a.illimite && (await depasse('messages', a.cle, limitesGratuites().messages)))
     return fail(402, MESSAGE_LIMITE.messages);
+  if (!parsed.data.projetId && styleSiteSansProjet(questionBrute))
+    return NextResponse.json({ reponse: QUESTION_PROJET_SITE, demo: false });
   const identite = reponseCreateur(questionBrute);
   if (identite) return NextResponse.json({ reponse: identite, demo: !hasChatAI() });
   // Cosinus avec une IA capable d'agir (Claude ou IA locale) : l'agent utilise ses outils et la réponse arrive en

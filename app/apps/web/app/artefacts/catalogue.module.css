@@ -1,0 +1,214 @@
+.app:global(.app) {
+  max-width: none;
+}
+.page:global(.catalogue-six) {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: clamp(0px, 2.8vw, 42px);
+}
+.outils,
+.filtres,
+.recherche {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.outils {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 16px 0 26px;
+}
+.filtres button,
+.recherche {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 7px 10px;
+  font: inherit;
+}
+.filtres button {
+  cursor: pointer;
+}
+.filtres button[aria-pressed='true'] {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.recherche input[type='search'] {
+  min-width: 0;
+  width: 130px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 24px;
+  height: 24px;
+  box-shadow: none;
+}
+.creations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 10px;
+  margin: 10px 0 24px;
+}
+.creations a {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 0 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.88rem;
+}
+.creations a:hover {
+  border-color: var(--brand);
+}
+.creations a strong {
+  padding-inline: 10px;
+}
+.icone {
+  display: grid;
+  place-items: center;
+  min-height: 82px;
+  background: color-mix(in srgb, var(--teinte, var(--brand)) 21%, var(--card));
+  color: var(--ink);
+}
+.creations a[data-type='document'] {
+  --teinte: #478ed3;
+}
+.creations a[data-type='diapos'] {
+  --teinte: #d48440;
+}
+.creations a[data-type='tableur'] {
+  --teinte: #269e76;
+}
+.creations a[data-type='design'] {
+  --teinte: #865ccb;
+}
+.creations a[data-type='donnees'] {
+  --teinte: #ca6053;
+}
+.creations a[data-type='tableau'] {
+  --teinte: #bb6598;
+}
+.modeles:global(.catalogue-grille) {
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin: 10px 0 20px;
+}
+.modeles:global(.catalogue-grille) a {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.modeles:global(.catalogue-grille) a:hover {
+  border-color: var(--brand);
+}
+.apercuSite,
+.apercuDiapo {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  padding: 9px;
+  font-family: system-ui, sans-serif;
+}
+.apercuSite {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  background: var(--apercu-fond);
+  color: #272521;
+}
+.apercuSite[data-composition='sombre'] {
+  color: #fff;
+}
+.apercuNav,
+.apercuSections {
+  display: flex;
+  gap: 4px;
+}
+.apercuSite .apercuNav i {
+  width: 12px;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.45;
+}
+.apercuSite .apercuNav i:first-child {
+  width: 20px;
+  margin-inline-end: auto;
+  background: var(--apercu-accent);
+  opacity: 1;
+}
+.apercuHero {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr;
+  gap: 6px;
+  align-items: center;
+  min-height: 0;
+}
+.apercuHero b,
+.apercuDiapo b {
+  display: block;
+  font-size: clamp(0.66rem, 1.35vw, 0.93rem);
+  line-height: 1.1;
+}
+.apercuSite .apercuHero i,
+.apercuDiapo i {
+  width: 24px;
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: var(--apercu-accent);
+}
+.apercuVisuel {
+  height: 100%;
+  min-height: 24px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 70% 25%, var(--apercu-fond) 12%, transparent 13%),
+    linear-gradient(
+      140deg,
+      var(--apercu-accent),
+      color-mix(in srgb, var(--apercu-accent) 45%, var(--apercu-fond))
+    );
+}
+.apercuSite[data-composition='boutique'] .apercuVisuel {
+  background: linear-gradient(
+    90deg,
+    var(--apercu-accent) 30%,
+    transparent 30% 35%,
+    var(--apercu-accent) 35% 64%,
+    transparent 64% 69%,
+    var(--apercu-accent) 69%
+  );
+}
+.apercuSite[data-composition='carte'] .apercuVisuel {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--apercu-accent) 34%,
+    var(--apercu-fond) 36% 60%,
+    var(--apercu-accent) 62%,
+    transparent 64%
+  );
+}
+.apercuSite .apercuSections i {
+  flex: 1;
+  height: 11px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--apercu-accent) 35%, var(--apercu-fond));
+}
+.apercuDiapo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-inline-start: 5px solid;
+}

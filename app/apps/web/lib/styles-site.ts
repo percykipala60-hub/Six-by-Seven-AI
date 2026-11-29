@@ -180,6 +180,20 @@ export function styleSiteDemande(question: string): StyleSite | undefined {
   return id ? STYLES_SITE.find((style) => style.id === id) : undefined;
 }
 
+export const QUESTION_PROJET_SITE =
+  'Quel site veux-tu créer avec ce style ? Donne-moi le sujet ou le nom du projet, et ce que les visiteurs doivent pouvoir faire.';
+
+export function styleSiteSansProjet(question: string): StyleSite | undefined {
+  const style = styleSiteDemande(question);
+  if (!style) return;
+  const lignes = question
+    .trim()
+    .split(/\r?\n/)
+    .filter((ligne) => ligne.trim());
+  if (lignes.length === 1 || (lignes.length === 2 && /^Projet\s*:\s*$/i.test(lignes[1])))
+    return style;
+}
+
 export function catalogueStyles(): string {
   return `Styles de site : choisis le plus adapté au sujet (ou celui que la personne nomme) et respecte sa recette. Aucune photo : remplace-les par des visuels en dégradés CSS et formes SVG simples. Textes en français ; aucun faux chiffre, faux avis ni faux nom : écris [à compléter].
 Pour un style sourcé, indique dans le pied de page « Adapté de [titre] par [auteur] », avec la source et la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Utilise des visuels originaux.
