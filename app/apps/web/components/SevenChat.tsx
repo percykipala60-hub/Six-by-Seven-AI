@@ -66,6 +66,7 @@ import { PiecesJointes } from './PiecesJointes';
 import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
 import { avecDossier, urlEspace } from '@/lib/recuperer';
 import { brouillonSite, STYLES_SITE } from '@/lib/styles-site';
+import { CREATIONS_ARTEFACTS } from '@/lib/creation-artefacts';
 import { THEMES } from '@/lib/presentation';
 import { lireCapacites, normaliserCapacites } from '@/lib/capacites';
 import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
@@ -575,6 +576,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const projetDemande = params.get('projet') ?? '';
   const modeleSite = params.get('modeleSite');
   const themePptx = params.get('themePptx');
+  const creerArtefact = params.get('creerArtefact');
   const avecBrouillonProjet = params.get('brouillon') === '1';
   const brouillonProjet = useRef<{ projetId: string; texte: string } | null>(null);
   const [projetId, setProjetId] = useState('');
@@ -928,15 +930,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     }
     const style = !chat && STYLES_SITE.find((s) => s.id === modeleSite);
     const theme = !chat && THEMES.find((t) => t.id === themePptx);
+    const creation = !chat && CREATIONS_ARTEFACTS.find((t) => t.id === creerArtefact);
     const brouillon = brouillonProjet.current;
     setSaisie(
       style
         ? brouillonSite(style)
         : theme
           ? `Crée une présentation PowerPoint avec le thème « ${theme.nom} » (champ theme : "${theme.id}").\n\nSujet : `
-          : brouillon?.projetId === projetDemande
-            ? brouillon.texte
-            : '',
+          : ((creation ? creation.texte : undefined) ??
+            (brouillon?.projetId === projetDemande ? brouillon.texte : '')),
     );
     setErreur('');
     setDernierEchec(undefined);
@@ -970,6 +972,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     avecBrouillonProjet,
     modeleSite,
     themePptx,
+    creerArtefact,
   ]);
 
   useEffect(() => {
@@ -2219,7 +2222,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             dossierDemande ||
             envDemande ||
             modeleSite ||
-            themePptx
+            themePptx ||
+            creerArtefact
           )
             router.replace(base);
           champ.current?.focus();
