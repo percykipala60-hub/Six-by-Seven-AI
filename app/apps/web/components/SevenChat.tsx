@@ -2788,11 +2788,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             }}
             disabled={appel}
             placeholder={
-              enregistre
-                ? 'Je t’écoute… (micro : écrire ici, flèche : envoyer)'
-                : occupe
-                  ? 'Écrire la suite (envoyée après la réponse)'
-                  : 'Demander à Six'
+              enregistre ? 'Je t’écoute… (micro : écrire ici, flèche : envoyer)' : 'Demander à Six'
             }
             aria-label="Demander à Six"
             enterKeyHint="send"

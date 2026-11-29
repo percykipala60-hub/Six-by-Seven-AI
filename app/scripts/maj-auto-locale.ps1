@@ -17,8 +17,9 @@ function Noter([string]$m) {
   $l = Get-Content $journal -Encoding UTF8 -ErrorAction SilentlyContinue
   if ($l.Count -gt 500) { $l | Select-Object -Last 500 | Set-Content $journal -Encoding UTF8 }
 }
-function Git([string[]]$a) {
-  $sortie = & git -C $depot @a 2>&1
+function Depot([string[]]$a) {
+  $ErrorActionPreference = 'Continue'   # git écrit ses messages sur stderr : ce ne sont pas des erreurs
+  $sortie = & git.exe -C $depot @a 2>&1
   return @{ code = $LASTEXITCODE; texte = ($sortie | Out-String).Trim() }
 }
 
@@ -37,19 +38,19 @@ try {
   if ($commit -notmatch '^[0-9a-f]{7,40}$') { exit 0 }   # version inconnue (déploiement d'avant cette règle)
 
   # 2) Ce commit est-il nouveau pour la copie locale ?
-  [void](Git @('fetch', '-q', 'origin'))
-  if ((Git @('cat-file', '-e', "$commit^{commit}")).code -ne 0) { Noter "En attente : le commit en ligne $commit n'est pas encore sur GitHub."; exit 0 }
-  if ((Git @('merge-base', '--is-ancestor', $commit, 'HEAD')).code -eq 0) { exit 0 }   # déjà à jour
+  [void](Depot @('fetch', '-q', 'origin'))
+  if ((Depot @('cat-file', '-e', "$commit^{commit}")).code -ne 0) { Noter "En attente : le commit en ligne $commit n'est pas encore sur GitHub."; exit 0 }
+  if ((Depot @('merge-base', '--is-ancestor', $commit, 'HEAD')).code -eq 0) { exit 0 }   # déjà à jour
 
   # 3) Fusion, sans jamais écraser un travail local.
-  $avant = (Git @('rev-parse', 'HEAD')).texte
-  $fusion = Git @('merge', '--no-edit', '-m', "Mise à jour automatique : version en ligne $($commit.Substring(0,7))", $commit)
+  $avant = (Depot @('rev-parse', 'HEAD')).texte
+  $fusion = Depot @('merge', '--no-edit', '-m', "Mise à jour automatique : version en ligne $($commit.Substring(0,7))", $commit)
   if ($fusion.code -ne 0) {
-    [void](Git @('merge', '--abort'))
+    [void](Depot @('merge', '--abort'))
     Noter "ANNULÉE : conflit avec des modifications locales en fusionnant $($commit.Substring(0,7)). Rien n'a été changé. $($fusion.texte)"
     exit 0
   }
-  $changes = (Git @('diff', '--name-only', $avant, 'HEAD')).texte -split "`n"
+  $changes = (Depot @('diff', '--name-only', $avant, 'HEAD')).texte -split "`n"
   Noter "Mise à jour : $($avant.Substring(0,7)) -> version en ligne $($commit.Substring(0,7)) ($($changes.Count) fichier(s))."
 
   # 4) Dépendances, puis l'app de bureau relancée sur la nouvelle version.

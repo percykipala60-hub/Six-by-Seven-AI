@@ -21,3 +21,4 @@ dist/
 AuthKey_*.zip
 
 .local-tools/
+app/scripts/maj-auto-locale.log

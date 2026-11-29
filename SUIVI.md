@@ -61,6 +61,7 @@ _Dernière mise à jour : 28/11/2026, 10:45_
 
 ## App (branche `fix/cle-recents-honnetete`)
 
+- **29/11 : mise à jour automatique locale** : tâche Windows « Six - mise a jour automatique locale » (toutes les 5 min) → `app/scripts/maj-auto-locale.ps1` : prend sur GitHub UNIQUEMENT le commit qui tourne en ligne (`/api/version`, site en bonne santé), fusion sans écraser (conflit = annulation + journal `app/scripts/maj-auto-locale.log`), dépendances si besoin, app de bureau relancée. Déploiement : `export SIX_VERSION=$(git rev-parse HEAD)` avant `docker compose up -d --build`. Aussi : « Envoyer maintenant » dans la file d'attente, texte « Écrire la suite… » retiré, chef objet complexe (chercheur web → plan → « oui » → construction).
 - **29/11 (en ligne) :** espace Code **retiré** à la demande (le code se voit dans l'espace de travail). Six n'est plus limité à `resultats/` : `ecrire_resultat` accepte un `dossier` (sous-dossier de l'espace, créé au besoin, « . » = racine ; jamais hors de l'espace). Test ajouté.
 - **28/11 12:5x : 3 commits poussés sur GitHub** (plug-ins/Gmail/comptes, Remote/panneau/actions, limite de débit). Contrôles avant envoi : 401 + 106 + 11 tests OK.
 - **28/11 ~13:40 : EN LIGNE** (main 684f580) sur app.sixbysevenai.com : /remote, /plugins, /chat répondent 200. Le serveur (1 Go) manquait de mémoire à la vérification des types de Next → sautée dans Docker (déjà faite avant l'envoi et en CI). SSH vers le serveur maintenant autorisé.
