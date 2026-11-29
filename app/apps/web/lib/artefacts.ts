@@ -7,6 +7,7 @@
  * tard dans la discussion est une nouvelle version (versionsDe).
  */
 import { lirePresentation } from './presentation';
+import { PHOTO_RESTAURANT, PHOTO_RESTAURANT_URL } from './photos-site';
 
 export type Artefact = { nom: string; langage: string; contenu: string };
 
@@ -168,11 +169,16 @@ export function extraireArtefacts(texte: string): { texte: string; artefacts: Ar
   return { texte: (sansHtml + suite).trim(), artefacts };
 }
 
-/** Aucun script, accès réseau ou formulaire dans les aperçus générés. */
+/** Aperçu isolé : seule la photographie intégrée au catalogue peut être chargée depuis Six. */
 export function documentApercu(contenu: string): string {
+  const origine = typeof window === 'undefined' ? '' : window.location.origin;
+  const photoLocale = /^https?:\/\/[^\s"'<>]+$/.test(origine) ? origine + PHOTO_RESTAURANT : '';
+  const photoAutorisee = contenu.includes(PHOTO_RESTAURANT_URL)
+    ? ` ${photoLocale || PHOTO_RESTAURANT_URL}`
+    : '';
   return (
-    '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; form-action \'none\'; base-uri \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    contenu
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:${photoAutorisee}; font-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    (photoLocale ? contenu.replaceAll(PHOTO_RESTAURANT_URL, photoLocale) : contenu)
   );
 }
 

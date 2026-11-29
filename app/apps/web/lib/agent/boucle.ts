@@ -3,6 +3,7 @@ import { formatsParDefaut } from '@/lib/routeur';
 import { actionDe, type ActionAgent } from '@/lib/actions-agent';
 import { sevenAiSystem } from '@/lib/prompt';
 import { verifierReponse } from '@/lib/verification-reponse';
+import { ajouterPhotoRestaurant } from '@/lib/photos-site';
 import { consignesSkill, choisirSkill, type ChoixSkill } from '@/lib/skills-cosinus';
 import { demandeOrdinateur } from '@/lib/agent/pont-ordinateur';
 import type { ChatMessage } from '@/lib/types';
@@ -374,7 +375,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
     }
     return {
       reponse: site
-        ? texte.trim()
+        ? ajouterPhotoRestaurant(texte.trim(), question)
         : sansMarkdown(
             await verifierReponse({ question, reponse: texte, preuves, fichiers, premium }),
           ),
