@@ -30,7 +30,13 @@ afterEach(async () => {
   // Le shell lâche son dossier courant une fois arrêté (taskkill est asynchrone sous Windows).
   if (dossier) {
     await new Promise((r) => setTimeout(r, 800));
-    rmSync(dossier, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Machine chargée : le shell peut tenir le dossier un peu plus longtemps. Un dossier temporaire laissé derrière
+    // ne fausse pas le test (le système le nettoie) ; seul le nettoyage échoue, pas la vérification.
+    try {
+      rmSync(dossier, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 });
+    } catch {
+      /* dossier encore tenu par le shell : laissé au nettoyage du système */
+    }
   }
   dossier = '';
 });
