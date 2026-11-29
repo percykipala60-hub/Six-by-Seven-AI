@@ -13836,3 +13836,87 @@ html[data-outils-serres] .seven-outils-flottants {
 .afficheur {
   touch-action: pan-x pan-y;
 }
+
+/* Espace Code du volet : code à gauche (ou en haut), aperçu en direct à droite (ou en bas). */
+.volet-code {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.code-espace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.code-langues {
+  display: flex;
+  gap: 2px;
+}
+.code-langues .volet-onglet[aria-selected='true'] {
+  background: var(--panel2);
+  color: var(--ink);
+}
+.code-corps {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.code-corps.code-cotes {
+  flex-direction: row;
+}
+.code-corps > * {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+.code-corps > * + * {
+  border-top: 1px solid var(--line);
+}
+.code-corps.code-cotes > * + * {
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+.code-editeur {
+  display: flex;
+  overflow: hidden;
+  background: var(--panel2);
+}
+.code-numeros,
+.code-zone {
+  margin: 0;
+  padding: 12px 10px;
+  font:
+    0.84rem/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  tab-size: 2;
+}
+.code-numeros {
+  flex: none;
+  min-width: 2.6em;
+  overflow: hidden;
+  color: var(--muted);
+  text-align: right;
+  opacity: 0.6;
+  user-select: none;
+}
+.code-zone {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  outline: none;
+  overflow: auto;
+  background: transparent;
+  color: var(--ink);
+  white-space: pre;
+}
+.code-apercu {
+  border: 0;
+  background: #fff;
+}

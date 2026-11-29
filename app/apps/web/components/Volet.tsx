@@ -1,5 +1,6 @@
 'use client';
 
+import { EspaceCode } from './EspaceCode';
 import {
   useCallback,
   useEffect,
@@ -41,11 +42,16 @@ import { entetesCompte } from '@/lib/premium-client';
  * Historique, largeur et onglet ouvert sont gardés sur l'appareil.
  */
 
-export type OngletVolet = 'navigateur' | 'fichiers' | 'terminal';
+export type OngletVolet = 'navigateur' | 'code' | 'fichiers' | 'terminal';
 
-const ONGLETS: { id: OngletVolet; label: string; icone: 'globe' | 'file' | 'terminal' }[] = [
+const ONGLETS: {
+  id: OngletVolet;
+  label: string;
+  icone: 'globe' | 'file' | 'terminal' | 'code';
+}[] = [
   { id: 'terminal', label: 'Terminal', icone: 'terminal' },
   { id: 'navigateur', label: 'Navigateur', icone: 'globe' },
+  { id: 'code', label: 'Code', icone: 'code' },
   { id: 'fichiers', label: 'Fichiers', icone: 'file' },
 ];
 
@@ -166,7 +172,7 @@ export function BoutonsVolet({
     <div className="volet-boutons" role="toolbar" aria-label="Outils">
       {ONGLETS.filter(
         (o) =>
-          (!telephone || o.id === 'fichiers') &&
+          (!telephone || o.id === 'fichiers' || o.id === 'code') &&
           (!seulement || seulement.includes(o.id)) &&
           // Le terminal n'existe que dans l'app de bureau, et seulement dans Cosinus.
           (o.id !== 'terminal' || (!seulement && terminalDisponible())),
@@ -1199,6 +1205,7 @@ export function Volet({
 
   const navigateur = onglet === 'navigateur' && !telephone;
   const terminal = onglet === 'terminal' && !telephone;
+  const code = onglet === 'code'; // l'espace Code marche partout (navigateur web et téléphone compris)
   // Terminal visible : seul dans le volet, ou empilé sous le navigateur ou les fichiers.
   const avecTerminal = terminal || (empile && !telephone);
   const terminalSeul = terminal || (avecTerminal && terminalAgrandi);
@@ -1206,7 +1213,7 @@ export function Volet({
     <aside
       ref={asideRef}
       className="volet"
-      aria-label={navigateur ? 'Navigateur' : terminal ? 'Terminal' : 'Fichiers'}
+      aria-label={navigateur ? 'Navigateur' : terminal ? 'Terminal' : code ? 'Code' : 'Fichiers'}
     >
       {/* Un séparateur qui prend le focus et porte une valeur est un élément interactif selon ARIA (poignée de
           redimensionnement) ; la règle de lint ne connaît pas ce cas. */}
@@ -1227,7 +1234,16 @@ export function Volet({
 
       {/* Trois places fixes (panneau principal, séparateur, terminal) : le terminal garde ses shells quand il passe
           de seul à empilé, et inversement. */}
-      {terminalSeul ? null : navigateur ? (
+      {terminalSeul ? null : code ? (
+        <div className="volet-corps volet-code">
+          <EspaceCode
+            plein={plein}
+            onPlein={() => setPlein((p) => !p)}
+            agrandi={agrandi}
+            onAgrandir={basculerAgrandi}
+          />
+        </div>
+      ) : navigateur ? (
         <div className="volet-corps volet-nav">
           {natif && (
             <OngletsNatifs

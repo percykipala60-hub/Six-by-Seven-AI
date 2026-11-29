@@ -45,6 +45,7 @@ _Dernière mise à jour : 28/11/2026, 10:45_
 
 ## App (branche `fix/cle-recents-honnetete`)
 
+- **29/11 (en ligne) :** aperçu de fichier : flèche en double retirée, en-tête compact, **zoom** (pincer / pavé tactile / Ctrl+molette, double-clic = taille normale), **iPhone : « Enregistrer ou partager »** (feuille de partage : Fichiers, WhatsApp…). **Nouvel onglet Code** dans le volet (Chat et Cosinus, web et téléphone) : HTML/CSS/JS à gauche, aperçu en direct à droite, chaque moitié masquable, plein écran comme le navigateur, téléchargement de la page.
 - **28/11 12:5x : 3 commits poussés sur GitHub** (plug-ins/Gmail/comptes, Remote/panneau/actions, limite de débit). Contrôles avant envoi : 401 + 106 + 11 tests OK.
 - **28/11 ~13:40 : EN LIGNE** (main 684f580) sur app.sixbysevenai.com : /remote, /plugins, /chat répondent 200. Le serveur (1 Go) manquait de mémoire à la vérification des types de Next → sautée dans Docker (déjà faite avant l'envoi et en CI). SSH vers le serveur maintenant autorisé.
 - **28/11 après-midi (poussé + en cours de mise en ligne) :** copie sans erreur ; interrupteur Remote activable sans message ; liens app.sixbysevenai.com ouverts dans l'app installée (fichiers `/.well-known/…` ; **il faut une nouvelle version de l'app iPhone (TestFlight) et Android** ; Android a besoin de `ANDROID_CERT_SHA256` sur le serveur) ; **Remote dans l'écran de discussion normal** (Récents avec logo Remote, `?r=…`, message affiché tout de suite, revient dans la barre s'il échoue ; `/remote` → Chat). Electron pointe maintenant sur le site en ligne.
