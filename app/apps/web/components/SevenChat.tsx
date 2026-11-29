@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
-import { lienTelechargement, televerserFichiers } from '@/lib/remote-fichiers';
+import { imageEnDataUrl, lienTelechargement, televerserFichiers } from '@/lib/remote-fichiers';
 import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
 import {
@@ -2040,16 +2040,33 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     disponible: !enregistre,
     recevoir: async (texte, recues) => {
       // Photos envoyées depuis le téléphone : elles partent à Six avec le message, comme si on les avait jointes ici.
-      const jointes: Piece[] = (recues ?? []).map((p) => ({
-        id: nouvelId(),
-        genre: p.genre as Piece['genre'],
-        nom: p.nom,
-        images: Array.isArray(p.images) ? p.images.slice(0, 8) : [],
-        ...(p.apercu ? { apercu: p.apercu } : {}),
-        ...(p.texte ? { texte: p.texte } : {}),
-        ...(p.contexte ? { contexte: p.contexte } : {}),
-      }));
-      void envoyer(texte, undefined, undefined, jointes);
+      // Elles arrivent par le stockage privé du compte : on les relit en images pour Six.
+      const jointes: Piece[] = await Promise.all(
+        (recues ?? []).map(async (p) => {
+          const images = (
+            await Promise.all(
+              (Array.isArray(p.images) ? p.images.slice(0, 8) : []).map(imageEnDataUrl),
+            )
+          ).filter((i): i is string => Boolean(i));
+          const apercu = p.apercu ? await imageEnDataUrl(p.apercu) : null;
+          return {
+            id: nouvelId(),
+            genre: p.genre as Piece['genre'],
+            nom: p.nom,
+            images,
+            ...(apercu ? { apercu } : images[0] ? { apercu: images[0] } : {}),
+            ...(p.texte ? { texte: p.texte } : {}),
+            ...(p.contexte ? { contexte: p.contexte } : {}),
+          };
+        }),
+      );
+      // Photo seule (le téléphone met « Pièce jointe » faute de texte) : elle part sans question inventée.
+      void envoyer(
+        texte === 'Pièce jointe' && jointes.length ? '' : texte,
+        undefined,
+        undefined,
+        jointes,
+      );
       return true;
     },
     travail: occupe,

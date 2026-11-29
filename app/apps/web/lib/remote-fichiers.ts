@@ -62,3 +62,73 @@ export async function lienTelechargement(f: FichierDistant): Promise<string | nu
     .createSignedUrl(f.stockage, 600, { download: f.nom });
   return data?.signedUrl ?? null;
 }
+
+// ---------- Images du Remote (photos jointes), par le même stockage privé ----------
+/** Une image passée par le stockage est notée « stockage:<chemin> » dans le fil au lieu de son contenu. */
+export const PREFIXE_STOCKAGE = 'stockage:';
+const dejaEnvoyees = new Map<string, string>();
+
+async function empreinte(texte: string): Promise<string> {
+  const octets = new TextEncoder().encode(texte);
+  const h = await crypto.subtle.digest('SHA-256', octets);
+  return Array.from(new Uint8Array(h).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}
+
+/** Copie une image (data URL) dans le stockage du compte ; renvoie « stockage:<chemin> », ou null. */
+export async function televerserImage(discussion: string, image: string): Promise<string | null> {
+  if (!image.startsWith('data:')) return image.startsWith(PREFIXE_STOCKAGE) ? image : null;
+  const cache = dejaEnvoyees.get(image);
+  if (cache) return cache;
+  const sb = await supabase();
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  const compte = data.session?.user.id;
+  if (!compte) return null;
+  try {
+    const blob = await (await fetch(image)).blob();
+    const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg';
+    const chemin = `${compte}/${discussion.replace(/[^\w-]/g, '_').slice(0, 80)}/img-${await empreinte(image)}.${ext}`;
+    const { error } = await sb.storage
+      .from(COMPARTIMENT)
+      .upload(chemin, blob, { upsert: true, contentType: blob.type || 'image/jpeg' });
+    if (error) return null;
+    const ref = PREFIXE_STOCKAGE + chemin;
+    dejaEnvoyees.set(image, ref);
+    return ref;
+  } catch {
+    return null;
+  }
+}
+
+/** Liens temporaires (1 h) pour afficher des images du stockage. */
+export async function liensImages(refs: string[]): Promise<Record<string, string>> {
+  const chemins = [...new Set(refs.filter((r) => r.startsWith(PREFIXE_STOCKAGE)))].map((r) =>
+    r.slice(PREFIXE_STOCKAGE.length),
+  );
+  if (!chemins.length) return {};
+  const sb = await supabase();
+  if (!sb) return {};
+  const { data } = await sb.storage.from(COMPARTIMENT).createSignedUrls(chemins, 3600);
+  const sortie: Record<string, string> = {};
+  for (const l of data ?? [])
+    if (l.path && l.signedUrl) sortie[PREFIXE_STOCKAGE + l.path] = l.signedUrl;
+  return sortie;
+}
+
+/** Image du stockage → data URL (pour l'envoyer à Six sur l'ordinateur). */
+export async function imageEnDataUrl(ref: string): Promise<string | null> {
+  if (ref.startsWith('data:')) return ref;
+  if (!ref.startsWith(PREFIXE_STOCKAGE)) return null;
+  const sb = await supabase();
+  if (!sb) return null;
+  const { data } = await sb.storage.from(COMPARTIMENT).download(ref.slice(PREFIXE_STOCKAGE.length));
+  if (!data) return null;
+  return new Promise((ok) => {
+    const lecteur = new FileReader();
+    lecteur.onload = () => ok(typeof lecteur.result === 'string' ? lecteur.result : null);
+    lecteur.onerror = () => ok(null);
+    lecteur.readAsDataURL(data);
+  });
+}

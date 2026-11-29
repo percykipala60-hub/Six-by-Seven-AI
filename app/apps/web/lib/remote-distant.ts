@@ -18,6 +18,7 @@ import {
   type EvenementDirect,
   type PieceEnvoyee,
 } from './remote-direct';
+import { liensImages, PREFIXE_STOCKAGE, televerserImage } from './remote-fichiers';
 import type { ActionAgent } from './actions-agent';
 import type { ChatMessage } from './types';
 
@@ -128,18 +129,36 @@ export function useDiscussionDistante(id: string) {
     );
   }, [recus]);
 
+  // Photos du fil : rangées dans le stockage privé du compte, affichées par des liens temporaires.
+  const [liens, setLiens] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const refs = recus.flatMap((m) =>
+      (m.pieces ?? []).map((p) => p.apercu ?? '').filter((a) => a.startsWith(PREFIXE_STOCKAGE)),
+    );
+    const manquants = refs.filter((r) => !liens[r]);
+    if (!manquants.length) return;
+    void liensImages(manquants).then((l) => setLiens((avant) => ({ ...avant, ...l })));
+  }, [recus, liens]);
+
   const messages: ChatMessage[] = useMemo(
     () => [
       ...recus.map((m): ChatMessage => ({
         role: m.role,
         content: m.content,
-        ...(m.pieces?.length ? { pieces: m.pieces as ChatMessage['pieces'] } : {}),
+        ...(m.pieces?.length
+          ? {
+              pieces: m.pieces.map((p) => ({
+                ...p,
+                apercu: p.apercu?.startsWith(PREFIXE_STOCKAGE) ? liens[p.apercu] : p.apercu,
+              })) as ChatMessage['pieces'],
+            }
+          : {}),
         ...(m.document ? { document: m.document } : {}),
         ...(m.fichiersDistants?.length ? { fichiersDistants: m.fichiersDistants } : {}),
       })),
       ...envois.map((e) => ({ role: 'user' as const, content: e.texte })),
     ],
-    [recus, envois],
+    [recus, envois, liens],
   );
   const travail = useMemo(() => travailEnCours(evenements), [evenements]);
 
@@ -152,7 +171,17 @@ export function useDiscussionDistante(id: string) {
     try {
       const sb = await supabase();
       if (!sb) throw Error();
-      if ((await envoyerDirect(sb, idRef.current, propre, pieces)) !== 'envoye') throw Error();
+      // Photos : déposées dans le stockage privé du compte ; l'ordinateur les récupère par leur lien.
+      const legeres = await Promise.all(
+        pieces.map(async (p) => {
+          const images = (
+            await Promise.all(p.images.map((i) => televerserImage(idRef.current, i)))
+          ).filter((i): i is string => Boolean(i));
+          const apercu = p.apercu ? await televerserImage(idRef.current, p.apercu) : null;
+          return { ...p, images, apercu: apercu ?? undefined };
+        }),
+      );
+      if ((await envoyerDirect(sb, idRef.current, propre, legeres)) !== 'envoye') throw Error();
       return true;
     } catch {
       setEnvois((l) => l.filter((e) => e.id !== envoi.id));

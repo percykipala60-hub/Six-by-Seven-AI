@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { messagesAPartager } from './cloud';
+import { televerserImage } from './remote-fichiers';
 import type { ActionAgent } from './actions-agent';
 import type { ChatMessage } from './types';
 
@@ -55,7 +56,21 @@ export function evenementPublie(genre: GenreEvenement, donnees: EvenementDirect[
 export function publicateurDirect(discussion: string) {
   let dernierEtat = '';
   return {
-    async etat(titre: string, occupe: boolean, messages: ChatMessage[]) {
+    async etat(titre: string, occupe: boolean, messagesBruts: ChatMessage[]) {
+      // Photos : copiées dans le stockage privé du compte, le fil ne porte qu'un lien (même pour les grosses).
+      const messages = await Promise.all(
+        messagesBruts.map(async (m) => {
+          if (!m.pieces?.some((p) => p.apercu?.startsWith('data:'))) return m;
+          const pieces = await Promise.all(
+            m.pieces.map(async (p) => {
+              if (!p.apercu?.startsWith('data:')) return p;
+              const ref = await televerserImage(discussion, p.apercu);
+              return ref ? { ...p, apercu: ref } : { ...p, apercu: undefined };
+            }),
+          );
+          return { ...m, pieces };
+        }),
+      );
       const ligne = {
         discussion,
         titre: titre.slice(0, 200),
