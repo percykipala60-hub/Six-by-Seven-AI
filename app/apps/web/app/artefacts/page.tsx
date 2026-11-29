@@ -9,6 +9,7 @@ import { STYLES_SITE } from '@/lib/styles-site';
 import { THEMES } from '@/lib/presentation';
 import { CREATIONS_ARTEFACTS } from '@/lib/creation-artefacts';
 import styles from './catalogue.module.css';
+import { ApercuModele } from './ApercuModele';
 export default function Page() {
   const [chats, setChats] = useState<ReturnType<typeof lireChats>>([]);
   const [filtre, setFiltre] = useState<'tout' | 'modeles' | 'fichiers'>('tout');
@@ -100,6 +101,7 @@ export default function Page() {
                     href={{ pathname: '/chat', query: { modeleSite: style.id } }}
                     key={style.id}
                   >
+                    <ApercuModele style={style} />
                     <span>
                       <strong>{style.nom}</strong>
                       <small>
@@ -112,13 +114,25 @@ export default function Page() {
               </div>
               <details>
                 <summary>Thèmes PowerPoint</summary>
-                <div className="catalogue-grille">
+                <div className={`catalogue-grille ${styles.modeles}`}>
                   {THEMES.filter((t) => correspond(t.nom)).map((theme) => (
                     <Link
                       href={{ pathname: '/chat', query: { themePptx: theme.id } }}
                       key={theme.id}
                     >
-                      {theme.nom}
+                      <div
+                        className={styles.apercuDiapo}
+                        style={{
+                          background: theme.fondFort ?? theme.fond,
+                          color: theme.encreFort,
+                          borderInlineStartColor: theme.accent,
+                        }}
+                        aria-hidden="true"
+                      >
+                        <b>{theme.nom}</b>
+                        <i style={{ background: theme.accent2 }} />
+                      </div>
+                      <strong>{theme.nom}</strong>
                     </Link>
                   ))}
                 </div>
