@@ -2,6 +2,7 @@ import { ProviderError, agentDisponible, callAI, callChat, hasChatAI, hasAI } fr
 import { questionDeLieu } from './carte-rdc';
 import type { ImageJointe } from './api-schemas';
 import { consignesSkill, skillLong, type ChoixSkill } from './skills-cosinus';
+import { ajouterPhotoRestaurant } from './photos-site';
 import { corrigerIdentite } from './identite';
 import { verifierReponse } from './verification-reponse';
 import {
@@ -153,8 +154,13 @@ export async function chat(
   // pour quelques phrases de conversation sans outil ni fichier.
   // Réponse avec un fichier (site, code…) : la relecture ne voit qu'un extrait et pourrait le remplacer par une
   // version raccourcie. Un fichier coupé (réponse trop longue) est fermé, avec un mot pour la personne.
-  if (vocal || fournisseur || /^```/m.test(reponse))
-    return { reponse: corrigerIdentite(fermerFichierCoupe(reponse)), demo: false };
+  if (vocal || fournisseur || /^```/m.test(reponse) || (long && /<\/html\s*>/i.test(reponse)))
+    return {
+      reponse: corrigerIdentite(
+        fermerFichierCoupe(long ? ajouterPhotoRestaurant(reponse, user) : reponse),
+      ),
+      demo: false,
+    };
   return {
     reponse: corrigerIdentite(await verifierReponse({ question: user, reponse, premium })),
     demo: false,

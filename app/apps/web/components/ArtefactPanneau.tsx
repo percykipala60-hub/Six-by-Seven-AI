@@ -6,6 +6,7 @@ import { Diapositives } from './Diapositives';
 import { Afficheur } from './Afficheur';
 import type { FichierApercu } from './Artefacts';
 import { recuperer } from '@/lib/recuperer';
+import { PHOTO_RESTAURANT, PHOTO_RESTAURANT_URL } from '@/lib/photos-site';
 import { Icon } from './Icon';
 import { THEMES, lirePresentation, theme as trouverTheme } from '@/lib/presentation';
 import {
@@ -176,7 +177,23 @@ export default function ArtefactPanneau({
         const r = await recuperer(fichier.url);
         if (!r.ok) throw new Error('Fichier indisponible.');
         blob = await r.blob();
-      } else blob = new Blob([contenu], { type: typeMime(artefact) });
+      } else {
+        let source = contenu;
+        if (estSite && source.includes(PHOTO_RESTAURANT_URL)) {
+          setExport('encours');
+          const reponse = await fetch(PHOTO_RESTAURANT);
+          if (!reponse.ok) throw new Error('Photo indisponible.');
+          const photo = await reponse.blob();
+          const data = await new Promise<string>((resolve, reject) => {
+            const lecture = new FileReader();
+            lecture.onload = () => resolve(String(lecture.result));
+            lecture.onerror = () => reject(lecture.error);
+            lecture.readAsDataURL(photo);
+          });
+          source = source.replaceAll(PHOTO_RESTAURANT_URL, data);
+        }
+        blob = new Blob([source], { type: typeMime(artefact) });
+      }
       setExport('');
     } catch {
       setExport('erreur');

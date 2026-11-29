@@ -1,5 +1,6 @@
 import { THEMES } from './presentation';
 import { catalogueStyles, styleSiteDemande } from './styles-site';
+import { consignePhotoRestaurant } from './photos-site';
 
 export const SKILL_IDS = [
   'documents',
@@ -78,7 +79,7 @@ export function choisirSkill(choix: ChoixSkill = 'auto', question = '', images =
 export function consignesSkill(choix: ChoixSkill = 'auto', question = '', images = false): string {
   const skill = choisirSkill(choix, question, images);
   return skill
-    ? `\n\nMéthode spécialisée : ${skill.nom}. Ces consignes guident le travail, sans ajouter d’outils ou de permissions. Respecte les demandes explicites de la personne.\n${skill.instructions}${complementSkill(skill.id)}`
+    ? `\n\nMéthode spécialisée : ${skill.nom}. Ces consignes guident le travail, sans ajouter d’outils ou de permissions. Respecte les demandes explicites de la personne.\n${skill.instructions}${complementSkill(skill.id)}${skill.id === 'web' ? consignePhotoRestaurant(question) : ''}`
     : '';
 }
 
