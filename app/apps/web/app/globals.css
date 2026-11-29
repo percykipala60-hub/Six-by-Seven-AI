@@ -13720,3 +13720,8 @@ html[data-outils-serres] .seven-outils-flottants {
 .drawer {
   overflow-x: hidden;
 }
+/* Compte : plus bas, presque contre le bord de l'écran. */
+.drawer .drawer-profile-ancre > .drawer-profile {
+  padding-top: 12px;
+  padding-bottom: 6px;
+}
