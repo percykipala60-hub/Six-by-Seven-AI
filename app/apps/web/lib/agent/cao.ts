@@ -41,6 +41,8 @@ Opérations :
 - {"op": "revolution", "angle": 360} : fait TOURNER la dernière esquisse autour de son « axe » (sphère, cône, axe épaulé, poulie…). L'esquisse contient un profil fermé + un élément « axe ».
 Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]} ; {"type": "arc", "centre": [x, y], "rayon": R, "debut": angle°, "fin": angle°} ; {"type": "ligne", "de": [x, y], "a": [x, y]} ; {"type": "axe", "de": [x, y], "a": [x, y]} (axe de révolution).
 Révolution : le profil est d'un seul côté de l'axe ; une sphère = demi-cercle (arc de -90 à 90) fermé par une ligne sur l'axe ; un cône = triangle dont un côté est sur l'axe.
+DIAMÈTRE ET RAYON (ne pas confondre) : « diamètre D » ou « ØD » → cercle "diametre": D et arc "rayon": D / 2. « rayon R » → cercle "diametre": 2 × R et arc "rayon": R.
+UNITÉS : tout est en mm. « 2 cm » = 20 mm ; « 0,5 m » = 500 mm. Convertis toujours.
 Un cercle à l'intérieur d'un rectangle (ou d'un autre cercle) dans la même esquisse fait un trou.
 Les éléments d'une même esquisse ne doivent JAMAIS se chevaucher ni se toucher (sauf un trou entièrement à l'intérieur). Une forme en L, T ou U = UN SEUL polygone qui suit son contour.
 Extrusion et enlèvement vont vers l'avant du plan ; « inverser » vers l'arrière ; « depart » décale le début.
@@ -87,7 +89,14 @@ export function extraireProgramme(texte: string): Programme | null {
 
 /** Nombres de la demande (« 100 x 50 », « Ø20 », « 7,5 mm »). */
 function nombresDe(texte: string): number[] {
-  return [...texte.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+  // Cotes en cm ou en m converties en mm (« 2 cm » = 20 mm) ; un « rayon R » donne aussi le diamètre 2R.
+  return [
+    ...texte.matchAll(/(rayon\s*(?:de\s*)?)?(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?(?![\wÀ-ÿ])/gi),
+  ].flatMap((m) => {
+    const v = Number(m[2].replace(',', '.'));
+    const mm = m[3]?.toLowerCase() === 'cm' ? v * 10 : m[3]?.toLowerCase() === 'm' ? v * 1000 : v;
+    return m[1] ? [mm, 2 * mm] : [mm];
+  });
 }
 
 /**
@@ -262,12 +271,34 @@ export async function volumeAttendu(
 }
 
 /** Toute la chaîne : traduire, construire, vérifier, corriger une fois si besoin. */
+/**
+ * Demande réécrite en mm, sans ambiguïté, AVANT d'être donnée au modélisateur : « rayon 2 cm » devient
+ * « rayon 20 mm (diamètre 40 mm) ». Le petit modèle ne convertissait pas (sphère de 4 mm au lieu de 40).
+ */
+export function normaliserCotes(q: string): string {
+  const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
+  return q
+    .replace(
+      /(\d+(?:[.,]\d+)?)\s*cm(?![\wÀ-ÿ])/gi,
+      (_, v: string) => `${fmt(Number(v.replace(',', '.')) * 10)} mm`,
+    )
+    .replace(
+      /(\d+(?:[.,]\d+)?)\s*m(?![\wÀ-ÿm])/gi,
+      (_, v: string) => `${fmt(Number(v.replace(',', '.')) * 1000)} mm`,
+    )
+    .replace(
+      /rayon\s*(?:de\s*)?(\d+(?:[.,]\d+)?)(\s*mm)?/gi,
+      (_, v: string) => `rayon ${v} mm (diamètre ${fmt(Number(v.replace(',', '.')) * 2)} mm)`,
+    );
+}
+
 export async function modeliser(
-  question: string,
+  questionBrute: string,
   env: Env,
   dossierEspace?: string,
   appeler: typeof fetch = fetch,
 ): Promise<PieceConstruite | null> {
+  const question = normaliserCotes(questionBrute);
   if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
   if (!DEMANDE_CAO.test(question) || !cheminExecuteur(env)) return null;
   const dossier = dossierEspace
@@ -423,6 +454,12 @@ export function demandePieceAvecCorrection(
 ): string | null {
   const q = question.trim();
   if (DEMANDE_CAO.test(q) || q.length > 80 || !/\d/.test(q)) return null;
+  // Seulement une vraie correction de cote (« j'ai dit 23 mm », « plutôt 45 », « 45 ») : « Fais un drone S500 »
+  // n'en est pas une (il donnait une pièce de 2 x 1 x 2 mm).
+  const correction =
+    /^\s*(non\b|j['’]ai dit|plut[oô]t|en fait|change|mets|refais|fais[- ]la|avec)/i.test(q) ||
+    /^\s*[\d.,]+\s*(mm|cm|m)?\s*[.!]?\s*$/i.test(q);
+  if (!correction) return null;
   const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
   for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 3); i--) {
     const m = precedentes[i].content;
@@ -436,6 +473,49 @@ export function demandePieceAvecCorrection(
     return `${m}\nCorrection de la personne (elle remplace les cotes concernées) : ${q}`;
   }
   return null;
+}
+
+/** Objets trop complexes pour le langage actuel (assemblages, mécanismes) : Six le dit au lieu de bricoler. */
+const HORS_PORTEE =
+  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?)(?![\wÀ-ÿ])/i;
+const VERBE_CREER =
+  /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir|je veux|il me faut|donne[- ]moi|refais)(?![\wÀ-ÿ])/i;
+const QUESTION =
+  /\?\s*$|^\s*(comment|pourquoi|qu['’]est[- ]ce|c['’]est quoi|est[- ]ce que|explique|peux[- ]tu m['’]expliquer|quelle?s?|quand|o[uù])\b/i;
+const NEGATION =
+  /(n['’]ai pas|ne [^.?!]{0,25}pas|pas demand|sans mod[ée]lis|arr[êe]te de|ne fais pas|ne construis pas)/i;
+
+export type IntentionCao = 'construire' | 'cotes_manquantes' | 'hors_portee' | 'pas_une_demande';
+
+/** Le message parle-t-il de construire un objet (pièce simple, ou objet complexe comme un drone) ? */
+export function concernePiece(q: string): boolean {
+  return DEMANDE_CAO.test(q) || (VERBE_CREER.test(q) && HORS_PORTEE.test(q));
+}
+
+/**
+ * Que faire d'un message qui parle de pièce ? Construire seulement sur une vraie demande de construction ;
+ * une question ou une négation (« je n'ai pas demandé de modéliser ») n'en est pas une ; un assemblage complexe
+ * est hors de portée ; sans aucune cote, on demande les dimensions au lieu d'en inventer (pièce de 2 mm).
+ */
+export function intentionCao(question: string): IntentionCao {
+  const q = question.trim();
+  if (NEGATION.test(q) || QUESTION.test(q) || !VERBE_CREER.test(q)) return 'pas_une_demande';
+  if (HORS_PORTEE.test(q)) return 'hors_portee';
+  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) return 'cotes_manquantes';
+  return 'construire';
+}
+
+/** Réponses écrites par Six (sans modèle de langage) quand il ne construit pas. */
+export function reponseSansConstruction(i: IntentionCao, question: string): string {
+  if (i === 'hors_portee')
+    return (
+      `Je ne sais pas encore modéliser cela : c'est un objet complexe (plusieurs pièces, mécanismes). ` +
+      `Pour l'instant, je sais construire des pièces simples dans SolidWorks : plaques (percées ou non), cubes et ` +
+      `blocs, tubes et cylindres, équerres, profilés en T ou en U, poches, bossages, sphères et cônes. ` +
+      `Je peux en faire une pièce à la fois — par exemple, pour « ${question.trim().slice(0, 60)} », une plaque de ` +
+      `châssis avec ses dimensions et ses trous. Dites-moi laquelle et ses cotes.`
+    );
+  return "Quelles dimensions voulez-vous pour cette pièce (en mm) ? Par exemple : « un cube de 40 mm de côté » ou « une plaque de 100 x 60 x 10 percée d'un trou de 20 ». Je préfère vous le demander plutôt que d'inventer une taille.";
 }
 
 /** Ce que la réponse doit dire : les mesures réelles de la pièce, pas une supposition. */

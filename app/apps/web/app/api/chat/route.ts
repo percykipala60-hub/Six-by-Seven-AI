@@ -6,8 +6,10 @@ import {
   CONSIGNE_SANS_ACTION,
   resumeAction,
   resumeCao,
-  DEMANDE_CAO,
+  concernePiece,
   demandePieceAvecCorrection,
+  intentionCao,
+  reponseSansConstruction,
   modeliser,
 } from '@/lib/agent/cao';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
@@ -165,6 +167,20 @@ ${dernier.content}`;
   // La réponse d'une action ou d'une pièce est écrite par Six à partir de ce qui s'est VRAIMENT passé, pas par le
   // petit modèle de conversation (il déformait les mesures, oubliait le résultat ou inventait « j'ai créé »).
   if (actionSw) return NextResponse.json({ reponse: resumeAction(actionSw), demo: false });
+  // Pièce : construire seulement sur une vraie demande. Une question ou une négation (« je n'ai pas demandé de
+  // modéliser ») repart en conversation ; un assemblage complexe ou une demande sans cote reçoit une réponse honnête.
+  const textePiece = demandePiece ?? questionBrute;
+  // Aussi les objets complexes demandés (« fais un drone S500 ») : sinon le modèle répondait « j'ai créé le drone ».
+  if (concernePiece(textePiece) && demandeLocale(req)) {
+    const intention = intentionCao(textePiece);
+    if (intention === 'construire') fixerSpecialite('arriere_plan');
+    else if (intention === 'pas_une_demande') fixerSpecialite('conversation');
+    else
+      return NextResponse.json({
+        reponse: reponseSansConstruction(intention, textePiece),
+        demo: false,
+      });
+  }
   if (
     !actionSw &&
     specialiteCourante() === 'arriere_plan' &&
@@ -212,7 +228,7 @@ ${dernier.content}`;
     ((!ordinateurPermis &&
       (specialiteCourante() === 'ordinateur' ||
         (specialiteCourante() === 'arriere_plan' && parsed.data.mode !== 'sixtouch'))) ||
-      DEMANDE_CAO.test(questionBrute));
+      concernePiece(questionBrute));
   if (sansMoyenDAgir && dernierMessage)
     dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)

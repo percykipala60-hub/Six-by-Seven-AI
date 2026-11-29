@@ -5,6 +5,9 @@ import {
   demandePieceAvecCorrection,
   dimensionsConformes,
   extraireProgramme,
+  intentionCao,
+  normaliserCotes,
+  concernePiece,
 } from '@/lib/agent/cao';
 
 describe('modélisation par code (arrière-plan)', () => {
@@ -32,6 +35,10 @@ describe('modélisation par code (arrière-plan)', () => {
     expect(dimensionsConformes('Fais un tube Ø40/Ø28 de 150 de long', [40, 150, 40])).toBe(true);
     expect(dimensionsConformes('Fais un tube Ø40/Ø28 de 150 de long', [60, 150, 60])).toBe(false);
     expect(dimensionsConformes('Une pièce', [10, 10, 10])).toBeNull();
+    // Centimètres convertis ; rayon = moitié du diamètre.
+    expect(dimensionsConformes('Fais un cube de 2 cm de côté', [20, 20, 20])).toBe(true);
+    expect(dimensionsConformes('Fais un cube de 2 cm de côté', [2, 2, 2])).toBe(false);
+    expect(dimensionsConformes('Fais une sphère de rayon 15 mm', [30, 30, 30])).toBe(true);
     // Un cube : une seule cote pour trois dimensions.
     expect(dimensionsConformes('Fais un cube de 23 mm de côté', [23, 23, 23])).toBe(true);
     expect(dimensionsConformes('Fais un cube de 23 mm de côté', [40, 40, 40])).toBe(false);
@@ -77,5 +84,43 @@ describe('actions SolidWorks par code', () => {
     expect(FERMER_SOLIDWORKS.test('Ferme SolidWorks')).toBe(true);
     expect(FERMER_SOLIDWORKS.test('Peux-tu quitter solidworks stp')).toBe(true);
     expect(FERMER_SOLIDWORKS.test('Va sur SolidWorks et fais un cube de 40')).toBe(false);
+  });
+});
+
+describe('intention : construire seulement sur une vraie demande', () => {
+  it('construit une demande claire avec ses cotes', () => {
+    expect(intentionCao('Fais un cube de 40 mm de côté')).toBe('construire');
+    expect(intentionCao('Va sur SolidWorks et fais-moi une plaque de 100 x 60 x 10')).toBe(
+      'construire',
+    );
+  });
+  it('ne construit pas sur une question ou une négation', () => {
+    expect(intentionCao("Oh là, je n'ai pas demandé de modeliser, j'ai posé une question")).toBe(
+      'pas_une_demande',
+    );
+    expect(intentionCao('Comment on fait une sphère dans SolidWorks ?')).toBe('pas_une_demande');
+  });
+  it('refuse honnêtement un assemblage complexe, demande les cotes absentes', () => {
+    expect(intentionCao('Fais un drone S500')).toBe('hors_portee');
+    expect(concernePiece('Fais un drone S500')).toBe(true);
+    expect(concernePiece('Parle-moi des drones')).toBe(false);
+    expect(intentionCao('Fais une sphère')).toBe('cotes_manquantes');
+  });
+  it('« Fais un drone S500 » n’est pas une correction de cote', () => {
+    const msgs = [
+      { role: 'user', content: 'Fais un cube de 2 mm' },
+      { role: 'user', content: 'Fais un drone S500' },
+    ];
+    expect(demandePieceAvecCorrection(msgs, 'Fais un drone S500')).toBeNull();
+  });
+});
+
+describe('cotes réécrites en mm avant le modélisateur', () => {
+  it('convertit cm et m, et donne le diamètre d’un rayon', () => {
+    expect(normaliserCotes('Fais une sphère de rayon 2 cm')).toBe(
+      'Fais une sphère de rayon 20 mm (diamètre 40 mm)',
+    );
+    expect(normaliserCotes('Plaque de 1,5 m par 50 cm')).toBe('Plaque de 1500 mm par 500 mm');
+    expect(normaliserCotes('Cube de 40 mm')).toBe('Cube de 40 mm');
   });
 });
