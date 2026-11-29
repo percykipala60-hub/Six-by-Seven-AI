@@ -13725,3 +13725,49 @@ html[data-outils-serres] .seven-outils-flottants {
   padding-top: 12px;
   padding-bottom: 6px;
 }
+
+/* Compte en bas de la barre latérale, comme Claude : un trait fin au-dessus, puis une pastille compacte tout en
+   bas (petit avatar, prénom, flèche), sans l'adresse. */
+.drawer .drawer-profile-ancre {
+  margin: auto calc(-12px - env(safe-area-inset-right, 0px))
+    calc(-14px - env(safe-area-inset-bottom, 0px)) calc(-12px - env(safe-area-inset-left, 0px));
+  padding: 8px calc(10px + env(safe-area-inset-right, 0px))
+    calc(8px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  background: var(--bg);
+  box-shadow: none;
+}
+.drawer .drawer-profile-ancre > .drawer-profile {
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.drawer .drawer-profile-ancre > .drawer-profile:hover,
+.drawer .drawer-profile-ancre > .drawer-profile[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.drawer .drawer-profile-ancre > .drawer-profile .avatar {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.drawer .drawer-profile-ancre > .drawer-profile .grow .small {
+  display: none;
+}
+.drawer .drawer-profile-ancre > .drawer-profile b {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.drawer .drawer-profile-ancre > .drawer-profile > svg {
+  transform: rotate(90deg);
+  opacity: 0.7;
+}
+.drawer .drawer-profile-ancre > .drawer-profile .avatar {
+  margin: 0;
+}
+.drawer .drawer-profile-ancre > .drawer-profile .avatar-dot {
+  width: 8px;
+  height: 8px;
+}
