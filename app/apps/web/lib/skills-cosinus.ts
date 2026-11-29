@@ -40,7 +40,7 @@ export const SKILLS: {
     description: 'Pages HTML et aperçus visuels.',
     motifs: /site web|page web|landing|html|page html|interface|portfolio/i,
     instructions:
-      'Construis un livrable HTML autonome avec styles intégrés, structure sémantique et mise en page responsive. Prévois labels, contraste lisible et navigation clavier. Fournis un artefact HTML complet, compact pour tenir en une seule réponse : moins de 350 lignes, CSS concis et sans commentaires, SVG simples. L’aperçu bloque JavaScript et ressources externes : rends le contenu essentiel visible sans eux. N’affirme pas que la page est publiée et ne crée pas de formulaire envoyant des données sans demande explicite.',
+      'Si le sujet du site manque dans la demande et dans la discussion, pose une question courte sur le sujet et le but du site. Si la personne a demandé une maquette libre, tu peux choisir un sujet. Quand le sujet est connu, livre un site HTML autonome, responsive et accessible. Commence par le bloc html filename="site.html" entouré de trois accents graves à l’ouverture et à la fermeture. Priorise un document complet de <!doctype html> à </html>, limité à quatre sections utiles, avec CSS concis. Le contenu essentiel doit rester visible dans l’aperçu sans JavaScript ni ressources externes. N’affirme pas que la page est publiée et ne crée pas de formulaire envoyant des données sans demande explicite.',
   },
   {
     id: 'presentations',

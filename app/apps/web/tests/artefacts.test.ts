@@ -38,6 +38,20 @@ it('laisse les blocs incomplets dans le message sans créer de fichier', () => {
   expect(extraireArtefacts('```html\n<p>Test').artefacts).toEqual([]);
   expect(() => sansMarkdown('```html\n<p>Test')).not.toThrow();
 });
+
+it('récupère un site complet même sans clôture Markdown', () => {
+  const html = '<!DOCTYPE html>\n<html><body>Bonjour</body></html>';
+  expect(
+    extraireArtefacts('Voici le site.\n\n```html filename="site-epure.html"\n' + html),
+  ).toEqual({
+    texte: 'Voici le site.',
+    artefacts: [{ nom: 'site-epure.html', langage: 'html', contenu: html }],
+  });
+  const incomplet = extraireArtefacts('```html filename="site.html"\n<html><head><style>');
+  expect(incomplet.artefacts).toEqual([]);
+  expect(incomplet.texte).toContain('Relance la réponse');
+  expect(incomplet.texte).not.toContain('<style>');
+});
 it('récupère une page HTML brute et laisse le commentaire dans la discussion', () => {
   const page =
     '<!DOCTYPE html>\n<html lang="fr"><head><style>body { color: navy; }</style></head>\n<body><h1>Horizons</h1></body>\n</html>';
@@ -46,7 +60,7 @@ it('récupère une page HTML brute et laisse le commentaire dans la discussion',
     artefacts: [{ nom: 'creation-1.html', langage: 'html', contenu: page }],
   });
   expect(extraireArtefacts(page.slice(0, -7)).artefacts).toEqual([]);
-  expect(extraireArtefacts(`\x60\x60\x60html\n${page}`).artefacts).toEqual([]);
+  expect(extraireArtefacts(`\x60\x60\x60html\n${page}`).artefacts[0]?.contenu).toBe(page);
 });
 it('impose une politique sans réseau ni scripts avant le contenu généré', () => {
   const doc = documentApercu('<script>alert(1)</script>');

@@ -76,7 +76,7 @@ function reconnaitreCodeBrut(texte: string): string | undefined {
 /** Extrait les blocs de code complets et récupère certains fichiers livrés sans bloc. */
 export function extraireArtefacts(texte: string): { texte: string; artefacts: Artefact[] } {
   const artefacts: Artefact[] = [];
-  const restant = texte.replace(
+  let restant = texte.replace(
     /^```([\w+-]*)[^\S\r\n]*(?:filename="([^"\r\n]+)")?[^\S\r\n]*\r?\n([\s\S]*?)^```[^\S\r\n]*(?=\r?$)/gm,
     (_, langue: string, nom: string | undefined, contenu: string) => {
       const type = langue.toLowerCase();
@@ -99,6 +99,32 @@ export function extraireArtefacts(texte: string): { texte: string; artefacts: Ar
       return '';
     },
   );
+  // Le modèle peut omettre la clôture Markdown même quand le document HTML est complet.
+  const blocHtml = /^[ \t]*`{3}html(?:[ \t]+filename="([^"\r\n]+)")?[ \t]*\r?\n/im.exec(restant);
+  if (blocHtml && restant.search(/^[ \t]*`{3}[^\r\n]*$/m) === blocHtml.index) {
+    const debut = blocHtml.index + blocHtml[0].length;
+    const code = restant.slice(debut);
+    const fin = /<\/html\s*>/i.exec(code);
+    const intro = restant.slice(0, blocHtml.index).trimEnd();
+    if (fin) {
+      const nom = blocHtml[1]?.split(/[\\/]/).pop();
+      const finCode = fin.index + fin[0].length;
+      artefacts.push({
+        nom:
+          nom && /^[\p{L}\p{N}_. -]+\.html?$/iu.test(nom)
+            ? nom
+            : `creation-${artefacts.length + 1}.html`,
+        langage: 'html',
+        contenu: code.slice(0, finCode),
+      });
+      restant = `${intro}\n\n${code
+        .slice(finCode)
+        .trim()
+        .replace(/^`{3}[ \t]*(?:\r?\n|$)/, '')}`;
+    } else {
+      restant = `${intro}\n\nLa génération du site s’est interrompue. Relance la réponse pour obtenir l’aperçu complet.`;
+    }
+  }
   // Un bloc encore ouvert reste dans le message. Le HTML brut n’est repris que hors de ce bloc.
   const blocOuvert = restant.search(/^\x60{3}[^\r\n]*$/m);
   const avantBloc = blocOuvert < 0 ? restant : restant.slice(0, blocOuvert);
