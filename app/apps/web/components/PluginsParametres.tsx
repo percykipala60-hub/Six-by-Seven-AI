@@ -2,12 +2,15 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { lireGithub, connecterGithub, type EtatGithub } from '@/lib/github';
+import { lireEtatSupabase } from '@/lib/supabase-connecteur';
 import { estBureau } from '@/lib/plateforme';
 import { SKILLS } from '@/lib/skills-cosinus';
 import styles from './PluginsParametres.module.css';
+import { ConnecteurExterne, connecteursExternes } from './ConnecteurExterne';
 
 type Filtre = 'Tous' | 'Connecteurs' | 'Skills';
 type Entree = { nom: string; meta: string; logo?: string; detail: string; href: string };
@@ -23,18 +26,26 @@ const normaliser = (v: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 export function PluginsParametres() {
+  const params = useSearchParams();
+  const selection = connecteursExternes.find(
+    (outil) => params.get('connecteur') === outil.service || params.has(outil.service),
+  );
   const [filtre, setFiltre] = useState<Filtre>('Tous');
   const [q, setQ] = useState('');
   const [tri, setTri] = useState(false);
   const [detail, setDetail] = useState('');
   const [deplie, setDeplie] = useState(false);
   const [github, setGithub] = useState<EtatGithub | null>(null);
+  const [supabaseRelie, setSupabaseRelie] = useState(false);
   const [bureau, setBureau] = useState(false);
   useEffect(() => {
     let actif = true;
     setBureau(estBureau());
     void lireGithub().then((etat) => {
       if (actif) setGithub(etat);
+    });
+    void lireEtatSupabase().then((etat) => {
+      if (actif) setSupabaseRelie('relie' in etat && etat.relie);
     });
     return () => {
       actif = false;
@@ -53,7 +64,13 @@ export function PluginsParametres() {
       github && 'relie' in github && github.relie
         ? 'Compte relié : ' + github.login
         : 'Choisissez les dépôts auxquels Six peut accéder.',
-    href: '/reglages?v=cloud',
+    href: '/reglages?v=cloud#github',
+  };
+  const supabase: Entree = {
+    nom: 'Supabase',
+    meta: 'Connecteur · Cosinus',
+    detail: 'Reliez votre compte et choisissez un projet pour chaque environnement Cloud.',
+    href: '/reglages?v=cloud#supabase',
   };
   const nav: Entree = {
     nom: 'Navigateur de Six',
@@ -62,8 +79,23 @@ export function PluginsParametres() {
     href: '/cosinus',
   };
   const etatConnu = github && 'relie' in github;
-  const actifs = visibles([...(bureau ? [nav] : []), ...(etatConnu && github.relie ? [git] : [])]);
-  const inactifs = visibles(etatConnu && !github.relie ? [git] : []);
+  const actifs = visibles([
+    ...(bureau ? [nav] : []),
+    ...(etatConnu && github.relie ? [git] : []),
+    ...(supabaseRelie ? [supabase] : []),
+  ]);
+  const inactifs = visibles([
+    ...(etatConnu && github.relie ? [] : [git]),
+    ...(supabaseRelie ? [] : [supabase]),
+  ]);
+  const externes = visibles(
+    connecteursExternes.map((outil) => ({
+      nom: outil.nom,
+      meta: 'Connecteur',
+      detail: outil.aide,
+      href: '/reglages?v=plugins&connecteur=' + outil.service,
+    })),
+  );
   const inclus = visibles(skills);
   function ligne(e: Entree, connecter = false) {
     return (
@@ -80,10 +112,16 @@ export function PluginsParametres() {
             <span>{e.nom}</span>
             <small>{e.meta}</small>
           </div>
-          {connecter && github && 'adresse' in github && (
+          {connecter && e === git && github && 'adresse' in github ? (
             <button className={styles.connecter} onClick={() => connecterGithub(github.adresse)}>
               Connecter
             </button>
+          ) : (
+            connecter && (
+              <Link href={e.href} className={styles.connecter}>
+                Configurer
+              </Link>
+            )
           )}
           <button
             className={styles.points}
@@ -104,6 +142,7 @@ export function PluginsParametres() {
   }
   return (
     <div className={styles.page}>
+      {selection && <ConnecteurExterne key={selection.service} outil={selection} />}
       <div className={styles.barre}>
         <label>
           <Icon name="search" size={17} />
@@ -187,6 +226,12 @@ export function PluginsParametres() {
                   : 'Aucun résultat.'}
             </p>
           )}
+        </section>
+      )}
+      {filtre !== 'Skills' && externes.length > 0 && (
+        <section>
+          <h3>Services externes</h3>
+          {externes.map((e) => ligne(e, true))}
         </section>
       )}
       <Link className={styles.parcourir} href="/plugins">

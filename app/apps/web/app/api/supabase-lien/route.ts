@@ -85,6 +85,17 @@ export async function PATCH(req: Request) {
     return fail(400, 'Environnement invalide.');
   if (projet !== '' && (typeof projet !== 'string' || !/^[a-z]{20}$/.test(projet)))
     return fail(400, 'Projet invalide.');
-  await modifierEnvironnementSupabase(p.u.id, environnement, projet || null);
-  return NextResponse.json({ ok: true });
+  try {
+    if (projet) {
+      const chiffre = await lireLienSupabase(p.u.id);
+      if (!chiffre) return fail(409, 'Reliez Supabase avant de choisir un projet.');
+      const projets = await projetsSupabase(ouvrir(chiffre, contexte(p.u.id)));
+      if (!projets.some((autorise) => autorise.ref === projet))
+        return fail(403, 'Ce projet n’est pas accessible avec votre connexion Supabase.');
+    }
+    await modifierEnvironnementSupabase(p.u.id, environnement, projet || null);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return fail(502, 'Impossible de vérifier ou d’enregistrer le projet Supabase.');
+  }
 }

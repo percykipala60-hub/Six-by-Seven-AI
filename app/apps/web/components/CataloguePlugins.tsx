@@ -4,8 +4,11 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SKILLS } from '@/lib/skills-cosinus';
 import { lireGithub } from '@/lib/github';
+import { lireEtatSupabase } from '@/lib/supabase-connecteur';
+import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { estBureau } from '@/lib/plateforme';
 import { Icon, type IconName } from './Icon';
+import { connecteursExternes } from './ConnecteurExterne';
 
 type Outil = {
   logo?: string;
@@ -22,7 +25,14 @@ const connecteurs: Outil[] = [
     description: 'Connecter des dépôts et gérer leurs accès',
     icone: 'code',
     couleur: '#45526d',
-    vue: 'cloud',
+    vue: 'cloud#github',
+  },
+  {
+    nom: 'Supabase',
+    description: 'Associer un projet à un environnement Cosinus',
+    icone: 'dossier',
+    couleur: '#237858',
+    vue: 'cloud#supabase',
   },
   {
     nom: 'ElevenLabs',
@@ -39,6 +49,13 @@ const connecteurs: Outil[] = [
     couleur: '#368477',
     vue: 'apps',
   },
+  ...connecteursExternes.map((outil): Outil => ({
+    nom: outil.nom,
+    description: outil.aide,
+    icone: 'plugins',
+    couleur: '#45526d',
+    vue: 'plugins&connecteur=' + outil.service,
+  })),
 ];
 const skills: Outil[] = SKILLS.map((s) => ({
   nom: s.nom,
@@ -68,11 +85,26 @@ export function CataloguePlugins() {
         ]
       : [];
     setActifs(natifs);
-    void lireGithub().then((e) => {
-      if (vivant && 'relie' in e && e.relie) setActifs([...natifs, connecteurs[0]]);
-    });
+    let version = 0;
+    const charger = async () => {
+      const courante = ++version;
+      if (lireCompte().statut !== 'connecte') {
+        setActifs(natifs);
+        return;
+      }
+      const [github, supabase] = await Promise.all([lireGithub(), lireEtatSupabase()]);
+      if (vivant && courante === version)
+        setActifs([
+          ...natifs,
+          ...('relie' in github && github.relie ? [connecteurs[0]] : []),
+          ...('relie' in supabase && supabase.relie ? [connecteurs[1]] : []),
+        ]);
+    };
+    void charger();
+    const arreter = ecouterCompte(() => void charger());
     return () => {
       vivant = false;
+      arreter();
     };
   }, []);
   const actions = useRef<HTMLDivElement>(null);
@@ -169,7 +201,13 @@ export function CataloguePlugins() {
           </button>
           {ajouter && (
             <div className="catalogue-menu">
-              <Link href="/reglages?v=cloud">Connecter GitHub</Link>
+              <Link href="/reglages?v=cloud#github">Connecter GitHub</Link>
+              <Link href="/reglages?v=cloud#supabase">Connecter Supabase</Link>
+              {connecteursExternes.map((outil) => (
+                <Link key={outil.service} href={'/reglages?v=plugins&connecteur=' + outil.service}>
+                  Connecter {outil.nom}
+                </Link>
+              ))}
               <Link href="/reglages?v=voix">Configurer une voix</Link>
             </div>
           )}

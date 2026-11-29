@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { guard, fail } from '@/lib/http';
-import { utilisateurDeRequete, lireLienGmail } from '@/lib/supabase-serveur';
+import { utilisateurDeRequete, lireLienGmail, supprimerLienGmail } from '@/lib/supabase-serveur';
 import {
   gmailConfigure,
   debutGmail,
   ouvrir,
   jetonsGmail,
-  accesGmail,
+  libellesGmail,
   gmailRetour,
 } from '@/lib/gmail-serveur';
 
@@ -33,8 +33,9 @@ async function connexion(req: Request, demarrer: boolean) {
     const token =
       valeur &&
       (await jetonsGmail({ grant_type: 'refresh_token', refresh_token: ouvrir(valeur, u.id) }));
+    const ressources = token ? await libellesGmail(token.access_token) : null;
     return NextResponse.json(
-      { relie: Boolean(token && (await accesGmail(token.access_token))) },
+      ressources ? { relie: true, ressources } : { relie: false, expire: Boolean(valeur) },
       { headers: { 'cache-control': 'no-store' } },
     );
   } catch {
@@ -43,3 +44,16 @@ async function connexion(req: Request, demarrer: boolean) {
 }
 export const GET = (req: Request) => connexion(req, false);
 export const POST = (req: Request) => connexion(req, true);
+
+export async function DELETE(req: Request) {
+  const bloque = await guard(req);
+  if (bloque) return bloque;
+  const u = await utilisateurDeRequete(req);
+  if (!u) return fail(401, 'Connexion à Six requise.');
+  try {
+    await supprimerLienGmail(u.id);
+    return NextResponse.json({ relie: false });
+  } catch {
+    return fail(503, 'Impossible de déconnecter Gmail.');
+  }
+}

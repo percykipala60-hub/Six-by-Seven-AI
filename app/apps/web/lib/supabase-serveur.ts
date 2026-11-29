@@ -400,3 +400,24 @@ export async function ecrireLienGmail(id: string, jeton: string) {
     body: JSON.stringify({ user_id: id, jeton }),
   });
 }
+
+export async function lienConnecteur(id: string, service: string, jeton?: string | null) {
+  const filtre = `six_connecteurs?user_id=eq.${encodeURIComponent(id)}&service=eq.${encodeURIComponent(service)}`;
+  if (jeton === undefined) {
+    const lignes = (await rest(filtre + '&select=jeton')) as { jeton: string }[];
+    return lignes[0]?.jeton;
+  }
+  if (jeton === null) {
+    await rest(filtre, { method: 'DELETE' });
+  } else {
+    await rest('six_connecteurs?on_conflict=user_id,service', {
+      method: 'POST',
+      headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: id, service, jeton }),
+    });
+  }
+}
+
+export async function supprimerLienGmail(id: string) {
+  await rest('six_gmail?user_id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+}

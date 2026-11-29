@@ -22,14 +22,14 @@ export function ouvrir(valeur: string, contexte: string) {
   c.setAuthTag(b.subarray(-16));
   return Buffer.concat([c.update(b.subarray(12, -16)), c.final()]).toString();
 }
-export function debutGmail(id: string) {
+export function debutGmail(id: string, service: 'gmail' | 'drive' = 'gmail') {
   const state = randomBytes(32).toString('base64url'),
     verifier = randomBytes(48).toString('base64url');
   const params = new URLSearchParams({
     client_id: client,
     redirect_uri: gmailRetour,
     response_type: 'code',
-    scope,
+    scope: service === 'drive' ? 'https://www.googleapis.com/auth/drive.metadata.readonly' : scope,
     access_type: 'offline',
     prompt: 'consent',
     state,
@@ -38,7 +38,10 @@ export function debutGmail(id: string) {
   });
   return {
     adresse: 'https://accounts.google.com/o/oauth2/v2/auth?' + params,
-    cookie: sceller(JSON.stringify({ id, state, verifier, fin: Date.now() + 600000 }), 'oauth'),
+    cookie: sceller(
+      JSON.stringify({ id, state, verifier, service, fin: Date.now() + 600000 }),
+      'oauth',
+    ),
   };
 }
 export async function jetonsGmail(params: Record<string, string>) {
@@ -53,13 +56,24 @@ export async function jetonsGmail(params: Record<string, string>) {
   if (!r.ok || !d.access_token) throw Error('Google indisponible');
   return d as { access_token: string; refresh_token?: string };
 }
-export async function accesGmail(token: string) {
-  const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id)', {
-    headers: { authorization: 'Bearer ' + token },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(8000),
-  });
-  if (r.status === 401 || r.status === 403) return false;
+export async function libellesGmail(token: string) {
+  const r = await fetch(
+    'https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id,name,type)',
+    {
+      headers: { authorization: 'Bearer ' + token },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    },
+  );
+  if (r.status === 401 || r.status === 403) return null;
   if (!r.ok) throw Error('Gmail indisponible');
-  return true;
+  const d = (await r.json()) as { labels?: { id: string; name: string; type: string }[] };
+  return (d.labels ?? [])
+    .filter((l) => l.type === 'user')
+    .slice(0, 20)
+    .map((l) => ({ id: l.id, nom: l.name }));
+}
+
+export async function accesGmail(token: string) {
+  return (await libellesGmail(token)) !== null;
 }

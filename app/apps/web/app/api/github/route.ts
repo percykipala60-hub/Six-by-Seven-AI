@@ -53,7 +53,10 @@ export async function GET(req: Request) {
         { headers: SANS_CACHE },
       );
     }
-    const depots = await depotsInstallation(lien.installation_id).catch(() => null);
+    const depots = await depotsInstallation(lien.installation_id).catch((e: unknown) => {
+      if (e instanceof ErreurGithub && e.statut === 404) return null;
+      throw e;
+    });
     // Application désinstallée depuis GitHub : le lien ne sert plus, on l'oublie.
     if (!depots) {
       await supprimerLienGithub(u.id);
