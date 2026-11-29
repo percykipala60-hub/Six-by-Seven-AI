@@ -4477,6 +4477,36 @@ body {
   gap: 10px;
   margin-top: 8px;
 }
+.confirm-champ {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+.confirm-champ-code {
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+}
+.confirm-lien {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.confirm .confirm-erreur {
+  color: #d93a3a;
+}
 @keyframes confirm-fondu {
   from {
     opacity: 0;

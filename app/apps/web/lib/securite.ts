@@ -91,7 +91,10 @@ export function nomCetAppareil(): string {
     Capacitor?: { isNativePlatform?: () => boolean };
   };
   const contexte = w.sixBureau ? 'bureau' : w.Capacitor?.isNativePlatform?.() ? 'mobile' : 'web';
-  return nomAppareil(navigator.userAgent, contexte);
+  const nom = nomAppareil(navigator.userAgent, contexte);
+  // Six lancé en local (développement) sur le même ordinateur que la version en ligne : deux appareils distincts.
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+  return local ? `${nom} (local)` : nom;
 }
 
 /** À appeler juste avant de lancer une connexion : l'e-mail d'alerte dira comment on s'est connecté. */

@@ -12,6 +12,7 @@ import { effacerMemoire, fusionner, lireMemoire, memoireActive, remplacerMemoire
 import { CLE, CONNEXION_DISPONIBLE, URL_SUPABASE, supabase } from './supabase';
 import {
   etatAppareil,
+  identifiantAppareil,
   marquerBloque,
   marquerDeconnecteADistance,
   noterMethode,
@@ -919,6 +920,15 @@ export async function verifierCode(
  */
 export async function deconnecter(): Promise<void> {
   const sb = await supabase();
+  // Un ordinateur qui quitte le compte n'est plus proposé aux téléphones (« Ajouter un ordinateur »).
+  await sb
+    ?.from('six_ordinateurs')
+    .delete()
+    .eq('appareil', identifiantAppareil())
+    .then(
+      () => {},
+      () => {},
+    );
   await sb?.auth.signOut({ scope: 'local' });
   try {
     localStorage.removeItem(SESSION);

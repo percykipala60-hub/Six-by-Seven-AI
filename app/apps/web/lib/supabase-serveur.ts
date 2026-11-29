@@ -308,6 +308,65 @@ export async function etatSession(jeton: string): Promise<'active' | 'fermee' | 
   }
 }
 
+/** Retire l'ordinateur de la liste « Ajouter un ordinateur » (l'appareil retiré n'y est plus proposé). */
+export async function supprimerOrdinateur(userId: string, appareil: string): Promise<void> {
+  await rest(
+    `six_ordinateurs?proprietaire=eq.${encodeURIComponent(userId)}&appareil=eq.${encodeURIComponent(appareil)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/** Dernière présence des ordinateurs du compte (« vu » de six_ordinateurs, mis à jour chaque minute). */
+export async function presenceOrdinateurs(userId: string): Promise<Map<string, string>> {
+  const lignes = (await rest(
+    `six_ordinateurs?select=appareil,vu&proprietaire=eq.${encodeURIComponent(userId)}`,
+  )) as { appareil: string; vu: string }[];
+  return new Map((lignes ?? []).map((l) => [l.appareil, l.vu]));
+}
+
+/**
+ * Le compte a-t-il un mot de passe ? (Un compte créé par Google, Apple ou code e-mail peut ne pas en avoir.)
+ * Lu par six_compte_a_mot_de_passe (app/setup_appareils_egaux_supabase.sql) ; si la fonction n'est pas encore
+ * installée : oui dès qu'un appareil s'est connecté par mot de passe.
+ */
+export async function compteAMotDePasse(userId: string, methodes: string[]): Promise<boolean> {
+  try {
+    const r = await rest('rpc/six_compte_a_mot_de_passe', {
+      method: 'POST',
+      body: JSON.stringify({ p_user: userId }),
+    });
+    if (typeof r === 'boolean') return r;
+  } catch {
+    /* fonction absente : repli ci-dessous */
+  }
+  return methodes.includes('Mot de passe');
+}
+
+/**
+ * Vérifie le mot de passe du compte sans garder de session : connexion d'essai, puis cette session d'essai est
+ * aussitôt fermée. Vrai seulement si le mot de passe est le bon.
+ */
+export async function verifierMotDePasse(email: string, motDePasse: string): Promise<boolean> {
+  if (!URL_SUPABASE || !CLE || !email || !motDePasse) return false;
+  const res = await fetch(`${URL_SUPABASE}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: CLE, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: motDePasse }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) return false;
+  const d = (await res.json().catch(() => ({}))) as { access_token?: string };
+  if (d.access_token)
+    await fetch(`${URL_SUPABASE}/auth/v1/logout?scope=local`, {
+      method: 'POST',
+      headers: { apikey: CLE, authorization: `Bearer ${d.access_token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5_000),
+    }).catch(() => {});
+  return Boolean(d.access_token);
+}
+
 /** Session enregistrée pour chaque appareil du compte (pour reconnaître l'appareil qui fait une demande). */
 export async function sessionsDesAppareils(userId: string): Promise<Map<string, string | null>> {
   const lignes = (await rest(

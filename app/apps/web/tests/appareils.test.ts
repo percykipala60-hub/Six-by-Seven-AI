@@ -2,13 +2,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dateConnexion, trierAppareils, type Appareil } from '@/lib/appareils';
 
 const deconnecter = vi.fn(async () => true);
+const retirerOrdinateur = vi.fn(async () => {});
+const courriels: { objet: string; html: string }[] = [];
+vi.mock('@/lib/emails-auth', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  envoyerParResend: async (_cle: string, _a: string, objet: string, html: string) => {
+    courriels.push({ objet, html });
+    return true;
+  },
+}));
 vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   adminDisponible: () => true,
   utilisateurDeRequete: async (req: Request) =>
     ['Bearer test-token', 'Bearer jeton-qr'].includes(req.headers.get('authorization') ?? '')
-      ? { id: 'moi' }
+      ? { id: 'moi', email: 'moi@exemple.test', prenom: '', nom: '' }
       : null,
+  compteAMotDePasse: async () => true,
+  verifierMotDePasse: async (_e: string, m: string) => m === 'bon-mot-de-passe',
+  supprimerOrdinateur: (...args: unknown[]) => retirerOrdinateur(...(args as [])),
+  presenceOrdinateurs: async () => new Map([['principal1', '2026-11-29T08:00:00Z']]),
   // Deux appareils : « principal1 » (Google, session s1) et « qr000001 » (code QR, session s2).
   listerAppareils: async () => [
     {
@@ -38,7 +51,11 @@ vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   deconnecterAppareil: (...args: unknown[]) => deconnecter(...(args as [])),
 }));
 
-afterEach(() => deconnecter.mockClear());
+afterEach(() => {
+  deconnecter.mockClear();
+  retirerOrdinateur.mockClear();
+});
+process.env.RESEND_API_KEY = 'test';
 
 const appareil = (id: string, jour: string, connecte = true): Appareil => ({
   appareil: id,
@@ -80,51 +97,98 @@ describe('appareils connectés', () => {
 });
 
 describe('route des appareils', () => {
-  const appel = async (methode: 'GET' | 'DELETE', requete = '', jeton = 'test-token') => {
+  const appel = async (
+    methode: 'GET' | 'POST' | 'DELETE',
+    requete = '',
+    jeton = 'test-token',
+    corps?: Record<string, unknown>,
+  ) => {
     const route = await import('@/app/api/compte/appareils/route');
-    return route[methode](
-      new Request(`http://localhost/api/compte/appareils${requete}`, {
-        method: methode,
-        headers: {
-          origin: 'http://localhost',
-          ...(jeton ? { authorization: `Bearer ${jeton}` } : {}),
-        },
-      }),
-    );
+    const req = new Request(`http://localhost/api/compte/appareils${requete}`, {
+      method: methode,
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+        ...(jeton ? { authorization: `Bearer ${jeton}` } : {}),
+      },
+      ...(corps ? { body: JSON.stringify(corps) } : {}),
+    });
+    return methode === 'DELETE' ? route.DELETE() : route[methode](req);
   };
+  const dernierCode = () =>
+    /letter-spacing:8px[^>]*>(\d{6})</.exec(courriels.at(-1)?.html ?? '')?.[1] ?? '';
 
   // Premier test : charge la route à froid (lente quand la machine est occupée), d'où le délai plus long.
   it('demande d’être connecté', { timeout: 20_000 }, async () => {
     expect((await appel('GET', '', '')).status).toBe(401);
-    expect((await appel('DELETE', '?appareil=principal1&cible=qr000001', '')).status).toBe(401);
+    expect(
+      (await appel('POST', '?appareil=principal1', '', { action: 'code', cible: 'qr000001' }))
+        .status,
+    ).toBe(401);
   });
 
-  it('tous les appareils voient la liste ; seul le principal peut gérer', async () => {
-    const r = await appel('GET', '?appareil=principal1');
+  it('tous les appareils sont égaux : chacun peut retirer les autres, pas lui-même', async () => {
+    const r = await appel('GET', '?appareil=qr000001', 'jeton-qr');
     expect(r.status).toBe(200);
     const d = (await r.json()) as {
-      gestion: boolean;
-      appareils: { appareil: string; role: string; gerable: boolean }[];
+      appareils: { appareil: string; retirable: boolean; vu: string }[];
     };
-    expect(d.gestion).toBe(true);
-    expect(d.appareils.find((a) => a.appareil === 'qr000001')).toMatchObject({
-      role: 'secondaire',
-      gerable: true,
+    expect(d.appareils.find((a) => a.appareil === 'principal1')).toMatchObject({
+      retirable: true,
+      vu: '2026-11-29T08:00:00Z',
     });
+    expect(d.appareils.find((a) => a.appareil === 'qr000001')?.retirable).toBe(false);
   });
 
-  it('le principal déconnecte ; un appareil par code QR est refusé ; un faux appareil aussi', async () => {
-    expect((await appel('DELETE', '?appareil=principal1&cible=../../x')).status).toBe(400);
+  it('l’ancienne déconnexion sans preuve est refusée', async () => {
+    expect((await appel('DELETE', '?appareil=principal1&cible=qr000001')).status).toBe(403);
     expect(deconnecter).not.toHaveBeenCalled();
-    expect((await appel('DELETE', '?appareil=qr000001&cible=principal1', 'jeton-qr')).status).toBe(
-      403,
-    );
-    // Se faire passer pour le principal avec la session d'un autre appareil : refusé.
-    expect((await appel('DELETE', '?appareil=principal1&cible=qr000001', 'jeton-qr')).status).toBe(
-      403,
-    );
+  });
+
+  it('retirer demande le code par e-mail et le mot de passe ; faux appareil et soi-même refusés', async () => {
+    const cible = { cible: 'principal1' };
+    expect(
+      (await appel('POST', '?appareil=qr000001', 'jeton-qr', { action: 'code', cible: '../x' }))
+        .status,
+    ).toBe(400);
+    // Se retirer soi-même : non (il faut « Se déconnecter »).
+    expect(
+      (await appel('POST', '?appareil=qr000001', 'jeton-qr', { action: 'code', cible: 'qr000001' }))
+        .status,
+    ).toBe(403);
+    // Se faire passer pour un autre appareil avec sa propre session : non reconnu.
+    expect(
+      (
+        await appel('POST', '?appareil=principal1', 'jeton-qr', {
+          action: 'code',
+          cible: 'qr000001',
+        })
+      ).status,
+    ).toBe(403);
+    const envoi = await appel('POST', '?appareil=qr000001', 'jeton-qr', {
+      action: 'code',
+      ...cible,
+    });
+    expect(envoi.status).toBe(200);
+    expect(((await envoi.json()) as { motDePasse: boolean }).motDePasse).toBe(true);
+    const code = dernierCode();
+    expect(code).toMatch(/^\d{6}$/);
+    const faux = code === '000000' ? '111111' : '000000';
+    const retirer = (c: string, m?: string) =>
+      appel('POST', '?appareil=qr000001', 'jeton-qr', {
+        action: 'retirer',
+        ...cible,
+        code: c,
+        motDePasse: m,
+      });
+    expect((await retirer(code)).status).toBe(400); // sans mot de passe
+    expect((await retirer(faux, 'bon-mot-de-passe')).status).toBe(400);
+    expect((await retirer(code, 'mauvais')).status).toBe(400);
     expect(deconnecter).not.toHaveBeenCalled();
-    expect((await appel('DELETE', '?appareil=principal1&cible=qr000001')).status).toBe(200);
-    expect(deconnecter).toHaveBeenCalledWith('moi', 'qr000001');
+    expect((await retirer(code, 'bon-mot-de-passe')).status).toBe(200);
+    expect(deconnecter).toHaveBeenCalledWith('moi', 'principal1');
+    expect(retirerOrdinateur).toHaveBeenCalledWith('moi', 'principal1');
+    // Le code ne sert qu'une fois.
+    expect((await retirer(code, 'bon-mot-de-passe')).status).toBe(400);
   });
 });

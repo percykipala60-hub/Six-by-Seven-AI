@@ -7,7 +7,8 @@ import { identifiantAppareil } from './securite';
 /**
  * Appareils connectés au compte (Réglages → Appareils connectés), comme dans Claude ou WhatsApp :
  * - la liste vient du serveur (chaque connexion enregistre son appareil, voir lib/securite.ts) ;
- * - « Déconnecter » supprime la session d'un autre appareil (il pourra se reconnecter) ;
+ * - tous les appareils sont égaux : chacun peut retirer un AUTRE appareil (code à 6 chiffres par e-mail, plus le
+ *   mot de passe du compte s'il en a un) ; un appareil ne se retire pas lui-même, il se déconnecte ;
  * - « Associer un appareil » ouvre le scanner de code QR, seulement sur téléphone (un PC n'a pas de caméra
  *   tournée vers l'écran d'un autre appareil : on y affiche le code, on ne le scanne pas).
  */
@@ -19,14 +20,19 @@ export type Appareil = {
   cree_le: string;
   derniere_connexion: string;
   connecte: boolean;
-  /** principal (mot de passe, Google…), hôte (plus ancien quand aucun principal n'est là) ou secondaire (code QR). */
-  role?: 'principal' | 'hote' | 'secondaire';
-  /** Cet appareil-ci a le droit de le déconnecter. */
-  gerable?: boolean;
+  /** Dernière fois que cet appareil a parlé à Six (ou s'est signalé, pour un ordinateur). */
+  vu?: string;
+  /** Jetons utilisés par cet appareil ce mois-ci, sur le forfait unique du compte. */
+  jetons?: number;
+  /** Cet appareil-ci peut le retirer (tous les autres appareils connectés : ils sont égaux). */
+  retirable?: boolean;
 };
 
+export type Retrait = { quand: string; cibles: string[]; depuis: string };
+
 export type ListeAppareils =
-  { appareils: Appareil[]; cetAppareil: string; gestion: boolean } | { erreur: string };
+  | { appareils: Appareil[]; cetAppareil: string; reconnu: boolean; retraits: Retrait[] }
+  | { erreur: string };
 
 async function lireErreur(r: Response, defaut: string): Promise<string> {
   const d = (await r.json().catch(() => ({}))) as { error?: string };
@@ -42,41 +48,54 @@ export async function lireAppareils(): Promise<ListeAppareils> {
       cache: 'no-store',
     });
     if (!r.ok) return { erreur: await lireErreur(r, 'La liste des appareils est indisponible.') };
-    const d = (await r.json()) as { appareils?: Appareil[]; gestion?: boolean };
+    const d = (await r.json()) as {
+      appareils?: Appareil[];
+      moi?: string | null;
+      retraits?: Retrait[];
+    };
     return {
       appareils: d.appareils ?? [],
       cetAppareil: identifiantAppareil(),
-      gestion: d.gestion === true,
+      reconnu: Boolean(d.moi),
+      retraits: d.retraits ?? [],
     };
   } catch {
     return { erreur: 'La liste des appareils est indisponible (hors ligne ?).' };
   }
 }
 
-/** Déconnecte un autre appareil du compte (si cet appareil en a le droit). Message d'erreur, ou null si c'est fait. */
-export async function deconnecterAppareil(cible: string): Promise<string | null> {
+/** Quels appareils retirer : un seul, ou tous les autres. */
+export type CibleRetrait = { cible: string } | { tous: true };
+
+async function demanderRetrait(
+  corps: Record<string, unknown>,
+  defaut: string,
+): Promise<{ ok: true; motDePasse?: boolean } | { erreur: string }> {
   try {
-    const r = await fetch(`/api/compte/appareils?${ici()}&cible=${encodeURIComponent(cible)}`, {
-      method: 'DELETE',
-      headers: await entetesCompte(),
+    const r = await fetch(`/api/compte/appareils?${ici()}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+      body: JSON.stringify(corps),
     });
-    return r.ok ? null : await lireErreur(r, 'Déconnexion de l’appareil impossible.');
+    if (!r.ok) return { erreur: await lireErreur(r, defaut) };
+    const d = (await r.json().catch(() => ({}))) as { motDePasse?: boolean };
+    return { ok: true, motDePasse: d.motDePasse === true };
   } catch {
-    return 'Déconnexion de l’appareil impossible (hors ligne ?).';
+    return { erreur: `${defaut} (hors ligne ?)` };
   }
 }
 
-/** Déconnecte tous les autres appareils que cet appareil a le droit de déconnecter. */
-export async function deconnecterAutresAppareils(): Promise<string | null> {
-  try {
-    const r = await fetch(`/api/compte/appareils?${ici()}&tous=1`, {
-      method: 'DELETE',
-      headers: await entetesCompte(),
-    });
-    return r.ok ? null : await lireErreur(r, 'Déconnexion des autres appareils impossible.');
-  } catch {
-    return 'Déconnexion des autres appareils impossible (hors ligne ?).';
-  }
+/** Étape 1 : envoie un code à 6 chiffres à l'adresse du compte. Dit si le mot de passe sera aussi demandé. */
+export function envoyerCodeRetrait(c: CibleRetrait) {
+  return demanderRetrait({ action: 'code', ...c }, 'Le code n’a pas pu être envoyé.');
+}
+
+/** Étape 2 : retire l'appareil (ou tous les autres) avec le code reçu et, s'il le faut, le mot de passe. */
+export function retirerAppareil(c: CibleRetrait, code: string, motDePasse?: string) {
+  return demanderRetrait(
+    { action: 'retirer', ...c, code, ...(motDePasse ? { motDePasse } : {}) },
+    'Le retrait de l’appareil est impossible.',
+  );
 }
 
 /** Les appareils à montrer : ceux encore connectés, cet appareil en premier. */
@@ -86,9 +105,56 @@ export function trierAppareils(liste: Appareil[], cetAppareil: string): Appareil
     .sort(
       (a, b) =>
         Number(b.appareil === cetAppareil) - Number(a.appareil === cetAppareil) ||
-        Date.parse(b.derniere_connexion) - Date.parse(a.derniere_connexion),
+        Date.parse(b.vu ?? b.derniere_connexion) - Date.parse(a.vu ?? a.derniere_connexion),
     );
 }
+
+/**
+ * Noms distincts quand deux appareils portent le même (« Windows · App de bureau Six » deux fois) : on ajoute
+ * la date de première connexion, puis, au besoin, les 4 derniers caractères de l'identifiant.
+ */
+export function nomsDistincts<T extends { appareil: string; nom: string; cree_le?: string }>(
+  liste: T[],
+): Map<string, string> {
+  const parNom = new Map<string, T[]>();
+  for (const a of liste)
+    parNom.set(a.nom || 'Appareil', [...(parNom.get(a.nom || 'Appareil') ?? []), a]);
+  const r = new Map<string, string>();
+  for (const [nom, groupe] of parNom) {
+    if (groupe.length === 1) {
+      r.set(groupe[0].appareil, nom);
+      continue;
+    }
+    const jour = (a: T) =>
+      a.cree_le && !Number.isNaN(Date.parse(a.cree_le))
+        ? new Date(a.cree_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+        : '';
+    const jours = groupe.map(jour);
+    for (const a of groupe) {
+      const j = jour(a);
+      const unique = j && jours.filter((x) => x === j).length === 1;
+      r.set(a.appareil, `${nom} (${unique ? `depuis le ${j}` : `n° ${a.appareil.slice(-4)}`})`);
+    }
+  }
+  return r;
+}
+
+/** En ligne : vu il y a moins de 2 minutes. */
+export const EN_LIGNE_MS = 120_000;
+export function enLigne(vu: string | undefined, maintenant = Date.now()): boolean {
+  const t = vu ? Date.parse(vu) : NaN;
+  return !Number.isNaN(t) && maintenant - t < EN_LIGNE_MS;
+}
+
+/** « En ligne » ou « Vu pour la dernière fois aujourd’hui, 14:05 ». */
+export function presence(vu: string | undefined, maintenant = new Date()): string {
+  if (enLigne(vu, maintenant.getTime())) return 'En ligne';
+  const d = vu ? dateConnexion(vu, maintenant) : '';
+  return d ? `Vu pour la dernière fois ${d.charAt(0).toLowerCase()}${d.slice(1)}` : 'Hors ligne';
+}
+
+const format = new Intl.NumberFormat('fr-FR');
+export const formatJetons = (n: number) => `${format.format(n)} jeton${n > 1 ? 's' : ''}`;
 
 /** Téléphone (app iPhone ou Android, ou navigateur d'un téléphone) : seul endroit où l'on scanne un code QR. */
 export async function estTelephone(): Promise<boolean> {

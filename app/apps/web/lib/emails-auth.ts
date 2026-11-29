@@ -313,3 +313,50 @@ export function composerAlerteConnexion(a: {
     ),
   };
 }
+
+/* ---------- Retrait d'un appareil (Réglages → Appareils connectés) ---------- */
+
+/** Code à 6 chiffres demandé avant de retirer un appareil du compte (preuve que c'est bien le titulaire). */
+export function composerCodeRetrait(a: { cible: string; depuis: string; code: string }): {
+  objet: string;
+  html: string;
+} {
+  return {
+    objet: `Votre code ${PRODUIT} pour retirer un appareil : ${a.code}`,
+    html: page(
+      'Retirer un appareil de votre compte',
+      p(
+        `Depuis <strong>${echapper(a.depuis || 'un appareil')}</strong>, quelqu’un demande à retirer ` +
+          `<strong>${echapper(a.cible || 'un appareil')}</strong> de votre compte ${PRODUIT}. Voici le code à saisir :`,
+      ) +
+        blocCode(a.code) +
+        VALIDITE_CODE,
+      `Si vous n’êtes pas à l’origine de cette demande, ne donnez ce code à personne et changez votre mot de passe. ${CONFIDENTIEL}`,
+    ),
+  };
+}
+
+/** Avis envoyé après le retrait d'un appareil. */
+export function composerAvisRetrait(a: { cibles: string[]; depuis: string; quand: Date }): {
+  objet: string;
+  html: string;
+} {
+  const date = a.quand.toLocaleString('fr-FR', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: 'Africa/Kinshasa',
+  });
+  const liste = a.cibles.map((c) => `<strong>${echapper(c || 'Appareil')}</strong>`).join(', ');
+  return {
+    objet: `Un appareil a été retiré de votre compte ${PRODUIT}`,
+    html: page(
+      a.cibles.length > 1 ? 'Appareils retirés de votre compte' : 'Appareil retiré de votre compte',
+      p(
+        `${liste} ${a.cibles.length > 1 ? 'ont été retirés' : 'a été retiré'} de votre compte depuis ` +
+          `<strong>${echapper(a.depuis || 'un appareil')}</strong>, le ${echapper(date)} (heure de Kinshasa). ` +
+          `${a.cibles.length > 1 ? 'Ils sont déconnectés' : 'Il est déconnecté'} et devra se reconnecter pour utiliser ${PRODUIT}.`,
+      ),
+      'Si ce n’était pas vous, changez votre mot de passe depuis l’écran de connexion (« Mot de passe oublié »).',
+    ),
+  };
+}

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { identifiantAppareil } from './securite';
 
 /**
  * Côté app : prouver au serveur qui appelle (jeton de session Supabase), et lire l'état du premium.
@@ -10,7 +11,10 @@ export async function entetesCompte(): Promise<Record<string, string>> {
   try {
     const sb = await supabase();
     const jeton = sb ? (await sb.auth.getSession()).data.session?.access_token : undefined;
-    return jeton ? { authorization: `Bearer ${jeton}` } : {};
+    // Appareil qui demande : les jetons utilisés sont comptés par appareil (Réglages → Appareils connectés).
+    return jeton
+      ? { authorization: `Bearer ${jeton}`, 'x-six-appareil': identifiantAppareil() }
+      : {};
   } catch {
     return {};
   }

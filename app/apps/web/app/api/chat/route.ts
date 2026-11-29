@@ -43,6 +43,7 @@ import { executerAgent } from '@/lib/agent/boucle';
 import { espacePourDemande } from '@/lib/agent/outils';
 import { demandeLocale, dossierChoisi, espaceAutorise } from '@/lib/espace-travail';
 import { utilisateurDeRequete, lireLienGithub, lireLienSupabase } from '@/lib/supabase-serveur';
+import { noterJetonsAppareil, noterVu } from '@/lib/appareils-serveur';
 import { executerSql, ouvrir as ouvrirSecret } from '@/lib/supabase-lien';
 import {
   ErreurCloud,
@@ -83,7 +84,18 @@ export async function GET() {
 }
 
 export function POST(req: Request) {
-  return mesurerJetons((lireUsage, lireModele) => traiterChat(req, lireUsage, lireModele));
+  // Jetons comptés par appareil du compte (Réglages → Appareils connectés), sur le forfait unique Chat + Cosinus.
+  const appareil = req.headers.get('x-six-appareil') ?? '';
+  const compte = /^[A-Za-z0-9_-]{8,64}$/.test(appareil) ? utilisateurDeRequete(req) : null;
+  if (compte) void compte.then((u) => u && noterVu(u.id, appareil)).catch(() => {});
+  const surJetons = compte
+    ? (n: number) =>
+        void compte.then((u) => u && noterJetonsAppareil(u.id, appareil, n)).catch(() => {})
+    : undefined;
+  return mesurerJetons(
+    (lireUsage, lireModele) => traiterChat(req, lireUsage, lireModele),
+    surJetons,
+  );
 }
 
 async function traiterChat(

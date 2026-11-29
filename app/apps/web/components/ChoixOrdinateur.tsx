@@ -15,6 +15,7 @@ import {
   type Ordinateur,
 } from '@/lib/ordinateurs';
 import { Icon } from './Icon';
+import { lireAppareils, nomsDistincts, presence } from '@/lib/appareils';
 
 /**
  * Cosinus sur téléphone et web : il travaille à travers un ordinateur du compte. Sans ordinateur appairé :
@@ -55,8 +56,27 @@ export function ChoixOrdinateur({
     void supabase().then(async (sb) => {
       if (!sb) return;
       const lire = async () => {
-        const l = await listerOrdinateurs(sb).catch(() => []);
-        if (!fini) setOrdinateurs(l);
+        const [l, comptes] = await Promise.all([
+          listerOrdinateurs(sb).catch(() => []),
+          lireAppareils(),
+        ]);
+        // Un ordinateur déconnecté du compte (déconnexion, session fermée ou expirée) n'est plus proposé ;
+        // un ordinateur seulement éteint reste, avec « Vu pour la dernière fois … ».
+        if ('erreur' in comptes) {
+          if (!fini) setOrdinateurs(l);
+          return;
+        }
+        const connectes = new Map(comptes.appareils.map((a) => [a.appareil, a]));
+        const gardes = l.filter((o) => connectes.has(o.appareil));
+        const noms = nomsDistincts(
+          gardes.map((o) => ({
+            appareil: o.appareil,
+            nom: o.nom,
+            cree_le: connectes.get(o.appareil)?.cree_le,
+          })),
+        );
+        if (!fini)
+          setOrdinateurs(gardes.map((o) => ({ ...o, nom: noms.get(o.appareil) ?? o.nom })));
       };
       await lire();
       if (!fini) arreter = ecouterOrdinateurs(sb, () => void lire());
@@ -144,7 +164,7 @@ export function ChoixOrdinateur({
         )}
         {!enLigne(ordinateur) && (
           <p className="ordi-info">
-            Hors ligne : ouvrez Six sur cet ordinateur pour qu’il travaille.
+            {presence(ordinateur.vu)} : ouvrez Six sur cet ordinateur pour qu’il travaille.
           </p>
         )}
       </div>
@@ -207,7 +227,7 @@ export function ChoixOrdinateur({
                   </span>
                   <span className="ordi-nom">{o.nom}</span>
                   <span className="ordi-etat" data-actif={enLigne(o) || undefined}>
-                    {enLigne(o) ? 'En ligne' : 'Hors ligne'}
+                    {enLigne(o) ? 'En ligne' : presence(o.vu)}
                   </span>
                   <Icon name="chevron" size={14} stroke={2} />
                 </button>
