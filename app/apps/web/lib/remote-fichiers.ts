@@ -148,12 +148,10 @@ export async function televerserPiece(fichier: Blob, nom: string): Promise<strin
       b.toString(16).padStart(2, '0'),
     ).join('');
     const chemin = `${compte}/pieces/${id}-${cle(nom.split(/[\\/]/).pop() || 'fichier').slice(0, 100)}`;
-    const { error } = await sb.storage
-      .from(COMPARTIMENT)
-      .upload(chemin, fichier, {
-        upsert: true,
-        contentType: fichier.type || 'application/octet-stream',
-      });
+    const { error } = await sb.storage.from(COMPARTIMENT).upload(chemin, fichier, {
+      upsert: true,
+      contentType: fichier.type || 'application/octet-stream',
+    });
     return error ? null : chemin;
   } catch {
     return null;
@@ -172,6 +170,10 @@ export async function ouvrirPiece(
     .from(COMPARTIMENT)
     .createSignedUrl(stockage, 600, telecharger ? { download: nom } : undefined);
   if (!data?.signedUrl) return false;
-  window.open(data.signedUrl, '_blank', 'noopener');
+  // App de bureau : nouvelle fenêtre (le navigateur de l'ordinateur) ; téléphone : la page du fichier directement
+  // (une fenêtre ouverte après une attente serait bloquée).
+  if ((window as unknown as { sixBureau?: unknown }).sixBureau)
+    window.open(data.signedUrl, '_blank', 'noopener');
+  else window.location.href = data.signedUrl;
   return true;
 }

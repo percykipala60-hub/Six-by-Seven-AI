@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Icon } from './Icon';
 import { Explorateur } from './Explorateur';
+import { ExplorateurDistant } from './ExplorateurDistant';
 import { Terminal, terminalDisponible } from './Terminal';
 import { recuperer, urlEspace } from '@/lib/recuperer';
 import type { ChatMessage } from '@/lib/types';
@@ -714,6 +715,7 @@ export function Volet({
   telephone,
   dossier = '',
   dossiers = [],
+  espaceDistant,
   contexte,
   empile = false,
   onFermerTerminal,
@@ -738,6 +740,12 @@ export function Volet({
   dossier?: string;
   /** Tous les dossiers de l'environnement (le premier = dossier de travail), affichables dans l'explorateur. */
   dossiers?: string[];
+  /** Téléphone (Remote) : l'espace de travail de l'ordinateur, à la place de celui de cet appareil. */
+  espaceDistant?: {
+    nom: string;
+    fichiers: { chemin: string; taille: number; maj: number }[] | null;
+    ouvrir: (chemin: string) => Promise<boolean>;
+  };
 }) {
   // ---- Largeur : appliquée à la page par la variable --volet-largeur (voir globals.css) ----
   const [largeur, setLargeurBrut] = useState(() => lireReglagesVolet().largeur);
@@ -1515,75 +1523,83 @@ export function Volet({
                   {info}
                 </p>
               )}
-              <Explorateur
-                dossier={dossier}
-                dossiers={dossiers}
-                version={versionEspace}
-                onJoindre={onJoindre}
-                onInfo={setInfo}
-                enDessous={
-                  <>
-                    {documents.length + reponses.length + liens.length === 0 && (
-                      <p className="volet-rien volet-rien-discussion">
-                        Les pièces jointes, les réponses de Six et les liens de cette discussion
-                        apparaîtront aussi ici.
-                      </p>
-                    )}
-                    {documents.length > 0 && (
-                      <div className="volet-liste">
-                        <h3>Pièces jointes</h3>
-                        {documents.map((d, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            className="volet-ligne"
-                            onClick={() => setApercu(d)}
-                          >
-                            <Icon name="file" size={15} stroke={1.8} />
-                            <span>{d.nom}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {reponses.length > 0 && (
-                      <div className="volet-liste">
-                        <h3>Réponses de Six</h3>
-                        {reponses.map(({ m, n }) => (
-                          <div key={n} className="volet-ligne">
-                            <Icon name="sparkles" size={15} stroke={1.8} />
+              {espaceDistant ? (
+                <ExplorateurDistant
+                  nom={espaceDistant.nom}
+                  fichiers={espaceDistant.fichiers}
+                  ouvrir={espaceDistant.ouvrir}
+                />
+              ) : (
+                <Explorateur
+                  dossier={dossier}
+                  dossiers={dossiers}
+                  version={versionEspace}
+                  onJoindre={onJoindre}
+                  onInfo={setInfo}
+                  enDessous={
+                    <>
+                      {documents.length + reponses.length + liens.length === 0 && (
+                        <p className="volet-rien volet-rien-discussion">
+                          Les pièces jointes, les réponses de Six et les liens de cette discussion
+                          apparaîtront aussi ici.
+                        </p>
+                      )}
+                      {documents.length > 0 && (
+                        <div className="volet-liste">
+                          <h3>Pièces jointes</h3>
+                          {documents.map((d, i) => (
                             <button
+                              key={i}
                               type="button"
-                              className="volet-ligne-texte"
-                              onClick={() => setApercu({ nom: `Réponse ${n}`, texte: m.content })}
+                              className="volet-ligne"
+                              onClick={() => setApercu(d)}
                             >
-                              {m.content.slice(0, 80)}
+                              <Icon name="file" size={15} stroke={1.8} />
+                              <span>{d.nom}</span>
                             </button>
-                            <button
-                              type="button"
-                              className="volet-action"
-                              aria-label={`Exporter la réponse ${n} en PDF`}
-                              title="Exporter en PDF"
-                              onClick={() => onExporter(m)}
-                            >
-                              <Icon name="down" size={15} stroke={2} />
-                            </button>
-                            <button
-                              type="button"
-                              className="volet-action"
-                              aria-label={`Enregistrer la réponse ${n} dans l'espace de travail`}
-                              title="Enregistrer dans l'espace de travail"
-                              onClick={() => void enregistrer(m)}
-                            >
-                              <Icon name="dossier" size={15} stroke={1.9} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {listeLiens('Liens cités')}
-                  </>
-                }
-              />
+                          ))}
+                        </div>
+                      )}
+                      {reponses.length > 0 && (
+                        <div className="volet-liste">
+                          <h3>Réponses de Six</h3>
+                          {reponses.map(({ m, n }) => (
+                            <div key={n} className="volet-ligne">
+                              <Icon name="sparkles" size={15} stroke={1.8} />
+                              <button
+                                type="button"
+                                className="volet-ligne-texte"
+                                onClick={() => setApercu({ nom: `Réponse ${n}`, texte: m.content })}
+                              >
+                                {m.content.slice(0, 80)}
+                              </button>
+                              <button
+                                type="button"
+                                className="volet-action"
+                                aria-label={`Exporter la réponse ${n} en PDF`}
+                                title="Exporter en PDF"
+                                onClick={() => onExporter(m)}
+                              >
+                                <Icon name="down" size={15} stroke={2} />
+                              </button>
+                              <button
+                                type="button"
+                                className="volet-action"
+                                aria-label={`Enregistrer la réponse ${n} dans l'espace de travail`}
+                                title="Enregistrer dans l'espace de travail"
+                                onClick={() => void enregistrer(m)}
+                              >
+                                <Icon name="dossier" size={15} stroke={1.9} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {listeLiens('Liens cités')}
+                    </>
+                  }
+                />
+              )}
             </>
           )}
         </div>

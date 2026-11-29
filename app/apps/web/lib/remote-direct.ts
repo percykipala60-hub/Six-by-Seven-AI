@@ -31,6 +31,12 @@ export type DiscussionDirecte = {
   occupe: boolean;
   messages: ReturnType<typeof messagesAPartager>;
   maj: string;
+  /** Espace de travail de l'ordinateur (liste des fichiers), publié par le PC. */
+  espace?: {
+    nom: string;
+    fichiers: { chemin: string; taille: number; maj: number }[];
+    maj: number;
+  } | null;
 };
 
 /** Nom court de l'appareil qui publie (« PC Windows », « Mac »…), pour la liste du téléphone. */
@@ -127,7 +133,7 @@ export function publicateurDirect(discussion: string) {
 export async function listerDirect(sb: SupabaseClient): Promise<DiscussionDirecte[]> {
   const { data } = await sb
     .from('six_direct_discussions')
-    .select('discussion,titre,appareil,occupe,messages,maj')
+    .select('discussion,titre,appareil,occupe,messages,maj,espace')
     .order('maj', { ascending: false })
     .limit(50);
   return (data ?? []) as DiscussionDirecte[];
@@ -169,7 +175,7 @@ export function ecouterDirect(
         if (Array.isArray(d.messages)) return surDiscussion(d);
         void sb
           .from('six_direct_discussions')
-          .select('discussion,titre,appareil,occupe,messages,maj')
+          .select('discussion,titre,appareil,occupe,messages,maj,espace')
           .eq('discussion', d.discussion)
           .maybeSingle()
           .then(({ data }) => data && surDiscussion(data as DiscussionDirecte));

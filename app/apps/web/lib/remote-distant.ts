@@ -224,6 +224,7 @@ export function useDiscussionDistante(id: string) {
   return {
     actif: Boolean(id),
     trouvee: Boolean(discussion),
+    espace: discussion?.espace ?? null,
     titre: discussion?.titre ?? '',
     appareil: discussion?.appareil ?? '',
     occupe: Boolean(discussion?.occupe) || envois.length > 0,

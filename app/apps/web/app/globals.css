@@ -13631,3 +13631,21 @@ html[data-outils-serres] .seven-outils-flottants {
 .pieces .piece .piece-ouvrir:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
+
+/* Téléphone : espace de travail de l'ordinateur (components/ExplorateurDistant.tsx). */
+.volet-espace-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 10px 8px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.volet-defile .volet-ligne .volet-ligne-info {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}

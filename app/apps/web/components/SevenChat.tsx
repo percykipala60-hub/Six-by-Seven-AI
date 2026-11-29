@@ -20,9 +20,11 @@ import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
+import { demanderFichier, publierEspace, servirDemandes } from '@/lib/remote-espace';
 import {
   imageEnDataUrl,
   lienTelechargement,
+  ouvrirPiece,
   televerserFichiers,
   televerserPiece,
 } from '@/lib/remote-fichiers';
@@ -2111,6 +2113,50 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   useEffect(() => {
     remoteRef.current = remote;
   });
+  // App de bureau, dossier de l'ordinateur : la liste de ses fichiers part vers les téléphones du compte, et les
+  // fichiers qu'ils demandent leur sont envoyés (lib/remote-espace.ts).
+  const avecFil = messages.length > 0;
+  useEffect(() => {
+    if (!estBureau() || remoteId || !sixtouch || !dossier || enCloud || !avecFil) return;
+    let fini = false;
+    const morceaux = dossier.split('/').flatMap((p) => p.split(String.fromCharCode(92)));
+    const nomEspace = env?.nom || morceaux.filter(Boolean).pop() || 'Espace de travail';
+    const publier = async () => {
+      const id = chatId.current;
+      if (!id || fini) return;
+      try {
+        const r = await fetch(avecDossier(dossier, {}), { cache: 'no-store' });
+        const j = (await r.json()) as {
+          fichiers?: { chemin: string; taille: number; maj: number }[];
+        };
+        if (j.fichiers)
+          await publierEspace(id, { nom: nomEspace, fichiers: j.fichiers, maj: Date.now() });
+      } catch {
+        /* dossier indisponible : la liste du téléphone reste l'ancienne */
+      }
+    };
+    const servir = () => {
+      const id = chatId.current;
+      if (!id || fini) return;
+      void servirDemandes(id, async (chemin) => {
+        const r = await fetch(avecDossier(dossier, { f: chemin }), { cache: 'no-store' });
+        return r.ok ? await r.blob() : null;
+      }).catch(() => {});
+    };
+    // La ligne du remote est créée quelques instants après le premier message : première publication un peu après.
+    const debut = setTimeout(() => void publier(), 4000);
+    const liste = setInterval(() => void publier(), 60_000);
+    const demandes = setInterval(servir, 3000);
+    const maj = () => void publier();
+    window.addEventListener('six-espace-maj', maj);
+    return () => {
+      fini = true;
+      clearTimeout(debut);
+      clearInterval(liste);
+      clearInterval(demandes);
+      window.removeEventListener('six-espace-maj', maj);
+    };
+  }, [remoteId, sixtouch, dossier, enCloud, env?.nom, avecFil]);
   const fil = remoteId ? distante.messages : messages;
   const occupeVue = remoteId ? distante.occupe : occupe;
   const planVue = remoteId ? distante.plan : planEnCours;
@@ -2230,6 +2276,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           telephone={sansNavigateur}
           dossier={vueFichiers}
           dossiers={enCloud ? [] : (env?.dossiers ?? (dossier ? [dossier] : []))}
+          espaceDistant={
+            remoteId
+              ? {
+                  nom: distante.espace?.nom || 'Espace de travail de l’ordinateur',
+                  fichiers: distante.espace?.fichiers ?? null,
+                  ouvrir: async (chemin) => {
+                    const stockage = await demanderFichier(remoteId, chemin);
+                    return stockage
+                      ? ouvrirPiece(stockage, chemin.split('/').pop() || 'fichier')
+                      : false;
+                  },
+                }
+              : undefined
+          }
           empile={empile}
           onFermerTerminal={() => setEmpile(false)}
           onAnnoter={(description, capture) =>
