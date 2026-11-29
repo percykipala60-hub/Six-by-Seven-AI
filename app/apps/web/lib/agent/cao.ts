@@ -356,14 +356,30 @@ export async function modeliser(
 }
 
 /** Fermer / quitter SolidWorks (action faite par code, pas en cliquant). */
+/** SolidWorks, même mal écrit (« solidwork », « solid works ») ou abrégé (« SW »). */
+const MOT_SW = /(?<![\wÀ-ÿ])(solid\s?works?|sw)(?![\wÀ-ÿ])/i;
 export const FERMER_SOLIDWORKS =
-  /(?<![\wÀ-ÿ])(ferme[rz]?|quitte[rz]?|arr[êe]te[rz]?|coupe[rz]?)(?![\wÀ-ÿ])[^.?!]{0,40}solidworks|solidworks[^.?!]{0,20}(?<![\wÀ-ÿ])(ferm[ée]|quitt[ée])/i;
+  /(?<![\wÀ-ÿ])(ferme[rz]?|quitte[rz]?|arr[êe]te[rz]?|coupe[rz]?)(?![\wÀ-ÿ])[^.?!]{0,40}(?<![\wÀ-ÿ])(solid\s?works?|sw)(?![\wÀ-ÿ])|(?<![\wÀ-ÿ])(solid\s?works?|sw)(?![\wÀ-ÿ])[^.?!]{0,20}(?<![\wÀ-ÿ])(ferm[ée]|quitt[ée])/i;
+/** « Ferme la fenêtre », « n'enregistre pas » : SolidWorks seulement si la discussion en parlait juste avant. */
+const FERMER_FENETRE =
+  /(?<![\wÀ-ÿ])(ferme[rz]?|quitte[rz]?)(?![\wÀ-ÿ])[^.?!]{0,40}(fen[êe]tre|logiciel|appli)|n['’]?enregistre pas|sans enregistrer/i;
+
+/** La demande vise-t-elle la fermeture de SolidWorks (directement, ou par le contexte des derniers messages) ? */
+export function demandeFermetureSolidWorks(question: string, precedents: string[] = []): boolean {
+  if (FERMER_SOLIDWORKS.test(question)) return true;
+  return FERMER_FENETRE.test(question) && precedents.slice(-4).some((m) => MOT_SW.test(m));
+}
 
 export type ResultatAction = { action: string; ok: boolean; detail: string };
 
 /** Exécute une action simple sur SolidWorks (fermer) et renvoie son résultat VÉRIFIÉ, ou null si non concerné. */
-export async function actionSolidWorks(question: string, env: Env): Promise<ResultatAction | null> {
-  if (process.platform !== 'win32' || !FERMER_SOLIDWORKS.test(question)) return null;
+export async function actionSolidWorks(
+  question: string,
+  env: Env,
+  precedents: string[] = [],
+): Promise<ResultatAction | null> {
+  if (process.platform !== 'win32' || !demandeFermetureSolidWorks(question, precedents))
+    return null;
   const executeur = cheminExecuteur(env);
   if (!executeur) return null;
   const script = path.join(path.dirname(executeur), 'solidworks-action.ps1');

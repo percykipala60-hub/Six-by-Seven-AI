@@ -170,7 +170,13 @@ ${dernier.content}`;
   if (demandePiece && specialiteCourante() !== 'arriere_plan') fixerSpecialite('arriere_plan');
   // Actions simples sur SolidWorks (fermer…) : faites par code et vérifiées, pas en cliquant.
   const actionSw =
-    dernierMessage && demandeLocale(req) ? await actionSolidWorks(questionBrute, lireEnv) : null;
+    dernierMessage && demandeLocale(req)
+      ? await actionSolidWorks(
+          questionBrute,
+          lireEnv,
+          parsed.data.messages.slice(0, -1).map((m) => m.content),
+        )
+      : null;
   // La réponse d'une action ou d'une pièce est écrite par Six à partir de ce qui s'est VRAIMENT passé, pas par le
   // petit modèle de conversation (il déformait les mesures, oubliait le résultat ou inventait « j'ai créé »).
   if (actionSw) return NextResponse.json({ reponse: resumeAction(actionSw), demo: false });

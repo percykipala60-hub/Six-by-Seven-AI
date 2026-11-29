@@ -1,4 +1,4 @@
-# Mise à jour automatique de la copie locale de Six (lancée toutes les 5 minutes par le Planificateur de tâches).
+﻿# Mise à jour automatique de la copie locale de Six (lancée toutes les 5 minutes par le Planificateur de tâches).
 # Règle : on ne prend QUE ce qui tourne déjà en ligne et y répond. Les nouveautés poussées sur GitHub (par Dyan ou
 # d'autres) n'arrivent ici qu'une fois déployées sur app.sixbysevenai.com et le site en bonne santé.
 #   1) le site en ligne répond (page d'accueil + /api/version) ;

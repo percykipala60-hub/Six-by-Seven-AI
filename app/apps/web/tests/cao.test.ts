@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEMANDE_CAO,
   FERMER_SOLIDWORKS,
+  demandeFermetureSolidWorks,
   demandePieceAvecCorrection,
   dimensionsConformes,
   extraireProgramme,
@@ -84,6 +85,12 @@ describe('actions SolidWorks par code', () => {
     expect(FERMER_SOLIDWORKS.test('Ferme SolidWorks')).toBe(true);
     expect(FERMER_SOLIDWORKS.test('Peux-tu quitter solidworks stp')).toBe(true);
     expect(FERMER_SOLIDWORKS.test('Va sur SolidWorks et fais un cube de 40')).toBe(false);
+    expect(FERMER_SOLIDWORKS.test('Ferme solidwork')).toBe(true);
+  });
+  it('« ferme la fenêtre, n’enregistre pas » vise SolidWorks seulement si on en parlait', () => {
+    const q = 'Va en avant plan et ferme la fenêtre et n’enregistre pas';
+    expect(demandeFermetureSolidWorks(q, ['Ferme solidwork'])).toBe(true);
+    expect(demandeFermetureSolidWorks(q, ['Écris un poème'])).toBe(false);
   });
 });
 
