@@ -15,7 +15,9 @@ ENV SIX_SANS_VERIF_TYPES=1 NODE_OPTIONS=--max-old-space-size=1536
 RUN pnpm --filter "@six/web..." build
 
 FROM node:22.22-alpine AS runtime
-ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
+# Commit déployé (donné par le déploiement) : /api/version le publie, la mise à jour automatique locale s'y fie.
+ARG SIX_VERSION=""
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1 SIX_VERSION=$SIX_VERSION
 WORKDIR /app
 COPY --from=builder --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
