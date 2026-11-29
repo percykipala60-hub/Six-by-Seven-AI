@@ -193,7 +193,11 @@ async function ecrireProgramme(
   env: Env,
   appeler: typeof fetch,
 ): Promise<Programme | null> {
-  const modele = env('IA_LOCALE_MODELE_ARRIERE_PLAN') || env('IA_LOCALE_MODELE_AGENT');
+  // Modélisateur entraîné (IA_LOCALE_MODELE_CAO), sinon le spécialiste d'arrière-plan.
+  const modele =
+    env('IA_LOCALE_MODELE_CAO') ||
+    env('IA_LOCALE_MODELE_ARRIERE_PLAN') ||
+    env('IA_LOCALE_MODELE_AGENT');
   if (!modele) return null;
   const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const r = await appeler(`${base}/api/chat`, {
@@ -283,11 +287,16 @@ export async function modeliser(
       resultat.ok && volumeCible && resultat.volume_cm3 !== null
         ? Math.abs(resultat.volume_cm3 - volumeCible) <= Math.max(0.01 * volumeCible, 0.01)
         : null;
+    // Le volume « attendu » vient d'un petit modèle de calcul, moins sûr que les cotes : si les dimensions sont
+    // justes et que seul le volume diffère, la pièce est « à vérifier » (pas un échec, pas de nouvel essai).
+    const dimsJustes = selonDemande !== false && selonVise !== false;
     const conforme = !resultat.ok
       ? false
-      : selonDemande === false || selonVise === false || selonVolume === false
+      : !dimsJustes
         ? false
-        : (selonVolume ?? selonDemande ?? selonVise);
+        : selonVolume === false
+          ? null
+          : (selonVolume ?? selonDemande ?? selonVise);
     dernier = { programme, resultat, conforme, essais: essai, dossier, volumeCible };
     if (resultat.ok && conforme !== false) return dernier;
     // On apprend en faisant : le modèle reçoit ce qui s'est vraiment passé et corrige.
@@ -311,7 +320,9 @@ export function consigneCao(p: PieceConstruite): string {
     ? `ÉCHEC : SolidWorks n'a pas pu construire la pièce (${r.erreur ?? 'erreur inconnue'}). Dis-le honnêtement et propose de préciser la demande.`
     : p.conforme === false
       ? 'ATTENTION : la pièce construite ne correspond pas entièrement à la demande (dimensions ou volume). Dis-le honnêtement, avec les écarts.'
-      : 'La pièce est construite et ses dimensions correspondent à la demande.';
+      : p.conforme === null && p.volumeCible
+        ? 'Les dimensions correspondent à la demande, mais le volume mesuré diffère du volume calculé : signale-le, la forme est à vérifier.'
+        : 'La pièce est construite et ses dimensions correspondent à la demande.';
   return (
     `Pièce modélisée par Six dans SolidWorks (par code, ${p.essais} essai${p.essais > 1 ? 's' : ''}).\n${etat}\n` +
     (r.ok
