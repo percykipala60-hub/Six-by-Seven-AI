@@ -509,7 +509,7 @@ export function texteDeHtml(html: string): string {
     .trim();
 }
 
-async function lirePage(url: unknown): Promise<string> {
+export async function lirePage(url: unknown): Promise<string> {
   let cible = await urlAutorisee(url);
   if (!cible)
     return 'Adresse refusée : seules les pages web publiques (https://…) peuvent être lues.';

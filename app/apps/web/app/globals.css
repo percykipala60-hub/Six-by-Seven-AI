@@ -13836,3 +13836,19 @@ html[data-outils-serres] .seven-outils-flottants {
 .afficheur {
   touch-action: pan-x pan-y;
 }
+
+/* « Envoyer maintenant » dans la file d'attente : arrête la réponse en cours et envoie ce message tout de suite. */
+.seven-composer .seven-file button.seven-file-maintenant {
+  width: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.seven-composer .seven-file button.seven-file-maintenant:hover {
+  filter: brightness(1.1);
+}

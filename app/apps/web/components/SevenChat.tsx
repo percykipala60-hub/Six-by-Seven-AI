@@ -638,6 +638,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const operation = useRef<AbortController | null>(null);
   const operationMicro = useRef<AbortController | null>(null);
   const arretVolontaire = useRef(false); // la personne a touché « Arrêter »
+  // « Envoyer maintenant » sur un message en attente : la réponse en cours s'arrête et la file part tout de suite
+  // (au lieu de revenir dans la barre de saisie comme après un simple arrêt).
+  const passerDevant = useRef(false);
   const messagesRef = useRef<ChatMessage[]>([]);
 
   async function requete(
@@ -1387,7 +1390,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       }
       // Échec ou arrêt : les messages en attente reviennent dans la barre au lieu de partir sans contexte.
       const enFile = fileRef.current;
-      if (enFile.length) {
+      if (enFile.length && !passerDevant.current) {
         setFile([]);
         setSaisie((s) => rendreALaSaisie(enFile, s, []).texte);
         setPieces((p) => rendreALaSaisie(enFile, '', p).pieces);
@@ -1650,6 +1653,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // que Six traite dans l'ordre (lib/file-messages.ts) ; un seul message part tel quel.
   useEffect(() => {
     if (occupe || !file.length) return;
+    passerDevant.current = false;
     const groupe = regrouperFile(file);
     setFile([]);
     void envoyer(groupe.texte, groupe.affichage, undefined, groupe.pieces, true);
@@ -2714,6 +2718,21 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     </span>
                   )}
                 </span>
+                {occupe && (
+                  <button
+                    type="button"
+                    className="seven-file-maintenant"
+                    aria-label="Envoyer maintenant : arrêter la réponse en cours et envoyer ce message"
+                    title="Envoyer maintenant (arrête la réponse en cours)"
+                    onClick={() => {
+                      passerDevant.current = true;
+                      arretVolontaire.current = true;
+                      operation.current?.abort();
+                    }}
+                  >
+                    Envoyer maintenant
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label="Retirer ce message de la file"
