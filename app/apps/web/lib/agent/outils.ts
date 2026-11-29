@@ -309,11 +309,16 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
     {
       nom: 'ecrire_resultat',
       description:
-        'Enregistre un document terminé (rapport, plan, synthèse) dans le dossier « resultats ». Écris-le en Markdown : « # Titre du document », puis « ## » pour chaque partie et « ### » pour les sous-parties. La version Word (.docx) est toujours générée ; le PDF seulement si la personne le demande. Donne ensuite les chemins à la personne.',
+        'Enregistre un document terminé (rapport, plan, synthèse) dans l’espace de travail : dans « resultats » par défaut, ou dans le dossier de ton choix (paramètre dossier : un dossier existant de l’espace vu avec lister_espace, ou un nouveau sous-dossier, ou « . » pour la racine). Range-le là où il a sa place (ex. le dossier du cours ou du projet concerné, ou celui que la personne demande). Écris-le en Markdown : « # Titre du document », puis « ## » pour chaque partie et « ### » pour les sous-parties. La version Word (.docx) est toujours générée ; le PDF seulement si la personne le demande. Donne ensuite les chemins à la personne.',
       parametres: {
         type: 'object',
         properties: {
           nom: { type: 'string', description: 'Nom du fichier, ex. rapport-stage.md' },
+          dossier: {
+            type: 'string',
+            description:
+              '(facultatif) Dossier de l’espace où enregistrer, ex. « Cours/Physique » ou « Projets/Site » ; « . » = racine. Absent : « resultats ».',
+          },
           contenu: { type: 'string', description: 'Contenu complet du document, en Markdown' },
           mise_en_forme: {
             type: 'object',
@@ -653,7 +658,7 @@ export async function executerOutil(
           ctx.suivi.corrections++;
           return { resultat: consigneCorrection(problemes) };
         }
-        const chemin = await ecrireResultat(ctx.espace, args.nom, contenu);
+        const chemin = await ecrireResultat(ctx.espace, args.nom, contenu, args.dossier);
         const fichiers = [chemin];
         const formats: ('docx' | 'pdf')[] = ctx.formats?.includes('pdf')
           ? ['docx', 'pdf']

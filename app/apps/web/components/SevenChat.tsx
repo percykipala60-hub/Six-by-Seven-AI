@@ -8,7 +8,6 @@ import { cleHistorique, compteHistorique } from '@/lib/historique-compte';
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
 import { lireInstructions, notifierFinReponse } from '@/lib/preferences';
-import { appliquerCodeDeSix, codePourSix } from '@/lib/espace-code';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { UtilisationSix } from './UtilisationSix';
@@ -384,8 +383,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Volet d'outils à droite (navigateur, fichiers). Son onglet ouvert est gardé sur l'appareil : sur grand écran,
   // on le retrouve en revenant dans le Chat (sur téléphone il s'ouvrirait en plein écran, donc on ne le rouvre pas).
   const [volet, setVoletBrut] = useState<OngletVolet | null>(null);
-  const voletRef = useRef(volet);
-  voletRef.current = volet;
   const setVolet = useCallback((onglet: OngletVolet | null) => {
     setVoletBrut(onglet);
     garderOngletVolet(onglet);
@@ -1243,9 +1240,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       // App de bureau : Six peut aussi piloter l'ordinateur (accords demandés par l'app, application par application).
       const ordinateurDispo = estBureau() && Boolean(pontOrdinateur()) && !appelActif.current;
       const preferences = lireInstructions();
-      const codeEspace = voletRef.current === 'code' ? codePourSix() : undefined;
       const corps =
-        codeEspace ||
         images.length ||
         sixtouch ||
         projetId ||
@@ -1257,7 +1252,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               ...(JSON.parse(texteSeul) as object),
               ...(fournisseurExplicite ? { fournisseur: fournisseurExplicite } : {}),
               ...(preferences ? { preferences } : {}),
-              ...(codeEspace ? { codeEspace } : {}),
               ...(ordinateurDispo ? { ordinateur: true } : {}),
               ...(!sixtouch && projetId ? { projetId } : {}),
               ...(!sixtouch && appelActif.current ? { vocal: true } : {}),
@@ -1320,10 +1314,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       if (typeof data.reponse !== 'string' || !data.reponse.trim()) {
         throw new Error('Six a renvoyé une réponse vide. Réessayez.');
       }
-      // Blocs ```six-html/css/js : appliqués dans l'espace Code (qui s'ouvre s'il était fermé).
-      const avantCode = data.reponse;
-      data.reponse = appliquerCodeDeSix(data.reponse);
-      if (data.reponse !== avantCode && voletRef.current !== 'code') setVolet('code');
       // Rapport demandé (routeur) : la réponse arrive aussi comme document joint, prêt à télécharger.
       const formatsRapport = formatsParDefaut(
         question,
@@ -2239,68 +2229,58 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           champ.current?.focus();
         }}
         outils={
-          <div className="seven-outils-ligne">
-            {messages.length > 0 && partage}
+          sixtouch || messages.length ? (
+            <div className="seven-outils-ligne">
+              {messages.length > 0 && partage}
+              {sixtouch && <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} telephone />}
+            </div>
+          ) : undefined
+        }
+      />
+      {(sixtouch || chatNavigateur || messages.length > 0) && (
+        <div className="seven-outils-flottants seven-outils-ligne">
+          {messages.length > 0 && <div className="volet-boutons">{partage}</div>}
+          <BoutonRemote remote={remote} />
+          {panneauSession}
+          {sixtouch && bureau && !enCloud && !telephone && ouvrirVSCodeBureau() && (
+            <div className="volet-boutons">
+              <button
+                type="button"
+                className="volet-bouton"
+                aria-label="Ouvrir le dossier dans VS Code"
+                title="Ouvrir dans VS Code"
+                onClick={async () => {
+                  const ouvrir = ouvrirVSCodeBureau();
+                  if (!ouvrir) return;
+                  try {
+                    if ((await ouvrir(dossier)) !== 'indisponible') return;
+                  } catch {
+                    /* Le lancement du protocole est indisponible. */
+                  }
+                  setErreur(
+                    'Impossible d’ouvrir le dossier. Vérifiez que Visual Studio Code est installé.',
+                  );
+                }}
+              >
+                <Image src="/visual-studio-code.svg" alt="" width={19} height={19} unoptimized />
+              </button>
+            </div>
+          )}
+          {sixtouch && (
             <BoutonsVolet
               ouvert={volet}
               onBasculer={basculerVolet}
-              telephone
-              seulement={sixtouch ? undefined : ['code']}
+              telephone={sansNavigateur}
+              empile={empile}
             />
-          </div>
-        }
-      />
-      {/* Outils en haut à droite (toujours là : au moins l’espace Code). */}
-      <div className="seven-outils-flottants seven-outils-ligne">
-        {messages.length > 0 && <div className="volet-boutons">{partage}</div>}
-        <BoutonRemote remote={remote} />
-        {panneauSession}
-        {sixtouch && bureau && !enCloud && !telephone && ouvrirVSCodeBureau() && (
-          <div className="volet-boutons">
-            <button
-              type="button"
-              className="volet-bouton"
-              aria-label="Ouvrir le dossier dans VS Code"
-              title="Ouvrir dans VS Code"
-              onClick={async () => {
-                const ouvrir = ouvrirVSCodeBureau();
-                if (!ouvrir) return;
-                try {
-                  if ((await ouvrir(dossier)) !== 'indisponible') return;
-                } catch {
-                  /* Le lancement du protocole est indisponible. */
-                }
-                setErreur(
-                  'Impossible d’ouvrir le dossier. Vérifiez que Visual Studio Code est installé.',
-                );
-              }}
-            >
-              <Image src="/visual-studio-code.svg" alt="" width={19} height={19} unoptimized />
-            </button>
-          </div>
-        )}
-        {sixtouch && (
-          <BoutonsVolet
-            ouvert={volet}
-            onBasculer={basculerVolet}
-            telephone={sansNavigateur}
-            empile={empile}
-          />
-        )}
-        {/* Chat de l'app de bureau : le navigateur seulement (pas d'espace de travail ni de fichiers). */}
-        {chatNavigateur && (
-          <BoutonsVolet
-            ouvert={volet}
-            onBasculer={basculerVolet}
-            seulement={['navigateur', 'code']}
-          />
-        )}
-        {/* Chat sur le web ou le téléphone : l'espace Code seulement. */}
-        {!sixtouch && !chatNavigateur && (
-          <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} telephone seulement={['code']} />
-        )}
-      </div>
-      {(sixtouch || chatNavigateur || volet === 'code') && volet && (
+          )}
+          {/* Chat de l'app de bureau : le navigateur seulement (pas d'espace de travail ni de fichiers). */}
+          {chatNavigateur && (
+            <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} seulement={['navigateur']} />
+          )}
+        </div>
+      )}
+      {(sixtouch || chatNavigateur) && volet && (
         <Volet
           contexte={contexteNav(messages.length > 0)}
           onglet={volet}

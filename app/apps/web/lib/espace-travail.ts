@@ -138,18 +138,41 @@ export async function ecrireEnPlace(
   return path.relative(racine, abs).split(path.sep).join('/');
 }
 
-/** Écrit dans `resultats/` sous un nom libre (jamais par-dessus un fichier existant : nom-2, nom-3…). */
+/**
+ * Dossier où Six enregistre, relatif à l'espace : « resultats » par défaut ; « . » (ou « / ») pour la racine ;
+ * sinon n'importe quel sous-dossier de l'espace (créé au besoin). Null s'il sortirait de l'espace.
+ */
+export function dossierCible(racine: string, dossier: unknown): string | null {
+  if (typeof dossier !== 'string' || !dossier.trim()) return DOSSIER_RESULTATS;
+  const d = dossier
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+  if (!d || d === '.') return '';
+  const abs = cheminSur(racine, d);
+  if (!abs) return null;
+  return path.relative(racine, abs).split(path.sep).join('/');
+}
+
+/** Écrit dans un dossier de l'espace sous un nom libre (jamais par-dessus un fichier existant : nom-2, nom-3…). */
 async function ecrireUnique(
   racine: string,
   sur: string,
   donnees: string | Buffer,
+  dossier: string = DOSSIER_RESULTATS,
 ): Promise<string> {
-  await preparerEspace(racine);
+  if (dossier) {
+    const absDossier = cheminSur(racine, dossier);
+    if (!absDossier) throw new Error('Dossier refusé.');
+    await fs.mkdir(/*turbopackIgnore: true*/ absDossier, { recursive: true });
+    // Pas de lien symbolique qui ferait sortir de l'espace.
+    if (!(await vraimentDedans(racine, absDossier))) throw new Error('Dossier refusé.');
+  }
   const ext = path.extname(sur);
   const radical = sur.slice(0, -ext.length);
   for (let i = 1; i < 1000; i++) {
     const nomFinal = i === 1 ? sur : `${radical}-${i}${ext}`;
-    const rel = `${DOSSIER_RESULTATS}/${nomFinal}`;
+    const rel = dossier ? `${dossier}/${nomFinal}` : nomFinal;
     const abs = cheminSur(racine, rel);
     if (!abs) break;
     try {
@@ -167,15 +190,18 @@ async function ecrireUnique(
   throw new Error('Nom de fichier indisponible.');
 }
 
-/** Enregistre un résultat de Six (texte) dans `resultats/`. */
+/** Enregistre un résultat de Six (texte), dans `resultats/` ou dans le dossier de l'espace choisi. */
 export async function ecrireResultat(
   racine: string,
   nom: unknown,
   contenu: string,
+  dossier?: unknown,
 ): Promise<string> {
   if (Buffer.byteLength(contenu, 'utf8') > ESPACE_ECRITURE_MAX)
     throw new Error('Contenu trop volumineux.');
-  return ecrireUnique(racine, nomSur(nom), contenu);
+  const d = dossierCible(racine, dossier);
+  if (d === null) throw new Error('Dossier refusé : il doit être dans l’espace de travail.');
+  return ecrireUnique(racine, nomSur(nom), contenu, d);
 }
 
 /** Enregistre la version Word ou PDF d'un rapport, sous le même nom que lui. */

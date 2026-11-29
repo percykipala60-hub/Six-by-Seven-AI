@@ -1,4 +1,3 @@
-import { estDemandeEspaceCode } from './espace-code';
 import { ProviderError, agentDisponible, callAI, callChat, hasChatAI, hasAI } from './ai';
 import { questionDeLieu } from './carte-rdc';
 import type { ImageJointe } from './api-schemas';
@@ -101,8 +100,7 @@ export async function chat(
   if (!hasChatAI()) return { reponse: demoChat(user), demo: true };
   // Question de lieu (où se trouve…, pharmacie proche…, distance…) : Six cherche dans OpenStreetMap et l'app
   // montre la carte des lieux trouvés sous la réponse. Sinon, ou en cas d'échec, réponse habituelle.
-  const espaceCode = estDemandeEspaceCode(user);
-  if (!fournisseur && mode === 'chat' && !espaceCode && questionDeLieu(user) && agentDisponible()) {
+  if (!fournisseur && mode === 'chat' && questionDeLieu(user) && agentDisponible()) {
     try {
       const { repondreAvecCarte } = await import('./agent/carte');
       const r = await repondreAvecCarte({
@@ -131,17 +129,15 @@ export async function chat(
   }
   // Site ou présentation : la méthode spécialisée s'applique aussi dans le Chat, et le fichier entier demande de la
   // place. Les autres méthodes restent propres à Cosinus.
-  const long = !vocal && (espaceCode || skillLong(skill, user, Boolean(images?.length)));
+  const long = !vocal && skillLong(skill, user, Boolean(images?.length));
   const reponse = (
     await callChat(
       sevenAiSystem(mode) +
         (vocal
           ? CONSIGNE_VOCALE
-          : espaceCode
-            ? '' // l'espace Code a ses propres consignes, dans la demande
-            : mode === 'sixtouch' || long
-              ? consignesSkill(skill, user, Boolean(images?.length))
-              : ''),
+          : mode === 'sixtouch' || long
+            ? consignesSkill(skill, user, Boolean(images?.length))
+            : ''),
       user,
       history,
       // Un rapport, un site ou une présentation demande plus de place qu'une réponse de discussion ; une réponse

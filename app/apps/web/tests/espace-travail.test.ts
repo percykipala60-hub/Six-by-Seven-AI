@@ -61,6 +61,16 @@ describe('espace de travail de Cosinus', () => {
     expect(await readFile(path.join(racine, 'resultats', 'rapport.md'), 'utf8')).toBe('un');
   });
 
+  it('enregistre dans le dossier choisi, jamais hors de l’espace', async () => {
+    expect(await ecrireResultat(racine, 'plan.md', 'p', 'Cours/Physique')).toBe(
+      'Cours/Physique/plan.md',
+    );
+    expect(await ecrireResultat(racine, 'note.md', 'n', '.')).toBe('note.md');
+    expect(await readFile(path.join(racine, 'Cours', 'Physique', 'plan.md'), 'utf8')).toBe('p');
+    await expect(ecrireResultat(racine, 'x.md', 'x', '../dehors')).rejects.toThrow();
+    await expect(ecrireResultat(racine, 'x.md', 'x', '.cache')).rejects.toThrow();
+  });
+
   it('nettoie les noms de fichiers', () => {
     expect(nomSur('../../etc/passwd')).toBe('etc-passwd.md');
     expect(nomSur('notes.txt')).toBe('notes.txt');
