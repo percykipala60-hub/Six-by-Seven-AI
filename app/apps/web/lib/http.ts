@@ -103,7 +103,20 @@ async function sharedRateLimited(req: Request, seau: Seau = 'ia'): Promise<boole
 }
 
 export async function rateLimited(req: Request, seau: Seau = 'ia'): Promise<boolean> {
+  if (sixLocalSurLOrdinateur(req)) return false;
   return sharedRateLimited(req, seau);
+}
+
+/**
+ * Six local (serveur de développement sur l'ordinateur de la personne, appelé directement par elle) : la limite
+ * de débit protège le serveur en ligne et sa clé ; ici elle bloquait la personne elle-même (« Trop de demandes »).
+ * Jamais en production : derrière le relais, le serveur en ligne voit aussi « localhost ».
+ */
+function sixLocalSurLOrdinateur(req: Request): boolean {
+  if (process.env.NODE_ENV === 'production') return false;
+  if (req.headers.get('x-forwarded-for') || req.headers.get('x-forwarded-host')) return false;
+  const hote = new URL(req.url).hostname;
+  return hote === 'localhost' || hote === '127.0.0.1' || hote === '[::1]' || hote === '::1';
 }
 
 /**
