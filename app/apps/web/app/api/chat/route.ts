@@ -1,6 +1,7 @@
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
 import { classerAvecChef, fixerSpecialite, specialiteCourante } from '@/lib/routeur';
 import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
+import { consigneCao, modeliser } from '@/lib/agent/cao';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
@@ -18,7 +19,7 @@ import { depasse } from '@/lib/quotas';
 import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/lib/ai';
 import { executerAgent } from '@/lib/agent/boucle';
 import { espacePourDemande } from '@/lib/agent/outils';
-import { dossierChoisi } from '@/lib/espace-travail';
+import { demandeLocale, dossierChoisi, espaceAutorise } from '@/lib/espace-travail';
 import { utilisateurDeRequete, lireLienGithub, lireLienSupabase } from '@/lib/supabase-serveur';
 import { executerSql, ouvrir as ouvrirSecret } from '@/lib/supabase-lien';
 import {
@@ -140,6 +141,17 @@ ${dernier.content}`;
     const calcul = await calculerParCode(questionBrute, lireEnv);
     if (calcul)
       dernierMessage.content = `${consigneCalcul(calcul)}\n\nDemande actuelle :\n${dernierMessage.content}`;
+  }
+  // Spécialiste de l'arrière-plan (local, Windows) : une pièce demandée est construite pour de vrai dans
+  // SolidWorks, par code, mesurée et vérifiée ; la réponse s'appuie sur ces mesures.
+  // Seulement pour une demande faite depuis l'ordinateur lui-même, dans un dossier autorisé de l'espace.
+  if (specialiteCourante() === 'arriere_plan' && dernierMessage && demandeLocale(req)) {
+    const dossierLocal = parsed.data.pontEspace
+      ? ''
+      : await espaceAutorise(req, parsed.data.dossier).catch(() => '');
+    const piece = await modeliser(questionBrute, lireEnv, dossierLocal || undefined);
+    if (piece)
+      dernierMessage.content = `${consigneCao(piece)}\n\nDemande actuelle :\n${dernierMessage.content}`;
   }
   if (!parsed.data.projetId && styleSiteSansProjet(questionBrute))
     return NextResponse.json({ reponse: QUESTION_PROJET_SITE, demo: false });

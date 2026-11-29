@@ -1,0 +1,327 @@
+/**
+ * Spécialiste « arrière-plan » : modélisation dans SolidWorks par code, sans souris (plan du 29/11).
+ * 1) le modèle d'arrière-plan traduit la demande en programme SixCAO (ia/outils/cao/LANGAGE.md) ;
+ * 2) ia/outils/cao/executer-cao.ps1 le construit dans SolidWorks et mesure la pièce ;
+ * 3) Six vérifie que les dimensions mesurées correspondent à celles demandées ET à celles que le modélisateur
+ *    disait viser ; sinon, le modèle reçoit l'écart réel et corrige (3 essais au plus) — on apprend en faisant ;
+ * 4) la réponse s'appuie sur les mesures réelles, et la pièce est enregistrée (.SLDPRT).
+ * Seulement sur l'ordinateur de la personne (Windows, SolidWorks installé, Six local) : IA_LOCALE_MODELE_ARRIERE_PLAN.
+ */
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import path from 'node:path';
+import { calculerParCode } from '../calcul-code';
+
+type Env = (n: string) => string | undefined;
+
+export type ResultatCao = {
+  id?: string;
+  ok: boolean;
+  volume_cm3: number | null;
+  aire_cm2: number | null;
+  boite_mm: number[] | null;
+  corps: number;
+  erreur: string | null;
+  etape: number | null;
+};
+
+/** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
+export const DEMANDE_CAO =
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?)(?![\wÀ-ÿ])/i;
+
+const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
+{"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
+« attendu.boite_mm » = les dimensions hors-tout de la pièce finie, telles que tu les vises (Six les compare à la pièce construite).
+Opérations :
+- {"op": "esquisse", "plan": "face" | "dessus" | "droite", "elements": [ ... ]} : nouvelle esquisse sur un plan de base.
+- {"op": "extrusion", "profondeur": P, "depart": D (facultatif), "inverser": true (facultatif), "symetrique": true (facultatif)} : ajoute de la matière à partir de la dernière esquisse.
+- {"op": "enlevement", "profondeur": P | "traversant": true, "depart": D, "inverser": true} : enlève de la matière à partir de la dernière esquisse.
+Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]}.
+Un cercle à l'intérieur d'un rectangle (ou d'un autre cercle) dans la même esquisse fait un trou.
+Les éléments d'une même esquisse ne doivent JAMAIS se chevaucher ni se toucher (sauf un trou entièrement à l'intérieur). Une forme en L, T ou U = UN SEUL polygone qui suit son contour.
+Extrusion et enlèvement vont vers l'avant du plan ; « inverser » vers l'arrière ; « depart » décale le début.
+Pour poser une forme SUR une autre (plot, bossage), reste sur le MÊME plan et mets « depart » = épaisseur de la base.
+Exemples :
+Plaque 100 x 50 x 20 percée au centre d'un trou de Ø20 :
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 100, "hauteur": 50}, {"type": "cercle", "centre": [0, 0], "diametre": 20}]}, {"op": "extrusion", "profondeur": 20}], "attendu": {"boite_mm": [100, 50, 20]}}
+Tube Ø50 / Ø30, longueur 100 :
+{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "cercle", "centre": [0, 0], "diametre": 50}, {"type": "cercle", "centre": [0, 0], "diametre": 30}]}, {"op": "extrusion", "profondeur": 100}], "attendu": {"boite_mm": [50, 50, 100]}}
+Équerre en L, ailes 60 et 40, épaisseur 8, largeur 30 :
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [60, 0], [60, 8], [8, 8], [8, 40], [0, 40]]}]}, {"op": "extrusion", "profondeur": 30}], "attendu": {"boite_mm": [60, 40, 30]}}
+Bloc 80 x 60 x 20 avec une poche 40 x 30 profonde de 8 au centre du dessus :
+{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 80, "hauteur": 60}]}, {"op": "extrusion", "profondeur": 20}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 40, "hauteur": 30}]}, {"op": "enlevement", "depart": 20, "profondeur": 8, "inverser": true}], "attendu": {"boite_mm": [80, 60, 20]}}
+Base 90 x 40 épaisse de 15 avec un bossage Ø16 haut de 22 au centre du dessus :
+{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "rectangle", "centre": [0, 0], "largeur": 90, "hauteur": 40}]}, {"op": "extrusion", "profondeur": 15}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "cercle", "centre": [0, 0], "diametre": 16}]}, {"op": "extrusion", "depart": 15, "profondeur": 22}], "attendu": {"boite_mm": [90, 40, 37]}}`;
+
+/** Premier objet JSON de la réponse qui contient une liste « operations ». */
+export type Programme = { operations: unknown[]; attendu?: { boite_mm?: number[] } };
+
+export function extraireProgramme(texte: string): Programme | null {
+  for (let i = texte.indexOf('{'); i >= 0; i = texte.indexOf('{', i + 1)) {
+    for (let j = texte.lastIndexOf('}'); j > i; j = texte.lastIndexOf('}', j - 1)) {
+      try {
+        const d = JSON.parse(texte.slice(i, j + 1)) as { operations?: unknown; attendu?: unknown };
+        if (d && Array.isArray(d.operations) && d.operations.length) {
+          const b = (d.attendu as { boite_mm?: unknown } | undefined)?.boite_mm;
+          const boite =
+            Array.isArray(b) && b.length === 3 && b.every((x) => typeof x === 'number')
+              ? (b as number[])
+              : undefined;
+          return { operations: d.operations, ...(boite ? { attendu: { boite_mm: boite } } : {}) };
+        }
+      } catch {
+        /* morceau suivant */
+      }
+    }
+  }
+  return null;
+}
+
+/** Nombres de la demande (« 100 x 50 », « Ø20 », « 7,5 mm »). */
+function nombresDe(texte: string): number[] {
+  return [...texte.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+}
+
+/**
+ * Vérification simple et sûre : chaque dimension mesurée de la boîte englobante doit être un nombre de la demande
+ * (ou la somme de deux : une base de 10 plus un plot de 15 donnent 25 de haut). Null s'il n'y a rien à comparer.
+ */
+export function dimensionsConformes(question: string, boite: number[] | null): boolean | null {
+  // Un diamètre occupe deux dimensions de la boîte (largeur et profondeur d'un cylindre) : il compte deux fois.
+  const diametres = [
+    ...question.matchAll(/(?:Ø|⌀|diam[eè]tre(?:\s+ext[ée]rieur)?(?:\s+de)?)\s*(\d+(?:[.,]\d+)?)/gi),
+  ].map((m) => Number(m[1].replace(',', '.')));
+  const n = [...nombresDe(question), ...diametres].filter((x) => x > 0);
+  if (!boite || boite.length !== 3 || n.length < 2) return null;
+  const proche = (a: number, b: number) => Math.abs(a - b) <= 0.05;
+  // Chaque cote de la demande ne sert qu'une fois (50 x 50 ne passe pas pour 100 x 50).
+  const restants = [...n];
+  const prendre = (d: number): boolean => {
+    const i = restants.findIndex((x) => proche(x, d));
+    if (i >= 0) {
+      restants.splice(i, 1);
+      return true;
+    }
+    for (let a = 0; a < restants.length; a++)
+      for (let b = a + 1; b < restants.length; b++)
+        if (proche(restants[a] + restants[b], d)) {
+          restants.splice(b, 1);
+          restants.splice(a, 1);
+          return true;
+        }
+    return false;
+  };
+  // Les plus grandes dimensions d'abord : elles risquent le plus d'être des sommes.
+  return [...boite].sort((x, y) => y - x).every(prendre);
+}
+
+/** Mêmes dimensions hors-tout, dans n'importe quel ordre (0,1 mm près). */
+export function memesDimensions(a: number[], b: number[] | null): boolean {
+  if (!b || a.length !== 3 || b.length !== 3) return false;
+  const x = [...a].sort((p, q) => p - q);
+  const y = [...b].sort((p, q) => p - q);
+  return x.every((v, i) => Math.abs(v - y[i]) <= 0.1);
+}
+
+function cheminExecuteur(env: Env): string | null {
+  const c =
+    env('IA_LOCALE_CAO_EXECUTEUR') ||
+    path.resolve(process.cwd(), '..', '..', '..', 'ia', 'outils', 'cao', 'executer-cao.ps1');
+  return existsSync(c) ? c : null;
+}
+
+/** Construit le programme dans SolidWorks (executer-cao.ps1) et renvoie ses mesures. */
+export async function executerCao(
+  programme: Programme,
+  env: Env,
+  enregistrer: string,
+): Promise<ResultatCao | null> {
+  const executeur = cheminExecuteur(env);
+  if (!executeur) return null;
+  const dossier = await mkdtemp(path.join(tmpdir(), 'six-cao-'));
+  try {
+    const fichier = path.join(dossier, 'piece.json');
+    await writeFile(fichier, JSON.stringify({ id: `piece-${Date.now()}`, ...programme }), 'utf8');
+    const sortie = await new Promise<string | null>((resolve) => {
+      const p = spawn(
+        'powershell',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          executeur,
+          '-Entree',
+          fichier,
+          '-Enregistrer',
+          enregistrer,
+        ],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      let texte = '';
+      const minuterie = setTimeout(() => {
+        p.kill();
+        resolve(null);
+      }, 180_000); // le premier lancement de SolidWorks peut prendre plus d'une minute
+      p.stdout?.on('data', (d: Buffer) => (texte += d.toString()));
+      p.on('error', () => {
+        clearTimeout(minuterie);
+        resolve(null);
+      });
+      p.on('close', () => {
+        clearTimeout(minuterie);
+        resolve(texte);
+      });
+    });
+    const ligne = sortie
+      ?.split(/\r?\n/)
+      .reverse()
+      .find((l) => l.trim().startsWith('{'));
+    return ligne ? (JSON.parse(ligne) as ResultatCao) : null;
+  } catch {
+    return null;
+  } finally {
+    await rm(dossier, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function ecrireProgramme(
+  question: string,
+  retour: string,
+  env: Env,
+  appeler: typeof fetch,
+): Promise<Programme | null> {
+  const modele = env('IA_LOCALE_MODELE_ARRIERE_PLAN') || env('IA_LOCALE_MODELE_AGENT');
+  if (!modele) return null;
+  const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const r = await appeler(`${base}/api/chat`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(90_000),
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: modele,
+      stream: false,
+      think: false,
+      keep_alive: env('IA_LOCALE_GARDER') || '30m',
+      options: { num_predict: 1500, temperature: 0 },
+      messages: [
+        {
+          role: 'system',
+          content: `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.\n\n${LANGAGE}`,
+        },
+        { role: 'user', content: question.slice(0, 3000) + retour },
+      ],
+    }),
+  });
+  if (!r.ok) return null;
+  const texte = ((await r.json()) as { message?: { content?: string } }).message?.content ?? '';
+  return extraireProgramme(texte);
+}
+
+export type PieceConstruite = {
+  programme: Programme;
+  resultat: ResultatCao;
+  conforme: boolean | null;
+  essais: number;
+  dossier: string;
+  /** Volume attendu, calculé par le spécialiste des calculs (null s'il n'a pas pu). */
+  volumeCible?: number | null;
+};
+
+/** Volume attendu de la pièce demandée, en cm³, calculé par un programme Python (spécialiste des calculs). */
+export async function volumeAttendu(
+  question: string,
+  env: Env,
+  appeler: typeof fetch = fetch,
+): Promise<number | null> {
+  const c = await calculerParCode(
+    'Calcule le volume de matière, en mm³ (toutes les cotes sont en mm), de cette pièce mécanique ' +
+      '(trous et poches déduits). Affiche seulement le nombre, sans unité. Pièce : ' +
+      question,
+    env,
+    appeler,
+  );
+  const n = c ? Number(/-?\d+(?:\.\d+)?/.exec(c.resultat.replace(',', '.'))?.[0]) : NaN;
+  // mm³ -> cm³ (les modèles confondent souvent les unités : on leur demande l'unité naturelle des cotes).
+  return Number.isFinite(n) && n > 0 ? Math.round(n) / 1000 : null;
+}
+
+/** Toute la chaîne : traduire, construire, vérifier, corriger une fois si besoin. */
+export async function modeliser(
+  question: string,
+  env: Env,
+  dossierEspace?: string,
+  appeler: typeof fetch = fetch,
+): Promise<PieceConstruite | null> {
+  if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
+  if (!DEMANDE_CAO.test(question) || !cheminExecuteur(env)) return null;
+  const dossier = dossierEspace
+    ? path.join(dossierEspace, 'pieces')
+    : path.join(homedir(), 'Documents', 'Six', 'pieces');
+  await mkdir(dossier, { recursive: true }).catch(() => {});
+  // Le spécialiste des calculs donne le volume attendu (calculé par Python à partir de la demande) : c'est le
+  // contrôle le plus sûr de la FORME (des dimensions hors-tout justes ne suffisent pas, ex. un T trop épais).
+  const volumeCible = await volumeAttendu(question, env, appeler);
+  let retour = '';
+  let dernier: PieceConstruite | null = null;
+  for (let essai = 1; essai <= 3; essai++) {
+    const programme = await ecrireProgramme(question, retour, env, appeler).catch(() => null);
+    if (!programme) {
+      retour =
+        '\n\n(Ta réponse précédente n’était pas un JSON SixCAO valide. Réponds seulement par le JSON.)';
+      continue;
+    }
+    const resultat = await executerCao(programme, env, dossier);
+    if (!resultat) return dernier;
+    // Deux contrôles : les cotes de la demande, et les dimensions que le modélisateur disait viser.
+    const selonDemande = resultat.ok ? dimensionsConformes(question, resultat.boite_mm) : false;
+    const vise = programme.attendu?.boite_mm;
+    const selonVise = resultat.ok && vise ? memesDimensions(vise, resultat.boite_mm) : null;
+    const selonVolume =
+      resultat.ok && volumeCible && resultat.volume_cm3 !== null
+        ? Math.abs(resultat.volume_cm3 - volumeCible) <= Math.max(0.01 * volumeCible, 0.01)
+        : null;
+    const conforme = !resultat.ok
+      ? false
+      : selonDemande === false || selonVise === false || selonVolume === false
+        ? false
+        : (selonVolume ?? selonDemande ?? selonVise);
+    dernier = { programme, resultat, conforme, essais: essai, dossier, volumeCible };
+    if (resultat.ok && conforme !== false) return dernier;
+    // On apprend en faisant : le modèle reçoit ce qui s'est vraiment passé et corrige.
+    retour =
+      `\n\nTon programme précédent :\n${JSON.stringify(programme)}\n` +
+      (resultat.ok
+        ? `La pièce construite mesure ${resultat.boite_mm?.join(' x ')} mm hors-tout${
+            vise ? ` alors que tu visais ${vise.join(' x ')} mm` : ''
+          }, volume ${resultat.volume_cm3} cm³${
+            volumeCible ? ` alors que le volume attendu (calculé) est ${volumeCible} cm³` : ''
+          } : ça ne correspond pas à la demande. Vérifie la forme exacte (contour du polygone, épaisseurs, trous), les plans, « depart » et le sens, puis corrige le programme.`
+        : `SolidWorks a refusé l'opération ${resultat.etape ?? '?'} : ${resultat.erreur}. Corrige le programme.`);
+  }
+  return dernier;
+}
+
+/** Ce que la réponse doit dire : les mesures réelles de la pièce, pas une supposition. */
+export function consigneCao(p: PieceConstruite): string {
+  const r = p.resultat;
+  const etat = !r.ok
+    ? `ÉCHEC : SolidWorks n'a pas pu construire la pièce (${r.erreur ?? 'erreur inconnue'}). Dis-le honnêtement et propose de préciser la demande.`
+    : p.conforme === false
+      ? 'ATTENTION : la pièce construite ne correspond pas entièrement à la demande (dimensions ou volume). Dis-le honnêtement, avec les écarts.'
+      : 'La pièce est construite et ses dimensions correspondent à la demande.';
+  return (
+    `Pièce modélisée par Six dans SolidWorks (par code, ${p.essais} essai${p.essais > 1 ? 's' : ''}).\n${etat}\n` +
+    (r.ok
+      ? `Mesures réelles : boîte ${r.boite_mm?.join(' x ')} mm, volume ${r.volume_cm3} cm³, surface ${r.aire_cm2} cm².\n` +
+        (p.volumeCible
+          ? `Volume attendu d'après la demande (calculé par Python) : ${p.volumeCible} cm³.\n`
+          : '') +
+        `Fichier enregistré dans : ${p.dossier}\n`
+      : '') +
+    `Programme utilisé :\n\`\`\`json\n${JSON.stringify(p.programme)}\n\`\`\`\n` +
+    'Réponds à la personne en t’appuyant uniquement sur ces informations, en quelques phrases.'
+  );
+}
