@@ -327,16 +327,19 @@ export default function ArtefactPanneau({
             <Icon name={copie ? 'check' : 'copy'} size={17} />
           </button>
         )}
-        <button
-          type="button"
-          className="volet-action"
-          aria-label={`Télécharger (${artefact.nom})`}
-          title={presentation ? 'Télécharger en PowerPoint (.pptx)' : 'Télécharger'}
-          disabled={export_ === 'encours' || Boolean(format && !blobDocument)}
-          onClick={telecharger}
-        >
-          <Icon name="down" size={17} />
-        </button>
+        {/* L'aperçu (Afficheur) a déjà son bouton « Télécharger » fixé en bas : pas de flèche en double ici. */}
+        {!((fichier || format) && urlFichier && !(fichier && estSite)) && (
+          <button
+            type="button"
+            className="volet-action"
+            aria-label={`Télécharger (${artefact.nom})`}
+            title={presentation ? 'Télécharger en PowerPoint (.pptx)' : 'Télécharger'}
+            disabled={export_ === 'encours' || Boolean(format && !blobDocument)}
+            onClick={telecharger}
+          >
+            <Icon name="down" size={17} />
+          </button>
+        )}
       </div>
       {export_ === 'erreur' && (
         <p role="alert" className="seven-erreur artefact-alerte">

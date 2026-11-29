@@ -13801,3 +13801,38 @@ html[data-outils-serres] .seven-outils-flottants {
   backdrop-filter: blur(16px);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
 }
+
+/* Aperçu : en-tête plus compact pour laisser la place au document ; barre d'outils masquée quand elle est vide. */
+.artefact-tete {
+  min-height: 44px;
+  padding: 4px 6px 4px 12px;
+  gap: 8px;
+}
+.artefact-icone {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+.artefact-titre {
+  font-size: 0.95rem;
+}
+.artefact-sous {
+  font-size: 0.75rem;
+}
+.artefact-barre {
+  padding: 0 6px 4px;
+}
+.artefact-barre:not(:has(> :not(.grow))) {
+  display: none;
+}
+.artefact-tete:has(+ .artefact-barre:not(:has(> :not(.grow)))) {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Zoom du fichier affiché (pincer, pavé tactile, Ctrl + molette) : seul le contenu grandit, pas le bouton. */
+.afficheur > :not(.afficheur-telecharger):not(.afficheur-ailleurs) {
+  zoom: var(--zoom-fichier, 1);
+}
+.afficheur {
+  touch-action: pan-x pan-y;
+}

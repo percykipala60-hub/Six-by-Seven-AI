@@ -38,8 +38,10 @@ export function Afficheur({
   const media = useSourceMedia(
     ouvrirAilleurs || genre === 'image' || genre === 'video' || genre === 'audio' ? url : '',
   );
+  const partage = usePartageFichier(url, nom);
+  const zoom = useZoomGeste();
   return (
-    <div className="afficheur">
+    <div className="afficheur" ref={zoom}>
       {genre === 'image' ? (
         // eslint-disable-next-line @next/next/no-img-element -- fichier local de l'espace
         media && <img className="afficheur-image" src={media} alt={nom} />
@@ -71,12 +73,143 @@ export function Afficheur({
       <button
         type="button"
         className="afficheur-telecharger"
-        onClick={() => void telecharger(url, nom)}
+        onClick={() => (partage.pret ? partage.partager() : void telecharger(url, nom))}
       >
-        Télécharger
+        {partage.tactile ? 'Enregistrer ou partager' : 'Télécharger'}
       </button>
     </div>
   );
+}
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 5;
+
+/**
+ * Zoom du fichier affiché, au choix de la personne : pincer avec deux doigts (téléphone), écarter les doigts sur le
+ * pavé tactile ou Ctrl + molette (ordinateur), double-clic pour revenir à la taille normale. Le reste de l'app ne
+ * zoome pas : seule l'échelle du contenu (--zoom-fichier) change.
+ */
+function useZoomGeste() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    let echelle = 1;
+    const appliquer = (e: number, cx?: number, cy?: number) => {
+      const avant = echelle;
+      echelle = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, e));
+      if (echelle === avant) return;
+      const defile = el.closest('.artefact-corps') ?? el.parentElement;
+      const r = defile?.getBoundingClientRect();
+      // Garde le point sous les doigts (ou le curseur) au même endroit.
+      const px = defile && r ? (cx ?? r.left + r.width / 2) - r.left + defile.scrollLeft : 0;
+      const py = defile && r ? (cy ?? r.top + r.height / 2) - r.top + defile.scrollTop : 0;
+      el.style.setProperty('--zoom-fichier', String(echelle));
+      if (defile && r) {
+        const k = echelle / avant;
+        defile.scrollLeft = px * k - (px - defile.scrollLeft);
+        defile.scrollTop = py * k - (py - defile.scrollTop);
+      }
+    };
+    const molette = (e: WheelEvent) => {
+      if (!e.ctrlKey) return; // pincement du pavé tactile = molette avec Ctrl
+      e.preventDefault();
+      appliquer(echelle * Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+    };
+    let depart = 0;
+    let echelleDepart = 1;
+    const ecart = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const debut = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      depart = ecart(e.touches);
+      echelleDepart = echelle;
+    };
+    const bouge = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !depart) return;
+      e.preventDefault();
+      const [a, b] = [e.touches[0], e.touches[1]];
+      appliquer(
+        (echelleDepart * ecart(e.touches)) / depart,
+        (a.clientX + b.clientX) / 2,
+        (a.clientY + b.clientY) / 2,
+      );
+    };
+    const fin = (e: TouchEvent) => {
+      if (e.touches.length < 2) depart = 0;
+    };
+    // Safari (Mac) : pincement du pavé tactile.
+    let gesteDepart = 1;
+    const gesteDebut = (e: Event) => {
+      e.preventDefault();
+      gesteDepart = echelle;
+    };
+    const geste = (e: Event) => {
+      e.preventDefault();
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      appliquer(gesteDepart * g.scale, g.clientX, g.clientY);
+    };
+    const remettre = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest('button, a, input, video, audio')) return;
+      if (echelle !== 1) appliquer(1);
+    };
+    el.addEventListener('wheel', molette, { passive: false });
+    el.addEventListener('touchstart', debut, { passive: true });
+    el.addEventListener('touchmove', bouge, { passive: false });
+    el.addEventListener('touchend', fin);
+    el.addEventListener('gesturestart', gesteDebut);
+    el.addEventListener('gesturechange', geste);
+    el.addEventListener('dblclick', remettre);
+    return () => {
+      el.removeEventListener('wheel', molette);
+      el.removeEventListener('touchstart', debut);
+      el.removeEventListener('touchmove', bouge);
+      el.removeEventListener('touchend', fin);
+      el.removeEventListener('gesturestart', gesteDebut);
+      el.removeEventListener('gesturechange', geste);
+      el.removeEventListener('dblclick', remettre);
+    };
+  }, [el]);
+  return setEl;
+}
+
+/**
+ * Téléphone : « Enregistrer ou partager » ouvre la feuille de partage du système (Fichiers, WhatsApp, Mail…).
+ * Le fichier est chargé d'avance : iOS n'ouvre cette feuille qu'au moment même du toucher.
+ */
+function usePartageFichier(url: string, nom: string) {
+  const [tactile, setTactile] = useState(false);
+  const [fichier, setFichier] = useState<File | null>(null);
+  useEffect(() => {
+    const t =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      matchMedia('(pointer: coarse)').matches;
+    setTactile(t);
+    setFichier(null);
+    if (!t) return;
+    let annule = false;
+    recuperer(url)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (!b || annule) return;
+        const f = new File([b], nom.split(/[\\/]/).pop() || 'fichier', {
+          type: b.type || 'application/octet-stream',
+        });
+        if (navigator.canShare({ files: [f] })) setFichier(f);
+      })
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [url, nom]);
+  return {
+    tactile,
+    pret: Boolean(fichier),
+    partager: () => {
+      if (fichier) void navigator.share({ files: [fichier] }).catch(() => {});
+    },
+  };
 }
 
 async function telecharger(url: string, nom: string): Promise<void> {
