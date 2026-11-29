@@ -4,24 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Groupe, Ligne } from './Liste';
 import { useConfirmer } from './Confirmer';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
-import { entetesCompte } from '@/lib/premium-client';
+import { appelerSupabase as appeler, lireEtatSupabase } from '@/lib/supabase-connecteur';
 
-type Etat = {
-  relie: boolean;
-  projets: { ref: string; nom: string }[];
-  environnements: { id: string; nom: string; projet: string }[];
-};
-
-async function appeler(methode: string, corps?: unknown): Promise<Etat | { erreur: string }> {
-  const res = await fetch('/api/supabase-lien', {
-    method: methode,
-    headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
-    ...(corps ? { body: JSON.stringify(corps) } : {}),
-  }).catch(() => null);
-  if (!res) return { erreur: 'Pas de connexion.' };
-  const d = (await res.json().catch(() => ({}))) as Etat & { error?: string };
-  return res.ok ? d : { erreur: d.error ?? 'Supabase indisponible.' };
-}
+type Etat = Extract<Awaited<ReturnType<typeof lireEtatSupabase>>, { relie: boolean }>;
 
 /**
  * Réglages → Cloud → Supabase : relier ses projets Supabase (jeton d'accès, gardé chiffré sur le serveur), puis
@@ -49,7 +34,16 @@ export function SupabaseCloud() {
     if (connecte) void recharger();
   }, [connecte, recharger]);
 
-  if (!connecte || (!etat && !erreur)) return null;
+  if (!connecte || (!etat && !erreur))
+    return (
+      <Groupe titre="Supabase">
+        <p className="supabase-aide" role="status">
+          {connecte
+            ? 'Vérification de la connexion…'
+            : 'Connectez-vous à Six pour relier Supabase.'}
+        </p>
+      </Groupe>
+    );
 
   async function relier() {
     setOccupe(true);
@@ -146,8 +140,9 @@ export function SupabaseCloud() {
               action: 'Délier',
               danger: true,
               onConfirmer: async () => {
-                await appeler('DELETE');
-                await recharger();
+                const r = await appeler('DELETE');
+                if ('erreur' in r) setErreur(r.erreur);
+                else await recharger();
               },
             })
           }

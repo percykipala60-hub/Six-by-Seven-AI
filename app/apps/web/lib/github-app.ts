@@ -16,7 +16,14 @@ const ENTETES = {
   'x-github-api-version': '2022-11-28',
 };
 
-export class ErreurGithub extends Error {}
+export class ErreurGithub extends Error {
+  constructor(
+    message: string,
+    readonly statut?: number,
+  ) {
+    super(message);
+  }
+}
 
 export function githubDisponible(): boolean {
   return Boolean(
@@ -65,7 +72,7 @@ async function appel<T>(chemin: string, init: RequestInit & { jeton: string }): 
     cache: 'no-store',
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new ErreurGithub(`GitHub ${res.status}`);
+  if (!res.ok) throw new ErreurGithub(`GitHub ${res.status}`, res.status);
   return (await res.json()) as T;
 }
 

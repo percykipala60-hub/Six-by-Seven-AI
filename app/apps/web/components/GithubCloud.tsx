@@ -14,6 +14,7 @@ import { connecterGithub, delierGithub, lireGithub, type EtatGithub } from '@/li
 export function GithubCloud() {
   const [connecte, setConnecte] = useState(() => lireCompte().statut === 'connecte');
   const [etat, setEtat] = useState<EtatGithub | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
   const [demande, demander] = useConfirmer();
 
   useEffect(() => ecouterCompte(() => setConnecte(lireCompte().statut === 'connecte')), []);
@@ -27,7 +28,20 @@ export function GithubCloud() {
     return () => document.removeEventListener('visibilitychange', auRetour);
   }, [connecte, recharger]);
 
-  if (!connecte || etat === null || 'erreur' in etat) return null;
+  if (!connecte || etat === null || 'erreur' in etat)
+    return (
+      <Groupe titre="GitHub">
+        {!connecte || !etat ? (
+          <p role="status">
+            {connecte
+              ? 'Vérification de la connexion…'
+              : 'Connectez-vous à Six pour relier GitHub.'}
+          </p>
+        ) : 'erreur' in etat ? (
+          <Ligne icon="refresh" label="Réessayer" sous={etat.erreur} onClick={recharger} />
+        ) : null}
+      </Groupe>
+    );
 
   if (!etat.relie)
     return (
@@ -77,12 +91,14 @@ export function GithubCloud() {
               action: 'Déconnecter',
               danger: true,
               onConfirmer: async () => {
-                await delierGithub();
-                recharger();
+                const message = await delierGithub();
+                setErreur(message);
+                if (!message) recharger();
               },
             })
           }
         />
+        {erreur && <p role="alert">{erreur}</p>}
       </Groupe>
     </>
   );

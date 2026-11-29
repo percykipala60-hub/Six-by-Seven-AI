@@ -1148,8 +1148,12 @@ export function Settings() {
       {vue === 'cloud' && (
         <>
           <CloudSix onPremium={() => ouvrir('facturation')} />
-          <GithubCloud />
-          <SupabaseCloud />
+          <div id="github">
+            <GithubCloud />
+          </div>
+          <div id="supabase">
+            <SupabaseCloud />
+          </div>
         </>
       )}
       {vue === 'facturation' && <FacturationVue />}
