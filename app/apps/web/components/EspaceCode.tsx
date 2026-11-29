@@ -1,6 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CODE_DEPART,
+  EVENEMENT_CODE,
+  garderCode,
+  lireCode,
+  type LangueCode,
+  type SourcesCode,
+} from '@/lib/espace-code';
 import { Icon } from './Icon';
 
 /**
@@ -10,29 +18,15 @@ import { Icon } from './Icon';
  * Le code est gardé sur l'appareil.
  */
 
-type Langue = 'html' | 'css' | 'js';
-type Sources = Record<Langue, string>;
+type Langue = LangueCode;
+type Sources = SourcesCode;
 
-const CLE = 'six-espace-code';
+const CLE_PART = 'six-espace-code-part';
 const LANGUES: { id: Langue; label: string }[] = [
   { id: 'html', label: 'HTML' },
   { id: 'css', label: 'CSS' },
   { id: 'js', label: 'JavaScript' },
 ];
-const DEPART: Sources = {
-  html: '<h1>Bonjour !</h1>\n<p>Modifiez le code : l’aperçu change aussitôt.</p>\n<button id="b">Cliquez</button>\n',
-  css: 'body {\n  font-family: system-ui, sans-serif;\n  padding: 24px;\n}\nh1 {\n  color: #4f7cff;\n}\n',
-  js: "document.getElementById('b').onclick = () => {\n  document.querySelector('p').textContent = 'Ça marche !';\n};\n",
-};
-
-function charger(): Sources {
-  try {
-    const s = JSON.parse(localStorage.getItem(CLE) ?? '') as Partial<Sources>;
-    return { ...DEPART, ...s };
-  } catch {
-    return DEPART;
-  }
-}
 
 /** Page complète de l'aperçu ; un HTML qui contient déjà <html> reste tel quel (CSS et JS ajoutés dedans). */
 function page({ html, css, js }: Sources): string {
@@ -59,7 +53,7 @@ export function EspaceCode({
   agrandi: boolean;
   onAgrandir: () => void;
 }) {
-  const [sources, setSources] = useState<Sources>(DEPART);
+  const [sources, setSources] = useState<Sources>(CODE_DEPART);
   const [langue, setLangue] = useState<Langue>('html');
   const [vueCode, setVueCode] = useState(true);
   const [vueApercu, setVueApercu] = useState(true);
@@ -70,16 +64,70 @@ export function EspaceCode({
   const zone = useRef<HTMLTextAreaElement>(null);
   const numeros = useRef<HTMLPreElement>(null);
 
-  useEffect(() => setSources(charger()), []);
+  // Part du code (le reste va à l'aperçu), réglée en glissant le séparateur et gardée sur l'appareil.
+  const [part, setPart] = useState(0.5);
+  const [modifieParSix, setModifieParSix] = useState(false);
+  useEffect(() => {
+    setSources(lireCode());
+    const p = Number(localStorage.getItem(CLE_PART));
+    if (p >= 0.15 && p <= 0.85) setPart(p);
+    // Six a modifié le code depuis la discussion : l'éditeur et l'aperçu suivent aussitôt.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const maj = (e: Event) => {
+      setSources((e as CustomEvent<Sources>).detail);
+      setModifieParSix(true);
+      clearTimeout(t);
+      t = setTimeout(() => setModifieParSix(false), 2500);
+    };
+    window.addEventListener(EVENEMENT_CODE, maj);
+    return () => {
+      window.removeEventListener(EVENEMENT_CODE, maj);
+      clearTimeout(t);
+    };
+  }, []);
+  const glisse = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = corps.current;
+    if (!el) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    // L'aperçu (iframe) avalerait les mouvements de la souris : on le rend « transparent » pendant le glissement.
+    el.dataset.glisse = '';
+    const bouge = (ev: PointerEvent) => {
+      const f = cotes ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
+      setPart(Math.min(0.85, Math.max(0.15, f)));
+    };
+    const fin = () => {
+      delete el.dataset.glisse;
+      window.removeEventListener('pointermove', bouge);
+      window.removeEventListener('pointerup', fin);
+      setPart((p) => {
+        localStorage.setItem(CLE_PART, String(p));
+        return p;
+      });
+    };
+    window.addEventListener('pointermove', bouge);
+    window.addEventListener('pointerup', fin);
+  };
+  const clavierSeparateur = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const pas =
+      e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+        ? -0.05
+        : e.key === 'ArrowRight' || e.key === 'ArrowDown'
+          ? 0.05
+          : 0;
+    if (!pas) return;
+    e.preventDefault();
+    setPart((p) => {
+      const n = Math.min(0.85, Math.max(0.15, p + pas));
+      localStorage.setItem(CLE_PART, String(n));
+      return n;
+    });
+  };
   // Aperçu en direct (petit délai pour ne pas recharger à chaque lettre) et code gardé sur l'appareil.
   useEffect(() => {
     const t = setTimeout(() => {
       setRendu(page(sources));
-      try {
-        localStorage.setItem(CLE, JSON.stringify(sources));
-      } catch {
-        /* stockage plein : le code reste à l'écran */
-      }
+      garderCode(sources);
     }, 250);
     return () => clearTimeout(t);
   }, [sources]);
@@ -146,6 +194,7 @@ export function EspaceCode({
                 setVueCode(true);
               }}
             >
+              <span className={`code-pastille code-${l.id}`} aria-hidden="true" />
               {l.label}
             </button>
           ))}
@@ -212,7 +261,11 @@ export function EspaceCode({
           <Icon name="panneau" size={15} stroke={1.8} />
         </button>
       </div>
-      <div ref={corps} className={`code-corps${cotes ? ' code-cotes' : ''}`}>
+      <div
+        ref={corps}
+        className={`code-corps${cotes ? ' code-cotes' : ''}`}
+        style={{ '--code-part': vueCode && vueApercu ? part : 1 } as React.CSSProperties}
+      >
         {vueCode && (
           <div className="code-editeur">
             <pre ref={numeros} className="code-numeros" aria-hidden="true">
@@ -233,17 +286,49 @@ export function EspaceCode({
                 if (numeros.current) numeros.current.scrollTop = e.currentTarget.scrollTop;
               }}
             />
+            {modifieParSix && (
+              <span className="code-badge" role="status">
+                <Icon name="sparkles" size={13} stroke={2} /> Modifié par Six
+              </span>
+            )}
           </div>
         )}
-        {vueApercu && (
-          <iframe
-            key={recharge}
-            className="code-apercu"
-            title="Aperçu du code"
-            sandbox="allow-scripts allow-modals"
-            referrerPolicy="no-referrer"
-            srcDoc={rendu}
+        {/* Séparateur interactif (ARIA) : glisser ou flèches pour donner plus de place au code ou à l'aperçu. */}
+        {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
+        {vueCode && vueApercu && (
+          <div
+            className="code-separateur"
+            role="separator"
+            aria-orientation={cotes ? 'vertical' : 'horizontal'}
+            aria-label="Partage entre le code et l’aperçu (glisser, ou flèches)"
+            aria-valuenow={Math.round(part * 100)}
+            aria-valuemin={15}
+            aria-valuemax={85}
+            tabIndex={0}
+            onPointerDown={glisse}
+            onKeyDown={clavierSeparateur}
+            onDoubleClick={() => {
+              setPart(0.5);
+              localStorage.setItem(CLE_PART, '0.5');
+            }}
           />
+        )}
+        {/* eslint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
+        {vueApercu && (
+          <div className="code-apercu-cadre">
+            <div className="code-apercu-tete">
+              <span className="code-direct" aria-hidden="true" />
+              Aperçu en direct
+            </div>
+            <iframe
+              key={recharge}
+              className="code-apercu"
+              title="Aperçu du code"
+              sandbox="allow-scripts allow-modals"
+              referrerPolicy="no-referrer"
+              srcDoc={rendu}
+            />
+          </div>
         )}
       </div>
     </div>

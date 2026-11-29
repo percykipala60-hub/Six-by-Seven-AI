@@ -73,6 +73,14 @@ export const ChatBodySchema = z.object({
   mode: z.enum(['chat', 'sixtouch']).optional(),
   /** Réglages → Votre Six : ce que Six doit savoir de la personne (écrit par elle, gardé sur l'appareil). */
   preferences: z.string().trim().max(1500).optional(),
+  /** Espace Code ouvert : son code HTML/CSS/JS, que Six peut lire et modifier (blocs six-html, six-css, six-js). */
+  codeEspace: z
+    .object({
+      html: z.string().max(60_000),
+      css: z.string().max(60_000),
+      js: z.string().max(60_000),
+    })
+    .optional(),
   /** Mode vocal : réponse orale courte, sans relecture (elle doublerait l'attente). */
   vocal: z.boolean().optional(),
   /** Chat de l'app de bureau : le navigateur interne est là, Six peut le piloter pour une demande web. */

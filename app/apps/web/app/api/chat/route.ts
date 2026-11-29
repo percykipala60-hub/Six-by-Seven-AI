@@ -1,3 +1,4 @@
+import { ENTETE_ESPACE_CODE } from '@/lib/espace-code';
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
 import { classer, fixerSpecialite } from '@/lib/routeur';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
@@ -58,6 +59,22 @@ export async function GET() {
   );
 }
 
+/** Consignes et code actuel de l'espace Code (éditeur HTML/CSS/JS avec aperçu en direct). */
+function consignesEspaceCode(c: { html: string; css: string; js: string }): string {
+  const bloc = (l: string, t: string) => `\`\`\`${l}\n${t.trim() ? t : '(vide)'}\n\`\`\``;
+  return [
+    `${ENTETE_ESPACE_CODE} : un éditeur HTML, CSS et JavaScript avec un aperçu en direct.`,
+    'Code actuel :',
+    bloc('html', c.html),
+    bloc('css', c.css),
+    bloc('js', c.js),
+    'Si la demande porte sur ce code ou sur une page à faire (style, mise en page, animation, correction…), modifie-le toi-même :',
+    'donne le contenu COMPLET de chaque partie changée dans un bloc ```six-html, ```six-css ou ```six-js (seulement les parties changées).',
+    "Ces blocs sont appliqués automatiquement dans l'éditeur. Le HTML est le contenu de <body> (sans <html>, <head>, <style> ni <script> : le CSS et le JavaScript vont dans leurs blocs).",
+    "Ajoute une ou deux phrases qui disent ce que tu as changé. Si la demande n'a rien à voir avec le code, réponds normalement.",
+  ].join('\n');
+}
+
 export function POST(req: Request) {
   return mesurerJetons((lireUsage, lireModele) => traiterChat(req, lireUsage, lireModele));
 }
@@ -113,6 +130,12 @@ ${parsed.data.preferences}
 
 Demande actuelle :
 ${dernier.content}`;
+  }
+  // Espace Code ouvert à côté de la discussion : Six voit son code et peut le modifier directement.
+  if (parsed.data.codeEspace) {
+    const dernier = parsed.data.messages.at(-1);
+    if (dernier)
+      dernier.content = `${consignesEspaceCode(parsed.data.codeEspace)}\n\nDemande actuelle :\n${dernier.content}\n\n(Pour modifier le code : blocs \`\`\`six-html, \`\`\`six-css ou \`\`\`six-js avec le contenu complet de la partie.)`;
   }
   // Projet (Chat et Cosinus) : son contexte et ses documents, lus sur le serveur, précèdent la demande.
   if (parsed.data.projetId) {
