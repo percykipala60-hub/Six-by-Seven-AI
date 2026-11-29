@@ -1,5 +1,6 @@
 'use client';
 
+import { urlEspace } from '@/lib/recuperer';
 import { useEffect, useState } from 'react';
 import { Groupe, Ligne, LigneInfo } from './Liste';
 import { useConfirmer } from './Confirmer';
@@ -14,7 +15,7 @@ export function ReglagesSixTouch() {
   const [demande, demander] = useConfirmer();
   useEffect(() => {
     // L'espace de travail n'existe qu'en local : la route répond 404 ailleurs.
-    void fetch('/api/sixtouch/espace', { cache: 'no-store' })
+    void fetch(urlEspace(), { cache: 'no-store' })
       .then((r) => (r.ok ? (r.json() as Promise<{ dossier?: string }>) : null))
       .then((d) => setDossier(d?.dossier ?? ''))
       .catch(() => setDossier(''));

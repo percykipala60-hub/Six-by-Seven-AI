@@ -3,6 +3,10 @@ import { classer, fixerSpecialite } from '@/lib/routeur';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
+import { creerPontEspace } from '@/lib/agent/pont-espace';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import nodePath from 'node:path';
 import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
@@ -229,7 +233,13 @@ ${dernier.content}`;
       }
     }
     // Fichiers et anciens documents de la personne : seulement en local (voir lib/agent/outils.ts).
-    const espace = cloud ? cloud.dossier : await espacePourDemande(req, parsed.data.dossier);
+    const espaceServeur = cloud ? cloud.dossier : await espacePourDemande(req, parsed.data.dossier);
+    // Six en ligne, dossier sur l'ordinateur : l'app de bureau fait le lien (dossier temporaire ici).
+    const viaPont = Boolean(
+      !cloud && parsed.data.dossier && !espaceServeur && parsed.data.pontEspace && compte,
+    );
+    const temporaire = viaPont ? await mkdtemp(nodePath.join(tmpdir(), 'six-pont-')) : '';
+    const espace = espaceServeur || temporaire;
     if (!cloud && parsed.data.dossier && !espace) return fail(400, DOSSIER_REFUSE);
     // Cosinus ne travaille jamais sans environnement (dossier de l'ordinateur ou Cloud).
     if (!cloud && !parsed.data.dossier) return fail(400, SANS_ENVIRONNEMENT);
@@ -258,6 +268,9 @@ ${dernier.content}`;
             premium: a.illimite,
             ctx: {
               espace,
+              ...(viaPont && compte
+                ? { pont: creerPontEspace(compte, envoyer, temporaire, req.signal) }
+                : {}),
               ordinateur: cloud ? undefined : ordinateurPour(envoyer),
               // Environnement relié à un projet Supabase : Six y applique du SQL, après l'accord de la personne.
               ...(cloud?.env.supabase_projet && compte
@@ -288,7 +301,7 @@ ${dernier.content}`;
                   }
                 : {}),
               horsDossier: { toutLePc: false, chemins: lecture },
-              corpus: !cloud && Boolean(espace) && (await corpusDisponible()),
+              corpus: !cloud && !viaPont && Boolean(espace) && (await corpusDisponible()),
               ...(espace && !cloud && !process.env.VERCEL
                 ? {
                     navigateur: {
@@ -323,6 +336,7 @@ ${dernier.content}`;
             error: e instanceof ProviderError ? e.message : 'Erreur inattendue. Réessayez.',
           });
         }
+        if (temporaire) await rm(temporaire, { recursive: true, force: true }).catch(() => {});
         if (cloud) {
           const travail = cloud;
           // Ce que Six a créé ou modifié repart dans le Cloud ; le dossier temporaire est effacé.

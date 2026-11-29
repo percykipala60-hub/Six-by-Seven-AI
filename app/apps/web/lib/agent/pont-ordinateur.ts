@@ -17,14 +17,14 @@ const attentes = new Map<string, Attente>();
 export function demanderAuClient(
   compte: string,
   envoyer: (demande: {
-    type: 'ordinateur' | 'accord';
+    type: 'ordinateur' | 'accord' | 'espace';
     id: string;
     args: Record<string, unknown>;
   }) => void,
   args: Record<string, unknown>,
   annulation?: AbortSignal,
   /** « accord » : la page demande l'accord de la personne (pas l'app de bureau) et répond « oui » ou « non ». */
-  type: 'ordinateur' | 'accord' = 'ordinateur',
+  type: 'ordinateur' | 'accord' | 'espace' = 'ordinateur',
 ): Promise<string> {
   const id = randomUUID();
   return new Promise<string>((resoudre) => {

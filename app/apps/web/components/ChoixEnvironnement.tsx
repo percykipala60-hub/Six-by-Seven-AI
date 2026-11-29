@@ -16,7 +16,7 @@ import {
   versEnvironnementCloud,
   type Environnement,
 } from '@/lib/environnements';
-import { recuperer } from '@/lib/recuperer';
+import { recuperer, urlEspace } from '@/lib/recuperer';
 
 /**
  * Choix de l'environnement de Cosinus, comme dans Claude Code :
@@ -52,7 +52,7 @@ export function useEtatEspace(actif: boolean): { local: boolean; defaut: string 
   useEffect(() => {
     if (!actif) return;
     const c = new AbortController();
-    fetch('/api/sixtouch/espace?etat=1', { cache: 'no-store', signal: c.signal })
+    fetch(`${urlEspace()}?etat=1`, { cache: 'no-store', signal: c.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { local?: boolean; defaut?: string } | null) => {
         if (d) setEtat({ local: d.local === true, defaut: d.defaut ?? '' });
@@ -114,7 +114,7 @@ export function useEnvironnementsCloud(actif = true): { pret: boolean; erreur: s
 
 /** Vérifie qu'un dossier existe et qu'il est utilisable (chemin renvoyé par le serveur, ou erreur lisible). */
 async function verifierDossier(dossier: string): Promise<string> {
-  const r = await fetch(`/api/sixtouch/espace?d=${encodeURIComponent(dossier)}&niveau=`, {
+  const r = await fetch(`${urlEspace()}?d=${encodeURIComponent(dossier)}&niveau=`, {
     cache: 'no-store',
   });
   const d = (await r.json().catch(() => ({}))) as { dossier?: string; error?: string };

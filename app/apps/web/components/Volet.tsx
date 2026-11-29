@@ -13,7 +13,7 @@ import {
 import { Icon } from './Icon';
 import { Explorateur } from './Explorateur';
 import { Terminal, terminalDisponible } from './Terminal';
-import { recuperer } from '@/lib/recuperer';
+import { recuperer, urlEspace } from '@/lib/recuperer';
 import type { ChatMessage } from '@/lib/types';
 import type { PageLecture } from '@/lib/page-lecture';
 import { NavigateurComplet, type PoigneeNavigateur } from './NavigateurComplet';
@@ -646,7 +646,6 @@ function Annotations({
 type Fichier = { nom: string; texte?: string; image?: string };
 
 // Espace de travail de Cosinus (dossier local, voir lib/espace-travail.ts) : explorateur dans components/Explorateur.
-const URL_ESPACE = '/api/sixtouch/espace';
 
 /** Enregistre un texte de Six dans `resultats/` de l'espace de travail. Renvoie le chemin, ou lève une erreur. */
 async function enregistrerDansEspace(
@@ -656,7 +655,7 @@ async function enregistrerDansEspace(
 ): Promise<string> {
   // « cloud:<id> » : environnement cloud (enregistré dans le Cloud du compte).
   const cloud = dossier.startsWith('cloud:') ? dossier.slice(6) : '';
-  const r = await recuperer(cloud ? '/api/cloud/espace' : URL_ESPACE, {
+  const r = await recuperer(cloud ? '/api/cloud/espace' : urlEspace(), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(

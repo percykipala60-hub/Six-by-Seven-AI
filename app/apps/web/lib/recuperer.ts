@@ -10,9 +10,19 @@ import { entetesCompte } from './premium-client';
  */
 export const estCloud = (url: string) => url.startsWith('/api/cloud/');
 
+/**
+ * Adresse de l'espace de travail local. Dans l'app de bureau, c'est elle qui lit les dossiers de l'ordinateur
+ * (six-espace://…) : le site en ligne n'y a pas accès. Ailleurs, le serveur local (/api/sixtouch/espace).
+ */
+export function urlEspace(): string {
+  if (typeof window === 'undefined') return '/api/sixtouch/espace';
+  const pont = (window as unknown as { sixBureau?: { espaceLocal?: string } }).sixBureau;
+  return pont?.espaceLocal || '/api/sixtouch/espace';
+}
+
 export function avecDossier(dossier: string, params: Record<string, string>): string {
   const cloud = dossier.startsWith('cloud:') ? dossier.slice(6) : '';
-  const base = cloud ? '/api/cloud/espace' : '/api/sixtouch/espace';
+  const base = cloud ? '/api/cloud/espace' : urlEspace();
   const q = new URLSearchParams({
     ...(cloud ? { e: cloud } : dossier ? { d: dossier } : {}),
     ...params,

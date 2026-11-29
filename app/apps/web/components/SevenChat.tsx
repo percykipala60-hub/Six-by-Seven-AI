@@ -61,7 +61,7 @@ import { AccordBureau } from './AccordBureau';
 import { Logo } from './Logo';
 import { PiecesJointes } from './PiecesJointes';
 import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
-import { avecDossier } from '@/lib/recuperer';
+import { avecDossier, urlEspace } from '@/lib/recuperer';
 import { brouillonSite, STYLES_SITE } from '@/lib/styles-site';
 import { THEMES } from '@/lib/presentation';
 import { lireCapacites, normaliserCapacites } from '@/lib/capacites';
@@ -99,7 +99,7 @@ import {
 } from './Volet';
 import { memoireActive } from '@/lib/memoire';
 import { entetesCompte } from '@/lib/premium-client';
-import { executerOrdinateur, pontOrdinateur } from '@/lib/ordinateur-client';
+import { executerEspace, executerOrdinateur, pontOrdinateur } from '@/lib/ordinateur-client';
 import {
   CHAT_MAX_BYTES,
   CHAT_MAX_CONTENT,
@@ -731,6 +731,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           // et le résultat repart vers l'agent, qui attend.
           if (o.type === 'ordinateur' && typeof o.id === 'string')
             void executerOrdinateur(o.id, o.args);
+          // Six en ligne travaille dans un dossier de cet ordinateur : l'app de bureau lit et enregistre pour lui.
+          if (o.type === 'espace' && typeof o.id === 'string')
+            void executerEspace(o.id, o.args, dossier);
           // Six veut appliquer du SQL dans le projet Supabase de l'environnement : il attend l'accord de la personne.
           if (o.type === 'accord' && typeof o.id === 'string') {
             const id = o.id;
@@ -1261,6 +1264,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     ...(projetId ? { projetId } : {}),
                     ...(appelActif.current ? { vocal: true } : {}),
                     ...(enCloud && env?.cloud ? { cloud: env.cloud } : dossier ? { dossier } : {}),
+                    ...(!enCloud && dossier && urlEspace().startsWith('six-espace:')
+                      ? { pontEspace: true }
+                      : {}),
                     ...(lecture.length ? { dossiersLecture: lecture } : {}),
                     navigateurSession: JSON.parse(sessionStorage.getItem(cleAgent()) || '{}')
                       .session,
@@ -2429,7 +2435,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                         className="six-fichier-cree six-fichier-telecharger"
                         title={`Télécharger ${f.split('/').pop()}`}
                         download={f.split('/').pop()}
-                        href={`/api/sixtouch/espace?${dossier ? `d=${encodeURIComponent(dossier)}&` : ''}f=${encodeURIComponent(f)}`}
+                        href={avecDossier(dossier, { f })}
                       >
                         <Icon name="down" size={14} stroke={2} />
                         <span>Télécharger</span>

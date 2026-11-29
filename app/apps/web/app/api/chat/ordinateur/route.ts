@@ -13,7 +13,8 @@ export const runtime = 'nodejs';
 
 const Corps = z.object({
   id: z.string().uuid(),
-  resultat: z.string().max(60_000),
+  // Les fichiers de l'espace (type « espace ») arrivent en base64 : jusqu'à 25 Mo.
+  resultat: z.string().max(36_000_000),
 });
 
 export async function POST(req: Request) {
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   if (blocked) return blocked;
   const a = await appelant(req);
   if (!a.utilisateur) return fail(401, 'Connexion requise.');
-  const corps = Corps.safeParse(await readJson(req, 80_000));
+  const corps = Corps.safeParse(await readJson(req, 36_100_000));
   if (!corps.success) return fail(400, 'Résultat illisible.');
   if (!recevoirDuClient(a.utilisateur.id, corps.data.id, corps.data.resultat))
     return fail(404, 'Demande inconnue ou expirée.');

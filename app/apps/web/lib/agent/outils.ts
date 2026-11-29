@@ -1,4 +1,5 @@
 import { lookup } from 'node:dns/promises';
+import type { PontEspace } from './pont-espace';
 import path from 'node:path';
 import { isIP } from 'node:net';
 import { ecrireResultat, espaceAutorise, lireEspace, listerEspace } from '@/lib/espace-travail';
@@ -49,6 +50,8 @@ export type ContexteOutils = {
   /** Projet Supabase de l'environnement : appliquer du SQL, avec l'accord de la personne à chaque script. */
   supabase?: { projet: string; appliquer: (sql: string, but: string) => Promise<string> };
   corpus?: boolean;
+  /** Six en ligne, dossier sur l'ordinateur : lectures et écritures passent par l'app de bureau (pont-espace.ts). */
+  pont?: PontEspace;
   /** Formats demandés en plus du texte (« en Word », « en PDF ») : produits avec chaque rapport enregistré. */
   formats?: ('docx' | 'pdf')[];
   /**
@@ -598,7 +601,7 @@ export async function executerOutil(
       }
       case 'lister_espace': {
         if (!ctx.espace) break;
-        const l = await listerEspace(ctx.espace);
+        const l = ctx.pont ? await ctx.pont.lister() : await listerEspace(ctx.espace);
         if (!l.length) return { resultat: "L'espace de travail est vide." };
         return {
           resultat: l
@@ -615,6 +618,8 @@ export async function executerOutil(
           return { resultat: await lireFichier(cible.racine, cible.relatif) };
         }
         if (!ctx.espace) break;
+        if (ctx.pont && typeof args.chemin === 'string' && !(await ctx.pont.tirer(args.chemin)))
+          return { resultat: `Fichier introuvable sur l'ordinateur : ${args.chemin}` };
         return { resultat: await lireFichier(ctx.espace, args.chemin) };
       }
       case 'lister_dossier': {
@@ -663,6 +668,7 @@ export async function executerOutil(
           mise.style ??= 'personnel';
         await ecrireFiche(ctx.espace, chemin, mise);
         fichiers.push(...(await regenerer(ctx.espace, chemin, contenu, mise, formats)));
+        await ctx.pont?.pousser(fichiers);
         const restes = problemes.map((p) => p.texte);
         return {
           resultat: `Enregistré : ${fichiers.join(', ')}${
@@ -675,7 +681,10 @@ export async function executerOutil(
       }
       case 'modifier_document': {
         if (!ctx.espace) break;
-        return await modifierDocument(ctx.espace, args);
+        if (ctx.pont && typeof args.chemin === 'string') await ctx.pont.tirer(args.chemin);
+        const modifie = await modifierDocument(ctx.espace, args);
+        if (modifie.fichiers?.length) await ctx.pont?.pousser(modifie.fichiers);
+        return modifie;
       }
       case 'chercher_sources':
         return { resultat: await chercherSources(args.requete, args.type) };

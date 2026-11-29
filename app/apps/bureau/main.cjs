@@ -29,7 +29,9 @@ const {
   Menu,
   dialog,
   powerSaveBlocker,
+  protocol,
 } = require('electron');
+const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
@@ -39,6 +41,20 @@ const BARRE = 40;
 
 const URL_APP = process.env.SIX_URL || 'https://app.sixbysevenai.com/cosinus';
 const ORIGINE_APP = new URL(URL_APP).origin;
+// Espace de travail local : le site (en ligne) lit les dossiers de l'ordinateur par six-espace:// (fichiers.cjs).
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'six-espace',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+]);
+let espaceLocal = null;
 const instancePrincipale = app.requestSingleInstanceLock();
 const profils = instancePrincipale ? require('./profils.cjs').preparerProfils(ORIGINE_APP) : null;
 let moteurVocal = null;
@@ -454,6 +470,32 @@ function creerFenetre() {
   placerAppli();
   fenetre.on('resize', placerAppli);
   const wc = appli.webContents;
+  if (!espaceLocal) {
+    espaceLocal = creerEspaceLocal({
+      fichierAutorises: path.join(app.getPath('userData'), 'dossiers-autorises.json'),
+      defaut: path.join(app.getPath('documents'), 'Six'),
+      origine: ORIGINE_APP,
+      demander: async (dossier) => {
+        if (!fenetre) return false;
+        const choix = await dialog.showMessageBox(fenetre, {
+          type: 'question',
+          title: 'Espace de travail de Six',
+          message: `Autoriser Six à lire et enregistrer des fichiers dans « ${dossier} » ?`,
+          detail: 'Six ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
+          buttons: ['Autoriser', 'Refuser'],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        return choix.response === 0;
+      },
+    });
+  }
+  // Seule la page de Six (même origine) peut demander des fichiers : le reste est refusé.
+  wc.session.protocol.handle('six-espace', (req) => {
+    const origine = req.headers.get('origin');
+    if (origine && origine !== ORIGINE_APP) return new Response('Refusé', { status: 403 });
+    return espaceLocal.repondre(req);
+  });
   let microAutorise = false;
   const origineApp = (url) => {
     try {
@@ -697,7 +739,9 @@ else {
         buttonLabel: 'Choisir ce dossier',
         properties: ['openDirectory', 'createDirectory'],
       });
-      return r.canceled ? null : (r.filePaths[0] ?? null);
+      if (r.canceled || !r.filePaths[0]) return null;
+      espaceLocal?.autoriser(r.filePaths[0]);
+      return r.filePaths[0];
     });
     ipcMain.handle('six:ouvrir-vscode', async (evenement, dossier) => {
       if (!depuisApp(evenement) || !fenetre) return 'indisponible';

@@ -9,6 +9,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const piloter = (commande) => ipcRenderer.invoke('six:navigateur', commande);
 
 contextBridge.exposeInMainWorld('sixBureau', {
+  /** Espace de travail local servi par l'app de bureau (six-espace://local/api/sixtouch/espace). */
+  espaceLocal: 'six-espace://local/api/sixtouch/espace',
   version: 1,
   versionProfils: process.argv.includes('--six-profils-v1') ? 1 : 0,
   profils: process.argv.includes('--six-profils-v1')

@@ -1,5 +1,6 @@
 'use client';
 
+import { urlEspace } from './recuperer';
 import { entetesCompte } from './premium-client';
 
 /**
@@ -51,6 +52,61 @@ export async function executerOrdinateur(id: string, args: unknown): Promise<voi
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
       body: JSON.stringify({ id, resultat: resultat.slice(0, 60_000) }),
+    });
+  } catch {
+    /* hors ligne : l'agent conclura après son délai d'attente */
+  }
+}
+
+/**
+ * Six en ligne travaille dans un dossier de l'ordinateur : l'app de bureau lit, liste et enregistre les fichiers
+ * pour lui (six-espace://, voir lib/agent/pont-espace.ts). Le résultat repart vers l'agent qui attend.
+ */
+export async function executerEspace(id: string, args: unknown, dossier: string): Promise<void> {
+  const a = (args ?? {}) as { action?: string; chemin?: string; base64?: string };
+  const base = urlEspace();
+  const d = dossier ? `d=${encodeURIComponent(dossier)}` : '';
+  let resultat: string;
+  try {
+    if (!base.startsWith('six-espace:')) resultat = 'Espace local indisponible ici.';
+    else if (a.action === 'lister') {
+      const r = await fetch(`${base}?${d}`, { cache: 'no-store' });
+      const j = (await r.json()) as { fichiers?: unknown[] };
+      resultat = JSON.stringify(j.fichiers ?? []);
+    } else if (a.action === 'lire' && a.chemin) {
+      const r = await fetch(`${base}?${d}&f=${encodeURIComponent(a.chemin)}`, {
+        cache: 'no-store',
+      });
+      if (!r.ok) resultat = 'introuvable';
+      else {
+        const octets = new Uint8Array(await r.arrayBuffer());
+        let binaire = '';
+        for (let i = 0; i < octets.length; i += 0x8000)
+          binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+        resultat = 'base64:' + btoa(binaire);
+      }
+    } else if (a.action === 'ecrire' && a.chemin && a.base64) {
+      const r = await fetch(base, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'ecrire-fichier',
+          dossier,
+          chemin: a.chemin,
+          base64: a.base64,
+        }),
+      });
+      resultat = r.ok ? 'ok' : 'échec';
+      if (r.ok) window.dispatchEvent(new Event('six-espace-maj'));
+    } else resultat = 'Demande illisible.';
+  } catch {
+    resultat = 'échec';
+  }
+  try {
+    await fetch('/api/chat/ordinateur', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+      body: JSON.stringify({ id, resultat }),
     });
   } catch {
     /* hors ligne : l'agent conclura après son délai d'attente */

@@ -86,6 +86,8 @@ export const ChatBodySchema = z.object({
   capacites: CapacitesSchema.optional(),
   /** Cosinus : dossier de l'environnement de la discussion (chemin absolu, vérifié côté serveur). */
   dossier: z.string().max(400).optional(),
+  /** App de bureau : le dossier est lu et écrit par elle (Six en ligne ne voit pas le disque). */
+  pontEspace: z.boolean().optional(),
   /** Cosinus : autres dossiers de l'environnement (lecture seule, vérifiés côté serveur). */
   dossiersLecture: z.array(z.string().max(400)).max(8).optional(),
   /** Cosinus dans le Cloud : environnement cloud (identifiant, ou « auto » : choisi selon le dépôt cité). */
