@@ -13713,3 +13713,10 @@ html[data-outils-serres] .seven-outils-flottants {
   display: block;
   margin-inline: auto;
 }
+/* Le compte reste poussé tout en bas de l'écran (la marge du haut « auto » avait été écrasée). */
+.drawer .drawer-profile-ancre {
+  margin-top: auto;
+}
+.drawer {
+  overflow-x: hidden;
+}

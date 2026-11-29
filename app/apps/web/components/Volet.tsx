@@ -832,6 +832,12 @@ export function Volet({
       const gauche = ecran
         ? Math.max(BARRE_VERTICALE, ecran.getBoundingClientRect().left)
         : BARRE_VERTICALE;
+      // Téléphone et petit écran : le volet s'ouvre en feuille, la discussion garde sa mise en page normale.
+      if (window.innerWidth < 768) {
+        delete html.dataset.chatFlottant;
+        delete html.dataset.outilsSerres;
+        return;
+      }
       const place = window.innerWidth - gauche - largeur - session;
       if (plein || place < CHAT_MIN_AVANT_BARRE) html.dataset.chatFlottant = '';
       else delete html.dataset.chatFlottant;
