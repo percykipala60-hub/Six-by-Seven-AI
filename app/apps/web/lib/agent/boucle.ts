@@ -332,6 +332,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
     surAction?.(action);
   };
   const methode = choisirSkill(skill, question, Boolean(images?.length));
+  const jetonsParTour = methode?.id === 'web' ? 7000 : JETONS_PAR_TOUR;
   if (methode) {
     const etape = `Focus : ${methode.nom}`;
     etapes.push(etape);
@@ -340,6 +341,30 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
   const fichiers: string[] = [];
   const preuves: string[] = [];
   const conclure = async (texte: string): Promise<ResultatAgent> => {
+    const site = methode?.id === 'web' && /(?:<!doctype\s+html|<html[\s>])/i.test(texte);
+    if (site && !/<\/html\s*>/i.test(texte) && !annulation?.aborted) {
+      const reprise = await appelAgent(
+        system,
+        [
+          ...messages,
+          {
+            role: 'user',
+            content:
+              'Le site précédent a été coupé. Reprends le brief et livre une version complète et compacte (200 lignes maximum). Donne un seul fichier HTML autonome, trois sections au plus, du doctype à la balise de fermeture </html>, dans un bloc HTML fermé. Aucune explication avant le fichier.',
+          },
+        ],
+        [],
+        jetonsParTour,
+        premium,
+        annulation,
+      ).catch(() => null);
+      if (
+        reprise &&
+        /<!doctype\s+html[\s>]/i.test(reprise.texte) &&
+        /<\/html\s*>/i.test(reprise.texte)
+      )
+        texte = reprise.texte;
+    }
     // Plan pas entièrement coché alors que Six a agi : il relit son plan face à ce qu'il a réellement fait, et seules
     // les tâches vraiment accomplies sont cochées (un petit modèle oublie souvent « tache_faite »).
     if (plan.some((t) => !t.faite) && preuves.length) {
@@ -348,9 +373,11 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
         majPlan(plan.map((t, i) => ({ ...t, faite: t.faite || faites.has(i + 1) })));
     }
     return {
-      reponse: sansMarkdown(
-        await verifierReponse({ question, reponse: texte, preuves, fichiers, premium }),
-      ),
+      reponse: site
+        ? texte.trim()
+        : sansMarkdown(
+            await verifierReponse({ question, reponse: texte, preuves, fichiers, premium }),
+          ),
       etapes,
       actions,
       fichiers,
@@ -416,7 +443,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
 
   for (let tour = 0; tour < TOURS_MAX; tour++) {
     if (annulation?.aborted) break;
-    const r = await appelAgent(system, messages, outils, JETONS_PAR_TOUR, premium, annulation);
+    const r = await appelAgent(system, messages, outils, jetonsParTour, premium, annulation);
     if (!r.appels.length) {
       // Six annonce un fichier enregistré sans l'avoir fait (fréquent avec un petit modèle) : on le relance une fois
       // pour qu'il appelle vraiment l'outil, plutôt que de laisser passer une affirmation fausse.
@@ -514,7 +541,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
     content:
       "Tu as atteint le nombre maximal d'étapes. Réponds maintenant avec ce que tu as trouvé, sans utiliser d'outil, et dis ce qui reste à faire.",
   });
-  const fin = await appelAgent(system, messages, [], JETONS_PAR_TOUR, premium, annulation);
+  const fin = await appelAgent(system, messages, [], jetonsParTour, premium, annulation);
   return conclure(
     fin.texte ||
       "J'ai atteint le nombre maximal d'étapes sans terminer. Redonne-moi la tâche en la découpant en parties plus petites.",

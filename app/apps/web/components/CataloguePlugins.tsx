@@ -17,6 +17,7 @@ type Outil = {
   icone: IconName;
   couleur: string;
   vue: string;
+  href?: string;
 };
 const connecteurs: Outil[] = [
   {
@@ -41,6 +42,22 @@ const connecteurs: Outil[] = [
     icone: 'vocal',
     couleur: '#925dba',
     vue: 'voix',
+  },
+  {
+    nom: 'Canva',
+    description: 'Créer une présentation PowerPoint à importer dans Canva',
+    icone: 'palette',
+    couleur: '#237d87',
+    vue: 'plugins',
+    href: '/chat?creerArtefact=canva',
+  },
+  {
+    nom: 'Remotion',
+    description: 'Préparer une composition vidéo et télécharger les fichiers du projet',
+    icone: 'ordinateur',
+    couleur: '#6551a8',
+    vue: 'plugins',
+    href: '/cosinus?creerArtefact=remotion',
   },
   {
     nom: 'Applications connectées',
@@ -92,12 +109,19 @@ export function CataloguePlugins() {
         setActifs(natifs);
         return;
       }
-      const [github, supabase] = await Promise.all([lireGithub(), lireEtatSupabase()]);
+      const [github, supabase, voix] = await Promise.all([
+        lireGithub(),
+        lireEtatSupabase(),
+        fetch('/api/chat/voix', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
       if (vivant && courante === version)
         setActifs([
           ...natifs,
           ...('relie' in github && github.relie ? [connecteurs[0]] : []),
           ...('relie' in supabase && supabase.relie ? [connecteurs[1]] : []),
+          ...(voix?.elevenlabs === true ? [connecteurs[2]] : []),
         ]);
     };
     void charger();
@@ -203,12 +227,14 @@ export function CataloguePlugins() {
             <div className="catalogue-menu">
               <Link href="/reglages?v=cloud#github">Connecter GitHub</Link>
               <Link href="/reglages?v=cloud#supabase">Connecter Supabase</Link>
+              <Link href="/reglages?v=voix">Configurer ElevenLabs</Link>
+              <Link href="/chat?creerArtefact=canva">Créer pour Canva</Link>
+              <Link href="/cosinus?creerArtefact=remotion">Créer avec Remotion</Link>
               {connecteursExternes.map((outil) => (
                 <Link key={outil.service} href={'/reglages?v=plugins&connecteur=' + outil.service}>
                   Connecter {outil.nom}
                 </Link>
               ))}
-              <Link href="/reglages?v=voix">Configurer une voix</Link>
             </div>
           )}
         </div>
@@ -225,7 +251,7 @@ export function CataloguePlugins() {
           </div>
           <div className={'catalogue-grille' + (g.titre === 'Actifs' ? ' catalogue-actifs' : '')}>
             {(g.titre === 'À découvrir' && !tout ? g.outils.slice(0, 6) : g.outils).map((o) => (
-              <Link key={o.nom} href={'/reglages?v=' + o.vue}>
+              <Link key={o.nom} href={o.href ?? '/reglages?v=' + o.vue}>
                 <i style={{ background: o.logo ? 'white' : o.couleur }}>
                   {o.logo ? (
                     <Image src={o.logo} width={20} height={20} alt="" unoptimized />
@@ -237,7 +263,9 @@ export function CataloguePlugins() {
                   <span>{o.nom}</span>
                   <small>{o.description}</small>
                   {g.titre !== 'Actifs' && (
-                    <small>{skills.includes(o) ? 'Skill · De Six' : 'Connecteur'}</small>
+                    <small>
+                      {skills.includes(o) ? 'Skill · De Six' : o.href ? 'Création' : 'Connecteur'}
+                    </small>
                   )}
                 </span>
                 <Icon name="chevron" size={16} />

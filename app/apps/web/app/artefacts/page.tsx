@@ -81,7 +81,10 @@ export default function Page() {
               <Link
                 key={id}
                 data-type={id}
-                href={{ pathname: '/chat', query: { creerArtefact: id } }}
+                href={{
+                  pathname: id === 'remotion' ? '/cosinus' : '/chat',
+                  query: { creerArtefact: id },
+                }}
               >
                 <span className={styles.icone} aria-hidden="true">
                   <Icon name={icone} size={23} />
