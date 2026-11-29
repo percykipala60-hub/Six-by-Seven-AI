@@ -13658,3 +13658,19 @@ html[data-outils-serres] .seven-outils-flottants {
   background: var(--bg);
   box-shadow: 0 -10px 16px var(--bg);
 }
+/* … jusqu'en bas : le fond plein descend sous le compte (plus aucun texte visible en dessous). */
+.drawer .drawer-profile-ancre {
+  box-shadow:
+    0 -10px 16px var(--bg),
+    0 40px 0 var(--bg);
+}
+.drawer .drawer-profile-ancre::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 60px;
+  background: var(--bg);
+  pointer-events: none;
+}
