@@ -12,6 +12,13 @@ import {
   reponseSansConstruction,
   modeliser,
 } from '@/lib/agent/cao';
+import {
+  construirePlan,
+  messageConstruction,
+  messagePlan,
+  planAConfirmer,
+  planifierObjet,
+} from '@/lib/agent/projet-cao';
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
@@ -171,11 +178,29 @@ ${dernier.content}`;
   // modéliser ») repart en conversation ; un assemblage complexe ou une demande sans cote reçoit une réponse honnête.
   const textePiece = demandePiece ?? questionBrute;
   // Aussi les objets complexes demandés (« fais un drone S500 ») : sinon le modèle répondait « j'ai créé le drone ».
+  // « oui » après un plan de pièces : chaque pièce est construite, mesurée et vérifiée, puis Six fait le bilan.
+  const piecesValidees = demandeLocale(req)
+    ? planAConfirmer(parsed.data.messages, questionBrute)
+    : null;
+  if (piecesValidees) {
+    const dossierPlan = parsed.data.pontEspace
+      ? ''
+      : await espaceAutorise(req, parsed.data.dossier).catch(() => '');
+    const faites = await construirePlan(piecesValidees, lireEnv, dossierPlan || undefined);
+    return NextResponse.json({ reponse: messageConstruction(faites), demo: false });
+  }
   if (concernePiece(textePiece) && demandeLocale(req)) {
     const intention = intentionCao(textePiece);
     if (intention === 'construire') fixerSpecialite('arriere_plan');
     else if (intention === 'pas_une_demande') fixerSpecialite('conversation');
-    else
+    else if (intention === 'hors_portee') {
+      // Objet complexe : le chercheur trouve ce que c'est, le chef le découpe en pièces simples, la personne valide.
+      const plan = await planifierObjet(textePiece, lireEnv);
+      return NextResponse.json({
+        reponse: plan ? messagePlan(plan) : reponseSansConstruction(intention, textePiece),
+        demo: false,
+      });
+    } else
       return NextResponse.json({
         reponse: reponseSansConstruction(intention, textePiece),
         demo: false,
