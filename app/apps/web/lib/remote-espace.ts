@@ -36,14 +36,11 @@ export async function servirDemandes(
   lire: (chemin: string) => Promise<Blob | null>,
 ): Promise<void> {
   const sb = await supabase();
-  if (!sb || !discussion) return;
-  const { data } = await sb
-    .from('six_espace_demandes')
-    .select('id,chemin')
-    .eq('discussion', discussion)
-    .eq('etat', 'attente')
-    .order('cree')
-    .limit(5);
+  if (!sb) return;
+  // Sans discussion : toutes les demandes du compte (l'app de bureau répond même si la discussion n'est pas ouverte).
+  let requete = sb.from('six_espace_demandes').select('id,chemin').eq('etat', 'attente');
+  if (discussion) requete = requete.eq('discussion', discussion);
+  const { data } = await requete.order('cree').limit(5);
   for (const d of (data ?? []) as { id: string; chemin: string }[]) {
     const blob = await lire(d.chemin).catch(() => null);
     const stockage = blob ? await televerserPiece(blob, d.chemin) : null;

@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { estBureau } from '@/lib/plateforme';
 import { identifiantAppareil, nomCetAppareil } from '@/lib/securite';
 import { lireEnvironnements } from '@/lib/environnements';
+import { avecDossier } from '@/lib/recuperer';
+import { SEPARATEUR, servirDemandes } from '@/lib/remote-espace';
 import {
   ecouterDemandes,
   lienAppairage,
@@ -20,6 +22,45 @@ import {
 export function PresenceBureau() {
   const router = useRouter();
   const [qr, setQr] = useState<{ id: string; image: string; code: string } | null>(null);
+
+  // Fichiers de l'ordinateur demandés par un téléphone du compte : envoyés quelle que soit la discussion affichée.
+  useEffect(() => {
+    if (!estBureau()) return;
+    let fini = false;
+    let occupe = false;
+    const t = setInterval(() => {
+      if (fini || occupe) return;
+      occupe = true;
+      const locaux = lireEnvironnements()
+        .filter((e) => e.type !== 'cloud' && e.dossiers[0])
+        .map((e) => e.dossiers[0]);
+      void servirDemandes('', async (demande) => {
+        const i = demande.indexOf(SEPARATEUR);
+        // « dossier|chemin » ; une ancienne demande sans dossier est cherchée dans chaque environnement.
+        const essais =
+          i > 0
+            ? locaux.includes(demande.slice(0, i))
+              ? [[demande.slice(0, i), demande.slice(i + 1)]]
+              : []
+            : locaux.map((d) => [d, demande]);
+        for (const [dossier, chemin] of essais) {
+          const r = await fetch(avecDossier(dossier, { f: chemin }), { cache: 'no-store' }).catch(
+            () => null,
+          );
+          if (r?.ok) return await r.blob();
+        }
+        return null;
+      })
+        .catch(() => {})
+        .finally(() => {
+          occupe = false;
+        });
+    }, 3000);
+    return () => {
+      fini = true;
+      clearInterval(t);
+    };
+  }, []);
 
   // Un téléphone a écrit dans une discussion qui n'est pas ouverte ici : on l'ouvre pour que Six la traite (sauf si
   // Six travaille déjà sur la discussion affichée ; il la reprendra ensuite).

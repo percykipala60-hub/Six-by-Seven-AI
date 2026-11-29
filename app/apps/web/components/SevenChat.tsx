@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
-import { demanderFichier, publierEspace, SEPARATEUR, servirDemandes } from '@/lib/remote-espace';
+import { demanderFichier, publierEspace, SEPARATEUR } from '@/lib/remote-espace';
 import {
   imageEnDataUrl,
   lienTelechargement,
@@ -2146,31 +2146,16 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       }
       if (envs.length) await publierEspace(id, { envs, maj: Date.now() });
     };
-    const servir = () => {
-      const id = chatId.current;
-      if (!id || fini) return;
-      void servirDemandes(id, async (demande) => {
-        const i = demande.indexOf(SEPARATEUR);
-        const racine = demande.slice(0, i);
-        // Seulement les dossiers des environnements de cet ordinateur.
-        if (i < 1 || !locaux().some((e) => e.dossier === racine)) return null;
-        const r = await fetch(avecDossier(racine, { f: demande.slice(i + 1) }), {
-          cache: 'no-store',
-        });
-        return r.ok ? await r.blob() : null;
-      }).catch(() => {});
-    };
+    // Les fichiers demandés par un téléphone sont envoyés par PresenceBureau (toutes discussions confondues).
     // La ligne du remote est créée quelques instants après le premier message : première publication un peu après.
     const debut = setTimeout(() => void publier(), 4000);
     const liste = setInterval(() => void publier(), 60_000);
-    const demandes = setInterval(servir, 3000);
     const maj = () => void publier();
     window.addEventListener('six-espace-maj', maj);
     return () => {
       fini = true;
       clearTimeout(debut);
       clearInterval(liste);
-      clearInterval(demandes);
       window.removeEventListener('six-espace-maj', maj);
     };
   }, [remoteId, sixtouch, dossier, enCloud, env?.nom, avecFil]);

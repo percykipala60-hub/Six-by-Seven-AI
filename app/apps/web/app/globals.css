@@ -13674,3 +13674,18 @@ html[data-outils-serres] .seven-outils-flottants {
   background: var(--bg);
   pointer-events: none;
 }
+/* Compte collé aux bords de la barre latérale (gauche, droite et bas), sans marge autour. */
+.drawer .drawer-profile-ancre {
+  margin: 0 calc(-12px - env(safe-area-inset-right, 0px))
+    calc(-14px - env(safe-area-inset-bottom, 0px)) calc(-12px - env(safe-area-inset-left, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -10px 16px var(--bg);
+}
+.drawer .drawer-profile-ancre::after {
+  display: none;
+}
+.drawer .drawer-profile-ancre > .drawer-profile {
+  padding: 14px calc(14px + env(safe-area-inset-right, 0px)) 16px
+    calc(14px + env(safe-area-inset-left, 0px));
+  border-radius: 0;
+}
