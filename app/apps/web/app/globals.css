@@ -13788,3 +13788,7 @@ html[data-outils-serres] .seven-outils-flottants {
 .afficheur-telecharger:hover {
   background: color-mix(in srgb, var(--ink) 8%, var(--card));
 }
+/* La barre latérale a 14 px de marge en bas : le compte collant s'arrêtait au-dessus. Il descend jusqu'au bord. */
+.drawer .drawer-profile-ancre {
+  bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
+}
