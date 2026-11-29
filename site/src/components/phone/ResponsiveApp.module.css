@@ -291,3 +291,189 @@
   color: #737c8f;
   font-size: 9.5px;
 }
+
+/* ---------- Chat, Cosinus, appareils ---------- */
+.moi {
+  align-self: flex-end;
+  max-width: 80%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: #2b3242;
+}
+
+.fichier {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 12px;
+  background: #1c212c;
+}
+
+.fichier > span:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fichier small {
+  color: #8b94a7;
+}
+
+.fichierIcone {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgb(255 90 80 / 0.16);
+  color: #ff8a80;
+}
+
+.fichier i {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #262c39;
+  font-style: normal;
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+
+.fichier i[data-plein] {
+  background: #4f7cff;
+  color: #fff;
+}
+
+.ordi {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  align-self: flex-start;
+  background: #1c212c;
+  color: #c9d1e0;
+  font-size: 0.88em;
+}
+
+.point {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34c77b;
+}
+
+.etapes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-left: 2px solid #4f7cff;
+  background: rgb(79 124 255 / 0.07);
+  border-radius: 0 10px 10px 0;
+}
+
+.etapes span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8b94a7;
+}
+
+.etapes span[data-fait] {
+  color: #eef1f6;
+}
+
+.etapes span[data-fait] svg {
+  color: #7fd6a1;
+}
+
+.appareil {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #1c212c;
+}
+
+.appareil span {
+  display: flex;
+  flex-direction: column;
+}
+
+.appareil small {
+  color: #8b94a7;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: 1fr 70px auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9em;
+}
+
+.part i {
+  height: 6px;
+  border-radius: 3px;
+  background: #4f7cff;
+  transition: width 0.6s ease;
+}
+
+.part b {
+  min-width: 34px;
+  text-align: right;
+}
+
+/* Sur téléphone : barre des espaces en haut, texte plus petit. */
+.telephone {
+  flex-direction: column;
+  font-size: 11.5px;
+}
+
+.statut {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 16px 2px;
+  font-size: 11px;
+}
+
+.statut span {
+  color: #9aa3b5;
+  font-size: 9px;
+}
+
+.haut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  color: #c9d1e0;
+}
+
+.haut .avatar {
+  margin: 0 0 0 auto;
+}
+
+.espaceNom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.telephone .main {
+  padding: 6px 12px 12px;
+}
+
+.telephone .saisie {
+  max-width: none;
+}

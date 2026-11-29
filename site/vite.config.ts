@@ -76,7 +76,7 @@ function pagesStatiques(): PageStatique[] {
     path: "/",
     title: `${hero.title} · ${brand.product}`, // comme usePageMeta
     description:
-      "Colle une discussion. Six comprend la situation, repère les arnaques et te propose trois réponses dans ton ton. Tu choisis, tu ajustes, tu envoies.",
+      "Six, ton assistant IA : le Chat pour parler de tout et obtenir des rapports, Responsive pour répondre à tes messages et repérer les arnaques, Cosinus pour faire le travail sur ton ordinateur. Un seul compte, un seul forfait.",
     corps: [
       `<h1>${echapper(hero.title)}</h1>`,
       p(hero.lead),

@@ -1,23 +1,17 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, Minus, Square, X } from "lucide-react";
+import { Minus, Square, X } from "lucide-react";
 import { experience } from "../content/experience";
-import { howScreens, scenes } from "../content/phoneScenes";
-import { maskExample } from "../content/site";
+import { scenes } from "../content/phoneScenes";
 import { SixAppIcon } from "../components/brand/Logos";
-import { ResponsiveApp } from "../components/phone/ResponsiveApp";
-import { AppChat as AppChatScreen, SixScreen as SixScreenBase, StatusBar } from "../components/phone/Screens";
+import { ResponsiveApp, ResponsiveFil } from "../components/phone/ResponsiveApp";
+import { AppareilsVue, ChatVue, CosinusVue, TelephoneSix } from "../components/phone/EspacesApp";
 import { PHONE_SCREEN_PX } from "../components/phone/screenSize";
 import type { LaptopId } from "./ExperienceScene";
 import { phoneOverlayAt, laptopOverlayAt } from "./overlays";
 import { T, stepAt, useTimeline, useTimelineEffect } from "./timeline";
-import how from "../components/phone/HowScreens.module.css";
 import styles from "./Experience.module.css";
 
 // ---------- Outils communs ----------
-
-// Écrans de l'appli mémorisés : pendant une étape, seul l'écran en cours est redessiné.
-const SixScreen = memo(SixScreenBase);
-const AppChat = memo(AppChatScreen);
 
 // Avancement dans le guide, arrondi au vingtième d'étape : le guide ne se redessine qu'à chaque palier.
 function useGuideStep(range: readonly [number, number], count: number) {
@@ -107,16 +101,22 @@ export function PhoneGuide() {
   const shown = useOverlay(ref, phoneOverlayAt);
   const { i, s } = useGuideStep(T.phoneGuide, experience.phoneGuide.length);
   const scene = scenes[0];
+  const etat = (k: number) => (i === k ? s : i > k ? 1 : 0);
 
+  // Un écran par espace : Chat, Responsive, Cosinus (depuis le téléphone), puis le forfait unique.
   const screens: ReactNode[] = [
-    <ImportStep key="import" s={i === 0 ? s : 1} />,
-    <VerifyStep key="verify" s={i === 1 ? s : i > 1 ? 1 : 0} />,
-    <SixScreen key="six" scene={scene} step={i < 2 ? 0 : i > 2 ? 2 : s < 0.15 ? 0 : s < 0.45 ? 1 : 2} />,
-    i === 3 && s >= 0.5 ? (
-      <AppChat key="sent" scene={scene} showIncoming sent={scene.suggestions?.[scene.pick ?? 0]} />
-    ) : (
-      <SixScreen key="pick" scene={scene} step={i === 3 && s >= 0.12 ? 3 : 2} />
-    ),
+    <TelephoneSix key="chat" espace="chat" titre="Chat" saisie="Demander à Six">
+      <ChatVue s={etat(0)} />
+    </TelephoneSix>,
+    <TelephoneSix key="responsive" espace="responsive" titre="Responsive" saisie="Collez une conversation…">
+      <ResponsiveFil scene={scene} arnaque={false} s={etat(1)} />
+    </TelephoneSix>,
+    <TelephoneSix key="cosinus" espace="cosinus" titre="Cosinus" saisie="Confiez une tâche à votre ordinateur…">
+      <CosinusVue telephone s={etat(2)} />
+    </TelephoneSix>,
+    <TelephoneSix key="appareils" espace={null} titre="Réglages">
+      <AppareilsVue s={etat(3)} />
+    </TelephoneSix>,
   ];
 
   return (
@@ -137,87 +137,6 @@ export function PhoneGuide() {
   );
 }
 
-function SixTop({ back }: { back?: boolean }) {
-  return (
-    <>
-      <StatusBar />
-      <div className={how.top}>
-        {back ? <ChevronLeft size={24} className={how.back} /> : <SixAppIcon size={28} />}
-        <b>Six</b>
-      </div>
-    </>
-  );
-}
-
-// Étape 1 : la discussion se colle ligne par ligne, puis Six reconnaît WhatsApp.
-const ImportStep = memo(function ImportStep({ s }: { s: number }) {
-  const d = howScreens.import;
-  const lines = d.transcript.filter((_, k) => s >= 0.1 + k * 0.18).length;
-  return (
-    <div className={how.screen}>
-      <SixTop />
-      <div className={how.body}>
-        <h4 className={how.title}>{d.title}</h4>
-        <div className={how.segmented}>
-          {d.sources.map((src, k) => (
-            <span key={src} data-on={k === 0 || undefined}>
-              {src}
-            </span>
-          ))}
-        </div>
-        <div className={how.paste}>
-          {d.transcript.slice(0, lines).map((line) => (
-            <p key={line} className={styles.typed}>
-              {line}
-            </p>
-          ))}
-          <span className={how.caret} />
-        </div>
-        <p className={how.meta} style={{ opacity: s >= 0.66 ? 1 : 0, transition: "opacity .4s" }}>
-          {d.meta}
-        </p>
-        <span className={how.primary} data-pressed={s >= 0.85 || undefined}>
-          {d.action}
-        </span>
-      </div>
-    </div>
-  );
-});
-
-// Étape 2 : les informations sensibles sont masquées une à une.
-const VerifyStep = memo(function VerifyStep({ s }: { s: number }) {
-  const d = howScreens.verify;
-  let k = 0;
-  return (
-    <div className={how.screen}>
-      <SixTop back />
-      <div className={how.body}>
-        <h4 className={how.title}>{d.title}</h4>
-        <p className={how.sub}>{d.sub}</p>
-        <div className={how.paste}>
-          <p>
-            {maskExample.segments.map((seg, idx) => {
-              if (typeof seg === "string") return seg;
-              const masked = s >= 0.15 + k++ * 0.17;
-              return (
-                <span key={idx} className={masked ? `${how.token} ${how.masked}` : how.token}>
-                  {masked ? seg.masked : seg.original}
-                </span>
-              );
-            })}
-          </p>
-        </div>
-        <p className={how.count} style={{ opacity: s >= 0.68 ? 1 : 0, transition: "opacity .4s" }}>
-          {d.count}
-        </p>
-        <span className={how.primary} data-pressed={s >= 0.85 || undefined}>
-          {d.action}
-        </span>
-      </div>
-    </div>
-  );
-});
-
 // ---------- Guide sur ordinateur ----------
 
 function usePortrait() {
@@ -237,9 +156,8 @@ export function DesktopGuide({ os }: { os: LaptopId }) {
   const shown = useOverlay(ref, laptopOverlayAt);
   const portrait = usePortrait();
   const { i, s } = useGuideStep(T.laptopGuide, experience.desktopGuide.length);
-  // Responsive d'aujourd'hui : l'accueil, puis la cliente (Telegram) collée, puis le SMS d'arnaque.
-  const open = i === 0 ? -1 : i === 1 ? 2 : 4;
-  const scene = open >= 0 ? scenes[open] : null;
+  // Sur ordinateur : Cosinus au travail, le Chat avec plus de place, puis une arnaque repérée par Responsive.
+  const scene = scenes[4];
   // Sur téléphone, une fenêtre étroite et haute : elle remplit l'écran sous le texte.
   const W = portrait ? 360 : 860;
   const H = portrait ? 600 : 560;
@@ -273,7 +191,7 @@ export function DesktopGuide({ os }: { os: LaptopId }) {
               )}
             </div>
             <div className={styles.deskResp}>
-              <ResponsiveApp scene={scene} etape={i === 0 ? "accueil" : scene?.scam ? "arnaque" : "reponses"} s={s} />
+              <ResponsiveApp scene={scene} etape={i === 0 ? "cosinus" : i === 1 ? "chat" : "arnaque"} s={s} />
             </div>
           </div>
         </Fit>

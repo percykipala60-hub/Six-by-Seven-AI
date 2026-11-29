@@ -25,12 +25,12 @@ export const legalPages: LegalPage[] = [
   {
     slug: "conditions-utilisation",
     title: "Conditions d'utilisation",
-    summary: "Les règles qui encadrent l'utilisation de Six, l'assistant de réponse édité par Seven.AI.",
+    summary: "Les règles qui encadrent l'utilisation de Six, l'assistant édité par Seven.AI.",
     sections: [
       {
         title: "1. Objet",
         body: [
-          "Les présentes conditions encadrent l'accès et l'utilisation de Six, une application éditée par Seven.AI qui aide à rédiger des réponses à des messages. En créant un compte ou en utilisant Six, tu acceptes ces conditions.",
+          "Les présentes conditions encadrent l'accès et l'utilisation de Six, une application éditée par Seven.AI qui permet de discuter avec une IA (Chat), d'être aidé pour répondre à des messages (Responsive) et de faire réaliser des tâches sur son ordinateur (Cosinus). En créant un compte ou en utilisant Six, tu acceptes ces conditions.",
         ],
       },
       {

@@ -27,7 +27,7 @@ export const app = {
   download: {
     label: "Télécharger l'application",
     title: "L'application",
-    text: "Installe Six sur ton téléphone depuis un simple lien. Elle s'ouvre même quand le réseau coupe.",
+    text: "Installe Six sur ton téléphone ou ton ordinateur. Sur ordinateur, Cosinus peut y faire le travail pour toi.",
     platforms: "iPhone, Android, Mac et Windows",
   },
   web: {
@@ -47,7 +47,6 @@ export const nav = {
   links: [
     { href: "/#comment", label: "Comment ça marche" },
     { href: "/#espaces", label: "Les trois espaces" },
-    { href: "/#securite", label: "Arnaques" },
     { href: "/#confidentialite", label: "Confidentialité" },
     { href: "/#questions", label: "Questions" },
   ],
@@ -55,7 +54,7 @@ export const nav = {
 
 export const hero = {
   title: "L'IA propose. Tu décides.",
-  lead: "Un message auquel tu ne sais pas quoi répondre, une question, un travail à faire sur ton ordinateur : Six t'aide pour les trois. Il propose, il prépare, il agit quand tu le lui demandes. C'est toujours toi qui décides.",
+  lead: "Pose une question, réponds à un message, confie une tâche à ton ordinateur : Six t'aide pour tout ça, dans trois espaces, avec un seul compte. Il propose et il prépare. C'est toujours toi qui décides.",
   meta: "Sur iPhone, Android, Mac, Windows et dans le navigateur.",
 };
 
@@ -79,23 +78,23 @@ export const maskExample = {
 export const espaces = {
   id: "espaces",
   title: "Trois espaces, un seul Six.",
-  text: "Six n'est plus seulement là pour tes messages. Passe d'un espace à l'autre en un geste : ton compte, ton forfait et tes appareils sont les mêmes partout.",
+  text: "Passe d'un espace à l'autre en un geste. Ton compte, ton forfait et tes appareils sont les mêmes partout.",
   points: [
+    {
+      title: "Chat",
+      text: "Parle de tout avec Six. Pose une question, fais un calcul, cherche sur le web, demande un rapport en Word ou en PDF prêt à télécharger.",
+    },
     {
       title: "Responsive",
       text: "Colle une conversation : Six masque tes informations, te dit ce qu'il a compris, repère les arnaques et propose trois réponses dans le ton que tu veux.",
     },
     {
-      title: "Chat",
-      text: "Parle de tout avec Six. Pose une question, fais un calcul, demande un rapport en Word ou en PDF, prêt à télécharger.",
-    },
-    {
       title: "Cosinus",
-      text: "Six travaille sur ton ordinateur : il range et crée tes fichiers, navigue sur le web, pilote tes logiciels. Tu suis chaque étape en direct, même depuis ton téléphone.",
+      text: "Six travaille sur ton ordinateur : il crée et range tes fichiers, navigue sur le web, pilote tes logiciels. Tu peux lui confier une tâche depuis ton téléphone.",
     },
     {
       title: "Un seul forfait",
-      text: "Responsive, Chat et Cosinus partagent le même forfait. Dans les réglages, tu vois la part de chaque appareil.",
+      text: "Chat, Responsive et Cosinus partagent le même forfait. Dans les réglages, tu vois la part de chaque appareil.",
     },
   ],
 };
@@ -109,25 +108,25 @@ export const security = {
 // ni d'un pays à l'autre.
 export const relations = {
   id: "relations",
-  title: "Chaque relation a ses codes.",
-  text: "On ne répond pas de la même façon à un parent, à un collègue ou à un inconnu. Et d'un pays à l'autre, une même phrase peut se comprendre autrement. Six tient compte de la relation et du contexte pour te proposer une réponse qui convient à la personne en face.",
+  title: "Fait pour ta vie de tous les jours.",
+  text: "Six ne remplace personne : il te fait gagner du temps là où tu en as besoin, et il tient compte de ton contexte, de tes relations et de ta culture.",
   points: [
-    { title: "Famille et amis", text: "Répondre avec tact à un proche, même quand le sujet est délicat." },
-    { title: "Travail", text: "Trouver le ton juste avec un collègue, un client ou un responsable." },
-    { title: "Tous les autres", text: "Un vendeur, un propriétaire, un message inattendu : chaque échange compte." },
-    { title: "D'une culture à l'autre", text: "Les usages changent selon les pays. Six t'aide à éviter les malentendus." },
+    { title: "Études", text: "Comprendre un cours, préparer un exposé, obtenir un rapport propre en Word ou en PDF." },
+    { title: "Travail", text: "Répondre à un client sur le bon ton, ranger tes fichiers, préparer un document sur ton ordinateur." },
+    { title: "Famille et amis", text: "Trouver les mots justes avec un proche, même quand le sujet est délicat." },
+    { title: "D'une culture à l'autre", text: "Une même phrase ne se comprend pas pareil partout. Six t'aide à éviter les malentendus." },
   ],
 };
 
 export const privacy = {
   id: "confidentialite",
-  title: "Tes conversations restent les tiennes.",
-  text: "Avant d'envoyer quoi que ce soit à l'IA, Six remplace les informations personnelles. Les vraies sont remises à leur place dans la réponse, sur notre serveur. Tes données servent à faire marcher Six et à ne rien perdre, jamais à autre chose.",
+  title: "Tes données restent les tiennes.",
+  text: "Tes données servent à faire marcher Six et à ne rien perdre, jamais à autre chose. Chaque espace te dit clairement ce qui part à l'IA.",
   points: [
     { title: "Jamais vendues", text: "Tes données ne sont ni vendues ni utilisées pour entraîner l'IA. Elles servent à faire fonctionner ton compte." },
-    { title: "Sauvegardées pour ne rien perdre", text: "Ton compte et tes données sont sauvegardés, pour être restaurés en cas de panne." },
-    { title: "Les captures restent sur ton téléphone", text: "Le texte est lu sur l'appareil. L'image n'est jamais envoyée." },
-    { title: "Sept types d'informations masquées", text: "Noms, prénoms, numéros, codes, comptes, adresses et pseudos. Si un nom passe, tu le masques toi-même." },
+    { title: "Masquées dans Responsive", text: "Noms, numéros, codes, comptes et adresses sont remplacés avant que l'IA ne lise tes conversations. Les captures sont lues sur ton appareil." },
+    { title: "Ton ordinateur, sur ta demande", text: "Cosinus ne fouille pas tes dossiers : il ne va que là où tu lui dis d'aller. Tu suis chaque étape en direct." },
+    { title: "Tes appareils sous contrôle", text: "Tu vois où ton compte est connecté. Retirer un appareil demande un code envoyé par e-mail, et tu en es prévenu." },
   ],
 };
 
@@ -148,32 +147,32 @@ export const faq = {
   intro: "Ce qu'on nous demande le plus souvent avant d'essayer Six.",
   items: [
     {
-      q: "Six lit-il mes conversations tout seul ?",
-      a: "Non. Six ne voit que ce que tu lui montres : un texte collé, l'export d'une conversation ou une capture d'écran.",
-    },
-    {
-      q: "Que deviennent mes données ?",
-      a: "Avant l'analyse, les noms, numéros, codes et adresses sont remplacés. Tes données sont enregistrées et sauvegardées pour faire fonctionner ton compte et ne rien perdre en cas de panne. Elles ne sont jamais vendues ni utilisées pour entraîner l'IA, et tu peux demander leur suppression à tout moment.",
-    },
-    {
-      q: "Six marche-t-il pour toutes mes conversations ?",
-      a: "Oui : famille, amis, travail, commerces ou inconnus. Six tient compte de la relation et du contexte, car une même phrase ne se reçoit pas de la même façon partout, d'une personne, d'un pays ou d'une culture à l'autre.",
-    },
-    {
-      q: "Qu'est-ce que Cosinus ?",
-      a: "L'espace où Six agit sur ton ordinateur, avec l'application installée : il crée et range des fichiers, fait des recherches sur le web, pilote des logiciels. Il ne cherche dans tes dossiers que si tu lui dis lesquels.",
+      q: "Que sait faire Six ?",
+      a: "Trois choses, dans trois espaces. Le Chat répond à tes questions et prépare des documents (Word, PDF). Responsive t'aide à répondre à tes messages et repère les arnaques. Cosinus fait le travail sur ton ordinateur : fichiers, web, logiciels.",
     },
     {
       q: "Faut-il payer chaque espace ?",
-      a: "Non. Responsive, Chat et Cosinus sont dans le même forfait, pour tout ton compte et tous tes appareils.",
+      a: "Non. Chat, Responsive et Cosinus sont dans le même forfait, pour tout ton compte et tous tes appareils. Tu vois dans les réglages la part utilisée par chaque appareil.",
     },
     {
-      q: "Faut-il une bonne connexion ?",
-      a: "Non. Six s'installe depuis un simple lien, sans passer par un store, et s'ouvre même quand le réseau coupe. Il a été pensé pour les petits écrans et les vieux téléphones.",
+      q: "Qu'est-ce que Cosinus peut faire sur mon ordinateur ?",
+      a: "Avec l'application installée, Six crée et range des fichiers, fait des recherches sur le web et pilote des logiciels. Il ne cherche dans tes dossiers que si tu lui dis lesquels, et tu vois chaque étape en direct. Depuis ton téléphone, tu peux lui confier une tâche.",
+    },
+    {
+      q: "Que deviennent mes données ?",
+      a: "Elles servent à faire fonctionner ton compte et sont sauvegardées pour ne rien perdre. Elles ne sont jamais vendues ni utilisées pour entraîner l'IA. Dans Responsive, tes conversations sont masquées avant l'analyse ; dans le Chat et Cosinus, évite d'écrire des mots de passe ou des codes.",
+    },
+    {
+      q: "Six agit-il à ma place ?",
+      a: "Non. Il propose, il prépare et il fait ce que tu lui demandes. Dans Responsive, il n'envoie jamais un message à ta place : c'est toi qui choisis et qui envoies.",
     },
     {
       q: "Sur quels appareils fonctionne Six ?",
-      a: "Sur iPhone, Android, Mac et Windows, et dans n'importe quel navigateur avec la version web. Responsive et le Chat marchent partout. Cosinus travaille sur l'ordinateur où l'application est installée ; depuis ton téléphone, tu peux lui confier une tâche et la suivre en direct.",
+      a: "Sur iPhone, Android, Mac et Windows, et dans n'importe quel navigateur avec la version web. Le Chat et Responsive marchent partout ; Cosinus travaille sur l'ordinateur où l'application est installée.",
+    },
+    {
+      q: "Comment retirer un appareil de mon compte ?",
+      a: "Dans Réglages, Appareils connectés : choisis l'appareil, puis saisis le code reçu par e-mail (et ton mot de passe si ton compte en a un). L'appareil est déconnecté et tu reçois un e-mail d'avis.",
     },
   ],
 };
@@ -236,7 +235,7 @@ export const notFound = {
 // Page « Télécharger ».
 export const downloadPage = {
   title: "Télécharger Six",
-  intro: "Sur ton téléphone, ton ordinateur ou dans le navigateur. Les versions font toutes la même chose.",
+  intro: "Sur ton téléphone, ton ordinateur ou dans le navigateur. Le Chat et Responsive marchent partout ; installe l'application sur ton ordinateur pour que Cosinus puisse y travailler.",
   others: "Toutes les plateformes",
   otherLink: "Autres plateformes et version web",
   download: "Télécharger",
@@ -251,7 +250,7 @@ export const downloadPage = {
 
 export const launch = {
   title: "Télécharger Six.",
-  text: "Choisis comment tu veux l'utiliser. Responsive et le Chat marchent partout ; Cosinus agit sur l'ordinateur où l'application est installée.",
+  text: "Choisis comment tu veux l'utiliser. Le Chat et Responsive marchent partout ; Cosinus travaille sur l'ordinateur où l'application est installée.",
   follow: "Suis-nous pour ne rien manquer.",
 };
 
@@ -268,7 +267,6 @@ export const footer = {
     {
       title: "Sécurité et vie privée",
       links: [
-        { label: "Arnaques", href: "/#securite" },
         { label: "Confidentialité", href: "/#confidentialite" },
         { label: "Utilisation de l'IA", href: "/legal/utilisation-ia" },
         { label: "Politique de confidentialité", href: "/legal/politique-confidentialite" },

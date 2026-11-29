@@ -16,46 +16,46 @@ export const experience = {
   scamAnchor: "securite",
   phone: {
     // Légendes affichées pendant que le téléphone s'avance.
-    arrive: { title: "Un message arrive.", text: "Tu ne sais pas trop quoi répondre ?" },
-    open: { title: "Ouvre Six.", text: "On entre dans l'appli." },
-    done: { title: "Envoyé. Par toi.", text: "Six propose, tu décides. Il n'envoie jamais rien à ta place." },
+    arrive: { title: "Une question, un message, une tâche.", text: "Six t'aide pour les trois." },
+    open: { title: "Ouvre Six.", text: "Trois espaces, un seul compte." },
+    done: { title: "Six propose. Tu décides.", text: "Il prépare et il agit seulement quand tu le lui demandes." },
   },
   laptop: {
-    arrive: { title: "Sur ordinateur aussi.", text: "Responsive, le Chat et Cosinus, avec plus de place." },
+    arrive: { title: "Sur ordinateur, Six passe à l'action.", text: "Cosinus fait le travail, le Chat a plus de place." },
     done: { title: "Ton téléphone, ton ordinateur.", text: "Un seul compte, un seul forfait, sur tous tes appareils." },
   },
-  // Un seul guide d'utilisation, numéroté en continu : les étapes 1 à 4 se jouent sur le téléphone,
-  // puis le guide passe sur l'ordinateur pour les étapes 5 à 7.
+  // Un seul guide d'utilisation, numéroté en continu : les étapes 1 à 4 se jouent sur le téléphone (Chat,
+  // Responsive, Cosinus depuis le téléphone, forfait unique), puis l'ordinateur (Cosinus, Chat, arnaques).
   phoneGuide: [
     {
-      title: "Colle la discussion.",
-      text: "Copie le texte, importe l'export WhatsApp ou ajoute une capture d'écran. Six reconnaît qui parle.",
+      title: "Chat : parle de tout.",
+      text: "Une question, un calcul, une recherche, un rapport en Word ou en PDF prêt à télécharger.",
     },
     {
-      title: "Vérifie ce qui part.",
-      text: "Noms, numéros et comptes sont masqués avant que l'IA ne lise quoi que ce soit.",
+      title: "Responsive : réponds sans stress.",
+      text: "Colle une conversation. Elle est masquée, Six dit ce qu'il a compris et propose trois réponses. Tu envoies toi-même.",
     },
     {
-      title: "Six comprend, puis propose.",
-      text: "Il te dit ce qu'il a compris, puis te donne trois réponses dans le ton que tu veux.",
+      title: "Cosinus : ton ordinateur travaille.",
+      text: "Depuis ton téléphone, confie une tâche à ton ordinateur et suis chaque étape en direct.",
     },
     {
-      title: "Tu choisis. Tu envoies.",
-      text: "Six copie ta réponse. Tu l'envoies toi-même, depuis ton appli habituelle.",
+      title: "Un seul forfait.",
+      text: "Chat, Responsive et Cosinus partagent le même forfait. Tu vois la part de chaque appareil.",
     },
   ],
   desktopGuide: [
     {
-      title: "Responsive, sur grand écran.",
-      text: "Colle une conversation WhatsApp, Telegram, SMS ou autre. Elle est masquée sur ton appareil avant que l'IA ne la lise.",
+      title: "Cosinus, sur ton ordinateur.",
+      text: "Six crée et range tes fichiers, navigue sur le web, pilote tes logiciels. Il ne va que là où tu lui dis d'aller.",
     },
     {
-      title: "Le bon ton, à chaque fois.",
-      text: "Une cliente mécontente ? Six dit ce qu'il a compris, passe en ton professionnel et propose trois réponses.",
+      title: "Le Chat, avec plus de place.",
+      text: "Des réponses longues, des tableaux, des documents à télécharger : tout se lit confortablement.",
     },
     {
       title: "Les arnaques, il les voit venir.",
-      text: "Gain miracle, faux conseiller : Six te prévient avant de proposer quoi que ce soit.",
+      text: "Gain miracle, faux conseiller : Responsive te prévient avant de proposer quoi que ce soit.",
     },
   ],
   labels: {
