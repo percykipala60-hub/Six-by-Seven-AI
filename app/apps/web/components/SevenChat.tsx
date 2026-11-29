@@ -2175,6 +2175,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     };
   }, [remoteId, sixtouch, dossier, enCloud, env?.nom, avecFil]);
   const fil = remoteId ? distante.messages : messages;
+  // En entrant dans une discussion (ou quand son fil arrive), on va au message le plus récent ; on recommence un
+  // peu après, le temps que les images et les cartes prennent leur hauteur.
+  const entree = `${demandee}|${remoteId}`;
+  const filCharge = fil.length > 0;
+  useEffect(() => {
+    if (!filCharge) return;
+    const minuteries = [0, 150, 500, 1200].map((ms) => setTimeout(() => suivreFin(true), ms));
+    return () => minuteries.forEach(clearTimeout);
+  }, [entree, filCharge, suivreFin]);
   const occupeVue = remoteId ? distante.occupe : occupe;
   const planVue = remoteId ? distante.plan : planEnCours;
   const actionsVue = remoteId ? distante.actions : actionsEnCours;
