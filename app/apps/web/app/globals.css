@@ -14098,3 +14098,129 @@ html[data-barre-outils]
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* Premier lancement (components/PremierLancement.tsx) : autorisations, puis thème et police. */
+.bienvenue {
+  width: min(100%, 460px);
+  gap: 12px;
+}
+.bienvenue-etape {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem !important;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.bienvenue-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0;
+}
+.bienvenue-ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.bienvenue-icone {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--ink);
+}
+.bienvenue-texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.bienvenue-texte small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.bienvenue-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.bienvenue-non {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: right;
+}
+.bienvenue-themes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.bienvenue-theme,
+.bienvenue-police {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.bienvenue-theme[aria-checked='true'],
+.bienvenue-police[aria-checked='true'] {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+.bienvenue-apercu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.bienvenue-apercu i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+}
+.bienvenue-apercu i:first-child {
+  width: 70%;
+}
+.bienvenue-apercu i:last-child {
+  width: 40%;
+}
+.bienvenue-polices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.bienvenue-police {
+  font-size: 1.3rem;
+}
+.bienvenue-police small {
+  font-family: var(--font);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* Conversation ouverte avec la couche par-dessus le site : elle s'affiche dans la couche, pas dans la page. */
+html[data-couche-flottante] .seven-fil {
+  display: none !important;
+}

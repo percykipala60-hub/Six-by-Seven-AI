@@ -278,7 +278,7 @@ function creerNavigateur(ctx) {
       m.type === 'envoyer'
         ? { type: 'envoyer', texte: String(m.texte ?? '').slice(0, 20000) }
         : m.type === 'taille'
-          ? { type: 'taille', hauteur: borne(m.hauteur, 40, 400) }
+          ? { type: 'taille', hauteur: borne(m.hauteur, 40, 620) }
           : { type: m.type };
     ctx.appli()?.webContents.send('six:flottant-message', message);
     return true;

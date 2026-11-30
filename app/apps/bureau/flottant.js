@@ -61,6 +61,29 @@ pont.surEtat((e) => {
   pieces.hidden = n === 0;
   pieces.textContent = `${n} pièce${n > 1 ? 's' : ''} jointe${n > 1 ? 's' : ''}`;
   convTexte.textContent = e.conversation ? 'Masquer la conversation' : 'Voir la conversation';
+  // Conversation ouverte : les derniers messages, en texte simple, au-dessus de la barre (le site reste visible).
+  const fil = document.getElementById('fil');
+  const messages = Array.isArray(e.fil) ? e.fil : [];
+  fil.hidden = !e.conversation;
+  if (e.conversation) {
+    const bas = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 40;
+    fil.replaceChildren(
+      ...(messages.length
+        ? messages.map((m) => {
+            const p = document.createElement('p');
+            p.className = m.role === 'user' ? 'moi' : 'six';
+            p.textContent = String(m.texte ?? '');
+            return p;
+          })
+        : [
+            Object.assign(document.createElement('p'), {
+              className: 'vide',
+              textContent: 'Pas encore de message.',
+            }),
+          ]),
+    );
+    if (bas) fil.scrollTop = fil.scrollHeight;
+  }
   if (!e.reduit && e.focus) texte.focus();
   signalerTaille();
 });

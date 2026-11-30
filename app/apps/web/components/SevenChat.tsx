@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { UtilisationSix } from './UtilisationSix';
 import { Icon } from './Icon';
+import { publierFil } from '@/lib/fil-flottant';
 import { useRemote } from './RemoteDiscussion';
 import { useDiscussionDistante } from '@/lib/remote-distant';
 import { ChoixOrdinateur } from './ChoixOrdinateur';
@@ -647,6 +648,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     `${espaceNav}:${avecMessages && chatId.current ? chatId.current : 'nouvelle'}`;
   const cleAgent = () => `six-navigateur-agent:${contexteNav(nbMessages.current > 0)}`;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Derniers messages pour la conversation affichée dans la couche par-dessus le site (app de bureau).
+  useEffect(() => {
+    publierFil(messages);
+  }, [messages]);
   const [saisie, setSaisie] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState('');

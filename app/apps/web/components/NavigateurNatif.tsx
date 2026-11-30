@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { PoigneeNavigateur } from './NavigateurComplet';
 import { Icon } from './Icon';
+import { ecouterFil, lireFil, type MessageFil } from '@/lib/fil-flottant';
 
 /**
  * Navigateur de Cosinus dans l'application de bureau (apps/bureau) : un vrai navigateur Chromium posé par l'app de
@@ -63,6 +64,8 @@ type PontBureau = {
 type EtatCouche = {
   reduit: boolean;
   conversation: boolean;
+  /** Derniers messages, quand la conversation est ouverte (affichée dans la couche, au-dessus du site). */
+  fil: MessageFil[];
   pieces: number;
   couleurs: Record<string, string>;
   logo: string;
@@ -95,8 +98,8 @@ function basLibre(r: DOMRect, couche = false): number {
   // Discussion réduite : sa bulle est dans la rangée d'onglets, la page va jusqu'en bas.
   if (!html.hasAttribute('data-chat-flottant') || html.hasAttribute('data-chat-reduit'))
     return r.bottom;
-  // Barre posée par-dessus le site (app de bureau) : seule la conversation dépliée garde sa place.
-  if (couche && !html.hasAttribute('data-chat-ouvert')) return r.bottom;
+  // Barre (et conversation) posées par-dessus le site (app de bureau) : la page garde toute sa hauteur.
+  if (couche) return r.bottom;
   const choix = couche
     ? '.seven-fil'
     : html.hasAttribute('data-chat-ouvert')
@@ -221,6 +224,7 @@ export function NavigateurNatif({
             {
               reduit,
               conversation: html.hasAttribute('data-chat-ouvert'),
+              fil: html.hasAttribute('data-chat-ouvert') ? lireFil() : [],
               pieces: Number(html.dataset.piecesJointes) || 0,
               couleurs,
               logo: `${location.origin}/icon.png`,
@@ -232,6 +236,9 @@ export function NavigateurNatif({
         }
       });
     };
+    const finFil = ecouterFil(() => {
+      if (html.hasAttribute('data-chat-ouvert')) placer();
+    });
     // Actions de la barre posée par-dessus le site : transmises à la discussion (SevenChat).
     const finCouche = pont.navigateur.surFlottant?.((m) => {
       if (m.type === 'taille' && typeof m.hauteur === 'number') {
@@ -276,6 +283,7 @@ export function NavigateurNatif({
       delete document.documentElement.dataset.navigateurNatif;
       delete document.documentElement.dataset.coucheFlottante;
       finCouche?.();
+      finFil();
       void pont.navigateur.cacherFlottant?.();
       void pont.navigateur.cacher();
     };

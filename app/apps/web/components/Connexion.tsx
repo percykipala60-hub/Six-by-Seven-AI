@@ -1,5 +1,6 @@
 'use client';
 import { ChoixCompte } from './ChoixCompte';
+import { PremierLancement } from './PremierLancement';
 
 import { compteHistorique } from '@/lib/historique-compte';
 import {
@@ -886,5 +887,10 @@ export function PorteCompte({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  return <Fragment key={connecte}>{children}</Fragment>;
+  return (
+    <Fragment key={connecte}>
+      {children}
+      <PremierLancement />
+    </Fragment>
+  );
 }
