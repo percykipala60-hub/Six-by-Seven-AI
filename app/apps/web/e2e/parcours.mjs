@@ -10,7 +10,7 @@ const dir = mkdtempSync(join(tmpdir(), 'six-e2e-'));
 const fichier = join(dir, 'Discussion WhatsApp avec Patrick.txt');
 writeFileSync(fichier, EXPORT_ESSAI, 'utf8');
 
-const { browser, page } = await ouvrir();
+const { browser, page } = await ouvrir({ premierLancement: true });
 // La session locale d'essai permet de vérifier l'interface, mais ne donne pas accès à l'API.
 // Réponses simulées pour ce parcours ; les contrôles d'accès réels sont faits plus bas sans interception.
 const reponsesEssai = {
@@ -62,6 +62,36 @@ try {
     "L'entrée de l'app ouvre le Chat",
     new URL(page.url()).pathname === '/chat',
     page.url(),
+  );
+
+  // Le premier lancement se termine sans imposer les autorisations, et mémorise l'apparence.
+  const bienvenue = page.getByRole('dialog', { name: 'Bienvenue dans Six' });
+  await bienvenue.waitFor();
+  await bienvenue.getByRole('button', { name: 'Continuer' }).click();
+  const apparence = page.getByRole('dialog', { name: 'Votre apparence' });
+  await apparence.getByRole('radio', { name: 'Noir', exact: true }).click();
+  await apparence.getByRole('radio', { name: /Georgia/ }).click();
+  r.verifier(
+    'Premier lancement : thème et police appliqués immédiatement',
+    await page.evaluate(
+      () =>
+        document.documentElement.dataset.accent === 'noir' &&
+        document.documentElement.dataset.font === 'georgia',
+    ),
+  );
+  await apparence.getByRole('button', { name: 'Commencer' }).click();
+  await apparence.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.locator('.seven-composer').waitFor();
+  r.verifier(
+    'Premier lancement mémorisé après rechargement',
+    (await page.locator('.bienvenue-voile').count()) === 0 &&
+      (await page.evaluate(
+        () =>
+          localStorage.getItem('six-bienvenue') === '1' &&
+          localStorage.getItem('six-accent') === 'noir' &&
+          localStorage.getItem('six-font') === 'georgia',
+      )),
   );
 
   // Responsive (lecture de conversation, components/Flow.tsx) et écran WhatsApp
@@ -174,9 +204,23 @@ try {
   r.verifier('JSON anonyme refusé (401)', (await api('pas du json')) === 401);
 
   // Pages
-  for (const chemin of ['/reglages', '/sujets', '/confidentialite', '/conditions', '/mentions']) {
+  for (const chemin of ['/reglages', '/sujets']) {
     const res = await page.goto(BASE + chemin);
     r.verifier(`Page ${chemin}`, res?.status() === 200);
+  }
+
+  // Les pages juridiques renvoient vers le site : vérifier la destination sans quitter le serveur testé.
+  for (const [chemin, destination] of [
+    ['/confidentialite', 'politique-confidentialite'],
+    ['/conditions', 'conditions-utilisation'],
+    ['/mentions', 'mentions-legales'],
+  ]) {
+    const res = await page.request.get(BASE + chemin, { maxRedirects: 0 });
+    r.verifier(
+      `Redirection juridique ${chemin}`,
+      [307, 308].includes(res.status()) &&
+        res.headers().location === `https://sixbysevenai.com/legal/${destination}`,
+    );
   }
 
   // Mobile : pas de défilement horizontal

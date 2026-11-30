@@ -14,8 +14,16 @@
       Barre de saisie de Six posée PAR-DESSUS le site du navigateur de Cosinus (voir flottant.js). Couche transparente :
       seule la barre (ou, réduite, le logo rond) occupe la place ; le reste du site reste visible et cliquable.
     -->
-    <button id="logo" class="logo" type="button" title="Afficher la discussion" aria-label="Afficher la discussion">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 3.2 6.4L4 19.5l1.1-3.2A7.9 7.9 0 0 1 4 12z" /></svg>
+    <button
+      id="logo"
+      class="logo"
+      type="button"
+      title="Afficher la discussion"
+      aria-label="Afficher la discussion"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 12a8 8 0 1 1 3.2 6.4L4 19.5l1.1-3.2A7.9 7.9 0 0 1 4 12z" />
+      </svg>
     </button>
     <div id="barre" class="barre">
       <div id="fil" class="fil" hidden></div>
@@ -24,21 +32,47 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           <span id="conversation-texte">Voir la conversation</span>
         </button>
-        <button id="reduire" class="rond" type="button" title="Réduire" aria-label="Réduire la discussion">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /></svg>
+        <button
+          id="reduire"
+          class="rond"
+          type="button"
+          title="Réduire"
+          aria-label="Réduire la discussion"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+          </svg>
         </button>
       </div>
       <form id="saisie" class="saisie">
         <div id="pieces" class="pieces" hidden></div>
         <div class="ligne">
-        <button id="plus" class="plus" type="button" title="Joindre un fichier" aria-label="Joindre un fichier">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-        <input id="choix" type="file" multiple hidden />
-        <textarea id="texte" rows="1" placeholder="Demander à Six" aria-label="Demander à Six"></textarea>
-        <button id="envoyer" class="envoyer" type="submit" title="Envoyer" aria-label="Envoyer" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
-        </button>
+          <button
+            id="plus"
+            class="plus"
+            type="button"
+            title="Joindre un fichier"
+            aria-label="Joindre un fichier"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <input id="choix" type="file" multiple hidden />
+          <textarea
+            id="texte"
+            rows="1"
+            placeholder="Demander à Six"
+            aria-label="Demander à Six"
+          ></textarea>
+          <button
+            id="envoyer"
+            class="envoyer"
+            type="submit"
+            title="Envoyer"
+            aria-label="Envoyer"
+            disabled
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          </button>
         </div>
       </form>
     </div>

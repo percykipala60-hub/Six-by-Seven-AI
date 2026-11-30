@@ -14,7 +14,7 @@ export const EXPORT_ESSAI = [
 
 export const DONNEES_PERSONNELLES = /Patrick|Deborah|243 ?81|patrick@exemple/;
 
-export async function ouvrir({ mobile = true } = {}) {
+export async function ouvrir({ mobile = true, premierLancement = false } = {}) {
   const channel =
     process.env.BROWSER_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined);
   const browser = await chromium.launch({
@@ -26,8 +26,9 @@ export async function ouvrir({ mobile = true } = {}) {
   });
   // Le compte est obligatoire (components/Connexion.tsx) : les parcours démarrent avec une session d'essai
   // locale, sans vrai compte ni appel à Supabase (« six-auth » absent, la synchronisation ne démarre pas).
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((premierLancement) => {
     try {
+      if (!premierLancement) localStorage.setItem('six-bienvenue', '1');
       if (!localStorage.getItem('six-session'))
         localStorage.setItem(
           'six-session',
@@ -36,7 +37,7 @@ export async function ouvrir({ mobile = true } = {}) {
     } catch {
       /* stockage bloqué : le parcours verra l'écran de connexion */
     }
-  });
+  }, premierLancement);
   const page = await ctx.newPage();
   return { browser, ctx, page };
 }

@@ -301,12 +301,10 @@ function creerNavigateur(ctx) {
       return true;
     }
     if (m.type === 'retirer') {
-      ctx
-        .appli()
-        ?.webContents.send('six:flottant-message', {
-          type: 'retirer',
-          index: borne(m.index, 0, 50),
-        });
+      ctx.appli()?.webContents.send('six:flottant-message', {
+        type: 'retirer',
+        index: borne(m.index, 0, 50),
+      });
       return true;
     }
     const message =

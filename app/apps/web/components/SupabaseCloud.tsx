@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Groupe, Ligne } from './Liste';
 import { useConfirmer } from './Confirmer';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
-import { appelerSupabase as appeler, lireEtatSupabase } from '@/lib/supabase-connecteur';
+import { appelerSupabase as appeler, type lireEtatSupabase } from '@/lib/supabase-connecteur';
 
 type Etat = Extract<Awaited<ReturnType<typeof lireEtatSupabase>>, { relie: boolean }>;
 
