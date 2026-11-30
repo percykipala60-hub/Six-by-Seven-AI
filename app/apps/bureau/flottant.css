@@ -72,10 +72,6 @@ body.reduit .barre {
   border-radius: 99px;
   font-size: 13px;
 }
-.pieces {
-  color: var(--muted);
-  cursor: default;
-}
 .rond {
   justify-content: center;
   width: 32px;
@@ -85,9 +81,9 @@ body.reduit .barre {
 }
 .saisie {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 8px;
-  padding: 8px 8px 8px 18px;
+  padding: 8px;
   /* Verre façon Apple : très transparent, le site flouté derrière, un liseré clair et un reflet en haut. */
   border: 1px solid rgb(255 255 255 / 0.18);
   border-radius: 26px;
@@ -196,4 +192,71 @@ body.reduit .logo {
 }
 .fil .vide {
   color: var(--muted);
+}
+
+.ligne {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.plus {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.plus svg {
+  width: 18px;
+  height: 18px;
+}
+/* Aperçus des pièces jointes : la capture ou l'image elle-même, en carré. */
+.pieces {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 0;
+}
+.pieces[hidden] {
+  display: none;
+}
+.piece {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  font-size: 11px;
+  text-align: center;
+}
+.piece img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.piece span {
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.retirer {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 14px;
+  line-height: 20px;
 }

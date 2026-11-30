@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { UtilisationSix } from './UtilisationSix';
 import { Icon } from './Icon';
-import { publierFil } from '@/lib/fil-flottant';
+import { publierFil, publierPieces } from '@/lib/fil-flottant';
 import { useRemote } from './RemoteDiscussion';
 import { useDiscussionDistante } from '@/lib/remote-distant';
 import { ChoixOrdinateur } from './ChoixOrdinateur';
@@ -490,6 +490,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   }, [chatOuvert, chatReduit]);
   // Barre de saisie posée par-dessus le site (app de bureau, couche flottant.html via NavigateurNatif) : ses actions.
   const envoyerRef = useRef<(texte: string) => void>(() => {});
+  const importerRef = useRef<(f: File[]) => Promise<void>>(async () => {});
   useEffect(() => {
     const reduire = () => setChatReduit(true);
     const conversation = () => setChatOuvert((o) => !o);
@@ -500,10 +501,23 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     window.addEventListener('six-chat-reduire', reduire);
     window.addEventListener('six-chat-conversation', conversation);
     window.addEventListener('six-flottant-envoyer', envoyerTexte);
+    // Fichiers collés (Ctrl+V), déposés ou choisis dans la barre posée par-dessus le site.
+    const fichiers = (e: Event) => {
+      const liste = (e as CustomEvent<File[]>).detail;
+      if (Array.isArray(liste) && liste.length) void importerRef.current(liste);
+    };
+    const retirer = (e: Event) => {
+      const i = (e as CustomEvent<number>).detail;
+      if (Number.isInteger(i)) setPieces((p) => p.filter((_, j) => j !== i));
+    };
+    window.addEventListener('six-flottant-fichiers', fichiers);
+    window.addEventListener('six-flottant-retirer', retirer);
     return () => {
       window.removeEventListener('six-chat-reduire', reduire);
       window.removeEventListener('six-chat-conversation', conversation);
       window.removeEventListener('six-flottant-envoyer', envoyerTexte);
+      window.removeEventListener('six-flottant-fichiers', fichiers);
+      window.removeEventListener('six-flottant-retirer', retirer);
     };
   }, []);
   const [demandeAccordSql, demanderAccord] = useConfirmer();
@@ -539,13 +553,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const choixEnvironnement = sixtouch;
   // Pièces jointes en attente dans la barre (carrés) : images, vidéos, documents, capture du navigateur.
   const [pieces, setPieces] = useState<Piece[]>([]);
-  // Nombre de pièces jointes : la barre posée par-dessus le site (app de bureau) l'affiche.
+  // Pièces jointes : la barre posée par-dessus le site (app de bureau) les montre en aperçu.
   useEffect(() => {
+    publierPieces(pieces);
     document.documentElement.dataset.piecesJointes = String(pieces.length);
     return () => {
       delete document.documentElement.dataset.piecesJointes;
     };
-  }, [pieces.length]);
+  }, [pieces]);
   const [attentePieces, setAttentePieces] = useState<PieceAffichee[]>([]);
   // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
   const [telephone, setTelephone] = useState(false);
@@ -1700,6 +1715,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
 
   // — Pièces jointes (bouton +) : préparées sur l'appareil, puis montrées en carrés dans la barre. Elles partent avec
   // le prochain message. Images réduites, vidéos découpées en images, documents lus (texte ou PDF). —
+  importerRef.current = (f: File[]) => importerFichiers(f);
   async function importerFichiers(liste: FileList | File[] | null) {
     const fichiers = Array.from(liste ?? []).filter(
       (f) =>

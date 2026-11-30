@@ -28,3 +28,16 @@ export function ecouterFil(f: () => void): () => void {
   abonnes.add(f);
   return () => abonnes.delete(f);
 }
+
+/** Pièces jointes de la barre, montrées en aperçu dans la couche (image, capture, vidéo, document). */
+export type PieceFil = { genre: string; nom: string; apercu?: string };
+let pieces: PieceFil[] = [];
+
+export function publierPieces(liste: { genre: string; nom: string; apercu?: string }[]): void {
+  pieces = liste.slice(0, 12).map((p) => ({ genre: p.genre, nom: p.nom, apercu: p.apercu }));
+  abonnes.forEach((f) => f());
+}
+
+export function lirePieces(): PieceFil[] {
+  return pieces;
+}

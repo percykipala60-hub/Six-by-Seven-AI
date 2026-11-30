@@ -272,8 +272,43 @@ function creerNavigateur(ctx) {
       if (coucheEtat) couche.webContents.send('six:flottant-etat', coucheEtat);
       return true;
     }
-    const permis = ['envoyer', 'conversation', 'reduire', 'agrandir', 'taille'];
+    const permis = [
+      'envoyer',
+      'conversation',
+      'reduire',
+      'agrandir',
+      'taille',
+      'fichier',
+      'retirer',
+    ];
     if (!permis.includes(m.type)) return false;
+    if (m.type === 'fichier') {
+      // Fichier collé (Ctrl+V), déposé ou choisi dans la barre : transmis tel quel à la barre de l'app (40 Mo au plus).
+      const d = m.donnees;
+      const taille = d?.byteLength ?? 0;
+      if (
+        !(d instanceof ArrayBuffer || ArrayBuffer.isView(d)) ||
+        !taille ||
+        taille > 40 * 1024 * 1024
+      )
+        return false;
+      ctx.appli()?.webContents.send('six:flottant-message', {
+        type: 'fichier',
+        nom: String(m.nom ?? 'fichier').slice(0, 200),
+        mime: String(m.mime ?? '').slice(0, 100),
+        donnees: d,
+      });
+      return true;
+    }
+    if (m.type === 'retirer') {
+      ctx
+        .appli()
+        ?.webContents.send('six:flottant-message', {
+          type: 'retirer',
+          index: borne(m.index, 0, 50),
+        });
+      return true;
+    }
     const message =
       m.type === 'envoyer'
         ? { type: 'envoyer', texte: String(m.texte ?? '').slice(0, 20000) }

@@ -10,11 +10,25 @@ const texte = document.getElementById('texte');
 const envoyer = document.getElementById('envoyer');
 const barre = document.getElementById('barre');
 const pieces = document.getElementById('pieces');
+const choix = document.getElementById('choix');
+
+/** Fichiers collés, déposés ou choisis : transmis un par un à la barre de l'app, qui les prépare comme d'habitude. */
+async function joindre(liste) {
+  for (const f of Array.from(liste ?? [])) {
+    if (!f || !f.size) continue;
+    pont.action({
+      type: 'fichier',
+      nom: f.name || 'capture.png',
+      mime: f.type,
+      donnees: await f.arrayBuffer(),
+    });
+  }
+}
 const convTexte = document.getElementById('conversation-texte');
 
 function signalerTaille() {
   const h = corps.classList.contains('reduit')
-    ? 56
+    ? 40
     : Math.ceil(barre.getBoundingClientRect().height) + 2;
   pont.taille(h);
 }
@@ -48,6 +62,26 @@ document
   .getElementById('reduire')
   .addEventListener('click', () => pont.action({ type: 'reduire' }));
 document.getElementById('logo').addEventListener('click', () => pont.action({ type: 'agrandir' }));
+document.getElementById('plus').addEventListener('click', () => choix.click());
+choix.addEventListener('change', () => {
+  void joindre(choix.files);
+  choix.value = '';
+});
+// Ctrl+V : une capture d'écran, une image, une vidéo ou un fichier copié part dans la barre.
+document.addEventListener('paste', (e) => {
+  const fichiers = Array.from(e.clipboardData?.files ?? []);
+  if (!fichiers.length) return;
+  e.preventDefault();
+  void joindre(fichiers);
+});
+document.addEventListener('dragover', (e) => {
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+});
+document.addEventListener('drop', (e) => {
+  if (!e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  void joindre(e.dataTransfer.files);
+});
 
 pont.surEtat((e) => {
   if (!e || typeof e !== 'object') return;
@@ -57,9 +91,34 @@ pont.surEtat((e) => {
       racine.setProperty(k, v);
   }
   corps.classList.toggle('reduit', Boolean(e.reduit));
-  const n = Number(e.pieces) || 0;
-  pieces.hidden = n === 0;
-  pieces.textContent = `${n} pièce${n > 1 ? 's' : ''} jointe${n > 1 ? 's' : ''}`;
+  // Pièces jointes : leur aperçu réel (capture, image, première image d'une vidéo), ou leur nom pour un document.
+  const liste = Array.isArray(e.pieces) ? e.pieces : [];
+  pieces.hidden = liste.length === 0;
+  pieces.replaceChildren(
+    ...liste.map((p, i) => {
+      const carte = document.createElement('div');
+      carte.className = 'piece';
+      carte.title = String(p.nom ?? '');
+      if (typeof p.apercu === 'string' && p.apercu.startsWith('data:image/')) {
+        const img = document.createElement('img');
+        img.src = p.apercu;
+        img.alt = '';
+        carte.append(img);
+      } else {
+        const nom = document.createElement('span');
+        nom.textContent = String(p.nom ?? 'Fichier');
+        carte.append(nom);
+      }
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'retirer';
+      x.setAttribute('aria-label', `Retirer ${String(p.nom ?? '')}`);
+      x.textContent = '×';
+      x.addEventListener('click', () => pont.action({ type: 'retirer', index: i }));
+      carte.append(x);
+      return carte;
+    }),
+  );
   convTexte.textContent = e.conversation ? 'Masquer la conversation' : 'Voir la conversation';
   // Conversation ouverte : les derniers messages, en texte simple, au-dessus de la barre (le site reste visible).
   const fil = document.getElementById('fil');

@@ -3,7 +3,13 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { PoigneeNavigateur } from './NavigateurComplet';
 import { Icon } from './Icon';
-import { ecouterFil, lireFil, type MessageFil } from '@/lib/fil-flottant';
+import {
+  ecouterFil,
+  lireFil,
+  lirePieces,
+  type MessageFil,
+  type PieceFil,
+} from '@/lib/fil-flottant';
 
 /**
  * Navigateur de Cosinus dans l'application de bureau (apps/bureau) : un vrai navigateur Chromium posé par l'app de
@@ -38,7 +44,15 @@ type PontBureau = {
     ) => Promise<boolean>;
     cacherFlottant?: () => Promise<boolean>;
     surFlottant?: (
-      f: (m: { type: string; texte?: string; hauteur?: number }) => void,
+      f: (m: {
+        type: string;
+        texte?: string;
+        hauteur?: number;
+        nom?: string;
+        mime?: string;
+        donnees?: ArrayBuffer | Uint8Array;
+        index?: number;
+      }) => void,
     ) => () => void;
     ouvrir: (url: string) => Promise<boolean>;
     retour: () => Promise<boolean>;
@@ -66,7 +80,7 @@ type EtatCouche = {
   conversation: boolean;
   /** Derniers messages, quand la conversation est ouverte (affichée dans la couche, au-dessus du site). */
   fil: MessageFil[];
-  pieces: number;
+  pieces: PieceFil[];
   couleurs: Record<string, string>;
   logo: string;
 };
@@ -225,7 +239,7 @@ export function NavigateurNatif({
               reduit,
               conversation: html.hasAttribute('data-chat-ouvert'),
               fil: html.hasAttribute('data-chat-ouvert') ? lireFil() : [],
-              pieces: Number(html.dataset.piecesJointes) || 0,
+              pieces: lirePieces(),
               couleurs,
               logo: `${location.origin}/icon.png`,
             },
@@ -236,9 +250,7 @@ export function NavigateurNatif({
         }
       });
     };
-    const finFil = ecouterFil(() => {
-      if (html.hasAttribute('data-chat-ouvert')) placer();
-    });
+    const finFil = ecouterFil(placer);
     // Actions de la barre posée par-dessus le site : transmises à la discussion (SevenChat).
     const finCouche = pont.navigateur.surFlottant?.((m) => {
       if (m.type === 'taille' && typeof m.hauteur === 'number') {
@@ -248,6 +260,11 @@ export function NavigateurNatif({
         }
       } else if (m.type === 'envoyer' && m.texte)
         window.dispatchEvent(new CustomEvent('six-flottant-envoyer', { detail: m.texte }));
+      else if (m.type === 'fichier' && m.donnees && m.nom) {
+        const f = new File([m.donnees], m.nom, { type: m.mime || '' });
+        window.dispatchEvent(new CustomEvent('six-flottant-fichiers', { detail: [f] }));
+      } else if (m.type === 'retirer' && typeof m.index === 'number')
+        window.dispatchEvent(new CustomEvent('six-flottant-retirer', { detail: m.index }));
       else if (m.type === 'reduire') window.dispatchEvent(new Event('six-chat-reduire'));
       else if (m.type === 'agrandir') window.dispatchEvent(new Event('six-chat-afficher'));
       else if (m.type === 'conversation') window.dispatchEvent(new Event('six-chat-conversation'));
