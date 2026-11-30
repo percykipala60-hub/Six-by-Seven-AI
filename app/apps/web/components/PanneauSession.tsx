@@ -80,6 +80,20 @@ export function PanneauSession({
     };
   }, [ancre, ouvert]);
   useFermeture(ouvert && !ancre, boite, () => setOuvert(false));
+  // App de bureau : le bouton « Session » est dans la barre du haut de la fenêtre ; elle l'ouvre et montre son état.
+  useEffect(() => {
+    const commande = (e: Event) => {
+      if ((e as CustomEvent<{ type?: string }>).detail?.type === 'session') setOuvert((o) => !o);
+    };
+    window.addEventListener('six-bureau', commande);
+    return () => window.removeEventListener('six-bureau', commande);
+  }, []);
+  useEffect(() => {
+    const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
+      .sixBureau;
+    pont?.signaler?.({ session: ouvert });
+    return () => pont?.signaler?.({ session: false });
+  }, [ouvert]);
 
   const jetons = usage ? usage.entree + usage.sortie : 0;
   const court = (chemin: string) =>

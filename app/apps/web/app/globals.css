@@ -13921,30 +13921,14 @@ html[data-outils-serres] .seven-outils-flottants {
   color: var(--muted);
 }
 
-/* Panneau de session comme celui de Claude (30/11) : gris neutre presque noir en thème sombre (plus de bleu), et la
-   barre d'icônes (fichiers, VS Code, terminal, navigateur…) posée en haut du panneau, sur toute sa largeur. */
+/* Panneau de session comme celui de Claude (30/11) : aux couleurs du thème choisi (le noir est un thème à part,
+   « Noir », dans Réglages → Apparence), et sa barre d'icônes posée en haut du panneau, sur toute sa largeur. */
 :root {
   --session-fond: var(--card);
   --session-ligne: var(--line);
   --session-texte: var(--ink);
   --session-doux: var(--muted);
   --session-survol: var(--panel2);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --session-fond: #1a1a1a;
-    --session-ligne: #2b2b2b;
-    --session-texte: #ececec;
-    --session-doux: #9b9b9b;
-    --session-survol: #262626;
-  }
-}
-:root[data-theme='dark'] {
-  --session-fond: #1a1a1a;
-  --session-ligne: #2b2b2b;
-  --session-texte: #ececec;
-  --session-doux: #9b9b9b;
-  --session-survol: #262626;
 }
 .session-panneau {
   border-color: var(--session-ligne);
@@ -14069,4 +14053,48 @@ html[data-navigateur-natif] .chat-bulle {
   --accent-a: #3a3a3a;
   --accent-b: #8a8a8a;
   --on-accent: #0d0d0d;
+}
+
+/* App de bureau : la barre de saisie est posée PAR-DESSUS le site (couche transparente, apps/bureau/flottant.html).
+   Celle de la page de l'app se cache, ainsi que la bulle et le bouton de la rangée d'onglets. */
+html[data-couche-flottante] .seven-composer,
+html[data-couche-flottante] .chat-flottant-outils,
+html[data-couche-flottante] .chat-bulle,
+html[data-couche-flottante] .nav-onglet-discussion {
+  display: none !important;
+}
+
+/* App de bureau récente (sixBureau version 2) : Session, VS Code, Navigateur, Fichiers et Terminal sont dans la barre
+   du haut de la fenêtre ; leurs doubles disparaissent de la barre d'outils de la discussion (partage et Remote restent). */
+html[data-barre-outils] .seven-outils-flottants .outils-volet,
+html[data-barre-outils] .seven-outils-flottants .vscode-boite,
+html[data-barre-outils] .seven-outils-flottants .session-boite > .volet-bouton {
+  display: none !important;
+}
+
+/* Barre du haut de la fenêtre porteuse des outils (app de bureau récente) : plus de bande d'icônes en haut du panneau
+   de session, qui remonte tout en haut ; le partage et le Remote, s'ils sont là, redeviennent une petite capsule à
+   gauche du panneau. Sans eux, la capsule vide ne se voit pas. */
+@media (min-width: 1280px) {
+  html[data-barre-outils][data-session] .session-panneau.session-ancre {
+    top: 0;
+  }
+  html[data-barre-outils][data-session] .seven-outils-flottants {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(var(--volet, 0px) + var(--session) + 12px);
+    width: auto;
+    height: auto;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--card) 82%, transparent);
+  }
+}
+html[data-barre-outils]
+  .seven-outils-flottants:not(:has(> :not(.outils-volet):not(.vscode-boite):not(.session-boite))) {
+  padding: 0;
+  border: 0 !important;
+  background: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }

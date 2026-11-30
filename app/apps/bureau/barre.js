@@ -22,6 +22,8 @@
   $('fichiers').addEventListener('click', () =>
     b.commande({ action: 'volet', onglet: 'fichiers' }),
   );
+  $('session').addEventListener('click', () => b.commande({ action: 'session' }));
+  $('vscode').addEventListener('click', () => b.commande({ action: 'vscode' }));
   $('terminal').addEventListener('click', () =>
     b.commande({ action: 'volet', onglet: 'terminal' }),
   );
@@ -42,6 +44,12 @@
       const ouvert = e.volet === onglet || (onglet === 'terminal' && e.terminal === true);
       $(onglet).setAttribute('aria-pressed', String(ouvert));
     }
+    // Session (panneau de droite) et VS Code : seulement dans Cosinus, connecté.
+    $('session').hidden = !e.cosinus || !e.connecte;
+    $('session').setAttribute('aria-pressed', String(e.session === true));
+    $('vscode').hidden = !e.cosinus || !e.connecte || !e.vscode;
+    if (e.origine && !$('vscode-logo').src)
+      $('vscode-logo').src = `${e.origine}/visual-studio-code.svg`;
     if (e.logo) $('logo').src = e.logo;
     if (e.theme) {
       const s = document.documentElement.style;

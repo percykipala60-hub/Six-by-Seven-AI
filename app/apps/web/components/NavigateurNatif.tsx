@@ -30,6 +30,15 @@ type PontBureau = {
     /** Sélection en direct dans la page : attend un clic sur un élément (null : Échap, fin ou autre page). */
     selectionner?: () => Promise<ElementSelectionne | null>;
     finSelection?: () => Promise<boolean>;
+    /** Barre de saisie posée PAR-DESSUS le site (couche transparente de l'app de bureau). */
+    flottant?: (
+      b: { x: number; y: number; largeur: number; hauteur: number },
+      etat: EtatCouche,
+    ) => Promise<boolean>;
+    cacherFlottant?: () => Promise<boolean>;
+    surFlottant?: (
+      f: (m: { type: string; texte?: string; hauteur?: number }) => void,
+    ) => () => void;
     ouvrir: (url: string) => Promise<boolean>;
     retour: () => Promise<boolean>;
     avant: () => Promise<boolean>;
@@ -50,6 +59,15 @@ type PontBureau = {
     surRecherche?: (f: (r: { trouves: number; position: number }) => void) => () => void;
   };
 };
+/** État affiché par la barre posée par-dessus le site. */
+type EtatCouche = {
+  reduit: boolean;
+  conversation: boolean;
+  pieces: number;
+  couleurs: Record<string, string>;
+  logo: string;
+};
+
 /** Élément choisi par la personne dans la vraie page (sélection en direct). */
 export type ElementSelectionne = {
   n: number;
@@ -72,14 +90,18 @@ export type OngletNatif = { id: number; titre: string; url: string; charge: bool
  * juste au-dessus de la barre de saisie flottante (et de la conversation dépliée, ou de la bulle quand elle est
  * réduite) pour qu'elles restent toujours visibles et utilisables.
  */
-function basLibre(r: DOMRect): number {
+function basLibre(r: DOMRect, couche = false): number {
   const html = document.documentElement;
   // Discussion réduite : sa bulle est dans la rangée d'onglets, la page va jusqu'en bas.
   if (!html.hasAttribute('data-chat-flottant') || html.hasAttribute('data-chat-reduit'))
     return r.bottom;
-  const choix = html.hasAttribute('data-chat-ouvert')
-    ? '.seven-composer, .chat-flottant-outils, .seven-fil'
-    : '.seven-composer, .chat-flottant-outils';
+  // Barre posée par-dessus le site (app de bureau) : seule la conversation dépliée garde sa place.
+  if (couche && !html.hasAttribute('data-chat-ouvert')) return r.bottom;
+  const choix = couche
+    ? '.seven-fil'
+    : html.hasAttribute('data-chat-ouvert')
+      ? '.seven-composer, .chat-flottant-outils, .seven-fil'
+      : '.seven-composer, .chat-flottant-outils';
   let bas = r.bottom;
   document.querySelectorAll<HTMLElement>(choix).forEach((o) => {
     const q = o.getBoundingClientRect();
@@ -115,6 +137,8 @@ export function NavigateurNatif({
   masque?: boolean;
 }) {
   const zone = useRef<HTMLDivElement>(null);
+  // Hauteur de la barre posée par-dessus le site (elle la signale quand elle grandit : plusieurs lignes, pièces).
+  const hauteurCouche = useRef(104);
   const [charge, setCharge] = useState(false);
   const rappel = useRef(onAdresse);
   rappel.current = onAdresse;
@@ -160,18 +184,67 @@ export function NavigateurNatif({
       return;
     }
     let image = 0;
+    const html = document.documentElement;
     const placer = () => {
       cancelAnimationFrame(image);
       image = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect();
+        // Barre de saisie par-dessus le site : seulement quand la discussion est devenue la barre flottante.
+        const couche = Boolean(pont.navigateur.flottant) && html.hasAttribute('data-chat-flottant');
         void pont.navigateur.afficher({
           x: r.left,
           y: r.top,
           largeur: r.width,
-          hauteur: Math.max(0, basLibre(r) - r.top),
+          hauteur: Math.max(0, basLibre(r, couche) - r.top),
         });
+        if (couche) {
+          html.dataset.coucheFlottante = '';
+          const reduit = html.hasAttribute('data-chat-reduit');
+          const style = getComputedStyle(html);
+          const couleurs = Object.fromEntries(
+            ['--card', '--ink', '--muted', '--line', '--brand'].map((k) => [
+              k,
+              style.getPropertyValue(k).trim(),
+            ]),
+          );
+          const largeur = Math.min(640, r.width - 32);
+          const h = hauteurCouche.current;
+          void pont.navigateur.flottant?.(
+            reduit
+              ? { x: r.right - 76, y: r.bottom - 76, largeur: 56, hauteur: 56 }
+              : {
+                  x: r.left + (r.width - largeur) / 2,
+                  y: r.bottom - h - 16,
+                  largeur,
+                  hauteur: h,
+                },
+            {
+              reduit,
+              conversation: html.hasAttribute('data-chat-ouvert'),
+              pieces: Number(html.dataset.piecesJointes) || 0,
+              couleurs,
+              logo: `${location.origin}/icon.png`,
+            },
+          );
+        } else {
+          delete html.dataset.coucheFlottante;
+          void pont.navigateur.cacherFlottant?.();
+        }
       });
     };
+    // Actions de la barre posée par-dessus le site : transmises à la discussion (SevenChat).
+    const finCouche = pont.navigateur.surFlottant?.((m) => {
+      if (m.type === 'taille' && typeof m.hauteur === 'number') {
+        if (Math.abs(m.hauteur - hauteurCouche.current) > 1) {
+          hauteurCouche.current = m.hauteur;
+          placer();
+        }
+      } else if (m.type === 'envoyer' && m.texte)
+        window.dispatchEvent(new CustomEvent('six-flottant-envoyer', { detail: m.texte }));
+      else if (m.type === 'reduire') window.dispatchEvent(new Event('six-chat-reduire'));
+      else if (m.type === 'agrandir') window.dispatchEvent(new Event('six-chat-afficher'));
+      else if (m.type === 'conversation') window.dispatchEvent(new Event('six-chat-conversation'));
+    });
     placer();
     // Navigateur natif affiché : la bulle flottante de la discussion laisse la place à celle de la rangée d'onglets.
     document.documentElement.dataset.navigateurNatif = '';
@@ -182,7 +255,14 @@ export function NavigateurNatif({
     const obsBarre = new MutationObserver(placer);
     obsBarre.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-chat-flottant', 'data-chat-reduit', 'data-chat-ouvert'],
+      attributeFilter: [
+        'data-chat-flottant',
+        'data-chat-reduit',
+        'data-chat-ouvert',
+        'data-pieces-jointes',
+        'data-theme',
+        'data-accent',
+      ],
     });
     window.addEventListener('resize', placer);
     // Le volet peut bouger sans changer de taille (barre latérale repliée, animation) : on se recale aussi à la fin des transitions.
@@ -194,6 +274,9 @@ export function NavigateurNatif({
       window.removeEventListener('resize', placer);
       document.removeEventListener('transitionend', placer);
       delete document.documentElement.dataset.navigateurNatif;
+      delete document.documentElement.dataset.coucheFlottante;
+      finCouche?.();
+      void pont.navigateur.cacherFlottant?.();
       void pont.navigateur.cacher();
     };
   }, [pont, masque, recouvert]);

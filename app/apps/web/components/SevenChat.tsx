@@ -487,6 +487,24 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       delete html.dataset.chatReduit;
     };
   }, [chatOuvert, chatReduit]);
+  // Barre de saisie posée par-dessus le site (app de bureau, couche flottant.html via NavigateurNatif) : ses actions.
+  const envoyerRef = useRef<(texte: string) => void>(() => {});
+  useEffect(() => {
+    const reduire = () => setChatReduit(true);
+    const conversation = () => setChatOuvert((o) => !o);
+    const envoyerTexte = (e: Event) => {
+      const t = (e as CustomEvent<string>).detail;
+      if (typeof t === 'string' && t.trim()) envoyerRef.current(t);
+    };
+    window.addEventListener('six-chat-reduire', reduire);
+    window.addEventListener('six-chat-conversation', conversation);
+    window.addEventListener('six-flottant-envoyer', envoyerTexte);
+    return () => {
+      window.removeEventListener('six-chat-reduire', reduire);
+      window.removeEventListener('six-chat-conversation', conversation);
+      window.removeEventListener('six-flottant-envoyer', envoyerTexte);
+    };
+  }, []);
   const [demandeAccordSql, demanderAccord] = useConfirmer();
   // Le remote privé publie en direct ; on passe par une référence car l'envoi est défini avant lui.
   const remoteRef = useRef<{
@@ -520,6 +538,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const choixEnvironnement = sixtouch;
   // Pièces jointes en attente dans la barre (carrés) : images, vidéos, documents, capture du navigateur.
   const [pieces, setPieces] = useState<Piece[]>([]);
+  // Nombre de pièces jointes : la barre posée par-dessus le site (app de bureau) l'affiche.
+  useEffect(() => {
+    document.documentElement.dataset.piecesJointes = String(pieces.length);
+    return () => {
+      delete document.documentElement.dataset.piecesJointes;
+    };
+  }, [pieces.length]);
   const [attentePieces, setAttentePieces] = useState<PieceAffichee[]>([]);
   // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
   const [telephone, setTelephone] = useState(false);
@@ -1071,6 +1096,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     champ.current?.focus();
   }
 
+  // Texte venu de la barre posée par-dessus le site (voir envoyerRef) : même envoi que la barre de l'app.
+  envoyerRef.current = (t: string) => void envoyer(t);
   /**
    * Envoie un message. « jointes » : les pièces de la barre (par défaut celles en attente). Les documents partent
    * avec la question (ou, sans question, avec une consigne de résumé bref) ; les images (photos, images d'une vidéo,
@@ -2186,6 +2213,32 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const occupeVue = remoteId ? distante.occupe : occupe;
   const planVue = remoteId ? distante.plan : planEnCours;
   const actionsVue = remoteId ? distante.actions : actionsEnCours;
+  const ouvrirDansVSCode = async () => {
+    const ouvrir = ouvrirVSCodeBureau();
+    if (!ouvrir) return;
+    try {
+      if ((await ouvrir(dossier)) !== 'indisponible') return;
+    } catch {
+      /* Le lancement du protocole est indisponible. */
+    }
+    setErreur('Impossible d’ouvrir le dossier. Vérifiez que Visual Studio Code est installé.');
+  };
+  const vscodeDispo = sixtouch && bureau && !enCloud && !telephone && Boolean(ouvrirVSCodeBureau());
+  const vscodeRef = useRef(ouvrirDansVSCode);
+  vscodeRef.current = ouvrirDansVSCode;
+  // App de bureau : VS Code est dans la barre du haut de la fenêtre (sixBureau version 2).
+  useEffect(() => {
+    const commande = (e: Event) => {
+      if ((e as CustomEvent<{ type?: string }>).detail?.type === 'vscode') void vscodeRef.current();
+    };
+    window.addEventListener('six-bureau', commande);
+    return () => window.removeEventListener('six-bureau', commande);
+  }, []);
+  useEffect(() => {
+    const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
+      .sixBureau;
+    pont?.signaler?.({ vscode: vscodeDispo });
+  }, [vscodeDispo]);
   const panneauSession = (
     <PanneauSession
       cosinus={sixtouch && bureau}
@@ -2253,24 +2306,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           <BoutonRemote remote={remote} />
           {panneauSession}
           {sixtouch && bureau && !enCloud && !telephone && ouvrirVSCodeBureau() && (
-            <div className="volet-boutons">
+            <div className="volet-boutons vscode-boite">
               <button
                 type="button"
                 className="volet-bouton"
                 aria-label="Ouvrir le dossier dans VS Code"
                 title="Ouvrir dans VS Code"
-                onClick={async () => {
-                  const ouvrir = ouvrirVSCodeBureau();
-                  if (!ouvrir) return;
-                  try {
-                    if ((await ouvrir(dossier)) !== 'indisponible') return;
-                  } catch {
-                    /* Le lancement du protocole est indisponible. */
-                  }
-                  setErreur(
-                    'Impossible d’ouvrir le dossier. Vérifiez que Visual Studio Code est installé.',
-                  );
-                }}
+                onClick={() => void ouvrirDansVSCode()}
               >
                 <Image src="/visual-studio-code.svg" alt="" width={19} height={19} unoptimized />
               </button>

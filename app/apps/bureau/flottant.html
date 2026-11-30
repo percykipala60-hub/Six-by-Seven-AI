@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src * data:"
+    />
+    <title>Six</title>
+    <link rel="stylesheet" href="flottant.css" />
+  </head>
+  <body>
+    <!--
+      Barre de saisie de Six posée PAR-DESSUS le site du navigateur de Cosinus (voir flottant.js). Couche transparente :
+      seule la barre (ou, réduite, le logo rond) occupe la place ; le reste du site reste visible et cliquable.
+    -->
+    <button id="logo" class="logo" type="button" title="Afficher la discussion" aria-label="Afficher la discussion">
+      <img id="logo-img" alt="" />
+    </button>
+    <div id="barre" class="barre">
+      <div class="outils">
+        <button id="conversation" class="pastille" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          <span id="conversation-texte">Voir la conversation</span>
+        </button>
+        <span id="pieces" class="pastille pieces" hidden></span>
+        <button id="reduire" class="rond" type="button" title="Réduire" aria-label="Réduire la discussion">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /></svg>
+        </button>
+      </div>
+      <form id="saisie" class="saisie">
+        <textarea id="texte" rows="1" placeholder="Demander à Six" aria-label="Demander à Six"></textarea>
+        <button id="envoyer" class="envoyer" type="submit" title="Envoyer" aria-label="Envoyer" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+        </button>
+      </form>
+    </div>
+    <script src="flottant.js"></script>
+  </body>
+</html>

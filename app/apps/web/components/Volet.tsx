@@ -164,7 +164,7 @@ export function BoutonsVolet({
 }) {
   const actif = (id: OngletVolet) => ouvert === id || (id === 'terminal' && Boolean(empile));
   return (
-    <div className="volet-boutons" role="toolbar" aria-label="Outils">
+    <div className="volet-boutons outils-volet" role="toolbar" aria-label="Outils">
       {ONGLETS.filter(
         (o) =>
           (!telephone || o.id === 'fichiers') &&
@@ -1082,24 +1082,12 @@ export function Volet({
     setChoisis([]);
     void pontBureau()?.navigateur.finSelection?.();
   }, []);
-  const demarrerVive = async () => {
-    const pont = pontBureau();
-    if (!pont?.navigateur.selectionner) return false;
-    viveRef.current = true;
-    setVive(true);
-    setChoisis([]);
-    while (viveRef.current) {
-      const r = await pont.navigateur.selectionner().catch(() => null);
-      if (!r) break;
-      setChoisis((c) => [...c, r]);
-    }
-    // Échap, autre page ou fin : on garde ce qui a été choisi tant que la personne n'a pas envoyé ou annulé.
-    viveRef.current = false;
-    return true;
-  };
-  const envoyerVive = async () => {
-    const pont = pontBureau();
-    const image = await pont?.navigateur.capture?.().catch(() => null);
+  // Chaque élément cliqué part aussitôt dans la barre de Six (pièce jointe, rien n'est envoyé) : la capture de la page,
+  // avec les numéros, et la description de tous les éléments choisis jusqu'ici (elle remplace la précédente).
+  const joindreVive = async (els: ElementSelectionne[]) => {
+    const image = await pontBureau()
+      ?.navigateur.capture?.()
+      .catch(() => null);
     let cap: Capture | null = null;
     if (image) {
       const img = new Image();
@@ -1107,8 +1095,25 @@ export function Volet({
       await img.decode().catch(() => undefined);
       cap = { url: image, w: img.naturalWidth, h: img.naturalHeight };
     }
-    onAnnoter(decrireSelection(url, choisis, cap), cap);
+    onAnnoter(decrireSelection(url, els, cap), cap);
+  };
+  const demarrerVive = async () => {
+    const pont = pontBureau();
+    if (!pont?.navigateur.selectionner) return false;
+    viveRef.current = true;
+    setVive(true);
+    setChoisis([]);
+    let tous: ElementSelectionne[] = [];
+    while (viveRef.current) {
+      const r = await pont.navigateur.selectionner().catch(() => null);
+      if (!r) break;
+      tous = [...tous, r];
+      setChoisis(tous);
+      await joindreVive(tous);
+    }
+    // Échap, autre page ou « Terminer » : la sélection s'arrête ; ce qui est déjà dans la barre y reste.
     finVive();
+    return true;
   };
   useEffect(
     () => () => {
@@ -1116,11 +1121,12 @@ export function Volet({
     },
     [],
   );
-  const demarrerReperes = async () => {
+  // Pointeur : sélection en direct dans la vraie page (app de bureau). Crayon, cadre et texte : dessin sur une capture.
+  const demarrerReperes = async (outil: Outil = 'pointeur') => {
     setHistorique(false);
     if (vive) return finVive();
     if (annoter) return setAnnoter(false);
-    if (natif && (await demarrerVive())) return;
+    if (natif && outil === 'pointeur' && (await demarrerVive())) return;
     // App de bureau : capture directe de l'onglet natif (pas de partage d'écran, qui n'y marche pas).
     const p = natif ? await ouvrirCaptureNative() : await ouvrirPartage();
     partageRef.current = p;
@@ -1455,19 +1461,11 @@ export function Volet({
               <Icon name="pointeur" size={14} stroke={2} />
               <span>
                 {choisis.length
-                  ? `${choisis.length} élément${choisis.length > 1 ? 's' : ''} sélectionné${choisis.length > 1 ? 's' : ''}`
-                  : 'Cliquez sur un élément de la page'}
+                  ? `${choisis.length} élément${choisis.length > 1 ? 's' : ''} ajouté${choisis.length > 1 ? 's' : ''} à la barre de Six`
+                  : 'Cliquez sur un élément de la page : il va dans la barre de Six'}
               </span>
-              <button
-                type="button"
-                className="volet-selection-envoyer"
-                disabled={!choisis.length}
-                onClick={() => void envoyerVive()}
-              >
-                Envoyer à Six
-              </button>
               <button type="button" className="volet-selection-fin" onClick={finVive}>
-                Annuler
+                Terminer
               </button>
             </div>
           )}
@@ -1485,12 +1483,15 @@ export function Volet({
             <div className="volet-scene">
               {!modeLecture && (
                 <RailReperes
-                  actif={annoter}
+                  actif={annoter || vive}
                   outil={outilRepere}
                   marques={marquesRepere.length}
                   onOutil={(o) => {
                     setOutilRepere(o);
-                    if (!annoter) void demarrerReperes();
+                    if (natif && vive && o !== 'pointeur') {
+                      finVive();
+                      void demarrerReperes(o);
+                    } else if (!annoter && !vive) void demarrerReperes(o);
                   }}
                   onEffacer={() => setMarquesRepere([])}
                   onQuitter={() => setAnnoter(false)}

@@ -306,6 +306,9 @@ async function etatBarre() {
     avant: h.avant,
     volet: etatApp.volet,
     terminal: etatApp.terminal,
+    session: etatApp.session === true,
+    vscode: etatApp.vscode === true,
+    origine: ORIGINE_APP,
     connecte: etatApp.connecte,
     cosinus: etatApp.cosinus && chemin.startsWith('/cosinus'),
     logo: `${ORIGINE_APP}/icon.png`,
@@ -356,6 +359,12 @@ function commandeBarre(evenement, c) {
     case 'volet':
       if (['navigateur', 'fichiers', 'terminal'].includes(c.onglet))
         versApp({ type: 'volet', onglet: c.onglet });
+      break;
+    case 'session':
+      versApp({ type: 'session' });
+      break;
+    case 'vscode':
+      versApp({ type: 'vscode' });
       break;
     case 'menu-espaces':
       ouvrirMenuEspaces(borne(c.x, 0, 4000), borne(c.y, 0, BARRE + 8));
@@ -611,6 +620,7 @@ else {
     Menu.setApplicationMenu(null);
     navigateur.preparerSession();
     ipcMain.handle('six:navigateur', navigateur.piloter);
+    ipcMain.handle('six:flottant', navigateur.depuisCouche);
     ipcMain.handle('six:barre', commandeBarre);
     ipcMain.handle('six:menu', choixMenu);
     ipcMain.handle('six:voix-disponible', async (evenement) => {
@@ -654,6 +664,11 @@ else {
       // Connexion signalée à part (PontBureau, sur toutes les pages) : elle ne remet pas le volet à zéro.
       if ('connecte' in e && Object.keys(e).length === 1)
         etatApp = { ...etatApp, connecte: e.connecte === true };
+      // Panneau de session ouvert, VS Code disponible : signalés à part, sans toucher au volet.
+      else if ('session' in e && Object.keys(e).length === 1)
+        etatApp = { ...etatApp, session: e.session === true };
+      else if ('vscode' in e && Object.keys(e).length === 1)
+        etatApp = { ...etatApp, vscode: e.vscode === true };
       else
         etatApp = {
           ...etatApp,

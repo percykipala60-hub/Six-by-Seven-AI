@@ -126,3 +126,9 @@ svg {
   height: 14px;
   color: var(--doux);
 }
+
+/* VS Code : son logo en couleur, à la taille des autres icônes. */
+.bouton img {
+  width: 17px;
+  height: 17px;
+}

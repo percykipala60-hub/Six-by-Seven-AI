@@ -11,7 +11,8 @@ const piloter = (commande) => ipcRenderer.invoke('six:navigateur', commande);
 contextBridge.exposeInMainWorld('sixBureau', {
   /** Espace de travail local servi par l'app de bureau (six-espace://local/api/sixtouch/espace). */
   espaceLocal: 'six-espace://local/api/sixtouch/espace',
-  version: 1,
+  // 2 : la barre du haut porte Session et VS Code (la page cache alors ses doubles).
+  version: 2,
   versionProfils: process.argv.includes('--six-profils-v1') ? 1 : 0,
   profils: process.argv.includes('--six-profils-v1')
     ? Object.fromEntries(
@@ -94,6 +95,14 @@ contextBridge.exposeInMainWorld('sixBureau', {
     selectionner: () => piloter({ action: 'selectionner' }),
     /** Fin de la sélection : retire le cadre et les numéros posés sur la page. */
     finSelection: () => piloter({ action: 'selection-fin' }),
+    /** Barre de saisie posée par-dessus le site (couche flottant.html) : place, état, et ses actions. */
+    flottant: (bornes, etat) => piloter({ action: 'flottant', bornes, etat }),
+    cacherFlottant: () => piloter({ action: 'flottant-cacher' }),
+    surFlottant: (rappel) => {
+      const f = (_e, m) => rappel(m);
+      ipcRenderer.on('six:flottant-message', f);
+      return () => ipcRenderer.removeListener('six:flottant-message', f);
+    },
     ouvrir: (url) => piloter({ action: 'ouvrir', url }),
     retour: () => piloter({ action: 'retour' }),
     avant: () => piloter({ action: 'avant' }),

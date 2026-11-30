@@ -220,6 +220,68 @@ function creerNavigateur(ctx) {
       if (montrer) v.setBounds(bornes);
       v.setVisible(montrer);
     }
+    placerCouche();
+  }
+
+  /*
+   * Couche de la barre de saisie (flottant.html) : petite vue transparente posée PAR-DESSUS le site, à la place et à la
+   * taille exactes de la barre (ou du logo rond quand la discussion est réduite). Le reste du site reste cliquable.
+   * L'app indique sa place et son état (commande « flottant ») ; la couche renvoie ses actions à l'app.
+   */
+  let couche = null;
+  let coucheBornes = null;
+  let coucheVisible = false;
+  let coucheEtat = null;
+  function vueCouche() {
+    if (couche) return couche;
+    const f = ctx.fenetre();
+    if (!f) return null;
+    couche = new WebContentsView({
+      webPreferences: {
+        preload: path.join(__dirname, 'flottant-preload.cjs'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webviewTag: false,
+      },
+    });
+    couche.setBackgroundColor('#00000000');
+    couche.webContents.on('will-navigate', (e) => e.preventDefault());
+    couche.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    void couche.webContents.loadFile(path.join(__dirname, 'flottant.html'));
+    couche.setVisible(false);
+    f.contentView.addChildView(couche);
+    return couche;
+  }
+  function placerCouche() {
+    if (!couche) return;
+    const f = ctx.fenetre();
+    const montrer = Boolean(f && visible && coucheVisible && coucheBornes);
+    if (montrer) {
+      // Re-posée au-dessus de tout (un nouvel onglet s'ajoute par-dessus les vues existantes).
+      f.contentView.addChildView(couche);
+      couche.setBounds(coucheBornes);
+    }
+    couche.setVisible(montrer);
+  }
+  /** Message de la couche (flottant-preload.cjs) : état demandé, ou action transmise à l'app. */
+  function depuisCouche(evenement, m) {
+    if (!couche || evenement.sender !== couche.webContents || !m || typeof m !== 'object')
+      return false;
+    if (m.type === 'pret') {
+      if (coucheEtat) couche.webContents.send('six:flottant-etat', coucheEtat);
+      return true;
+    }
+    const permis = ['envoyer', 'conversation', 'reduire', 'agrandir', 'taille'];
+    if (!permis.includes(m.type)) return false;
+    const message =
+      m.type === 'envoyer'
+        ? { type: 'envoyer', texte: String(m.texte ?? '').slice(0, 20000) }
+        : m.type === 'taille'
+          ? { type: 'taille', hauteur: borne(m.hauteur, 40, 400) }
+          : { type: m.type };
+    ctx.appli()?.webContents.send('six:flottant-message', message);
+    return true;
   }
 
   function preparerSession(nom = PARTITION) {
@@ -604,6 +666,29 @@ function creerNavigateur(ctx) {
       case 'arreter-recherche':
         w.stopFindInPage('clearSelection');
         return true;
+      case 'flottant': {
+        // Place de la barre de saisie (dans la page de l'app, sous la barre du haut) et état à afficher.
+        const [lw, lh] = f.getContentSize();
+        const b = c.bornes ?? {};
+        const x = borne(b.x, 0, lw);
+        const y = borne(Number(b.y) + ctx.barre, ctx.barre, lh);
+        coucheBornes = {
+          x,
+          y,
+          width: borne(b.largeur, 0, lw - x),
+          height: borne(b.hauteur, 0, lh - y),
+        };
+        coucheEtat = c.etat && typeof c.etat === 'object' ? c.etat : {};
+        coucheVisible = true;
+        const v = vueCouche();
+        v?.webContents.send('six:flottant-etat', coucheEtat);
+        placerCouche();
+        return true;
+      }
+      case 'flottant-cacher':
+        coucheVisible = false;
+        placerCouche();
+        return true;
       case 'selectionner':
         return selectionner(w);
       case 'selection-fin':
@@ -630,6 +715,7 @@ function creerNavigateur(ctx) {
   return {
     preparerSession,
     piloter,
+    depuisCouche,
     /** Nouvelle page de l'app : le navigateur se cache jusqu'à ce que le volet le replace. */
     cacher: () => {
       visible = false;

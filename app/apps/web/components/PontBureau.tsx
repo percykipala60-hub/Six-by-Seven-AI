@@ -21,6 +21,11 @@ export function PontBureau() {
     window.addEventListener('six-bureau', aller);
     return () => window.removeEventListener('six-bureau', aller);
   }, [router]);
+  // App de bureau récente : sa barre du haut porte Session, VS Code et les volets ; la page n'affiche plus leurs doubles.
+  useEffect(() => {
+    const v = (window as unknown as { sixBureau?: { version?: number } }).sixBureau?.version ?? 0;
+    if (v >= 2) document.documentElement.dataset.barreOutils = '';
+  }, []);
   // La barre du haut de l'app de bureau cache ses boutons tant que la personne n'est pas connectée.
   useEffect(() => {
     const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
