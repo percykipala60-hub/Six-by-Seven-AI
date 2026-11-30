@@ -63,6 +63,19 @@ Sphère de diamètre 50 (révolution d'un demi-cercle autour de son diamètre) :
 Cône de base Ø40, hauteur 60 :
 {"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [20, 0], [0, 60]]}, {"type": "axe", "de": [0, 0], "a": [0, 60]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [40, 60, 40]}}`;
 
+/**
+ * Consigne du modélisateur. Les modélisateurs entraînés à partir du n° 4 (séquences 3 et 4) ont appris sur des
+ * centaines de pièces vérifiées dans SolidWorks : ils reçoivent les règles SANS les exemples (la consigne complète,
+ * ~1 900 jetons, dépasse ce qu'on peut entraîner sur une carte de 8 Go). Les plus anciens gardent la consigne complète,
+ * celle de leur entraînement.
+ */
+export const LANGAGE_COURT = LANGAGE.slice(0, LANGAGE.indexOf('\nExemples :'));
+export function consigneModelisateur(modele: string): string {
+  const n = /^six-modelisateur-(\d+)/.exec(modele)?.[1];
+  const court = n !== undefined && Number(n) >= 4;
+  return `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.\n\n${court ? LANGAGE_COURT : LANGAGE}`;
+}
+
 /** Premier objet JSON de la réponse qui contient une liste « operations ». */
 export type Programme = { operations: unknown[]; attendu?: { boite_mm?: number[] } };
 
@@ -231,7 +244,7 @@ async function ecrireProgramme(
       messages: [
         {
           role: 'system',
-          content: `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.\n\n${LANGAGE}`,
+          content: consigneModelisateur(modele),
         },
         { role: 'user', content: question.slice(0, 3000) + retour },
       ],

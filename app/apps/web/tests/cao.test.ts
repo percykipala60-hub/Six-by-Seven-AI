@@ -131,3 +131,15 @@ describe('cotes réécrites en mm avant le modélisateur', () => {
     expect(normaliserCotes('Cube de 40 mm')).toBe('Cube de 40 mm');
   });
 });
+
+describe('consigne du modélisateur', () => {
+  it('les modélisateurs entraînés à partir du n° 4 reçoivent les règles sans les exemples', async () => {
+    const { consigneModelisateur } = await import('@/lib/agent/cao');
+    const ancienne = consigneModelisateur('six-modelisateur-3');
+    const courte = consigneModelisateur('six-modelisateur-4');
+    expect(ancienne).toContain('Exemples :');
+    expect(courte).not.toContain('Exemples :');
+    expect(courte).toContain('DIAMÈTRE ET RAYON');
+    expect(consigneModelisateur('six-arriere-plan')).toContain('Exemples :');
+  });
+});

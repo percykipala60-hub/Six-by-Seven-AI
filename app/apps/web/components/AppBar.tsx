@@ -607,8 +607,8 @@ function Rail({
       {lien('/responsive', 'accueil', 'repondre', 'Responsive')}
       {lien('/chat', 'seven-ai', 'discuter', 'Chat')}
       {lien('/cosinus', 'sixtouch', 'sixtouch', 'Cosinus')}
-      {lien('/projets', 'projets', 'file', 'Projets')}
-      {lien('/taches', 'taches', 'file', 'Tâches planifiées')}
+      {lien('/projets', 'projets', 'projets', 'Projets')}
+      {lien('/taches', 'taches', 'horloge', 'Tâches planifiées')}
       <span className="rail-fin" aria-hidden="true" />
       {lien('/reglages', 'reglages', 'sliders', 'Réglages')}
       {outilPanneau}
