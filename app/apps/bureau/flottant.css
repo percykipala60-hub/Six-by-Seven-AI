@@ -137,29 +137,28 @@ textarea::placeholder {
   stroke-width: 2.4;
 }
 
-/* Réduite : un rond avec le logo de Six, bien visible, en bas à droite de la page. */
+/* Réduite : la bulle de discussion d'origine, petite et discrète, en bas à droite de la page. */
 .logo {
   display: none;
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   border-radius: 50%;
-  background: #0b0b0b;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.35);
   place-items: center;
 }
 body.reduit .logo {
   display: grid;
 }
-.logo img {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+.logo svg {
+  width: 18px;
+  height: 18px;
 }
 .logo:hover {
-  transform: scale(1.05);
+  background: var(--card);
 }

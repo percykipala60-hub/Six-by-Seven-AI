@@ -56,7 +56,6 @@ pont.surEtat((e) => {
     if (/^--[a-z0-9-]+$/.test(k) && typeof v === 'string' && v.length < 60)
       racine.setProperty(k, v);
   }
-  if (typeof e.logo === 'string') document.getElementById('logo-img').src = e.logo;
   corps.classList.toggle('reduit', Boolean(e.reduit));
   const n = Number(e.pieces) || 0;
   pieces.hidden = n === 0;

@@ -211,7 +211,7 @@ export function NavigateurNatif({
           const h = hauteurCouche.current;
           void pont.navigateur.flottant?.(
             reduit
-              ? { x: r.right - 76, y: r.bottom - 76, largeur: 56, hauteur: 56 }
+              ? { x: r.right - 58, y: r.bottom - 58, largeur: 40, hauteur: 40 }
               : {
                   x: r.left + (r.width - largeur) / 2,
                   y: r.bottom - h - 16,
