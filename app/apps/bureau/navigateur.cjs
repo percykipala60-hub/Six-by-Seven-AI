@@ -31,6 +31,72 @@ const GROUPES_MAX = 6;
 // Discussions dont les onglets sont mémorisés (les plus anciennes sont oubliées au-delà).
 const MEMOIRE_MAX = 300;
 
+// Sélection en direct (voir selectionner) : monde isolé propre à Six, et ses scripts.
+const MONDE_SELECTION = 1617;
+const SCRIPT_SELECTION = `(() => new Promise((fini) => {
+  const S = window.__sixSel || (window.__sixSel = { n: 0, badges: [] });
+  if (S.stop) S.stop();
+  const cadre = document.createElement('div');
+  cadre.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #4f7cff;' +
+    'background:rgba(79,124,255,.12);border-radius:4px;transition:all .06s;display:none';
+  document.documentElement.appendChild(cadre);
+  const curseur = document.createElement('style');
+  curseur.textContent = '*{cursor:crosshair!important}';
+  document.documentElement.appendChild(curseur);
+  const viser = (e) => {
+    const el = e.target;
+    if (!el || !el.getBoundingClientRect) return;
+    const r = el.getBoundingClientRect();
+    Object.assign(cadre.style, { display: 'block', left: r.left + 'px', top: r.top + 'px',
+      width: r.width + 'px', height: r.height + 'px' });
+  };
+  const bloquer = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+  const chemin = (el) => {
+    const parts = [];
+    for (let n = el; n && n.nodeType === 1 && parts.length < 5; n = n.parentElement) {
+      if (n.id) { parts.unshift('#' + CSS.escape(n.id)); break; }
+      let i = 1; for (let s = n.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === n.tagName) i++;
+      parts.unshift(n.tagName.toLowerCase() + ':nth-of-type(' + i + ')');
+    }
+    return parts.join(' > ');
+  };
+  const choisir = (e) => {
+    bloquer(e);
+    const el = e.target;
+    const r = el.getBoundingClientRect();
+    S.n += 1;
+    const b = document.createElement('div');
+    b.textContent = String(S.n);
+    b.style.cssText = 'position:absolute;z-index:2147483647;pointer-events:none;min-width:20px;height:20px;padding:0 5px;' +
+      'border-radius:10px;background:#4f7cff;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center;' +
+      'box-shadow:0 2px 6px rgba(0,0,0,.35);left:' + (r.left + scrollX - 8) + 'px;top:' + (r.top + scrollY - 8) + 'px';
+    document.documentElement.appendChild(b);
+    S.badges.push(b);
+    const lien = el.closest && el.closest('a');
+    const texte = (el.innerText || el.value || el.alt || el.title || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
+    arreter({ n: S.n, balise: el.tagName.toLowerCase(), texte: texte.slice(0, 300), lien: lien ? lien.href : '',
+      selecteur: chemin(el), x: r.left, y: r.top, largeur: r.width, hauteur: r.height,
+      page: { largeur: innerWidth, hauteur: innerHeight } });
+  };
+  const touche = (e) => { if (e.key === 'Escape') { bloquer(e); arreter(null); } };
+  const evts = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'auxclick', 'dblclick', 'contextmenu'];
+  function arreter(res) {
+    removeEventListener('mousemove', viser, true);
+    removeEventListener('click', choisir, true);
+    removeEventListener('keydown', touche, true);
+    evts.forEach((t) => removeEventListener(t, bloquer, true));
+    cadre.remove(); curseur.remove(); S.stop = null;
+    fini(res);
+  }
+  S.stop = () => arreter(null);
+  addEventListener('mousemove', viser, true);
+  addEventListener('click', choisir, true);
+  addEventListener('keydown', touche, true);
+  evts.forEach((t) => addEventListener(t, bloquer, true));
+}))()`;
+const SCRIPT_FIN_SELECTION = `(() => { const S = window.__sixSel; if (S) { if (S.stop) S.stop();
+  S.badges.forEach((b) => b.remove()); } window.__sixSel = null; return true; })()`;
+
 /** Mémoire du navigateur : profil et onglets (adresses) de chaque discussion. */
 const fichierMemoire = () => path.join(app.getPath('userData'), 'six-navigateur.json');
 function lireMemoire() {
@@ -416,6 +482,46 @@ function creerNavigateur(ctx) {
     ]).popup({ window: f, x: borne(x, 0, 8000), y: borne(y + ctx.barre, 0, 8000) });
   }
 
+  /**
+   * Sélection en direct dans la vraie page (bouton « modificateur » du volet) : l'élément sous la souris est entouré,
+   * un clic le choisit (sans déclencher le site) et reçoit un numéro. Renvoie ce qu'il est (balise, texte, lien,
+   * position) et une petite image de lui seul ; null si la personne a appuyé sur Échap, terminé, ou changé de page.
+   * Le script tourne dans un monde isolé : la page ne voit ni ne modifie ses variables.
+   */
+  async function selectionner(w) {
+    const page = new Promise((ok) => w.once('did-start-navigation', () => ok(null)));
+    const r = await Promise.race([
+      w
+        .executeJavaScriptInIsolatedWorld(MONDE_SELECTION, [{ code: SCRIPT_SELECTION }], true)
+        .catch(() => null),
+      page,
+    ]);
+    if (!r || typeof r !== 'object') return null;
+    let image = null;
+    try {
+      const z = w.getZoomFactor();
+      const rect = {
+        x: Math.max(0, Math.round(r.x * z)),
+        y: Math.max(0, Math.round(r.y * z)),
+        width: Math.max(1, Math.round(r.largeur * z)),
+        height: Math.max(1, Math.round(r.hauteur * z)),
+      };
+      if (bornes) {
+        rect.width = Math.min(rect.width, Math.max(1, bornes.width - rect.x));
+        rect.height = Math.min(rect.height, Math.max(1, bornes.height - rect.y));
+      }
+      let img = await w.capturePage(rect);
+      if (!img.isEmpty()) {
+        const t = img.getSize();
+        if (t.width > 900) img = img.resize({ width: 900 });
+        image = img.toDataURL();
+      }
+    } catch {
+      image = null;
+    }
+    return { ...r, image };
+  }
+
   /** Commande venue de l'app (six:navigateur). */
   function piloter(evenement, c) {
     const f = ctx.fenetre();
@@ -498,6 +604,13 @@ function creerNavigateur(ctx) {
       case 'arreter-recherche':
         w.stopFindInPage('clearSelection');
         return true;
+      case 'selectionner':
+        return selectionner(w);
+      case 'selection-fin':
+        return w
+          .executeJavaScriptInIsolatedWorld(MONDE_SELECTION, [{ code: SCRIPT_FIN_SELECTION }])
+          .then(() => true)
+          .catch(() => false);
       case 'zoom':
         if (c.sens === 0) w.setZoomFactor(1);
         else zoomer(c.sens > 0 ? 1 : -1);

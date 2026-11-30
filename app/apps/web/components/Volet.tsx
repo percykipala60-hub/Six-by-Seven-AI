@@ -24,6 +24,7 @@ import {
   OngletsNatifs,
   RechercheNatif,
   pontBureau,
+  type ElementSelectionne,
 } from './NavigateurNatif';
 import { entetesCompte } from '@/lib/premium-client';
 
@@ -316,6 +317,20 @@ function decrire(url: string, marques: Marque[], cap: Capture | null): string {
     ? `[Capture du navigateur de Six jointe, ${cap.w} × ${cap.h} pixels, page ${url}. Coordonnées depuis le coin en haut à gauche de la capture.]`
     : `[Page ${url} (capture impossible : regarde l'adresse). Coordonnées en % de la page, depuis le coin en haut à gauche.]`;
   return `${entete}\nRepères posés par la personne, à regarder en priorité pour comprendre ce qu'elle veut :\n${lignes.join('\n')}`;
+}
+
+/** Description des éléments choisis en direct dans la page (app de bureau), pour Six. */
+function decrireSelection(url: string, els: ElementSelectionne[], cap: Capture | null): string {
+  const lignes = els.map((e) => {
+    const quoi = [`<${e.balise}>`, e.texte ? `« ${e.texte} »` : '', e.lien ? `lien ${e.lien}` : '']
+      .filter(Boolean)
+      .join(' ');
+    return `- Élément ${e.n} : ${quoi} — à ${Math.round(e.x)}, ${Math.round(e.y)} px (taille ${Math.round(e.largeur)} × ${Math.round(e.hauteur)}) ; sélecteur CSS : ${e.selecteur}`;
+  });
+  const entete = cap
+    ? `[Capture de la page ${url} jointe, ${cap.w} × ${cap.h} pixels : les éléments choisis portent leur numéro.]`
+    : `[Page ${url}.]`;
+  return `${entete}\nÉléments que la personne a sélectionnés dans la page, à regarder en priorité :\n${lignes.join('\n')}`;
 }
 
 /**
@@ -1057,9 +1072,55 @@ export function Volet({
   useEffect(() => {
     if (!annoter) setMarquesRepere([]);
   }, [annoter]);
+  // App de bureau : sélection en direct dans la vraie page (pas de capture figée). Chaque clic choisit un élément.
+  const [vive, setVive] = useState(false);
+  const viveRef = useRef(false);
+  const [choisis, setChoisis] = useState<ElementSelectionne[]>([]);
+  const finVive = useCallback(() => {
+    viveRef.current = false;
+    setVive(false);
+    setChoisis([]);
+    void pontBureau()?.navigateur.finSelection?.();
+  }, []);
+  const demarrerVive = async () => {
+    const pont = pontBureau();
+    if (!pont?.navigateur.selectionner) return false;
+    viveRef.current = true;
+    setVive(true);
+    setChoisis([]);
+    while (viveRef.current) {
+      const r = await pont.navigateur.selectionner().catch(() => null);
+      if (!r) break;
+      setChoisis((c) => [...c, r]);
+    }
+    // Échap, autre page ou fin : on garde ce qui a été choisi tant que la personne n'a pas envoyé ou annulé.
+    viveRef.current = false;
+    return true;
+  };
+  const envoyerVive = async () => {
+    const pont = pontBureau();
+    const image = await pont?.navigateur.capture?.().catch(() => null);
+    let cap: Capture | null = null;
+    if (image) {
+      const img = new Image();
+      img.src = image;
+      await img.decode().catch(() => undefined);
+      cap = { url: image, w: img.naturalWidth, h: img.naturalHeight };
+    }
+    onAnnoter(decrireSelection(url, choisis, cap), cap);
+    finVive();
+  };
+  useEffect(
+    () => () => {
+      if (viveRef.current) void pontBureau()?.navigateur.finSelection?.();
+    },
+    [],
+  );
   const demarrerReperes = async () => {
     setHistorique(false);
+    if (vive) return finVive();
     if (annoter) return setAnnoter(false);
+    if (natif && (await demarrerVive())) return;
     // App de bureau : capture directe de l'onglet natif (pas de partage d'écran, qui n'y marche pas).
     const p = natif ? await ouvrirCaptureNative() : await ouvrirPartage();
     partageRef.current = p;
@@ -1284,8 +1345,12 @@ export function Volet({
               type="button"
               className="volet-action"
               aria-label="Annoter la page pour Six"
-              aria-pressed={annoter}
-              title="Pointer ou annoter pour Six"
+              aria-pressed={annoter || vive}
+              title={
+                natif
+                  ? 'Sélectionner des éléments de la page pour Six'
+                  : 'Pointer ou annoter pour Six'
+              }
               disabled={!url}
               onClick={() => void demarrerReperes()}
             >
@@ -1385,6 +1450,27 @@ export function Volet({
             </button>
           </form>
           {natif && <RechercheNatif onHistorique={() => setHistorique(true)} />}
+          {vive && (
+            <div className="volet-selection" role="status">
+              <Icon name="pointeur" size={14} stroke={2} />
+              <span>
+                {choisis.length
+                  ? `${choisis.length} élément${choisis.length > 1 ? 's' : ''} sélectionné${choisis.length > 1 ? 's' : ''}`
+                  : 'Cliquez sur un élément de la page'}
+              </span>
+              <button
+                type="button"
+                className="volet-selection-envoyer"
+                disabled={!choisis.length}
+                onClick={() => void envoyerVive()}
+              >
+                Envoyer à Six
+              </button>
+              <button type="button" className="volet-selection-fin" onClick={finVive}>
+                Annuler
+              </button>
+            </div>
+          )}
           {historique ? (
             <div className="volet-defile">
               <button type="button" className="volet-ligne" onClick={accueil}>

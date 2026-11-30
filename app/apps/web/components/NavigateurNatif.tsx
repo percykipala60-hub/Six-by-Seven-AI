@@ -27,6 +27,9 @@ type PontBureau = {
     afficher: (b: { x: number; y: number; largeur: number; hauteur: number }) => Promise<boolean>;
     cacher: () => Promise<boolean>;
     capture?: () => Promise<string | null>;
+    /** Sélection en direct dans la page : attend un clic sur un élément (null : Échap, fin ou autre page). */
+    selectionner?: () => Promise<ElementSelectionne | null>;
+    finSelection?: () => Promise<boolean>;
     ouvrir: (url: string) => Promise<boolean>;
     retour: () => Promise<boolean>;
     avant: () => Promise<boolean>;
@@ -47,7 +50,45 @@ type PontBureau = {
     surRecherche?: (f: (r: { trouves: number; position: number }) => void) => () => void;
   };
 };
+/** Élément choisi par la personne dans la vraie page (sélection en direct). */
+export type ElementSelectionne = {
+  n: number;
+  balise: string;
+  texte: string;
+  lien: string;
+  selecteur: string;
+  x: number;
+  y: number;
+  largeur: number;
+  hauteur: number;
+  page: { largeur: number; hauteur: number };
+  /** Image de l'élément seul (data URL), ou null. */
+  image: string | null;
+};
 export type OngletNatif = { id: number; titre: string; url: string; charge: boolean };
+
+/**
+ * Bas de la place libre pour la page : le navigateur natif passe au-dessus de tout le HTML de l'app, donc il s'arrête
+ * juste au-dessus de la barre de saisie flottante (et de la conversation dépliée, ou de la bulle quand elle est
+ * réduite) pour qu'elles restent toujours visibles et utilisables.
+ */
+function basLibre(r: DOMRect): number {
+  const html = document.documentElement;
+  // Discussion réduite : sa bulle est dans la rangée d'onglets, la page va jusqu'en bas.
+  if (!html.hasAttribute('data-chat-flottant') || html.hasAttribute('data-chat-reduit'))
+    return r.bottom;
+  const choix = html.hasAttribute('data-chat-ouvert')
+    ? '.seven-composer, .chat-flottant-outils, .seven-fil'
+    : '.seven-composer, .chat-flottant-outils';
+  let bas = r.bottom;
+  document.querySelectorAll<HTMLElement>(choix).forEach((o) => {
+    const q = o.getBoundingClientRect();
+    if (!q.width || !q.height) return;
+    if (q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom) return;
+    bas = Math.min(bas, q.top - 10);
+  });
+  return Math.max(r.top, bas);
+}
 
 /** Le pont de l'application de bureau, s'il existe (absent dans un navigateur web ordinaire). */
 export function pontBureau(): PontBureau | null {
@@ -127,21 +168,32 @@ export function NavigateurNatif({
           x: r.left,
           y: r.top,
           largeur: r.width,
-          hauteur: r.height,
+          hauteur: Math.max(0, basLibre(r) - r.top),
         });
       });
     };
     placer();
+    // Navigateur natif affiché : la bulle flottante de la discussion laisse la place à celle de la rangée d'onglets.
+    document.documentElement.dataset.navigateurNatif = '';
     const obs = new ResizeObserver(placer);
     obs.observe(el);
+    // La barre de saisie flottante (ou sa bulle) reste toujours visible : la page s'arrête juste au-dessus.
+    document.querySelectorAll('.seven-composer, .seven-fil').forEach((n) => obs.observe(n));
+    const obsBarre = new MutationObserver(placer);
+    obsBarre.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-chat-flottant', 'data-chat-reduit', 'data-chat-ouvert'],
+    });
     window.addEventListener('resize', placer);
     // Le volet peut bouger sans changer de taille (barre latérale repliée, animation) : on se recale aussi à la fin des transitions.
     document.addEventListener('transitionend', placer);
     return () => {
       cancelAnimationFrame(image);
       obs.disconnect();
+      obsBarre.disconnect();
       window.removeEventListener('resize', placer);
       document.removeEventListener('transitionend', placer);
+      delete document.documentElement.dataset.navigateurNatif;
       void pont.navigateur.cacher();
     };
   }, [pont, masque, recouvert]);
@@ -246,6 +298,16 @@ export function OngletsNatifs({ onNouvel }: { onNouvel?: () => void }) {
         }}
       >
         <Icon name="plus" size={15} stroke={2} />
+      </button>
+      {/* Discussion réduite : sa bulle se pose ici (pas par-dessus la page, que le navigateur natif recouvrirait). */}
+      <button
+        type="button"
+        className="nav-onglet-discussion"
+        aria-label="Afficher la discussion"
+        title="Afficher la discussion"
+        onClick={() => window.dispatchEvent(new Event('six-chat-afficher'))}
+      >
+        <Icon name="chat" size={16} stroke={1.9} />
       </button>
     </div>
   );

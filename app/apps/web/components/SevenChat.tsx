@@ -454,7 +454,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       avant = maintenant;
     });
     obs.observe(html, { attributes: true, attributeFilter: ['data-chat-flottant'] });
-    return () => obs.disconnect();
+    // Bouton de la discussion posé dans la rangée d'onglets du navigateur (NavigateurNatif) quand elle est réduite.
+    const afficher = () => setChatReduit(false);
+    window.addEventListener('six-chat-afficher', afficher);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener('six-chat-afficher', afficher);
+    };
   }, []);
   // Hauteur réelle de la barre de saisie : les outils et la conversation flottante se posent juste au-dessus.
   useEffect(() => {

@@ -90,6 +90,10 @@ contextBridge.exposeInMainWorld('sixBureau', {
     cacher: () => piloter({ action: 'cacher' }),
     /** Image (data URL) de l'onglet affiché, ou null. */
     capture: () => piloter({ action: 'capture' }),
+    /** Sélection en direct dans la page : attend un clic sur un élément ; renvoie sa description (ou null). */
+    selectionner: () => piloter({ action: 'selectionner' }),
+    /** Fin de la sélection : retire le cadre et les numéros posés sur la page. */
+    finSelection: () => piloter({ action: 'selection-fin' }),
     ouvrir: (url) => piloter({ action: 'ouvrir', url }),
     retour: () => piloter({ action: 'retour' }),
     avant: () => piloter({ action: 'avant' }),
