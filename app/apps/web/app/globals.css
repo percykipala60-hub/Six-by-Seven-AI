@@ -15222,3 +15222,20 @@ html[data-couche-flottante] .seven-fil {
     0 0 0 7px color-mix(in srgb, var(--ink) 12%, transparent),
     0 10px 30px rgb(0 0 0 / 0.25);
 }
+
+/* Téléphone : le panneau « Aide » s'ouvre dans le menu, sous sa ligne (pas de place à côté). */
+.menu-compte-aide.dedans {
+  width: auto;
+  max-width: none;
+  margin: 2px 4px 4px 14px;
+  border-color: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.menu-compte-aide.dedans .menu-compte-nouveautes span {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
