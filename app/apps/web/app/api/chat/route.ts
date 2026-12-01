@@ -10,6 +10,7 @@ import {
   demandePieceAvecCorrection,
   intentionCao,
   pieceALaisserChoisir,
+  remarqueSurPiece,
   reponseSansConstruction,
   modeliser,
 } from '@/lib/agent/cao';
@@ -223,6 +224,20 @@ ${dernier.content}`;
     parsed.data.pontEspace
       ? undefined
       : (await espaceAutorise(req, parsed.data.dossier).catch(() => '')) || undefined;
+  // Remarque sur la pièce qu'il vient de faire (« c'est une sphère », « il suffit d'un quart de cercle ») : Six la
+  // reconstruit lui-même avec la remarque, au lieu de laisser l'agent répondre qu'il ne peut pas.
+  const remarque =
+    !pieceLibre && demandeLocale(req) && process.platform === 'win32'
+      ? remarqueSurPiece(parsed.data.messages, questionBrute)
+      : null;
+  if (remarque) {
+    const piece = await modeliser(remarque, lireEnv, await dossierCao());
+    if (piece)
+      return NextResponse.json({
+        reponse: `Merci, c'est noté. ${resumeCao(piece, remarque)}`,
+        demo: false,
+      });
+  }
   if (pieceLibre) {
     const bilan = await concevoirEtConstruire(pieceLibre, lireEnv, await dossierCao());
     return NextResponse.json({

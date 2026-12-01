@@ -1,3 +1,4 @@
+import { refusSolidWorks } from './cao';
 import { appelAgent } from '@/lib/ai';
 import { formatsParDefaut } from '@/lib/routeur';
 import { actionDe, noteDe, type ActionAgent } from '@/lib/actions-agent';
@@ -344,7 +345,10 @@ ${style}
 Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, longueur des phrases), sauf si la personne demande autre chose.`
       : '');
   const messages: MessageAgent[] = [
-    ...historique.map((m) => ({ role: m.role, content: m.content }) as MessageAgent),
+    // Ses anciens refus (« je ne peux pas utiliser SolidWorks ») ne sont pas renvoyés : le petit modèle les recopiait.
+    ...historique
+      .filter((m) => !(m.role === 'assistant' && refusSolidWorks(m.content)))
+      .map((m) => ({ role: m.role, content: m.content }) as MessageAgent),
     {
       role: 'user',
       // Demande qui vise une application et ordinateur disponible : on le rappelle à Six dans la demande même (un

@@ -671,3 +671,33 @@ export function programmeConnu(question: string): Programme | null {
     attendu: { boite_mm: [2 * r, r, 2 * r] },
   } as Programme;
 }
+
+/** Remarque sur la pièce qu'il vient de faire : « ce que tu as réalisé est une sphère », « il suffit d'un quart de cercle ». */
+const REMARQUE_PIECE =
+  /(ce que tu as (fait|r[ée]alis[ée]|construit|mod[ée]lis[ée])|c['’]est (faux|pas [çc]a|pas bon|une sph[eè]re)|il (suffit|faut)|tu (t['’]es tromp[ée]|as oubli[ée])|quart de cercle|demi[- ]?cercle|enl[eè]ve (de la )?mati[eè]re|coupe[rz]? en deux|refais|corrige)/i;
+
+/**
+ * Remarque ou explication sur la pièce demandée juste avant : renvoie la demande d'origine complétée par la
+ * remarque (Six la reconstruit lui-même), ou null.
+ */
+export function remarqueSurPiece(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (q.length > 400 || !REMARQUE_PIECE.test(q)) return null;
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 4); i--) {
+    const m = precedentes[i].content;
+    if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande')
+      return `${m}\nRemarque de la personne sur la pièce précédente : ${q}`;
+  }
+  return null;
+}
+
+/** Réponse où Six disait ne pas pouvoir utiliser SolidWorks : retirée de l'historique (le modèle la recopiait). */
+export function refusSolidWorks(texte: string): boolean {
+  return /ne peux pas (utiliser|ouvrir|mod[ée]liser)[^.]{0,60}solidworks|fichiers list[ée]s dans l['’]espace de travail/i.test(
+    texte,
+  );
+}

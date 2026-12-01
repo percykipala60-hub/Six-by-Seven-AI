@@ -55,3 +55,22 @@ describe('demi-sphère', () => {
     expect(intentionCao('Va modéliser une demisphère sur solidwork')).toBe('cotes_manquantes');
   });
 });
+
+describe('remarque sur une pièce', () => {
+  it('« il suffit de dessiner un quart de cercle » reconstruit la pièce demandée juste avant', async () => {
+    const { remarqueSurPiece, refusSolidWorks } = await import('@/lib/agent/cao');
+    const fil = [
+      { role: 'user', content: 'Va modéliser une demisphère sur solidwork' },
+      { role: 'assistant', content: 'C’est fait : …' },
+      { role: 'user', content: 'Ce que tu as réalisé est une sphère.' },
+      {
+        role: 'assistant',
+        content: 'Je ne peux pas utiliser SolidWorks car je ne peux pas ouvrir SolidWorks.',
+      },
+      { role: 'user', content: 'Pour une démisphère, il suffit de dessiner un quart de cercle.' },
+    ];
+    expect(remarqueSurPiece(fil, fil[4].content)).toContain('Va modéliser une demisphère');
+    expect(remarqueSurPiece(fil.slice(2), 'Bonjour')).toBeNull();
+    expect(refusSolidWorks(fil[3].content)).toBe(true);
+  });
+});
