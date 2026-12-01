@@ -486,16 +486,14 @@ function creerFenetre() {
       origine: ORIGINE_APP,
       demander: async (dossier) => {
         if (!fenetre) return false;
-        const choix = await dialog.showMessageBox(fenetre, {
-          type: 'question',
-          title: 'Espace de travail de Six',
-          message: `Autoriser Six à lire et enregistrer des fichiers dans « ${dossier} » ?`,
-          detail: 'Six ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
-          buttons: ['Autoriser', 'Refuser'],
-          defaultId: 0,
-          cancelId: 1,
+        // Carte d'autorisation de Six (conversation ou fenêtre aux couleurs de Six), pas la boîte de Windows.
+        const choix = await demanderAccord({
+          titre: 'Autoriser Six à utiliser ce dossier ?',
+          texte:
+            'Six y lit et y enregistre des fichiers, et ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
+          element: { nom: path.basename(dossier) || dossier, detail: dossier, badge: 'Dossier' },
         });
-        return choix.response === 0;
+        return choix === 'toujours' || choix === 'une-fois';
       },
     });
   }
@@ -530,15 +528,15 @@ function creerFenetre() {
     }
     try {
       if (!microAutorise) {
-        const choix = await dialog.showMessageBox(fenetre, {
-          type: 'question',
-          title: 'Microphone de Six',
-          message: 'Autoriser Six à utiliser le microphone pour les messages vocaux ?',
-          buttons: ['Autoriser', 'Refuser'],
-          defaultId: 1,
-          cancelId: 1,
+        // Même carte d'autorisation que les autres demandes (dans la conversation, ou sa fenêtre aux couleurs de
+        // Six), au lieu de la boîte de dialogue de Windows.
+        const choix = await demanderAccord({
+          titre: 'Autoriser Six à utiliser le microphone ?',
+          texte:
+            'Pour vos messages vocaux et la conversation vocale. Rien n’est enregistré sans votre action.',
+          element: { nom: 'Microphone', detail: 'Messages vocaux et mode vocal', badge: 'Micro' },
         });
-        microAutorise = choix.response === 0;
+        microAutorise = choix === 'toujours' || choix === 'une-fois';
       }
       repondre(microAutorise);
     } catch {
