@@ -187,20 +187,6 @@ function TexteProgressif({ texte, onPas }: { texte: string; onPas?: () => void }
   );
 }
 
-const formatJetons = new Intl.NumberFormat('fr-FR');
-
-function CompteurJetons({ usage }: { usage: UsageJetons }) {
-  return (
-    <details className="seven-jetons">
-      <summary>{formatJetons.format(usage.entree + usage.sortie)} jetons</summary>
-      <p>
-        {formatJetons.format(usage.entree)} en entrée · {formatJetons.format(usage.sortie)} en
-        sortie
-      </p>
-    </details>
-  );
-}
-
 function preparerRequete(historique: ChatMessage[], content: string): string {
   const dernier: ChatMessage = { role: 'user', content };
   // Les aperçus des pièces jointes restent sur l'appareil : seuls le rôle et le texte partent au serveur.
@@ -2625,7 +2611,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (
                 <CarteLieux lieux={m.lieux} />
               )}
-              {m.role === 'assistant' && m.usage && <CompteurJetons usage={m.usage} />}
             </div>
           );
         })}
