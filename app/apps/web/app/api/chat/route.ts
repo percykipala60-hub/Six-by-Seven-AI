@@ -11,6 +11,8 @@ import {
   intentionCao,
   pieceALaisserChoisir,
   remarqueSurPiece,
+  estNomDObjet,
+  objetEnCours,
   reponseSansConstruction,
   modeliser,
 } from '@/lib/agent/cao';
@@ -237,6 +239,14 @@ ${dernier.content}`;
         reponse: `Merci, c'est noté. ${resumeCao(piece, remarque)}`,
         demo: false,
       });
+  }
+  const objetSeul =
+    !pieceLibre && !remarque && demandeLocale(req) && estNomDObjet(questionBrute)
+      ? objetEnCours([...parsed.data.messages, { role: 'user', content: '' }])
+      : null;
+  if (objetSeul && objetSeul !== questionBrute && /^Fais /.test(objetSeul)) {
+    const bilan = await concevoirEtConstruire(objetSeul, lireEnv, await dossierCao());
+    if (bilan) return NextResponse.json({ reponse: bilan, demo: false });
   }
   if (pieceLibre) {
     const bilan = await concevoirEtConstruire(pieceLibre, lireEnv, await dossierCao());

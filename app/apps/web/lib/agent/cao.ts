@@ -619,7 +619,7 @@ export function nomObjet(demande: string): string {
 
 /** « Invente », « va voir sur internet », « choisis toi-même »… : la personne laisse Six fixer les cotes. */
 const LAISSE_CHOISIR =
-  /(?<![\wÀ-ÿ])(invente[rz]?|imagine[rz]?|va voir sur (internet|le web)|cherche sur (internet|le web)|regarde sur (internet|le web)|renseigne[- ]toi|choisis|[àa] toi de voir|comme tu veux|dimensions? (standard|classiques?|courantes?)|n['’]importe quelles?|des cotes? (standard|classiques?))(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(invente[rz]?|imagine[rz]?|vas? (voir )?sur (internet|le web)|r[ée]essaye?|cherche sur (internet|le web)|regarde sur (internet|le web)|renseigne[- ]toi|choisis|[àa] toi de voir|comme tu veux|dimensions? (standard|classiques?|courantes?)|n['’]importe quelles?|des cotes? (standard|classiques?))(?![\wÀ-ÿ])/i;
 
 /**
  * Réponse à « quelles dimensions ? » qui laisse Six choisir ou s'informer : renvoie la demande de pièce d'avant
@@ -631,12 +631,35 @@ export function pieceALaisserChoisir(
 ): string | null {
   const q = question.trim();
   if (q.length > 160 || !LAISSE_CHOISIR.test(q) || concernePiece(q)) return null;
+  return objetEnCours(messages);
+}
+
+/**
+ * L'objet en cours dans la conversation : la dernière demande de pièce, ou un nom d'objet donné juste après
+ * (« Un bras du drone DJI F450 » après une demande de pièce devient « Fais un bras du drone DJI F450 »).
+ */
+export function objetEnCours(messages: { role: string; content: string }[]): string | null {
   const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
-  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 3); i--) {
-    const m = precedentes[i].content;
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 4); i--) {
+    const m = precedentes[i].content.trim();
     if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande') return m;
+    const avant = precedentes.slice(Math.max(0, i - 3), i).some((p) => concernePiece(p.content));
+    if (avant && estNomDObjet(m)) return `Fais ${m[0].toLowerCase()}${m.slice(1)}`;
   }
   return null;
+}
+
+/** Un nom d'objet seul, sans verbe ni question (« Un bras du drone DJI F450 »). */
+export function estNomDObjet(t: string): boolean {
+  const q = t.trim();
+  return (
+    q.length >= 3 &&
+    q.length <= 90 &&
+    !/[?]$/.test(q) &&
+    /^(un|une|le|la|les|des|l['’])\s/i.test(q) &&
+    !LAISSE_CHOISIR.test(q) &&
+    !REMARQUE_PIECE.test(q)
+  );
 }
 
 /**

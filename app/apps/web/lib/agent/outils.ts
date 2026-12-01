@@ -13,6 +13,7 @@ import {
 } from './acces-pc';
 import { BASES_PAR_TYPE, TYPES_RECHERCHE, chercherSources } from './sources';
 import { chercherMesDocuments } from './memoire-documents';
+import { chercherWeb } from './recherche-web';
 import { modifierDocument, regenerer } from './edition';
 import { ecrireFiche, fusionner } from './mise-en-forme';
 import { consigneCorrection, controlerRapport } from './qualite-rapport';
@@ -78,6 +79,18 @@ const couper = (t: string, max: number) =>
 
 export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
   const web: OutilDef[] = [
+    {
+      nom: 'chercher_web',
+      description:
+        "Cherche sur internet (moteur de recherche) : produits, objets techniques (dimensions d'un bras de drone DJI F450…), actualités, sites, tutoriels. Renvoie titres, adresses et extraits ; lis ensuite les meilleures pages avec lire_page. Tu as internet : ne dis jamais le contraire. Les fautes d'orthographe de la demande ne gênent pas : corrige-les dans ta recherche.",
+      parametres: {
+        type: 'object',
+        properties: {
+          requete: { type: 'string', description: 'Mots à chercher (corrige les fautes)' },
+        },
+        required: ['requete'],
+      },
+    },
     {
       nom: 'chercher_sources',
       description:
@@ -412,6 +425,8 @@ export function libelleEtape(nom: string, args: Record<string, unknown>): string
       return 'Six consulte vos documents';
     case 'modeliser_piece':
       return `Six modélise « ${s('demande')} » dans SolidWorks`;
+    case 'chercher_web':
+      return `Six cherche sur internet : « ${s('requete')} »`;
     case 'lire_fichier':
       return `Six lit « ${s('chemin')} »`;
     case 'lister_dossier':
@@ -715,6 +730,8 @@ export async function executerOutil(
         if (modifie.fichiers?.length) await ctx.pont?.pousser(modifie.fichiers);
         return modifie;
       }
+      case 'chercher_web':
+        return { resultat: await chercherWeb(args.requete) };
       case 'chercher_sources':
         return { resultat: await chercherSources(args.requete, args.type) };
       case 'chercher_mes_documents':

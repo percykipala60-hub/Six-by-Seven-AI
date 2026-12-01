@@ -34,7 +34,7 @@ describe('Capacités de Cosinus', () => {
 
   it('sans Internet : les outils web seulement', () => {
     const r = outilsRetires({ ...CAPACITES_DEFAUT, internet: false });
-    expect([...r].sort()).toEqual(['chercher_sources', 'lire_page', 'naviguer']);
+    expect([...r].sort()).toEqual(['chercher_sources', 'chercher_web', 'lire_page', 'naviguer']);
     expect(consignesCapacites({ ...CAPACITES_DEFAUT, internet: false })).toMatch(/Internet/);
   });
 });

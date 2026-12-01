@@ -87,3 +87,21 @@ describe('pavé', () => {
     expect(programmeConnu('un bloc 80 x 60 x 20 avec une poche')).toBeNull();
   });
 });
+
+describe('suite de conversation sur une pièce', () => {
+  it('« Un bras du drone DJI F450 » puis « Vas sur internet » reprennent l’objet', async () => {
+    const { objetEnCours, estNomDObjet, pieceALaisserChoisir } = await import('@/lib/agent/cao');
+    const fil = [
+      { role: 'user', content: 'Fais un bras de drone S500 sur SolidWorks' },
+      { role: 'assistant', content: '…' },
+      { role: 'user', content: 'Un bras du drone DJI F450' },
+      { role: 'assistant', content: '…' },
+      { role: 'user', content: 'Vas sur internet' },
+    ];
+    expect(estNomDObjet('Un bras du drone DJI F450')).toBe(true);
+    expect(objetEnCours([...fil.slice(0, 3), { role: 'user', content: '' }])).toBe(
+      'Fais un bras du drone DJI F450',
+    );
+    expect(pieceALaisserChoisir(fil, 'Vas sur internet')).toBe('Fais un bras du drone DJI F450');
+  });
+});

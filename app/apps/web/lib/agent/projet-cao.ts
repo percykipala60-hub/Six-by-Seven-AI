@@ -8,6 +8,7 @@
  */
 import { intentionCao, modeliser, nomObjet, type PieceConstruite } from './cao';
 import { lirePage } from './outils';
+import { rechercherWeb } from './recherche-web';
 
 type Env = (n: string) => string | undefined;
 
@@ -15,31 +16,8 @@ export type PieceDuPlan = { nom: string; quantite: number; demande: string };
 export type PlanObjet = { objet: string; resume: string; sources: string[]; pieces: PieceDuPlan[] };
 
 const MARQUE_PLAN = 'Plan de pièces (à valider)';
-const UA = 'Mozilla/5.0 (compatible; Six/1.0; assistant de recherche)';
 
-/** Recherche web (DuckDuckGo, version HTML sans clé) : les premières adresses de résultats. */
-export async function rechercherWeb(requete: string, n = 4): Promise<string[]> {
-  try {
-    const r = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(requete)}`, {
-      headers: { 'user-agent': UA, accept: 'text/html' },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!r.ok) return [];
-    const html = await r.text();
-    const liens = [...html.matchAll(/class="result__a"[^>]*href="([^"]+)"/g)]
-      .map((m) => {
-        const brut = m[1].replace(/&amp;/g, '&');
-        const u = /[?&]uddg=([^&]+)/.exec(brut)?.[1];
-        return u ? decodeURIComponent(u) : brut.startsWith('http') ? brut : '';
-      })
-      .filter(
-        (u) => u.startsWith('https://') && !/duckduckgo\.com|youtube\.com|facebook\.com/.test(u),
-      );
-    return [...new Set(liens)].slice(0, n);
-  } catch {
-    return [];
-  }
-}
+export { rechercherWeb } from './recherche-web';
 
 /** Le chercheur : ce qu'est l'objet, d'après les meilleures pages trouvées. */
 export async function chercher(objet: string): Promise<{ notes: string; sources: string[] }> {

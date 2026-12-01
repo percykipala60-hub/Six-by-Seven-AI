@@ -61,6 +61,7 @@ describe("outils de l'agent", () => {
 
   it("n'offre les outils de fichiers que si l'espace de travail existe", () => {
     expect(definitionsOutils({ espace: '' }).map((o) => o.nom)).toEqual([
+      'chercher_web',
       'chercher_sources',
       'lire_page',
       'chercher_lieu_rdc',

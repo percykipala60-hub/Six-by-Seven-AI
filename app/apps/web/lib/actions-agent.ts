@@ -46,6 +46,7 @@ const GENRES: Record<string, GenreAction> = {
   ecrire_resultat: 'modification',
   modifier_document: 'modification',
   chercher_sources: 'recherche',
+  chercher_web: 'recherche',
   lire_page: 'recherche',
   naviguer: 'recherche',
   chercher_lieu_rdc: 'recherche',
