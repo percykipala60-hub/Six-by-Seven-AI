@@ -29,11 +29,11 @@ export type ResultatCao = {
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
 export const DEMANDE_CAO =
-  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|paral+[ée]?l?[ée]?l?[ée]?pip[eè]des?|prismes? (rectangulaires?|droits?)|pav[ée]s? droits?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
 
 /** Formes que le modélisateur sait construire seul (il ne lui manque que les cotes). */
 const FORME_SIMPLE =
-  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|paral+[ée]?l?[ée]?l?[ée]?pip[eè]des?|prismes? (rectangulaires?|droits?)|pav[ée]s? droits?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
 
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
@@ -314,10 +314,12 @@ export async function modeliser(
   env: Env,
   dossierEspace?: string,
   appeler: typeof fetch = fetch,
+  /** Demandé explicitement (outil de l'agent) : pas besoin d'un mot-clé de pièce reconnu. */
+  force = false,
 ): Promise<PieceConstruite | null> {
   const question = normaliserCotes(questionBrute);
   if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
-  if (!DEMANDE_CAO.test(question) || !cheminExecuteur(env)) return null;
+  if ((!force && !DEMANDE_CAO.test(question)) || !cheminExecuteur(env)) return null;
   const dossier = dossierEspace
     ? path.join(dossierEspace, 'pieces')
     : path.join(homedir(), 'Documents', 'Six', 'pieces');
@@ -643,6 +645,8 @@ export function pieceALaisserChoisir(
  */
 export function programmeConnu(question: string): Programme | null {
   const q = question.toLowerCase();
+  const pave = programmePave(q);
+  if (pave) return pave;
   if (!/(demi[- ]?sph[eè]re|h[ée]misph[eè]re)/.test(q)) return null;
   const rayon = /rayon\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1];
   const diametre =
@@ -700,4 +704,43 @@ export function refusSolidWorks(texte: string): boolean {
   return /ne peux pas (utiliser|ouvrir|mod[ée]liser)[^.]{0,60}solidworks|fichiers list[ée]s dans l['’]espace de travail/i.test(
     texte,
   );
+}
+
+/**
+ * Pavé droit (parallélépipède rectangle) ou cube, SANS autre forme (trou, poche, bossage…) : rectangle extrudé.
+ * « L = 10, l = 5, h = 3 », « 10 x 5 x 3 », « cube de 40 ». Sans cote : null (le reste de Six choisit).
+ */
+function programmePave(q: string): Programme | null {
+  const forme =
+    /(paral+[ée]?l?[ée]?l?[ée]?pip[eè]de|pav[ée]|cube|prisme (rectangulaire|droit)|bloc)/.exec(
+      q,
+    )?.[1];
+  if (!forme) return null;
+  if (/(trou|perc|poche|bossage|chanfrein|cong[ée]|rainure|filet|creux|[ée]vid)/.test(q))
+    return null;
+  const nombre = (v?: string) => (v ? Number(v.replace(',', '.')) : NaN);
+  let L: number, l: number, h: number;
+  // « L = 10, l = 5 » : majuscule et minuscule distinguées dans le texte d'origine (q est en minuscules).
+  const etiquettes = [
+    ...q.matchAll(/(?<![a-zà-ÿ])(longueur|largeur|hauteur|[lh])\s*[=:]\s*(\d+(?:[.,]\d+)?)/g),
+  ];
+  if (etiquettes.length >= 3) [L, l, h] = etiquettes.slice(0, 3).map((m) => nombre(m[2]));
+  else {
+    const nombres = [...q.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => nombre(m[0]));
+    if (forme === 'cube' && nombres.length >= 1) [L, l, h] = [nombres[0], nombres[0], nombres[0]];
+    else if (nombres.length >= 3) [L, l, h] = nombres.slice(0, 3);
+    else return null;
+  }
+  if (![L, l, h].every((x) => x > 0 && x < 10_000)) return null;
+  return {
+    operations: [
+      {
+        op: 'esquisse',
+        plan: 'face',
+        elements: [{ type: 'rectangle', centre: [0, 0], largeur: L, hauteur: l }],
+      },
+      { op: 'extrusion', profondeur: h },
+    ],
+    attendu: { boite_mm: [L, l, h] },
+  } as Programme;
 }

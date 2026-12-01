@@ -323,7 +323,7 @@ ${dernier.content}`;
     demandeLocale(req) && process.platform === 'win32'
       ? {
           modeliser: async (d: string) => {
-            const p = await modeliser(d, lireEnv, dossier);
+            const p = await modeliser(d, lireEnv, dossier, fetch, true);
             return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
           },
         }

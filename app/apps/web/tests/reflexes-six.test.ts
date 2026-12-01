@@ -74,3 +74,16 @@ describe('remarque sur une pièce', () => {
     expect(refusSolidWorks(fil[3].content)).toBe(true);
   });
 });
+
+describe('pavé', () => {
+  it('« parallepipède » mal écrit : reconnu, et construit exactement', async () => {
+    const { programmeConnu, concernePiece, intentionCao } = await import('@/lib/agent/cao');
+    const q = 'Va faire un parallepipède rectangle L = 10mm, l = 5, h = 3';
+    expect(concernePiece(q)).toBe(true);
+    expect(intentionCao(q)).toBe('construire');
+    expect(programmeConnu(q)?.attendu?.boite_mm).toEqual([10, 5, 3]);
+    expect(programmeConnu('fais un pavé de 40 x 20 x 10')?.attendu?.boite_mm).toEqual([40, 20, 10]);
+    expect(programmeConnu('un cube de 25 mm')?.attendu?.boite_mm).toEqual([25, 25, 25]);
+    expect(programmeConnu('un bloc 80 x 60 x 20 avec une poche')).toBeNull();
+  });
+});
