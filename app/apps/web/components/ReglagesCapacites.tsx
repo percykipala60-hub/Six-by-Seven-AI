@@ -41,7 +41,7 @@ function Interrupteur({
 }
 
 /**
- * Réglages → Capacités : ce que Six peut faire dans Cosinus (comme les « Capacités » des réglages de Claude).
+ * Réglages → Capacités : ce que Six peut faire dans Cosinus.
  * Chaque réglage est appliqué par le serveur à la demande suivante (lib/capacites.ts).
  */
 export function ReglagesCapacites() {

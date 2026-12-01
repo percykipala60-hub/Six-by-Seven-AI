@@ -50,7 +50,7 @@ describe('application GitHub « Six by Seven »', () => {
     );
   });
 
-  it('commence par l’autorisation de la personne (comme Claude)', async () => {
+  it('commence par l’autorisation de la personne', async () => {
     reglages();
     const { adresseAutorisation } = await import('@/lib/github-app');
     expect(adresseAutorisation('a.b.c')).toBe(

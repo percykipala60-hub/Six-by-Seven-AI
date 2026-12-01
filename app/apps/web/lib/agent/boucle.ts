@@ -1,6 +1,6 @@
 import { appelAgent } from '@/lib/ai';
 import { formatsParDefaut } from '@/lib/routeur';
-import { actionDe, type ActionAgent } from '@/lib/actions-agent';
+import { actionDe, noteDe, type ActionAgent } from '@/lib/actions-agent';
 import { sevenAiSystem } from '@/lib/prompt';
 import { verifierReponse } from '@/lib/verification-reponse';
 import { ajouterPhotoRestaurant } from '@/lib/photos-site';
@@ -97,6 +97,17 @@ export function sansMarkdown(t: string): string {
     .replace(/(^|[\s(])_([^_\n\s][^_\n]*)_(?=[\s).,;:!?]|$)/gm, '$1$2')
     .replace(/`([^`\n]+)`/g, '$1')
     .replace(/^\s*[-*]\s+/gm, '• ')
+    .trim();
+}
+
+/** Titres « # » et « ## » d'une réponse → une ligne en gras (les blocs de code et artefacts ne sont pas touchés). */
+export function titresDiscrets(t: string): string {
+  return t
+    .split(/(^```[^\n]*\n[\s\S]*?^```[^\S\r\n]*(?=\r?$))/gm)
+    .map((partie) =>
+      partie.startsWith('```') ? partie : partie.replace(/^#{1,2}\s+(.+?)\s*#*\s*$/gm, '**$1**'),
+    )
+    .join('')
     .trim();
 }
 
@@ -376,7 +387,9 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
     return {
       reponse: site
         ? ajouterPhotoRestaurant(texte.trim(), question)
-        : sansMarkdown(
+        : // La réponse garde sa mise en forme (gras, listes, tableaux) : l'app l'affiche
+          // (components/TexteMis.tsx). Seuls les titres de niveau 1 et 2, trop gros pour une réponse, deviennent du gras.
+          titresDiscrets(
             await verifierReponse({ question, reponse: texte, preuves, fichiers, premium }),
           ),
       etapes,
@@ -493,6 +506,14 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       (x, y) => Number(y.nom === 'planifier') - Number(x.nom === 'planifier'),
     );
     messages.push({ role: 'assistant', content: r.texte, appels });
+    // Ce que Six dit en se mettant au travail (« Je lis le plan… ») s'affiche entre ses actions.
+    const note = appels.some((a) => a.nom !== 'planifier' && a.nom !== 'tache_faite')
+      ? noteDe(r.texte)
+      : null;
+    if (note) {
+      actions.push(note);
+      surAction?.(note);
+    }
     for (const a of appels) {
       const resultatPlan = outilPlan(a);
       if (resultatPlan !== null) {

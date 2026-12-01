@@ -1,12 +1,13 @@
 'use client';
 
-import { estBureau } from '@/lib/plateforme';
+import { estBureau, ouvrirDossierBureau, ouvrirVSCodeBureau } from '@/lib/plateforme';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from './Icon';
 import type { ChatSeven } from '@/lib/seven-chats';
+import { ecouterLus, estNonLu, initialiserLus, marquerLu } from '@/lib/chats-lus';
 import {
   archiverChat,
   deplacerChat,
@@ -39,10 +40,12 @@ export type ElementRecent = {
 };
 
 const VISIBLES = 8;
+/** Par environnement (dossier), comme Codex : les 5 plus récentes, puis « Voir plus ». */
+const VISIBLES_GROUPE = 5;
 const CLE_REPLIE = 'six-recents-replie';
 const CLE_AFFICHAGE = 'six-recents-affichage';
 
-/** Options du menu « ≡ » des groupes (comme Claude) : regroupement, tri et ce qu'on affiche. */
+/** Options du menu « ≡ » des groupes : regroupement, tri et ce qu'on affiche. */
 type Affichage = {
   grouper: 'dossier' | 'aucun';
   trier: 'maj' | 'nom';
@@ -82,8 +85,8 @@ function ilYA(t: number): string {
 const sansAccents = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /**
- * Section « Récents » du menu, comme dans Claude : titre repliable, recherche, et sur chaque ligne un menu « … »
- * (Renommer, Effacer). Dans Cosinus, les discussions sont groupées par dossier, comme le panneau de Claude Code.
+ * Section « Récents » du menu, titre repliable, recherche, et sur chaque ligne un menu « … »
+ * (Renommer, Effacer). Dans Cosinus, les discussions sont groupées par dossier.
  */
 export function Recents({
   elements,
@@ -102,6 +105,7 @@ export function Recents({
 }) {
   const [replie, setReplie] = useState(false);
   const [tout, setTout] = useState(false);
+  const [groupesOuverts, setGroupesOuverts] = useState<string[]>([]);
   // Menu « … » ouvert : la ligne visée et le bouton qui l'a ouvert (pour placer la bulle à côté).
   const [menu, setMenu] = useState<{ id: string; bouton: HTMLElement } | null>(null);
   const router = useRouter();
@@ -135,6 +139,17 @@ export function Recents({
     return ecouterEnvironnements(lire);
   }, []);
   const racine = useRef<HTMLDivElement>(null);
+  // Pastille « non lu » (comme Codex) : la discussion ouverte est lue ; les autres le sont quand on les ouvre.
+  const [, setTicLus] = useState(0);
+  useEffect(() => {
+    initialiserLus(elements.flatMap((e) => (e.chat ? [e.chat] : [])));
+    return ecouterLus(() => setTicLus((n) => n + 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois : l'état de départ de cet appareil
+  }, []);
+  const actif = elements.find((e) => e.actif && e.chat);
+  useEffect(() => {
+    if (actif?.chat) marquerLu(actif.id, actif.chat.maj);
+  }, [actif?.id, actif?.chat?.maj]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtre = sansAccents(recherche.trim());
   const filtres = filtre ? elements.filter((e) => sansAccents(e.titre).includes(filtre)) : elements;
@@ -222,6 +237,9 @@ export function Recents({
             </span>
           )}
           <span className="recent-titre">{e.titre}</span>
+          {!e.actif && e.chat && estNonLu(e.chat) && (
+            <span className="recent-non-lu" role="img" aria-label="Nouvelle réponse" />
+          )}
           {affichage.meta && e.chat?.maj ? (
             <span className="recent-meta">{ilYA(e.chat.maj)}</span>
           ) : null}
@@ -242,6 +260,37 @@ export function Recents({
           bouton={menu.bouton}
           onFermer={() => setMenu(null)}
           actions={[
+            // « Ouvrir dans » : le dossier de travail de la discussion, dans l'app de bureau.
+            ...(e.chat?.dossier && estBureau()
+              ? ((dossierChat: string) => [
+                  {
+                    libelle: 'Ouvrir dans',
+                    touche: '',
+                    faire: () => {},
+                    sous: [
+                      ...(ouvrirVSCodeBureau()
+                        ? [
+                            {
+                              libelle: 'VS Code',
+                              touche: '1',
+                              faire: () => void ouvrirVSCodeBureau()?.(dossierChat),
+                            },
+                          ]
+                        : []),
+                      ...(ouvrirDossierBureau()
+                        ? [
+                            {
+                              libelle: 'Explorateur',
+                              touche: '2',
+                              faire: () => void ouvrirDossierBureau()?.(dossierChat),
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                  'separateur' as const,
+                ])(e.chat.dossier)
+              : []),
             ...(e.chat
               ? [
                   {
@@ -302,7 +351,7 @@ export function Recents({
       .filter((g) => g.id === '-' || groupeVisible(g))
       .filter((g) => affichage.vides || g.chats.length > 0)
       .map((g) => {
-        // Comme les dossiers de Claude : un environnement sans discussion reste replié (une seule ligne).
+        // : un environnement sans discussion reste replié (une seule ligne).
         const bascule = dossiersReplies.includes(g.id);
         const ferme = g.chats.length ? bascule : !bascule;
         const nouvelle = g.environnement
@@ -462,7 +511,28 @@ export function Recents({
             </div>
             {!ferme &&
               (g.chats.length ? (
-                g.chats.map(ligne)
+                <>
+                  {(groupesOuverts.includes(g.id) ||
+                  g.chats.length <= VISIBLES_GROUPE + 1 ||
+                  g.chats.slice(VISIBLES_GROUPE).some((c) => c.actif)
+                    ? g.chats
+                    : g.chats.slice(0, VISIBLES_GROUPE)
+                  ).map(ligne)}
+                  {g.chats.length > VISIBLES_GROUPE + 1 &&
+                    !g.chats.slice(VISIBLES_GROUPE).some((c) => c.actif) && (
+                      <button
+                        type="button"
+                        className="recents-tout recents-groupe-plus"
+                        onClick={() =>
+                          setGroupesOuverts((l) =>
+                            l.includes(g.id) ? l.filter((x) => x !== g.id) : [...l, g.id],
+                          )
+                        }
+                      >
+                        {groupesOuverts.includes(g.id) ? 'Voir moins' : 'Voir plus'}
+                      </button>
+                    )}
+                </>
               ) : (
                 <p className="recents-vide">Aucune discussion</p>
               ))}
@@ -527,7 +597,7 @@ type ActionMenu = {
 };
 
 /**
- * Menu « … » d'une discussion, comme dans Claude : une bulle posée au-dessus de tout (hors de la liste, donc
+ * Menu « … » d'une discussion, une bulle posée au-dessus de tout (hors de la liste, donc
  * jamais coupée ni source de défilement), sous le bouton ou au-dessus s'il n'y a pas la place. Elle disparaît
  * au clic ailleurs, avec Échap, au défilement ou au redimensionnement. Chaque action a sa lettre (P, R, F, D).
  */

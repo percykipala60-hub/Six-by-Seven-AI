@@ -35,7 +35,7 @@ export function githubDisponible(): boolean {
 }
 
 /**
- * Première étape (comme Claude) : la personne autorise Six sur GitHub. Si l'application est déjà installée sur son
+ * Première étape : la personne autorise Six sur GitHub. Si l'application est déjà installée sur son
  * compte, la liaison est immédiate ; sinon, Six l'envoie ensuite sur la page d'installation.
  */
 export function adresseAutorisation(etat: string): string {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ChoixCompte } from './ChoixCompte';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,7 +22,23 @@ const RACCOURCIS: { touches: string; action: string }[] = [
   { touches: 'Échap', action: 'Fermer un menu ou une fenêtre' },
 ];
 
-/** Ctrl+, (⌘, sur Mac) ouvre les réglages, partout dans l'app, comme dans Claude. */
+/** Dernières nouveautés de Six (panneau « Aide »), de la plus récente à la plus ancienne. */
+const NOUVEAUTES: { titre: string; date: string }[] = [
+  { titre: 'Nouveau choix d’environnement', date: '1 déc.' },
+  { titre: 'Réponses mieux mises en forme', date: '1 déc.' },
+  { titre: 'Appareils égaux, retrait par code', date: '29 nov.' },
+];
+
+/** Initiales pour l'avatar du menu (« Daniel K » → « DK », « dan@x.com » → « D »). */
+function initiales(nom: string): string {
+  const mots = nom
+    .replace(/@.*/, '')
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  return ((mots[0]?.[0] ?? '?') + (mots[1]?.[0] ?? '')).toUpperCase();
+}
+
+/** Ctrl+, (⌘, sur Mac) ouvre les réglages, partout dans l'app. */
 export function useRaccourciReglages() {
   const router = useRouter();
   useEffect(() => {
@@ -86,7 +103,7 @@ function Element({
 }
 
 /**
- * Menu du compte, ouvert depuis l'avatar (comme le menu du compte de Claude) : adresse, réglages, raccourcis
+ * Menu du compte, ouvert depuis l'avatar : adresse, réglages, raccourcis
  * clavier, aide, informations, forfait, applications et déconnexion.
  */
 export function MenuCompte({
@@ -97,13 +114,40 @@ export function MenuCompte({
   compte: Compte;
   /**
    * Où s'ouvre le menu : à droite de l'avatar de la barre verticale (« haut »), sous l'avatar de la barre du haut
-   * (« bas »), ou au-dessus du compte en bas du panneau de gauche (« panneau », comme dans Claude).
+   * (« bas »), ou au-dessus du compte en bas du panneau de gauche.
    */
   ancre: 'haut' | 'bas' | 'panneau';
   onFermer: () => void;
 }) {
   const boite = useRef<HTMLDivElement>(null);
-  const [plus, setPlus] = useState(false);
+  const [aide, setAideBrut] = useState(false);
+  // Panneau « Aide » posé au premier plan (hors de la barre latérale, qui le couperait), à côté du menu.
+  const [posAide, setPosAide] = useState<CSSProperties>({});
+  const ligneAide = useRef<HTMLDivElement>(null);
+  const minuterie = useRef(0);
+  const setAide = (v: boolean | ((a: boolean) => boolean)) => {
+    window.clearTimeout(minuterie.current);
+    setAideBrut((a) => {
+      const ouvert = typeof v === 'function' ? v(a) : v;
+      const r = ligneAide.current?.getBoundingClientRect();
+      const m = boite.current?.getBoundingClientRect();
+      if (ouvert && r && m) {
+        const aGauche = m.right + 290 > window.innerWidth;
+        setPosAide({
+          position: 'fixed',
+          zIndex: 450,
+          ...(aGauche ? { right: window.innerWidth - m.left + 10 } : { left: m.right + 10 }),
+          bottom: Math.max(8, window.innerHeight - r.bottom - 6),
+        });
+      }
+      return ouvert;
+    });
+  };
+  // La souris quitte le menu : on attend un instant (elle va peut-être vers le panneau).
+  const fermerAideBientot = () => {
+    window.clearTimeout(minuterie.current);
+    minuterie.current = window.setTimeout(() => setAideBrut(false), 220);
+  };
   const [raccourcis, setRaccourcis] = useState(false);
   // Raccourcis clavier : seulement avec un clavier et une souris (ordinateur), jamais sur téléphone ou tablette.
   const [clavier, setClavier] = useState(false);
@@ -115,11 +159,15 @@ export function MenuCompte({
     return () => m.removeEventListener('change', suivre);
   }, []);
   const [mettreANiveau, setMettreANiveau] = useState(false);
+  const [forfait, setForfait] = useState('');
   const [demande, demander] = useConfirmer();
 
   useEffect(() => {
     // Le forfait n'apparaît que lorsque le paiement est ouvert et que le compte n'est pas déjà Premium.
-    void lireEtatPremium().then((e) => setMettreANiveau(Boolean(e && !e.veille && !e.premium)));
+    void lireEtatPremium().then((e) => {
+      setMettreANiveau(Boolean(e && !e.veille && !e.premium));
+      setForfait(e?.premium ? 'Premium' : 'Gratuit');
+    });
   }, []);
   useEffect(() => {
     boite.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -132,6 +180,7 @@ export function MenuCompte({
     const touche = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (raccourcis) setRaccourcis(false);
+      else if (aide) setAide(false);
       else onFermer();
     };
     document.addEventListener('pointerdown', dehors, true);
@@ -140,7 +189,8 @@ export function MenuCompte({
       document.removeEventListener('pointerdown', dehors, true);
       document.removeEventListener('keydown', touche);
     };
-  }, [onFermer, raccourcis, demande]);
+  }, [onFermer, raccourcis, demande, aide]);
+  const nom = compte.statut === 'connecte' ? compte.prenom || compte.identifiant : 'Invité';
 
   return (
     <>
@@ -150,15 +200,27 @@ export function MenuCompte({
         role="menu"
         aria-label="Menu du compte"
       >
-        <p className="menu-compte-qui">
-          {compte.statut === 'connecte' ? compte.identifiant : 'Invité, non connecté'}
-        </p>
+        <div className="menu-compte-tete">
+          <span className="menu-compte-avatar" aria-hidden="true">
+            {compte.photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- photo du compte (adresse quelconque)
+              <img src={compte.photo} alt="" />
+            ) : (
+              initiales(nom)
+            )}
+          </span>
+          <span className="menu-compte-qui-textes">
+            <b>{nom}</b>
+            <small>
+              {compte.statut === 'connecte'
+                ? [forfait, compte.prenom ? compte.identifiant : ''].filter(Boolean).join(' · ')
+                : 'Non connecté'}
+            </small>
+          </span>
+        </div>
         <ChoixCompte />
         <Element icon="sliders" href="/reglages" onClick={onFermer} apres={<kbd>{CTRL} ,</kbd>}>
           Réglages
-        </Element>
-        <Element icon="lock" href={LIEN_CONFIDENTIALITE} externe onClick={onFermer}>
-          Confidentialité
         </Element>
         <Element icon="horloge" href="/reglages?v=utilisation" onClick={onFermer}>
           Utilisation
@@ -171,32 +233,57 @@ export function MenuCompte({
         <Element icon="shield" href="/reglages?v=capacites" onClick={onFermer}>
           Capacités
         </Element>
-        <Element icon="aide" href={`${SITE}/#questions`} externe>
-          Obtenir de l’aide
-        </Element>
-        <Element
-          icon="info"
-          onClick={() => setPlus((p) => !p)}
-          apres={
-            <Icon
-              name="chevron"
-              size={16}
-              className={`menu-compte-fleche${plus ? ' ouverte' : ''}`}
-            />
-          }
+        <hr />
+        <div
+          ref={ligneAide}
+          className="menu-compte-aide-boite"
+          onPointerEnter={(e) => e.pointerType === 'mouse' && setAide(true)}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && fermerAideBientot()}
         >
-          En savoir plus
-        </Element>
-        {plus && (
-          <div className="menu-compte-sous">
-            <a role="menuitem" href={LIEN_CONDITIONS} target="_blank" rel="noreferrer">
-              Conditions d’utilisation
-            </a>
-            <a role="menuitem" href={LIEN_MENTIONS} target="_blank" rel="noreferrer">
-              Mentions légales
-            </a>
-          </div>
-        )}
+          <Element
+            icon="aide"
+            onClick={() => setAide((a) => !a)}
+            apres={<Icon name="suivant" size={15} stroke={2} />}
+          >
+            Aide
+          </Element>
+          {aide &&
+            createPortal(
+              <div
+                className="menu-compte-aide"
+                role="menu"
+                aria-label="Aide"
+                data-flottant=""
+                style={posAide}
+                onPointerEnter={() => window.clearTimeout(minuterie.current)}
+                onPointerLeave={(e) => e.pointerType === 'mouse' && fermerAideBientot()}
+              >
+                <p className="menu-compte-aide-titre">Nouveautés</p>
+                <ol className="menu-compte-nouveautes">
+                  {NOUVEAUTES.map((n) => (
+                    <li key={n.titre}>
+                      <span>{n.titre}</span>
+                      <small>{n.date}</small>
+                    </li>
+                  ))}
+                </ol>
+                <hr />
+                <Element icon="aide" href={`${SITE}/#questions`} externe>
+                  Obtenir de l’aide
+                </Element>
+                <Element icon="lock" href={LIEN_CONFIDENTIALITE} externe onClick={onFermer}>
+                  Confidentialité
+                </Element>
+                <Element icon="info" href={LIEN_CONDITIONS} externe>
+                  Conditions d’utilisation
+                </Element>
+                <Element icon="info" href={LIEN_MENTIONS} externe>
+                  Mentions légales
+                </Element>
+              </div>,
+              document.body,
+            )}
+        </div>
         <hr />
         {mettreANiveau && (
           <Element icon="haut" href="/reglages?v=facturation" onClick={onFermer}>

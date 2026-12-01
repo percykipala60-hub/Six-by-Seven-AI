@@ -1204,7 +1204,7 @@ export function Settings() {
   const entrees: Entree[] = [
     {
       id: 'facturation',
-      icon: 'sparkles',
+      icon: 'billet',
       label: 'Facturation',
       sous: premium ? 'Six Premium' : 'Gratuit',
       cles: 'facturation forfait premium abonnement payer paiement pass prix',
@@ -1285,7 +1285,7 @@ export function Settings() {
     },
     {
       id: 'focus',
-      icon: 'sparkles',
+      icon: 'cible',
       label: 'Focus',
       sous: 'Méthode de travail de Cosinus',
       cles: 'focus skills méthode documents code pages web présentations données images cosinus',

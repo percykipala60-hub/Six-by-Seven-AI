@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('sixBureau', {
   },
   /** Volet Fichiers : montre un fichier dans l'Explorateur de Windows (ou le Finder). */
   montrerFichier: (chemin) => ipcRenderer.invoke('six:montrer-fichier', chemin),
+  ouvrirDossier: (chemin) => ipcRenderer.invoke('six:ouvrir-dossier', chemin),
   /** Cosinus : sélecteur de dossier de l'ordinateur ; renvoie le chemin choisi, ou null. */
   choisirDossier: () => ipcRenderer.invoke('six:choisir-dossier'),
   ouvrirVSCode: (dossier) => ipcRenderer.invoke('six:ouvrir-vscode', dossier),

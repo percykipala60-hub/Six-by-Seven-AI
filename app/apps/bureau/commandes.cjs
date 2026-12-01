@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Terminal de Six (outil « executer_commande » de l'agent) : Six travaille par le code, comme Claude Code.
+ * Terminal de Six (outil « executer_commande » de l'agent) : Six travaille par le code.
  * - PowerShell ou Python, lancés sur l'ordinateur de la personne, jamais sans son accord ;
  * - accord par programme (git, python, dir…) : refuser, une fois (jusqu'à la fermeture de l'app) ou toujours ;
  * - commandes dangereuses toujours refusées (formatage, suppression récursive d'un disque, registre, arrêt…) ;

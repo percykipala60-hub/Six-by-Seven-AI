@@ -164,12 +164,12 @@ function demanderAccord(demande) {
 }
 
 /** Fenêtre d'accord à part ; résout false si elle est fermée sans réponse. */
-function demanderAccordFenetre({ titre, texte, garanties = false }) {
+function demanderAccordFenetre({ titre, texte, garanties = false, element }) {
   if (!fenetre) return Promise.resolve('non');
   if (accord) accord.resoudre('non');
   const zone = fenetre.getBounds();
-  const largeur = 460;
-  const hauteur = garanties ? 330 : 210;
+  const largeur = 480;
+  const hauteur = 250 + (element ? 90 : 0) + (garanties ? 110 : 0);
   const f = new BrowserWindow({
     parent: fenetre,
     modal: true,
@@ -208,7 +208,7 @@ function demanderAccordFenetre({ titre, texte, garanties = false }) {
     accord = { fenetre: f, resoudre: terminer };
     f.on('closed', () => terminer('non'));
     f.webContents.once('did-finish-load', () => {
-      f.webContents.send('six:accord-demande', { titre, texte, garanties, theme });
+      f.webContents.send('six:accord-demande', { titre, texte, garanties, element, theme });
       f.show();
       f.focus();
     });
@@ -745,6 +745,14 @@ else {
       if (!require('node:fs').existsSync(chemin)) return false;
       shell.showItemInFolder(path.normalize(chemin));
       return true;
+    });
+    // Menu d'une discussion « Ouvrir dans › Explorateur » : le dossier de travail dans l'Explorateur de fichiers.
+    ipcMain.handle('six:ouvrir-dossier', async (evenement, chemin) => {
+      if (!depuisApp(evenement) || typeof chemin !== 'string' || !path.isAbsolute(chemin))
+        return false;
+      const fs = require('node:fs');
+      if (!fs.existsSync(chemin) || !fs.statSync(chemin).isDirectory()) return false;
+      return (await shell.openPath(path.normalize(chemin))) === '';
     });
     // Cosinus : choix du dossier de travail d'une discussion (sélecteur natif). Renvoie le chemin, ou null si annulé.
     ipcMain.handle('six:choisir-dossier', async (evenement) => {

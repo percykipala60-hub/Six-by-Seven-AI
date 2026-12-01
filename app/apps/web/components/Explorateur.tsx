@@ -23,7 +23,7 @@ type EntreeNiveau = {
 };
 
 /**
- * Explorateur de l'espace de travail, comme le panneau de fichiers de Claude :
+ * Explorateur de l'espace de travail :
  * - à gauche, l'arbre du dossier (filtre, dossiers repliables, « Tout replier », arbre masquable) ;
  * - à droite, les fichiers ouverts en onglets, affichés dans Six (photo, PDF, Word, PowerPoint, texte…) ;
  * - clic droit (ou « … » sur une ligne) : joindre à la barre de Six, copier le chemin, montrer dans l'Explorateur de

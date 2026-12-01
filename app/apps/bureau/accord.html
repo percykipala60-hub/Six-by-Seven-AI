@@ -10,7 +10,8 @@
     <link rel="stylesheet" href="accord.css" />
   </head>
   <body>
-    <!-- Demande d'accord de Six (contrôle de l'ordinateur, une application) : voir accord.js et main.cjs. -->
+    <!-- Demande d'accord de Six (contrôle de l'ordinateur, une application, une commande) : voir accord.js et main.cjs.
+         Même forme que la carte de la conversation (components/AccordBureau.tsx). -->
     <div
       class="carte"
       role="alertdialog"
@@ -19,30 +20,32 @@
       aria-describedby="texte"
     >
       <div class="tete">
-        <span class="pastille" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
-        </span>
         <h1 id="titre"></h1>
+        <p id="texte"></p>
       </div>
-      <p id="texte"></p>
-      <ul id="garanties" class="garanties" hidden>
-        <li>
-          <svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" /></svg>
-          Jamais de mot de passe ni de paiement
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24"><path d="M3 12h18M12 3v18" transform="rotate(45 12 12)" /></svg>
-          Une autorisation demandée pour chaque application
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z" /></svg>
-          Arrêt immédiat : <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Échap</kbd>
-        </li>
-      </ul>
-      <div class="boutons">
-        <button id="refuser" type="button" class="secondaire">Refuser</button>
-        <button id="autoriser" type="button" class="secondaire">Autoriser cette fois</button>
-        <button id="toujours" type="button" class="principal">Toujours autoriser</button>
+      <div class="corps">
+        <div id="element" class="element" hidden>
+          <div class="element-ligne">
+            <span class="element-case" aria-hidden="true"></span>
+            <span id="element-nom" class="element-nom"></span>
+            <span id="element-badge" class="badge"></span>
+          </div>
+          <code id="element-detail" class="element-detail"></code>
+        </div>
+        <ul id="garanties" class="garanties" hidden>
+          <li>Jamais de mot de passe ni de paiement.</li>
+          <li>Une autorisation demandée pour chaque application.</li>
+          <li>Arrêt immédiat : <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Échap</kbd></li>
+        </ul>
+        <p class="note">Valable jusqu'à la fermeture de Six, sauf « Toujours autoriser ».</p>
+        <div class="boutons">
+          <button id="refuser" type="button" class="secondaire">Refuser <kbd>Échap</kbd></button>
+          <span class="espace"></span>
+          <button id="toujours" type="button" class="secondaire">Toujours autoriser</button>
+          <button id="autoriser" type="button" class="principal">
+            Autoriser pour cette session <kbd>Ctrl</kbd><kbd>⏎</kbd>
+          </button>
+        </div>
       </div>
     </div>
     <script src="accord.js"></script>

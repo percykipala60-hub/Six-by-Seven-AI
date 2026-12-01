@@ -450,8 +450,8 @@ export function AppBar({
             <Icon name="nouvelle" /> Nouvelle conversation
           </Link>
         )}
-        {/* Comme dans Claude : Rechercher, les trois espaces, puis « Récents » (les discussions de l'espace ouvert ;
-            dans Cosinus, groupées par dossier comme dans Claude Code). */}
+        {/* Rechercher, les trois espaces, puis « Récents » (les discussions de l'espace ouvert ;
+            dans Cosinus, groupées par dossier). */}
         <nav aria-label="Navigation principale" className="drawer-nav">
           <button
             type="button"

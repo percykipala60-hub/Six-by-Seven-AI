@@ -6,7 +6,7 @@ import { depuis, numeroVersion } from '@/lib/versions';
 import type { ChatMessage } from '@/lib/types';
 
 /**
- * Boutons sous un message, comme dans Claude :
+ * Boutons sous un message,
  * - réponse de Six : copier, Word, PDF, relancer ;
  * - question de la personne : moment de l'envoi, partir d'ici (nouvelle discussion), relancer, modifier, copier ;
  * - versions « < 2/3 > » quand la question a été modifiée ou relancée (rien n'est perdu).

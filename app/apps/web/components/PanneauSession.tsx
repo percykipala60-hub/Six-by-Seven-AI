@@ -4,7 +4,8 @@ import { copierTexte } from '@/lib/presse-papiers';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from './Icon';
 import type { Artefact } from '@/lib/artefacts';
-import type { UsageJetons } from '@/lib/types';
+import type { ChatMessage, UsageJetons } from '@/lib/types';
+import { contexteDe, jetonsCourts } from '@/lib/contexte-session';
 import type { EtatRemote } from './RemoteDiscussion';
 
 const CLE_SESSION = 'six-session-ouverte';
@@ -29,7 +30,7 @@ function useFermeture(ouvert: boolean, boite: RefObject<HTMLElement | null>, fer
 }
 
 /**
- * Panneau de session (comme celui de Claude) : un bouton en haut à droite ouvre un petit menu avec
+ * Panneau de session : un bouton en haut à droite ouvre un petit menu avec
  * l'environnement, le remote, le contexte utilisé, les fichiers livrés et ce qui tourne encore.
  */
 export function PanneauSession({
@@ -43,7 +44,15 @@ export function PanneauSession({
   onOuvrirSortie,
   remote,
   cosinus,
+  messages = [],
+  modele,
+  depot,
 }: {
+  /** Messages de la discussion et dernier modèle : pour le détail du contexte. */
+  messages?: ChatMessage[];
+  modele?: string;
+  /** Cloud relié à GitHub : « propriétaire/dépôt ». */
+  depot?: string;
   environnement?: string;
   dossier?: string;
   cloud?: boolean;
@@ -56,7 +65,7 @@ export function PanneauSession({
   /** Cosinus montre l'environnement ; le Chat n'en a pas. */
   cosinus: boolean;
 }) {
-  // Grand écran : panneau fixé à droite de l'écran de base (comme Claude), ouvert ou fermé d'une fois sur l'autre.
+  // Grand écran : panneau fixé à droite de l'écran de base, ouvert ou fermé d'une fois sur l'autre.
   // Petit écran : menu sous le bouton, qui se ferme en cliquant ailleurs.
   const [ouvert, setOuvert] = useState(false);
   const [ancre, setAncre] = useState(false);
@@ -98,6 +107,8 @@ export function PanneauSession({
   const jetons = usage ? usage.entree + usage.sortie : 0;
   const court = (chemin: string) =>
     chemin.length > 34 ? chemin.slice(0, 12) + '…' + chemin.slice(-18) : chemin;
+  const nomDossier = dossier ? dossier.split(/[\\/]/).filter(Boolean).pop() : undefined;
+  const ctx = contexteDe(messages, modele);
 
   return (
     <div className="volet-boutons session-boite" ref={boite}>
@@ -130,13 +141,24 @@ export function PanneauSession({
                   <p title={dossier}>
                     <Icon name="file" size={16} stroke={1.8} />
                     <span>
-                      {cloud
-                        ? 'Fichiers du compte (cloud)'
-                        : dossier
-                          ? court(dossier)
-                          : 'Aucun dossier'}
+                      {cloud ? (
+                        'Fichiers du compte (cloud)'
+                      ) : dossier ? (
+                        <>
+                          {nomDossier}
+                          <span className="session-chemin"> · {court(dossier)}</span>
+                        </>
+                      ) : (
+                        'Aucun dossier'
+                      )}
                     </span>
                   </p>
+                  {depot && (
+                    <p title={depot}>
+                      <Icon name="partager" size={16} stroke={1.8} />
+                      <span>GitHub · {depot}</span>
+                    </p>
+                  )}
                 </>
               )}
               {cosinus && (
@@ -203,11 +225,61 @@ export function PanneauSession({
               )}
             </section>
           )}
-          <section>
+          <section className="session-contexte">
             <h3>Contexte</h3>
-            <p className={jetons ? undefined : 'session-vide'}>
-              {jetons ? jetons.toLocaleString('fr-FR') + ' jetons utilisés' : 'Rien encore'}
-            </p>
+            {messages.length ? (
+              <>
+                <div className="session-contexte-tete">
+                  <b>
+                    {ctx.estime ? '≈ ' : ''}
+                    {ctx.pct.toLocaleString('fr-FR')} % utilisé
+                  </b>
+                  <span>
+                    {jetonsCourts(ctx.utilise)} / {jetonsCourts(ctx.max)}
+                  </span>
+                </div>
+                <div
+                  className="session-barre"
+                  role="meter"
+                  aria-label="Contexte utilisé"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={ctx.pct}
+                >
+                  {ctx.parts
+                    .filter((p) => p.cle !== 'libre' && p.jetons > 0)
+                    .map((p) => (
+                      <span
+                        key={p.cle}
+                        data-part={p.cle}
+                        style={{ width: `${(100 * p.jetons) / ctx.max}%` }}
+                      />
+                    ))}
+                </div>
+                <ul className="session-parts">
+                  {ctx.parts.map((p) => (
+                    <li key={p.cle}>
+                      <i data-part={p.cle} aria-hidden="true" />
+                      <span>{p.nom}</span>
+                      <span>{jetonsCourts(p.jetons)}</span>
+                      <span>
+                        {((100 * p.jetons) / ctx.max).toLocaleString('fr-FR', {
+                          maximumFractionDigits: 1,
+                        })}{' '}
+                        %
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {jetons > 0 && (
+                  <p className="session-vide">
+                    Toute la discussion : {jetons.toLocaleString('fr-FR')} jetons
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="session-vide">Rien encore</p>
+            )}
           </section>
           <section>
             <h3>Sorties</h3>

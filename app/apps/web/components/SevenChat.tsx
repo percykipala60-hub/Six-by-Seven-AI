@@ -19,6 +19,7 @@ import { ChoixOrdinateur } from './ChoixOrdinateur';
 import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
 import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
+import { TexteMis } from './TexteMis';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
 import { demanderFichier, publierEspace, SEPARATEUR } from '@/lib/remote-espace';
@@ -170,12 +171,14 @@ function TexteProgressif({ texte, onPas }: { texte: string; onPas?: () => void }
   useEffect(() => {
     onPas?.();
   }, [n, onPas]);
-  if (n >= morceaux.length) return <>{texte}</>;
+  if (n >= morceaux.length) return <TexteMis texte={texte} />;
   // Pendant l'écriture : la partie visible est cachée aux lecteurs d'écran, qui lisent la réponse
   // entière une seule fois (sinon le fil, annoncé à voix haute, répéterait chaque étape).
   return (
     <>
-      <span aria-hidden="true">{morceaux.slice(0, n).join('')}</span>
+      <div aria-hidden="true">
+        <TexteMis texte={morceaux.slice(0, n).join('')} />
+      </div>
       <span className="sr">{texte}</span>
     </>
   );
@@ -2058,7 +2061,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     () => versionsDe(messages.filter((m) => m.role === 'assistant').map((m) => m.content)),
     [messages],
   );
-  // — Actions sur les messages (comme dans Claude) : relancer, modifier, partir d'ici, Word. —
+  // — Actions sur les messages : relancer, modifier, partir d'ici, Word. —
   const [edition, setEdition] = useState<{ index: number; texte: string } | null>(null);
   function relancer(i: number) {
     const m = messagesRef.current[i];
@@ -2267,6 +2270,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       dossier={dossier}
       cloud={enCloud}
       usage={usageDiscussion}
+      messages={messages}
+      modele={modeleActif}
+      depot={enCloud ? env?.depot : undefined}
       sorties={[...versions.values()].map((liste) => liste[liste.length - 1])}
       occupe={occupe}
       enFile={file.length}
@@ -2528,6 +2534,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 <div className="seven-bulle">
                   {i === animee && m.role === 'assistant' ? (
                     <TexteProgressif texte={texte} onPas={suivreFin} />
+                  ) : m.role === 'assistant' ? (
+                    <TexteMis texte={texte} />
                   ) : (
                     texte
                   )}
@@ -2849,7 +2857,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             value={saisie}
             onChange={(e) => setSaisie(e.target.value)}
             onKeyDown={(e) => {
-              // Entrée envoie, Maj+Entrée passe à la ligne (comme Claude et ChatGPT).
+              // Entrée envoie, Maj+Entrée passe à la ligne.
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 e.currentTarget.form?.requestSubmit();

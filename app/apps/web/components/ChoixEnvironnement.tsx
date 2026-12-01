@@ -19,7 +19,7 @@ import {
 import { recuperer, urlEspace } from '@/lib/recuperer';
 
 /**
- * Choix de l'environnement de Cosinus, comme dans Claude Code :
+ * Choix de l'environnement de Cosinus :
  * - une liste déroulante (recherche, environnements locaux, Cloud, « Nouvel environnement ») ;
  * - au démarrage d'une discussion, une carte avec les derniers environnements ;
  * - la fenêtre « Nouvel environnement » : onglets Local / Cloud / SSH / Remote Control, nom, dossiers.
@@ -122,6 +122,15 @@ async function verifierDossier(dossier: string): Promise<string> {
   return d.dossier;
 }
 
+/** Deuxième ligne d'un environnement (affichage seulement) : son dossier, ou son dépôt GitHub en ligne. */
+function sousTitre(e: Environnement): string {
+  if (e.type === 'cloud') return e.depot ? `GitHub · ${e.depot}` : 'En ligne';
+  const d = e.dossiers[0];
+  if (!d) return 'Aucun dossier';
+  const plus = e.dossiers.length > 1 ? ` · +${e.dossiers.length - 1}` : '';
+  return (d.length > 38 ? '…' + d.slice(-37) : d) + plus;
+}
+
 /** Un clic ailleurs ou Échap referme le menu. */
 function useFermeture(ouvert: boolean, fermer: () => void) {
   const zone = useRef<HTMLDivElement>(null);
@@ -146,7 +155,7 @@ function useFermeture(ouvert: boolean, fermer: () => void) {
   return zone;
 }
 
-/** Liste déroulante des environnements (comme « Choose environment » de Claude Code). */
+/** Liste déroulante des environnements. */
 function MenuEnvironnements({
   actuel,
   onChoisi,
@@ -181,6 +190,9 @@ function MenuEnvironnements({
       className="env-ligne-cloud"
       onClick={() => onChoisi(e)}
     >
+      <span className="env-menu-icone" aria-hidden="true">
+        <Icon name="cloud" size={14} stroke={1.8} />
+      </span>
       <span className="env-ligne-textes">
         <span>{titre}</span>
         {sous && <small>{sous}</small>}
@@ -189,7 +201,7 @@ function MenuEnvironnements({
     </button>
   );
   return (
-    <Flottant vers={vers} className="env-menu">
+    <Flottant vers={vers} className="env-menu env-menu-v2">
       <input
         // eslint-disable-next-line jsx-a11y/no-autofocus -- le champ vient d'être ouvert par un clic
         autoFocus
@@ -208,9 +220,16 @@ function MenuEnvironnements({
           role="menuitemradio"
           aria-checked={e.id === actuel}
           title={e.dossiers.join('\n')}
+          className="env-ligne-cloud"
           onClick={() => onChoisi(e)}
         >
-          <span>{e.nom}</span>
+          <span className="env-menu-icone" aria-hidden="true">
+            <Icon name="dossier" size={14} stroke={1.8} />
+          </span>
+          <span className="env-ligne-textes">
+            <span>{e.nom}</span>
+            <small>{sousTitre(e)}</small>
+          </span>
           {e.id === actuel && <Icon name="check" size={14} stroke={2.2} />}
         </button>
       ))}
@@ -334,21 +353,37 @@ export function CarteEnvironnements({
   }, []);
   const zone = useFermeture(ouvert, () => setOuvert(false));
   return (
-    <div className="env-carte" ref={zone}>
-      {envs.slice(0, 3).map((e) => (
-        <button
-          key={e.id}
-          type="button"
-          className="env-carte-ligne"
-          aria-pressed={e.id === actuel?.id}
-          title={e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')}
-          onClick={() => onChoisi(e)}
-        >
-          <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={15} stroke={1.8} />
-          <span>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</span>
-          {e.id === actuel?.id && <Icon name="check" size={15} stroke={2.2} />}
-        </button>
-      ))}
+    <div className="env-carte env-carte-v2" ref={zone}>
+      {envs.length > 0 && (
+        <div className="env-tuiles">
+          {envs.slice(0, 3).map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className="env-tuile"
+              data-genre={e.type === 'cloud' ? 'cloud' : 'local'}
+              aria-pressed={e.id === actuel?.id}
+              title={
+                e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')
+              }
+              onClick={() => onChoisi(e)}
+            >
+              <span className="env-tuile-icone" aria-hidden="true">
+                <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={17} stroke={1.8} />
+              </span>
+              <span className="env-tuile-textes">
+                <b>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</b>
+                <small>{sousTitre(e)}</small>
+              </span>
+              {e.id === actuel?.id && (
+                <span className="env-tuile-coche" aria-hidden="true">
+                  <Icon name="check" size={12} stroke={2.6} />
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="env-carte-choisir">
         <button
           type="button"
@@ -356,8 +391,9 @@ export function CarteEnvironnements({
           aria-expanded={ouvert}
           onClick={() => (envs.length ? setOuvert((v) => !v) : setCreation(true))}
         >
+          <Icon name={envs.length ? 'liste' : 'plus'} size={14} stroke={1.9} />
           {envs.length ? 'Choisir un environnement' : 'Créer un environnement'}
-          <Icon name={envs.length ? 'down' : 'plus'} size={13} stroke={2} />
+          {envs.length > 0 && <Icon name="down" size={12} stroke={2} />}
         </button>
         {ouvert && (
           // S'ouvre au-dessus du bouton, par-dessus la carte : jamais besoin de faire défiler la page.
@@ -397,7 +433,7 @@ const ONGLETS: [Onglet, string][] = [
 const AIDE_REMOTE =
   'Ouvrez une discussion, puis choisissez Remote pour activer son lien privé ou public.';
 
-/** Fenêtre « Nouvel environnement » (comme « New environment » de Claude Code). */
+/** Fenêtre « Nouvel environnement ». */
 export function NouvelEnvironnement({
   defaut,
   onCree,

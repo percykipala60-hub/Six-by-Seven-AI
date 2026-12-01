@@ -14,7 +14,7 @@ const LIBELLE: Record<PieceAffichee['genre'], string> = {
 };
 
 /**
- * Pièces jointes en cartes, comme dans Claude : l'image (capture, photo, première image d'une vidéo) en vignette ;
+ * Pièces jointes en cartes, l'image (capture, photo, première image d'une vidéo) en vignette ;
  * pour un document, son chemin (app de bureau) ou son nom, coupé au milieu, avec un badge de type (PDF, DOCX…) ;
  * pour un texte collé, ses premiers mots. Dans la barre de saisie, chaque carte a une croix pour la retirer.
  * « enLecture » : cartes provisoires des fichiers en cours de lecture.

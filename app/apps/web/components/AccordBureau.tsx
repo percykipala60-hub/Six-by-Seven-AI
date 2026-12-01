@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Icon } from './Icon';
 
 /**
- * Demandes d'accord de l'app de bureau (contrôle de l'ordinateur, une application), affichées DANS la conversation,
- * comme un message de Six avec trois boutons : Refuser, Autoriser cette fois (jusqu'à la fermeture de l'app),
- * Toujours autoriser (gardé, sauf rappel à l'ordre : arrêt d'urgence ou « arrête »). L'app de bureau attend la réponse ; si la conversation n'est pas
- * affichée, elle ouvre sa propre fenêtre d'accord à la place.
+ * Demandes d'accord de l'app de bureau (contrôle de l'ordinateur, une application, une commande), affichées DANS la
+ * conversation : la question et la raison dans un bandeau, un
+ * cadre avec ce qui est demandé (nom, chemin ou commande, badge), la durée, puis « Refuser » (Échap),
+ * « Toujours autoriser » et « Autoriser pour cette session » (Ctrl+Entrée, jusqu'à la fermeture de l'app).
+ * L'app de bureau attend la réponse ; si la conversation n'est pas affichée, elle ouvre sa propre fenêtre d'accord
+ * (apps/bureau/accord.html, même forme).
  */
 type Choix = 'non' | 'une-fois' | 'toujours';
-type Demande = { id: number; titre: string; texte: string; garanties?: boolean };
+type Element = { nom: string; detail?: string; badge?: string };
+type Demande = { id: number; titre: string; texte: string; garanties?: boolean; element?: Element };
 type Pont = {
   surDemande: (rappel: (d: Demande) => void) => () => void;
   recu: (id: number) => void;
@@ -33,11 +35,27 @@ export function AccordBureau() {
       setDemandes((liste) => [...liste.filter((x) => x.id !== d.id), d]);
     });
   }, []);
-  if (!demandes.length) return null;
   const repondre = (d: Demande, choix: Choix) => {
     pont()?.repondre(d.id, choix);
     setDemandes((liste) => liste.filter((x) => x.id !== d.id));
   };
+  // Clavier : Échap refuse, Ctrl+Entrée autorise pour cette session (la plus ancienne demande).
+  useEffect(() => {
+    if (!demandes.length) return;
+    const surTouche = (e: KeyboardEvent) => {
+      const d = demandes[0];
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        repondre(d, 'non');
+      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        repondre(d, 'une-fois');
+      }
+    };
+    window.addEventListener('keydown', surTouche, true);
+    return () => window.removeEventListener('keydown', surTouche, true);
+  });
+  if (!demandes.length) return null;
   return (
     <>
       {demandes.map((d) => (
@@ -46,39 +64,57 @@ export function AccordBureau() {
           className="seven-msg assistant accord-msg"
           role="alertdialog"
           aria-labelledby={`accord-${d.id}`}
+          aria-describedby={`accord-${d.id}-texte`}
         >
           <div className="accord-carte">
             <div className="accord-tete">
-              <span className="accord-pastille" aria-hidden="true">
-                <Icon name="shield" size={16} stroke={1.9} />
-              </span>
               <b id={`accord-${d.id}`}>{d.titre}</b>
+              <p id={`accord-${d.id}-texte`}>{d.texte}</p>
             </div>
-            <p className="accord-texte">{d.texte}</p>
-            {d.garanties && (
-              <ul className="accord-garanties">
-                <li>
-                  <Icon name="lock" size={14} /> Jamais de mot de passe ni de paiement
-                </li>
-                <li>
-                  <Icon name="check" size={14} /> Une autorisation pour chaque application
-                </li>
-                <li>
-                  <Icon name="pause" size={14} /> Arrêt immédiat : <kbd>Ctrl</kbd> <kbd>Alt</kbd>{' '}
-                  <kbd>Échap</kbd>
-                </li>
-              </ul>
-            )}
-            <div className="accord-boutons">
-              <button type="button" className="accord-non" onClick={() => repondre(d, 'non')}>
-                Refuser
-              </button>
-              <button type="button" className="accord-non" onClick={() => repondre(d, 'une-fois')}>
-                Autoriser cette fois
-              </button>
-              <button type="button" className="accord-oui" onClick={() => repondre(d, 'toujours')}>
-                Toujours autoriser
-              </button>
+            <div className="accord-corps">
+              {d.element && (
+                <div className="accord-element">
+                  <div className="accord-element-ligne">
+                    <span className="accord-case" aria-hidden="true" />
+                    <span className="accord-nom">{d.element.nom}</span>
+                    {d.element.badge && <span className="accord-badge">{d.element.badge}</span>}
+                  </div>
+                  {d.element.detail && <code className="accord-detail">{d.element.detail}</code>}
+                </div>
+              )}
+              {d.garanties && (
+                <ul className="accord-garanties">
+                  <li>Jamais de mot de passe ni de paiement.</li>
+                  <li>Une autorisation demandée pour chaque application.</li>
+                  <li>
+                    Arrêt immédiat : <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Échap</kbd>
+                  </li>
+                </ul>
+              )}
+              <p className="accord-note">
+                Valable jusqu&apos;à la fermeture de Six, sauf « Toujours autoriser ».
+              </p>
+              <div className="accord-boutons">
+                <button type="button" className="accord-non" onClick={() => repondre(d, 'non')}>
+                  Refuser <kbd>Échap</kbd>
+                </button>
+                <span className="accord-espace" />
+                <button
+                  type="button"
+                  className="accord-non"
+                  onClick={() => repondre(d, 'toujours')}
+                >
+                  Toujours autoriser
+                </button>
+                <button
+                  type="button"
+                  className="accord-oui"
+                  onClick={() => repondre(d, 'une-fois')}
+                >
+                  Autoriser pour cette session <kbd>Ctrl</kbd>
+                  <kbd>⏎</kbd>
+                </button>
+              </div>
             </div>
           </div>
         </div>

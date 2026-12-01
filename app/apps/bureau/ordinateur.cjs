@@ -286,10 +286,11 @@ function creerOrdinateur(ctx) {
   }
 
   /** Réponse de la personne : « non », « une-fois » (jusqu'à la fermeture de l'app) ou « toujours ». */
-  async function demander(message, detail, garanties = false) {
+  async function demander(message, detail, garanties = false, plus = {}) {
     // Dans la conversation ou fenêtre d'accord aux couleurs de Six (main.cjs) ; boîte de Windows en secours.
+    // `plus` : ce qui est demandé (element : nom, chemin, badge).
     if (ctx.demander) {
-      const r = await ctx.demander({ titre: message, texte: detail, garanties });
+      const r = await ctx.demander({ titre: message, texte: detail, garanties, ...plus });
       return r === 'toujours' || r === 'une-fois' ? r : 'non';
     }
     const f = ctx.fenetre();
@@ -320,6 +321,13 @@ function creerOrdinateur(ctx) {
       'Autoriser Six à contrôler cet ordinateur ?',
       'Six pourra lire les fenêtres que vous autorisez, cliquer et taper pour vous.',
       true,
+      {
+        element: {
+          nom: 'Cet ordinateur',
+          detail: 'Souris, clavier, fenêtres autorisées',
+          badge: 'Contrôle complet',
+        },
+      },
     );
     if (r === 'non') throw new Error('Contrôle de l’ordinateur refusé par la personne.');
     accordGlobal = true;
@@ -349,6 +357,14 @@ function creerOrdinateur(ctx) {
     const r = await demander(
       `Autoriser Six à utiliser « ${appNom} » ?`,
       'Six pourra lire cette fenêtre, cliquer et taper dedans. Vous pouvez l’arrêter à tout moment avec Ctrl+Alt+Échap.',
+      false,
+      {
+        element: {
+          nom: String(appNom),
+          detail: chemin ? String(chemin) : undefined,
+          badge: 'Contrôle complet',
+        },
+      },
     );
     if (r === 'non') {
       refusees.add(nom);

@@ -1,6 +1,7 @@
 import type { jsPDF as JsPdfDoc } from 'jspdf';
 import type { ChatMessage } from '@/lib/types';
 import { PRODUIT, SIGNATURE } from '@/lib/marque';
+import { texteBrut } from '@/lib/texte-brut';
 
 /**
  * Export PDF des réponses de Six (espace Chat) (généré sur l'appareil, aucun serveur).
@@ -118,7 +119,7 @@ export async function construirePdfSeven(
   let y = 44;
   for (const m of messages) {
     const estSeven = m.role === 'assistant';
-    const contenu = nettoyerTextePdf(m.content);
+    const contenu = nettoyerTextePdf(m.role === 'assistant' ? texteBrut(m.content) : m.content);
     if (!contenu) continue;
     const h = hauteurBloc(doc, contenu);
     if (y + h > PAGE_H - 22) {

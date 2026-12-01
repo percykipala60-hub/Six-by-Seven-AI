@@ -1,5 +1,5 @@
 /**
- * File des messages envoyés pendant que Six répond ou travaille (comme dans Claude Code) : la saisie n'est jamais
+ * File des messages envoyés pendant que Six répond ou travaille : la saisie n'est jamais
  * bloquée. Chaque message attend son tour et part dès que la réponse en cours est arrivée, dans l'ordre d'envoi.
  * Si la réponse en cours échoue ou est arrêtée, la file revient dans la barre de saisie (rien n'est perdu ni envoyé
  * sans que la personne le voie).
@@ -49,7 +49,7 @@ export function rendreALaSaisie<P>(
 /**
  * Plusieurs messages attendent (envoyés pendant que Six travaillait, ou depuis le téléphone) : ils partent ensemble,
  * en un seul tour. Six en fait d'abord une liste de tâches, une par demande, puis les traite dans l'ordre et coche
- * au fur et à mesure (comme Claude Code avec sa liste). Un seul message part tel quel.
+ * au fur et à mesure. Un seul message part tel quel.
  */
 export function regrouperFile<P>(file: MessageEnFile<P>[]): {
   texte: string;

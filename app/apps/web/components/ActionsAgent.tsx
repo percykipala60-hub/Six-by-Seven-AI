@@ -1,56 +1,54 @@
 'use client';
 
-import { Icon } from './Icon';
-import { grouperActions, type ActionAgent, type GenreAction } from '@/lib/actions-agent';
-
-const ICONES: Record<
-  GenreAction,
-  'liste' | 'pencil' | 'search' | 'ordinateur' | 'terminal' | 'points'
-> = {
-  lecture: 'liste',
-  modification: 'pencil',
-  recherche: 'search',
-  ordinateur: 'ordinateur',
-  commande: 'terminal',
-  autre: 'points',
-};
+import { blocsTour, type ActionAgent } from '@/lib/actions-agent';
+import { TexteMis } from './TexteMis';
 
 /**
- * Ce que Six a fait, en lignes compactes qu'on déplie (comme sur la vidéo du remote) :
- * « 3 lectures », « Modifié plan.docx +12 −3 », « 2 recherches (1 échec) ». Même format sur PC et au téléphone.
+ * Ce que Six a fait : ses phrases de travail (« Je lis le plan… ») entre des lignes
+ * de résumé discrètes qu'on déplie (« Lu plan.docx, lancé 2 commandes › », « Modifié rapport.docx +12 −3 › »), dans
+ * l'ordre où tout s'est passé. Dépliée, une ligne montre chaque action, le code lancé et ce qu'il a renvoyé.
+ * Même format sur PC et au téléphone (remote).
  */
 export function ActionsAgent({ actions, enCours }: { actions: ActionAgent[]; enCours?: boolean }) {
-  const groupes = grouperActions(actions);
+  const blocs = blocsTour(actions);
   return (
-    <div className="six-actions">
-      {groupes.map((g, i) => {
-        const a = g.actions[0];
-        const dernier = enCours && i === groupes.length - 1;
-        const resume =
-          a.genre === 'modification' ? (
-            <>
-              Modifié {a.fichier ?? 'un fichier'}
-              {a.ajout ? <span className="six-action-ajout"> +{a.ajout}</span> : null}
-              {a.retrait ? <span className="six-action-retrait"> −{a.retrait}</span> : null}
-              {g.echecs ? ' (échec)' : null}
-            </>
-          ) : (
-            g.resume
+    <div className="six-actions six-tour">
+      {blocs.map((b, i) => {
+        const dernier = enCours && i === blocs.length - 1;
+        if (b.type === 'note')
+          return (
+            <div key={i} className="six-tour-note">
+              <TexteMis texte={b.texte} />
+            </div>
           );
+        const m = b.modification;
         return (
-          <details key={i} className="six-action" data-echec={g.echecs > 0 || undefined}>
+          <details key={i} className="six-tour-ligne" data-echec={b.echecs > 0 || undefined}>
             <summary>
-              <Icon name={ICONES[a.genre]} size={15} stroke={1.8} />
-              <span className="six-action-resume">{resume}</span>
-              {g.echecs > 0 && <Icon name="alert" size={13} stroke={2} />}
-              {dernier && <span className="six-action-encours">en cours</span>}
-              <Icon name="chevron" size={13} stroke={2} />
+              <span className="six-tour-resume">
+                {m ? (
+                  <>
+                    Modifié <b>{m.fichier ?? 'un fichier'}</b>
+                    {m.ajout ? <span className="six-action-ajout"> +{m.ajout}</span> : null}
+                    {m.retrait ? <span className="six-action-retrait"> −{m.retrait}</span> : null}
+                    {m.echec ? ' · échec' : null}
+                  </>
+                ) : (
+                  b.resume
+                )}
+              </span>
+              {dernier && <span className="six-tour-encours" aria-label="en cours" />}
+              <span className="six-tour-chevron" aria-hidden="true">
+                ›
+              </span>
             </summary>
             <ol>
-              {g.actions.map((x, k) => (
+              {b.actions.map((x, k) => (
                 <li key={k} data-echec={x.echec || undefined}>
-                  {x.texte}
-                  {x.echec ? ' — échec' : ''}
+                  <span>
+                    {x.texte}
+                    {x.echec ? ' — échec' : ''}
+                  </span>
                   {(x.code || x.sortie) && (
                     <div className="six-action-code">
                       {x.code && <pre aria-label="Code lancé">{x.code}</pre>}

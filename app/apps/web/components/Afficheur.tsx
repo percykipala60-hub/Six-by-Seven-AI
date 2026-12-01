@@ -10,7 +10,7 @@ import { contenuZip } from '@/lib/zip';
 import { recuperer, useSourceMedia } from '@/lib/recuperer';
 
 /**
- * Afficheur interne de Six, comme le panneau de fichiers de Claude : chaque fichier s'ouvre dans l'app, sans passer
+ * Afficheur interne de Six : chaque fichier s'ouvre dans l'app, sans passer
  * par Edge, Word ou PowerPoint.
  * - photo (SVG compris, affiché comme une image : son script ne s'exécute pas) ; vidéo et audio : le lecteur ;
  * - PDF : les pages (pdf.js) ; Word : une page blanche avec titres, listes et tableaux ;

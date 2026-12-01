@@ -32,3 +32,39 @@ describe('actions de Six', () => {
     ]);
   });
 });
+
+describe('tour de travail', () => {
+  it('intercale les phrases de Six et résume les actions en une ligne', async () => {
+    const { blocsTour, noteDe, actionDe } = await import('@/lib/actions-agent');
+    const note = noteDe('  Je lis le plan pour repérer les sections manquantes.  ');
+    if (!note) throw new Error('note attendue');
+    const lu = actionDe(
+      'lire_fichier',
+      { chemin: 'plan.docx' },
+      'Six lit « dossier/plan.docx »',
+      'ok',
+    );
+    const cmd = actionDe('executer_commande', { commande: 'dir' }, 'Six lance dir', '{"code": 0}');
+    const cmd2 = actionDe('executer_commande', { commande: 'x' }, 'Six lance x', '{"code": 1}');
+    const ecrit = actionDe(
+      'ecrire_resultat',
+      { nom: 'r.md', contenu: 'a\nb' },
+      'Six enregistre',
+      'ok',
+    );
+    const b = blocsTour([note, lu, cmd, cmd2, ecrit]);
+    expect(b.map((x) => (x.type === 'note' ? x.texte : x.resume))).toEqual([
+      'Je lis le plan pour repérer les sections manquantes.',
+      'Lu plan.docx, lancé 2 commandes · 1 échec',
+      'Modifié r.md +2',
+    ]);
+    expect(noteDe('   ')).toBeNull();
+  });
+
+  it('rend les titres discrets sans toucher aux blocs de code', async () => {
+    const { titresDiscrets } = await import('@/lib/agent/boucle');
+    expect(titresDiscrets('# Bilan\n- **a**\n```md\n# garder\n```')).toBe(
+      '**Bilan**\n- **a**\n```md\n# garder\n```',
+    );
+  });
+});

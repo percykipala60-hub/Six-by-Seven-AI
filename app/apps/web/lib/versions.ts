@@ -2,7 +2,7 @@ import { sans } from './objet';
 import type { ChatMessage } from './types';
 
 /**
- * Versions d'une discussion, comme dans Claude : modifier une question ou relancer une réponse ne fait rien perdre.
+ * Versions d'une discussion, modifier une question ou relancer une réponse ne fait rien perdre.
  * L'ancienne suite de la discussion (la question et tout ce qui suivait) est gardée sur la nouvelle question, et des
  * flèches « < 2/3 > » permettent de revenir à n'importe quelle version.
  *

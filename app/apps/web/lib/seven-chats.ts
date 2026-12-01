@@ -143,7 +143,7 @@ export function garderChat(
   const chat: ChatSeven = {
     ...(titrePerso ? { titrePerso } : {}),
     ...(ancien?.epingle ? { epingle: true } : {}),
-    // Écrire dans une discussion archivée la ramène dans « Récents », comme chez Claude.
+    // Écrire dans une discussion archivée la ramène dans « Récents ».
     id,
     titre: titreDe(messages),
     maj: Date.now(),

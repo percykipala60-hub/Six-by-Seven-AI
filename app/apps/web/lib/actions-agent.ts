@@ -4,7 +4,7 @@
  * et le remote les enverra telles quelles au téléphone.
  */
 export type GenreAction =
-  'lecture' | 'modification' | 'recherche' | 'ordinateur' | 'commande' | 'autre';
+  'lecture' | 'modification' | 'recherche' | 'ordinateur' | 'commande' | 'autre' | 'note';
 
 export type ActionAgent = {
   genre: GenreAction;
@@ -94,6 +94,7 @@ export function actionDe(
 export type GroupeActions = { resume: string; actions: ActionAgent[]; echecs: number };
 
 const NOMS: Record<Exclude<GenreAction, 'modification'>, [string, string]> = {
+  note: ['note', 'notes'],
   lecture: ['lecture', 'lectures'],
   recherche: ['recherche', 'recherches'],
   ordinateur: ["action sur l'ordinateur", "actions sur l'ordinateur"],
@@ -126,4 +127,103 @@ export function grouperActions(actions: ActionAgent[]): GroupeActions[] {
     if (g.echecs) g.resume += ` (${g.echecs} échec${g.echecs > 1 ? 's' : ''})`;
   }
   return groupes;
+}
+
+/** Une phrase de Six pendant le travail (« Je lis le plan pour repérer les sections manquantes. »). */
+export function noteDe(texte: string): ActionAgent | null {
+  const t = texte
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/[^\S\n]+\n/g, '\n')
+    .trim();
+  if (!t) return null;
+  return { genre: 'note', texte: t.length > 700 ? t.slice(0, 700) + '…' : t };
+}
+
+/**
+ * Un tour de travail affiché : les phrases de Six (« note ») entre des lignes de résumé repliables
+ * (« Lu plan.docx, lancé 2 commandes › », « Modifié rapport.docx +12 −3 › »), dans l'ordre où tout s'est passé.
+ */
+export type BlocTour =
+  | { type: 'note'; texte: string }
+  | {
+      type: 'actions';
+      resume: string;
+      actions: ActionAgent[];
+      echecs: number;
+      modification?: ActionAgent;
+    };
+
+const entreGuillemets = (t: string) => /«\s*([^»]+?)\s*»/.exec(t)?.[1];
+
+function verbe(genre: Exclude<GenreAction, 'modification' | 'note'>, liste: ActionAgent[]): string {
+  const n = liste.length;
+  switch (genre) {
+    case 'lecture': {
+      const nom = n === 1 ? entreGuillemets(liste[0].texte) : undefined;
+      if (nom) return `lu ${nom.split(/[\\/]/).pop()}`;
+      // Lister l'espace ou un dossier n'est pas « lire un fichier ».
+      if (liste.every((a) => /espace|dossier|liste|parcour/i.test(a.texte)))
+        return n === 1 ? 'parcouru les fichiers' : `parcouru ${n} dossiers`;
+      return `lu ${n} fichier${n > 1 ? 's' : ''}`;
+    }
+    case 'recherche':
+      return n === 1 ? 'fait 1 recherche' : `fait ${n} recherches`;
+    case 'commande':
+      return n === 1 ? 'lancé 1 commande' : `lancé ${n} commandes`;
+    case 'ordinateur':
+      return n === 1 ? "agi sur l'ordinateur" : `fait ${n} actions sur l'ordinateur`;
+    default:
+      return `${n} étape${n > 1 ? 's' : ''}`;
+  }
+}
+
+/** Résumé d'une suite d'actions (sans note ni modification) : « Lu plan.docx, lancé 2 commandes ». */
+export function resumeActions(actions: ActionAgent[]): string {
+  const ordre: Exclude<GenreAction, 'modification' | 'note'>[] = [];
+  const par = new Map<string, ActionAgent[]>();
+  for (const a of actions) {
+    if (a.genre === 'modification' || a.genre === 'note') continue;
+    const liste = par.get(a.genre);
+    if (liste) liste.push(a);
+    else {
+      par.set(a.genre, [a]);
+      ordre.push(a.genre);
+    }
+  }
+  const t = ordre.map((g) => verbe(g, par.get(g) ?? [])).join(', ');
+  const echecs = actions.filter((a) => a.echec).length;
+  const phrase = t ? t[0].toUpperCase() + t.slice(1) : '';
+  return echecs ? `${phrase} · ${echecs} échec${echecs > 1 ? 's' : ''}` : phrase;
+}
+
+export function blocsTour(actions: ActionAgent[]): BlocTour[] {
+  const blocs: BlocTour[] = [];
+  for (const a of actions) {
+    if (a.genre === 'note') {
+      blocs.push({ type: 'note', texte: a.texte });
+      continue;
+    }
+    if (a.genre === 'modification') {
+      const chiffres = [a.ajout ? `+${a.ajout}` : '', a.retrait ? `−${a.retrait}` : '']
+        .filter(Boolean)
+        .join(' ');
+      blocs.push({
+        type: 'actions',
+        resume: `Modifié ${a.fichier ?? 'un fichier'}${chiffres ? ' ' + chiffres : ''}${a.echec ? ' · échec' : ''}`,
+        actions: [a],
+        echecs: a.echec ? 1 : 0,
+        modification: a,
+      });
+      continue;
+    }
+    const dernier = blocs.at(-1);
+    if (dernier?.type === 'actions' && !dernier.modification) dernier.actions.push(a);
+    else blocs.push({ type: 'actions', resume: '', actions: [a], echecs: 0 });
+  }
+  for (const b of blocs)
+    if (b.type === 'actions' && !b.modification) {
+      b.echecs = b.actions.filter((a) => a.echec).length;
+      b.resume = resumeActions(b.actions);
+    }
+  return blocs;
 }

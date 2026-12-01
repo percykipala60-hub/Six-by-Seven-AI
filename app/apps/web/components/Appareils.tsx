@@ -20,7 +20,7 @@ import {
 } from '@/lib/appareils';
 
 /**
- * Réglages → Appareils connectés (comme dans Claude et WhatsApp). Tous les appareils sont égaux :
+ * Réglages → Appareils connectés. Tous les appareils sont égaux :
  * - la liste ne montre que les appareils encore connectés (déconnecté = retiré de la liste) ; un appareil
  *   simplement éteint reste, avec « Vu pour la dernière fois … » ;
  * - chacun peut retirer un AUTRE appareil, après un code à 6 chiffres envoyé par e-mail (et le mot de passe du

@@ -1,5 +1,5 @@
 /**
- * Ce qu'un collage (Ctrl+V) dans la barre de saisie ajoute aux pièces jointes, comme chez Claude :
+ * Ce qu'un collage (Ctrl+V) dans la barre de saisie ajoute aux pièces jointes,
  * - des fichiers (capture d'écran, image, PDF…) : tels quels ;
  * - un long texte, ou un texte sur plusieurs lignes : un document « Texte collé.txt » (la barre d'une seule ligne
  *   perdrait les retours à la ligne) ;

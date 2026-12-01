@@ -1,5 +1,5 @@
 /**
- * Environnements de Cosinus, comme dans Claude Code : un environnement a un nom et un ou plusieurs dossiers de
+ * Environnements de Cosinus, un environnement a un nom et un ou plusieurs dossiers de
  * l'ordinateur. Le premier dossier est le dossier de travail (Six y range ses résultats) ; les autres sont lisibles
  * par Six, jamais modifiés. Chaque environnement a ses propres discussions ; le menu latéral les groupe sous son nom.
  * Gardé sur l'appareil (localStorage).

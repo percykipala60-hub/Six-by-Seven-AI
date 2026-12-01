@@ -90,6 +90,12 @@ const PATHS = {
   externe: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   trier: 'M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4',
   horloge: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  // Billet (Facturation) : un billet avec son médaillon et ses coins.
+  billet:
+    'M2.5 6.5h19v11h-19zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM5.5 9.5v.01M18.5 14.5v.01',
+  // Cible (Focus) : trois cercles, la méthode qu'on vise.
+  cible:
+    'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

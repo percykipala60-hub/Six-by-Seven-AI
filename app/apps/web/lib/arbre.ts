@@ -1,5 +1,5 @@
 /**
- * Arbre de fichiers de l'explorateur (volet Fichiers de Cosinus), comme le panneau de Claude : dossiers d'abord,
+ * Arbre de fichiers de l'explorateur (volet Fichiers de Cosinus) : dossiers d'abord,
  * puis fichiers, par ordre alphabétique ; un filtre garde les fichiers dont le chemin correspond, et leurs dossiers.
  */
 
@@ -57,7 +57,7 @@ export function filtrerArbre(arbre: Noeud[], texte: string): Noeud[] {
   return garder(arbre);
 }
 
-/** Genre d'aperçu d'un fichier selon son extension (les formats courants, comme le panneau de Claude). */
+/** Genre d'aperçu d'un fichier selon son extension. */
 export type GenreApercu =
   | 'image'
   | 'video'

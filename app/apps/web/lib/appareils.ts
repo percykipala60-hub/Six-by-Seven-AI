@@ -5,7 +5,7 @@ import { plateforme } from './plateforme';
 import { identifiantAppareil } from './securite';
 
 /**
- * Appareils connectés au compte (Réglages → Appareils connectés), comme dans Claude ou WhatsApp :
+ * Appareils connectés au compte (Réglages → Appareils connectés) :
  * - la liste vient du serveur (chaque connexion enregistre son appareil, voir lib/securite.ts) ;
  * - tous les appareils sont égaux : chacun peut retirer un AUTRE appareil (code à 6 chiffres par e-mail, plus le
  *   mot de passe du compte s'il en a un) ; un appareil ne se retire pas lui-même, il se déconnecte ;

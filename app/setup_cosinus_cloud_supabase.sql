@@ -1,4 +1,4 @@
--- Cosinus dans le Cloud : des environnements en ligne (comme dans Claude Code), avec leurs fichiers, liés au compte.
+-- Cosinus dans le Cloud : des environnements en ligne, avec leurs fichiers, liés au compte.
 -- À exécuter dans Supabase (SQL Editor) : autonome, ne supprime aucune donnée et peut être relancé.
 --
 -- Règles :

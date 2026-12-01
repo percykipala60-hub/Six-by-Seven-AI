@@ -29,6 +29,14 @@ export function ouvrirVSCodeBureau() {
     : undefined;
 }
 
+/** App de bureau : ouvre un dossier dans l'Explorateur de fichiers (menu « Ouvrir dans »). */
+export function ouvrirDossierBureau() {
+  return typeof window !== 'undefined'
+    ? (window as Window & { sixBureau?: { ouvrirDossier?: (chemin: string) => Promise<boolean> } })
+        .sixBureau?.ouvrirDossier
+    : undefined;
+}
+
 export function pontVoixBureau(): PontVoix | undefined {
   return typeof window !== 'undefined'
     ? (window as Window & { sixBureau?: { voix?: PontVoix } }).sixBureau?.voix

@@ -28,7 +28,7 @@ const CLE = 'six-capacites';
 export const EVT_CAPACITES = 'six-capacites';
 
 /**
- * Capacités effectives, comme dans les réglages de Claude : les fichiers exigent les artéfacts, Internet exige les
+ * Capacités effectives : les fichiers exigent les artéfacts, Internet exige les
  * fichiers. Les choix enregistrés restent tels quels : réactiver les fichiers retrouve le réglage d'Internet.
  */
 export function normaliserCapacites(c: Capacites): Capacites {
