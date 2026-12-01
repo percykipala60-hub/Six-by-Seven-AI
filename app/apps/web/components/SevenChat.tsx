@@ -1,4 +1,5 @@
 'use client';
+import { fetchAvecReprises } from '@/lib/reconnexion';
 import { formatsParDefaut } from '@/lib/routeur-regles';
 import { useConfirmer } from './Confirmer';
 import { copierTexte } from '@/lib/presse-papiers';
@@ -709,7 +710,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       120000,
     );
     try {
-      const response = await fetch(url, { ...init, signal: controleur.signal });
+      const response = await fetchAvecReprises(url, { ...init, signal: controleur.signal });
       const body = await response.text();
       return new Response(body, { status: response.status, headers: response.headers });
     } catch (error) {
@@ -747,7 +748,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       300000,
     );
     try {
-      const res = await fetch(url, { ...init, signal: controleur.signal });
+      const res = await fetchAvecReprises(url, { ...init, signal: controleur.signal });
       if (!(res.headers.get('content-type') ?? '').includes('ndjson')) {
         const data = (await res.json().catch(() => ({}))) as ChatResult & { error?: string };
         if (!res.ok) throw new Error(data.error ?? 'Erreur inattendue. Réessayez.');
