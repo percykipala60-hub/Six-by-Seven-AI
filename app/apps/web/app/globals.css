@@ -15239,3 +15239,20 @@ html[data-couche-flottante] .seven-fil {
   white-space: normal;
   text-overflow: clip;
 }
+
+/* Tuiles d'environnement : mesurées sur la zone de discussion (et non sur la fenêtre, plus large à cause des
+   panneaux). Zone étroite : les tuiles passent l'une sous l'autre, centrées. */
+.seven-screen {
+  container-type: inline-size;
+}
+.env-carte.env-carte-v2 {
+  width: min(620px, calc(100cqw - 32px));
+  margin-left: calc(50% - min(310px, 50cqw - 16px));
+}
+@container (max-width: 600px) {
+  .env-tuiles {
+    grid-template-columns: 1fr;
+    width: min(100%, 360px);
+    margin-inline: auto;
+  }
+}
