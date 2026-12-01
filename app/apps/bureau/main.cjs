@@ -311,6 +311,7 @@ async function etatBarre() {
     origine: ORIGINE_APP,
     connecte: etatApp.connecte,
     cosinus: etatApp.cosinus && chemin.startsWith('/cosinus'),
+    chat: etatApp.chat === true && chemin.startsWith('/chat'),
     logo: `${ORIGINE_APP}/icon.png`,
     theme,
   });
@@ -673,6 +674,7 @@ else {
           volet: ['navigateur', 'fichiers', 'terminal'].includes(e.volet) ? e.volet : null,
           terminal: e.terminal === true,
           cosinus: e.cosinus === true,
+          chat: e.chat === true,
         };
       void etatBarre();
     });

@@ -380,6 +380,14 @@ function joindreTexte(avant: string, dit: string): string {
 export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const router = useRouter();
   const sixtouch = mode === 'sixtouch';
+  // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
+  const [telephone, setTelephone] = useState(false);
+  // Le navigateur n'existe que dans l'app de bureau (comme Cowork : le web et le téléphone n'ont pas de
+  // navigateur intégré) ; ailleurs, le volet de Cosinus n'a que les fichiers.
+  const [bureau, setBureau] = useState(false);
+  const sansNavigateur = telephone || !bureau;
+  // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
+  const chatNavigateur = !sixtouch && !sansNavigateur;
   // Accueil court et varié (selon l'heure), calculé sur l'appareil ; il change à chaque heure.
   const [accueil, setAccueil] = useState(sixtouch ? 'On se met au travail ?' : 'On discute ?');
   useEffect(() => {
@@ -429,28 +437,30 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // App de bureau : les boutons Navigateur, Fichiers et Terminal de la barre du haut ouvrent ou ferment le volet de Cosinus,
   // et la barre montre lequel est ouvert.
   useEffect(() => {
-    if (!sixtouch) return;
+    if (!sixtouch && !chatNavigateur) return;
     const commande = (e: Event) => {
       const d = (e as CustomEvent<{ type?: string; onglet?: string }>).detail;
-      if (
-        d?.type === 'volet' &&
-        (d.onglet === 'navigateur' || d.onglet === 'fichiers' || d.onglet === 'terminal')
-      )
+      if (d?.type !== 'volet') return;
+      // Chat : le navigateur seulement (pas d'environnement, donc ni fichiers ni terminal).
+      if (d.onglet === 'navigateur') basculerVolet('navigateur');
+      else if (sixtouch && (d.onglet === 'fichiers' || d.onglet === 'terminal'))
         basculerVolet(d.onglet);
     };
     window.addEventListener('six-bureau', commande);
     return () => window.removeEventListener('six-bureau', commande);
-  }, [sixtouch, basculerVolet]);
+  }, [sixtouch, chatNavigateur, basculerVolet]);
   useEffect(() => {
     const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
       .sixBureau;
     pont?.signaler?.({
-      volet: sixtouch ? volet : null,
+      volet: sixtouch || chatNavigateur ? volet : null,
       terminal: sixtouch && empile,
       cosinus: sixtouch,
+      // Chat de l'app de bureau : navigateur et panneau de session dans la barre du haut, sans environnement.
+      chat: chatNavigateur,
     });
     return () => pont?.signaler?.({ volet: null, cosinus: false });
-  }, [volet, empile, sixtouch]);
+  }, [volet, empile, sixtouch, chatNavigateur]);
   // Cosinus : étapes de l'agent reçues pendant la tâche en cours, et sa liste de tâches (cochée une à une).
   const [etapesEnCours, setEtapesEnCours] = useState<string[]>([]);
   const [actionsEnCours, setActionsEnCours] = useState<ActionAgent[]>([]);
@@ -575,14 +585,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     };
   }, [pieces]);
   const [attentePieces, setAttentePieces] = useState<PieceAffichee[]>([]);
-  // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
-  const [telephone, setTelephone] = useState(false);
-  // Le navigateur n'existe que dans l'app de bureau (comme Cowork : le web et le téléphone n'ont pas de
-  // navigateur intégré) ; ailleurs, le volet de Cosinus n'a que les fichiers.
-  const [bureau, setBureau] = useState(false);
-  const sansNavigateur = telephone || !bureau;
-  // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
-  const chatNavigateur = !sixtouch && !sansNavigateur;
   // Cosinus sur téléphone et web : pas d'environnement ici, il travaille à travers un ordinateur du compte.
   const viaOrdinateur = sixtouch && !bureau;
   const [envOrdinateur, setEnvOrdinateur] = useState('');

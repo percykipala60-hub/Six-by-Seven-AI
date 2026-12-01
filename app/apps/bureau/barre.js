@@ -40,12 +40,13 @@
     // Pas connecté (écran de connexion) : aucun bouton d'outil ni de réglages dans la barre.
     $('reglages').hidden = !e.connecte;
     for (const onglet of ['navigateur', 'fichiers', 'terminal']) {
-      $(onglet).hidden = !e.cosinus || !e.connecte;
+      // Chat : le navigateur aussi (pas d'environnement : ni fichiers ni terminal).
+      $(onglet).hidden = !e.connecte || !(e.cosinus || (e.chat && onglet === 'navigateur'));
       const ouvert = e.volet === onglet || (onglet === 'terminal' && e.terminal === true);
       $(onglet).setAttribute('aria-pressed', String(ouvert));
     }
     // Session (panneau de droite) et VS Code : seulement dans Cosinus, connecté.
-    $('session').hidden = !e.cosinus || !e.connecte;
+    $('session').hidden = !(e.cosinus || e.chat) || !e.connecte;
     $('session').setAttribute('aria-pressed', String(e.session === true));
     $('vscode').hidden = !e.cosinus || !e.connecte || !e.vscode;
     if (e.origine && !$('vscode-logo').src)
