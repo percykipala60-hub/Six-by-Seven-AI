@@ -1,4 +1,5 @@
 'use client';
+import { phraseAccueil } from '@/lib/accueil';
 import { fetchAvecReprises } from '@/lib/reconnexion';
 import { formatsParDefaut } from '@/lib/routeur-regles';
 import { useConfirmer } from './Confirmer';
@@ -379,6 +380,14 @@ function joindreTexte(avant: string, dit: string): string {
 export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const router = useRouter();
   const sixtouch = mode === 'sixtouch';
+  // Accueil court et varié (selon l'heure), calculé sur l'appareil ; il change à chaque heure.
+  const [accueil, setAccueil] = useState(sixtouch ? 'On se met au travail ?' : 'On discute ?');
+  useEffect(() => {
+    const maj = () => setAccueil(phraseAccueil(sixtouch ? 'cosinus' : 'chat'));
+    maj();
+    const t = setInterval(maj, 60_000);
+    return () => clearInterval(t);
+  }, [sixtouch]);
   const [fournisseur, setFournisseur] = useState<FournisseurChat | 'auto'>('auto');
   const [fournisseurs, setFournisseurs] = useState<string[]>([]);
   const [skill, setSkill] = useState<ChoixSkill>('auto');
@@ -2410,7 +2419,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </span>
             {sixtouch ? (
               <>
-                <h1>On se met au travail ?</h1>
+                <h1>{accueil}</h1>
                 {viaOrdinateur ? (
                   <ChoixOrdinateur
                     environnement={envOrdinateur}
@@ -2418,13 +2427,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   />
                 ) : (
                   <>
-                    <p>
-                      {dossierRequis
-                        ? espace.local
-                          ? 'Choisissez l’environnement de cette discussion : un dossier de cet ordinateur, ou votre Cloud (en ligne, avec un dépôt GitHub si vous le souhaitez). Ailleurs sur l’ordinateur, je ne vais que si vous me le demandez.'
-                          : 'Choisissez l’environnement de cette discussion : votre Cloud, en ligne, avec un dépôt GitHub si vous le souhaitez.'
-                        : `Donnez-moi une tâche : une recherche, l’analyse d’un document, d’une image ou d’une vidéo, un rapport. ${sansNavigateur ? 'Vos fichiers sont en haut à droite.' : 'Le navigateur et les fichiers sont en haut à droite.'}`}
-                    </p>
                     {choixEnvironnement && (
                       <CarteEnvironnements
                         actuel={env}
@@ -2437,11 +2439,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               </>
             ) : (
               <>
-                <h1>On discute ?</h1>
-                <p>
-                  Posez-moi une question, joignez un document ou envoyez un vocal. Vous pouvez aussi
-                  me demander d&apos;ouvrir une page, comme « ouvre les réglages ».
-                </p>
+                <h1>{accueil}</h1>
               </>
             )}
           </div>
