@@ -606,3 +606,25 @@ export function nomObjet(demande: string): string {
     .replace(/[\s.,;:!?]+$/, '')
     .trim();
 }
+
+/** « Invente », « va voir sur internet », « choisis toi-même »… : la personne laisse Six fixer les cotes. */
+const LAISSE_CHOISIR =
+  /(?<![\wÀ-ÿ])(invente[rz]?|imagine[rz]?|va voir sur (internet|le web)|cherche sur (internet|le web)|regarde sur (internet|le web)|renseigne[- ]toi|choisis|[àa] toi de voir|comme tu veux|dimensions? (standard|classiques?|courantes?)|n['’]importe quelles?|des cotes? (standard|classiques?))(?![\wÀ-ÿ])/i;
+
+/**
+ * Réponse à « quelles dimensions ? » qui laisse Six choisir ou s'informer : renvoie la demande de pièce d'avant
+ * (pour chercher l'objet sur internet et proposer un plan à valider), ou null.
+ */
+export function pieceALaisserChoisir(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (q.length > 160 || !LAISSE_CHOISIR.test(q) || concernePiece(q)) return null;
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 3); i--) {
+    const m = precedentes[i].content;
+    if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande') return m;
+  }
+  return null;
+}

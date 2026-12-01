@@ -219,3 +219,21 @@ export function messageConstruction(
     'Les pièces identiques (×2, ×4…) sont construites une fois : il suffit de les répéter à l’assemblage.'
   );
 }
+
+/**
+ * Les spécialistes se concertent sans redemander à la personne : le chercheur s'informe, le chef découpe, le
+ * modélisateur construit chaque pièce, puis Six fait un seul bilan (sources, cotes choisies, mesures réelles).
+ */
+export async function concevoirEtConstruire(
+  demande: string,
+  env: Env,
+  dossier?: string,
+): Promise<string | null> {
+  const plan = await planifierObjet(demande, env);
+  if (!plan || !plan.pieces.length) return null;
+  const faites = await construirePlan(plan.pieces, env, dossier);
+  const origine = plan.sources.length
+    ? `Mon chercheur s'est renseigné${plan.resume ? ` : ${plan.resume}` : '.'}\nSources : ${plan.sources.join(' · ')}`
+    : `Je n'ai rien trouvé en ligne : les cotes viennent de mes connaissances, vérifiez-les.${plan.resume ? ` ${plan.resume}` : ''}`;
+  return `${origine}\n\nJ'ai découpé « ${plan.objet} » en ${plan.pieces.length} pièce(s) aux cotes courantes et je les ai construites :\n\n${messageConstruction(faites)}`;
+}
