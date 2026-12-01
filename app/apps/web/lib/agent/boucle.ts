@@ -146,6 +146,13 @@ export function demandeRedaction(question: string): boolean {
   );
 }
 
+/** La personne parle de ses propres documents ou fichiers (« dans mes documents », « mon ancien rapport »…). */
+export function parleDeSesDocuments(question: string): boolean {
+  return /(?<![\wÀ-ÿ])(mes|mon|ma|nos|notre)\s+(anciens?\s+|propres?\s+)?(documents?|fichiers?|dossiers?|rapports?|tp|travaux|notes?|cours|pr[ée]sentations?|archives?)(?![\wÀ-ÿ])/i.test(
+    question,
+  );
+}
+
 /** La réponse annonce une action à venir au lieu de la faire (et au lieu de donner un résultat). */
 export function annonceAction(texte: string): boolean {
   const t = texte.trim();
@@ -186,9 +193,19 @@ export function demandeEnregistrement(question: string): boolean {
  * App de bureau : Six peut piloter l'ordinateur de la personne. Sans cette consigne, il croit n'avoir que les outils
  * de l'espace de travail (listés dans son système) et refuse d'ouvrir une application.
  */
+/** Ce qu'il ne connaît pas (un objet, une notion, un nom) : il s'informe d'abord sur internet au lieu d'inventer. */
+export const CONSIGNE_S_INFORMER = `
+
+## S'informer d'abord
+- Si la demande parle de quelque chose que tu ne connais pas bien (un objet comme un vérin hydraulique, une notion, un produit, un nom), cherche d'abord sur internet (chercher_sources, puis lire_page sur les meilleures sources) avant de répondre ou d'agir. N'invente jamais.
+- Comprends la demande avant d'agir : sépare l'objet demandé de la façon de travailler (« sur SolidWorks », « en arrière-plan » ne font pas partie de l'objet).
+- Ne fouille pas les fichiers ni les documents de la personne de toi-même : seulement si elle te le demande ou t'indique où chercher.
+`;
+
 export const CONSIGNE_ORDINATEUR = `
 
 ## Ordinateur de la personne (app de bureau)
+- RÉFLEXE N° 1 : toute action se fait d'abord en ARRIÈRE-PLAN, par code (commande, script, API du logiciel, fichiers), sans prendre la souris ni l'écran de la personne. Ne passe au premier plan (outil « ordinateur » : cliquer, taper à l'écran) que si l'arrière-plan échoue ou est impossible, et dis-le en une phrase. Les autorisations restent demandées comme d'habitude ; une fois accordées, enchaîne les actions demandées sans redemander.
 - Tu peux piloter l'ordinateur avec l'outil « ordinateur » : ouvrir une application, lire une fenêtre, cliquer, écrire, utiliser des raccourcis. Quand on te demande d'agir dans une application (Bloc-notes, Explorateur, Word, Excel, réglages…), fais-le avec cet outil au lieu de dire que tu ne peux pas.
 - Méthode : « ouvrir » l'application (ou « fenetres » puis « focaliser »), puis « observer » ; agis sur un identifiant de la dernière observation (cliquer, remplir) ou au clavier (taper, raccourci) ; observe de nouveau pour vérifier avant de dire que c'est fait.
 - Après « ouvrir », regarde le champ « ouverte » du résultat : si ce n'est pas l'application demandée (par exemple Word au lieu du Bloc-notes), dis-le, « fermer » cette fenêtre et ouvre la bonne. Si l'application est introuvable, utilise les noms proches proposés ou demande à la personne.
@@ -270,6 +287,9 @@ export async function executerAgent({
     ...ctx,
     // Internet coupé : le navigateur interne n'est pas donné à Six (ni ses consignes).
     navigateur: retires.has('naviguer') ? undefined : ctx.navigateur,
+    // Ses anciens documents : seulement pour rédiger (rapport, plan…) ou quand la personne en parle. Jamais
+    // fouillés de lui-même pour une autre tâche (« fais un vérin sur SolidWorks » ne regarde pas ses fichiers).
+    corpus: ctx.corpus && (demandeRedaction(question) || parleDeSesDocuments(question)),
     // Rapport sans format demandé : Word par défaut, envoyé dans la discussion (« va sur Word » = l'ordinateur).
     formats: formatsParDefaut(question, formatsDemandes(question)),
     // Hors du dossier de l'environnement : seulement ce que cette demande cite ou autorise (jamais de lui-même).
@@ -300,6 +320,7 @@ export async function executerAgent({
     sevenAiSystem(ctx.espace ? 'sixtouch' : 'chat', true) +
     consignesSkill(skill, question, Boolean(images?.length)) +
     CONSIGNE_PLAN +
+    (retires.has('chercher_sources') ? '' : CONSIGNE_S_INFORMER) +
     (ctxTache.ordinateur ? CONSIGNE_ORDINATEUR : '') +
     consignesCapacites(capacites) +
     // Consignes détaillées des spécialités que la tâche concerne (rapports…), seulement quand elles servent.

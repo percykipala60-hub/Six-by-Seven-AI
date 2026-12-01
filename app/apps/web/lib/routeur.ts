@@ -48,49 +48,101 @@ const ROLES: Record<Specialite, string> = {
   culture: 'question de connaissance générale (histoire, sciences, géographie…)',
 };
 
+/** Appel court à un modèle local (Ollama), sans réflexion. Null en cas d'échec ou de lenteur. */
+async function appelCourt(
+  modele: string,
+  systeme: string,
+  texte: string,
+  env: Env,
+  appeler: typeof fetch,
+  jetons: number,
+  delai: number,
+): Promise<string | null> {
+  const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  try {
+    const r = await appeler(`${base}/api/chat`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(delai),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: modele,
+        stream: false,
+        think: false,
+        keep_alive: env('IA_LOCALE_GARDER') || '30m',
+        options: { num_predict: jetons, temperature: 0 },
+        messages: [
+          { role: 'system', content: systeme },
+          { role: 'user', content: texte.slice(0, 1500) },
+        ],
+      }),
+    });
+    if (!r.ok) return null;
+    return ((await r.json()) as { message?: { content?: string } }).message?.content ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const CONSIGNE_COMPRENDRE =
+  "Tu es Six Expression : tu comprends ce que la personne demande, en français. Réécris sa demande en UNE phrase claire et complète, à l'infinitif, qui dit l'action, l'objet exact et le logiciel s'il y en a un (ex. « Modéliser un vérin hydraulique dans SolidWorks, en arrière-plan. »). N'ajoute rien qu'elle n'a pas demandé. Réponds seulement par cette phrase.";
+
 /**
- * Le chef complet : les règles d'abord ; si elles ne trouvent rien de précis et qu'un modèle chef est configuré,
- * il choisit parmi les rôles (réponse d'un seul mot). En cas d'échec ou de lenteur : « conversation ».
+ * Étape 1 — Six Expression comprend la demande (celui qui s'exprime le mieux comprend le mieux) et la reformule
+ * en une phrase claire pour le chef. Sans modèle d'expression, ou en cas d'échec : la demande telle quelle.
+ */
+export async function comprendreDemande(
+  question: string,
+  env: Env,
+  appeler: typeof fetch = fetch,
+): Promise<string> {
+  const modele = env('IA_LOCALE_MODELE_CONVERSATION') || env('IA_LOCALE_MODELE');
+  if (!modele || question.trim().length < 8) return question;
+  const t = await appelCourt(modele, CONSIGNE_COMPRENDRE, question, env, appeler, 80, 8000);
+  const phrase = (t ?? '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim()
+    .split(/\r?\n/)[0]
+    .trim();
+  return phrase.length >= 8 && phrase.length <= 400 ? phrase : question;
+}
+
+/**
+ * Le chef complet. 1) Six Expression reformule la demande ; 2) le chef (modèle) l'analyse et choisit le
+ * spécialiste, avec la proposition des règles comme indice ; 3) sans chef ou en cas d'échec, les règles décident.
  */
 export async function classerAvecChef(
   question: string,
   env: Env,
   appeler: typeof fetch = fetch,
 ): Promise<Specialite> {
-  const regle = classer(question);
   const chef = env('IA_LOCALE_MODELE_CHEF');
-  if (regle !== 'conversation' || !chef || question.trim().length < 25) return regle;
-  const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const regleBrute = classer(question);
+  if (!chef || question.trim().length < 8) return regleBrute;
+  const comprise = await comprendreDemande(question, env, appeler);
+  const regle = comprise === question ? regleBrute : classer(comprise);
   const consigne =
-    'Tu es le chef de Six. Choisis le spécialiste de cette demande. Réponds par UN SEUL mot parmi : ' +
+    'Tu es Six Chef. Tu reçois la demande de la personne, reformulée par Six Expression. Analyse-la et choisis le spécialiste qui doit faire le travail. ' +
+    "Toute action se fait d'abord en arrière-plan (par code) ; « ordinateur » seulement pour un geste à l'écran demandé. " +
+    `Les règles proposent : ${regle}. Réponds par UN SEUL mot parmi : ` +
     SPECIALITES.map((s) => `${s} (${ROLES[s]})`).join(' ; ') +
     '.';
-  try {
-    const r = await appeler(`${base}/api/chat`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(6000),
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: chef,
-        stream: false,
-        think: false,
-        keep_alive: env('IA_LOCALE_GARDER') || '30m',
-        options: { num_predict: 8, temperature: 0 },
-        messages: [
-          { role: 'system', content: consigne },
-          { role: 'user', content: question.slice(0, 1500) },
-        ],
-      }),
-    });
-    if (!r.ok) return regle;
-    const texte = ((await r.json()) as { message?: { content?: string } }).message?.content ?? '';
-    const mot = texte
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[-\s]+/g, '_');
-    return SPECIALITES.find((s) => mot.includes(s)) ?? regle;
-  } catch {
-    return regle;
-  }
+  const texte = await appelCourt(
+    chef,
+    consigne,
+    comprise === question
+      ? question
+      : `Demande : ${question}
+Reformulée : ${comprise}`,
+    env,
+    appeler,
+    8,
+    6000,
+  );
+  if (texte === null) return regle;
+  const mot = texte
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[-\s]+/g, '_');
+  return SPECIALITES.find((s) => mot.includes(s)) ?? regle;
 }

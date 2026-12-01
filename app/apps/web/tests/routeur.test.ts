@@ -5,7 +5,7 @@ import { executerPython, extraireCode } from '@/lib/calcul-code';
 
 describe('routeur de Six', () => {
   it('confie chaque demande au bon spécialiste (7 rôles)', () => {
-    expect(classer('Ouvre Word et corrige le titre')).toBe('ordinateur');
+    expect(classer('Ouvre Word et corrige le titre')).toBe('arriere_plan');
     expect(classer('Clique sur le bouton Enregistrer à l’écran')).toBe('ordinateur');
     expect(classer('Va sur SolidWorks et modélise un cube')).toBe('arriere_plan');
     expect(classer('Va sur solidworks et fais moi un cude de 40 mm de côté')).toBe('arriere_plan');
@@ -34,20 +34,38 @@ describe('chef (modèle) pour les demandes que les règles ne reconnaissent pas'
     (async () =>
       new Response(JSON.stringify({ message: { content: mot } }))) as unknown as typeof fetch;
 
-  it('garde la règle quand elle est sûre, sans appeler le modèle', async () => {
-    let appels = 0;
-    const appeler = (async () => {
-      appels++;
-      return new Response('{}');
-    }) as unknown as typeof fetch;
+  it('sans réponse du chef, la règle décide (arrière-plan d’abord)', async () => {
+    const appeler = (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;
     expect(
       await classerAvecChef(
         'Ouvre Word et corrige le titre',
         env({ IA_LOCALE_MODELE_CHEF: 'c' }),
         appeler,
       ),
-    ).toBe('ordinateur');
-    expect(appels).toBe(0);
+    ).toBe('arriere_plan');
+  });
+  it('Six Expression reformule, puis le chef choisit à partir de la reformulation', async () => {
+    const vus: string[] = [];
+    const appeler = (async (_u: string, init: RequestInit) => {
+      const corps = JSON.parse(String(init.body)) as {
+        model: string;
+        messages: { content: string }[];
+      };
+      vus.push(corps.model);
+      const contenu =
+        corps.model === 'expr'
+          ? 'Modéliser un vérin hydraulique dans SolidWorks, en arrière-plan.'
+          : 'arriere_plan';
+      return new Response(JSON.stringify({ message: { content: contenu } }));
+    }) as unknown as typeof fetch;
+    expect(
+      await classerAvecChef(
+        'fais moi vérin hydraulik sur solidworks en arriere plan',
+        env({ IA_LOCALE_MODELE_CHEF: 'chef', IA_LOCALE_MODELE_CONVERSATION: 'expr' }),
+        appeler,
+      ),
+    ).toBe('arriere_plan');
+    expect(vus).toEqual(['expr', 'chef']);
   });
   it('le modèle chef tranche une demande ambiguë', async () => {
     const q = 'Aide-moi à préparer la soutenance de mon travail de fin de cycle';

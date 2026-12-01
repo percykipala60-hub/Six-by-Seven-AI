@@ -6,7 +6,7 @@
  *  4) chaque pièce est construite dans SolidWorks, mesurée et vérifiée (lib/agent/cao.ts), puis Six résume.
  * Les messages de plan et de résultat sont écrits par Six (pas de modèle de langage pour les annoncer).
  */
-import { intentionCao, modeliser, type PieceConstruite } from './cao';
+import { intentionCao, modeliser, nomObjet, type PieceConstruite } from './cao';
 import { lirePage } from './outils';
 
 type Env = (n: string) => string | undefined;
@@ -133,12 +133,7 @@ export async function planifierObjet(
   env: Env,
   appeler: typeof fetch = fetch,
 ): Promise<PlanObjet | null> {
-  const objet = demande
-    .replace(
-      /^\s*(fais|fait|cr[ée]e|mod[ée]lise|dessine|construis)[- ]?(moi)?\s*(un|une|le|la)?\s*/i,
-      '',
-    )
-    .trim();
+  const objet = nomObjet(demande);
   const { notes, sources } = await chercher(objet || demande);
   const d = await decouper(demande, notes, env, appeler);
   return d ? { objet: objet || demande, resume: d.resume, sources, pieces: d.pieces } : null;

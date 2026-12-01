@@ -56,6 +56,8 @@ const CULTURE =
 const LOGICIEL_CAO = /(?<![\wÀ-ÿ])(solidworks|cao|catia|inventor|fusion 360|freecad)(?![\wÀ-ÿ])/i;
 const CREER =
   /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|dessine[rz]?|mod[ée]lise[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir)(?![\wÀ-ÿ])/i;
+const PREMIER_PLAN =
+  /(?<![\wÀ-ÿ])(au premier plan|en avant[- ]plan|à l['’]écran|montre[- ]moi|sous mes yeux|que je (te )?voie)(?![\wÀ-ÿ])/i;
 const GESTE_ECRAN =
   /(?<![\wÀ-ÿ])(clique[rz]?|tape[rz]?|appuie|survole|glisse|fais d[ée]filer)(?![\wÀ-ÿ])/i;
 
@@ -65,7 +67,10 @@ export function classer(question: string): Specialite {
   if (styleSiteDemande(q)) return 'web';
   if (LOGICIEL_CAO.test(q) && CREER.test(q) && !GESTE_ECRAN.test(q)) return 'arriere_plan';
   if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
-  if (ORDINATEUR.test(q)) return 'ordinateur';
+  // Réflexe n° 1 : une action se fait en arrière-plan (par code). Le premier plan (souris, clavier à l'écran) est
+  // pour un geste à l'écran demandé (« clique », « tape »…) ou le premier plan demandé explicitement.
+  if (ORDINATEUR.test(q))
+    return GESTE_ECRAN.test(q) || PREMIER_PLAN.test(q) ? 'ordinateur' : 'arriere_plan';
   if (RAPPORT.test(q)) return 'rapport';
   if (WEB.test(q)) return 'web';
   if (CALCUL.test(q)) return 'calcul';

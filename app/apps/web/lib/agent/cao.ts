@@ -31,6 +31,10 @@ export type ResultatCao = {
 export const DEMANDE_CAO =
   /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
 
+/** Formes que le modélisateur sait construire seul (il ne lui manque que les cotes). */
+const FORME_SIMPLE =
+  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
+
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
 « attendu.boite_mm » = les dimensions hors-tout de la pièce finie, telles que tu les vises (Six les compare à la pièce construite).
@@ -506,7 +510,7 @@ export function demandePieceAvecCorrection(
 
 /** Objets trop complexes pour le langage actuel (assemblages, mécanismes) : Six le dit au lieu de bricoler. */
 const HORS_PORTEE =
-  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?|v[ée]rins?|pistons?|pompes?|vannes?|roulements?|paliers?|accouplements?|r[ée]ducteurs?|bielles?|manivelles?|charni[eè]res?|pinces?|[ée]taux|cl[ée]s? (plate|[àa] molette)|poulies? courroie|turbines?|compresseurs?)(?![\wÀ-ÿ])/i;
 const VERBE_CREER =
   /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir|je veux|il me faut|donne[- ]moi|refais)(?![\wÀ-ÿ])/i;
 const QUESTION =
@@ -530,7 +534,14 @@ export function intentionCao(question: string): IntentionCao {
   const q = question.trim();
   if (NEGATION.test(q) || QUESTION.test(q) || !VERBE_CREER.test(q)) return 'pas_une_demande';
   if (HORS_PORTEE.test(q)) return 'hors_portee';
-  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) return 'cotes_manquantes';
+  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) {
+    // Forme simple sans cotes : on demande les dimensions. Objet qu'il ne connaît pas (« une bouteille sur
+    // SolidWorks ») : il va d'abord s'informer sur internet (plan à valider), au lieu de demander des cotes.
+    const objet = nomObjet(q);
+    return FORME_SIMPLE.test(q) || objet.length < 3 || /^(pi[eè]ce|mod[eè]le|objet)s?$/i.test(objet)
+      ? 'cotes_manquantes'
+      : 'hors_portee';
+  }
   return 'construire';
 }
 
@@ -570,4 +581,28 @@ export function consigneCao(p: PieceConstruite): string {
     `Programme utilisé :\n\`\`\`json\n${JSON.stringify(p.programme)}\n\`\`\`\n` +
     'Réponds à la personne en t’appuyant uniquement sur ces informations, en quelques phrases.'
   );
+}
+
+/**
+ * Le nom de l'objet seul, pour la recherche web : sans le verbe, l'article, le logiciel ni la façon de travailler.
+ * « fais-moi un vérin hydraulique sur SolidWorks en arrière-plan » → « vérin hydraulique ».
+ */
+export function nomObjet(demande: string): string {
+  return demande
+    .replace(/^\s*(peux[- ]tu|pourrais[- ]tu|tu peux|merci de|s['’]il te pla[iî]t,?)\s*/i, '')
+    .replace(
+      /^\s*(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|con[çc]ois|g[ée]n[èe]re[rz]?|refais|je veux|il me faut|donne[- ]moi)([- ]?moi)?\s*/i,
+      '',
+    )
+    .replace(/^((une|un|les|le|la|des)\s+|l['’]\s*)/i, '')
+    .replace(
+      /\s*(,\s*)?(sur|dans|avec|sous|en utilisant)\s+(solidworks|catia|inventor|fusion 360|freecad|la cao|cao)(?![wÀ-ÿ])/gi,
+      '',
+    )
+    .replace(
+      /\s*(,\s*)?(en arri[eè]re[- ]plan|au premier plan|en avant[- ]plan|par code|stp|s['’]il te pla[iî]t|s['’]il vous pla[iî]t|merci)(?![wÀ-ÿ])/gi,
+      '',
+    )
+    .replace(/[\s.,;:!?]+$/, '')
+    .trim();
 }
