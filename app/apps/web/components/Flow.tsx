@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchAvecReprises } from '@/lib/reconnexion';
 import { copierTexte } from '@/lib/presse-papiers';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
@@ -312,13 +313,15 @@ function Convo({ text }: { text: string }) {
 async function post<T>(url: string, body: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetchAvecReprises(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error('Pas de réseau. Votre texte est gardé, réessayez dans un instant.');
+    throw new Error(
+      'Connexion impossible après 10 tentatives. Votre texte est gardé, réessayez dans un instant.',
+    );
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? 'Erreur inattendue. Réessayez.');

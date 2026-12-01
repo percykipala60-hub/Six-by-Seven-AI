@@ -15270,3 +15270,48 @@ html[data-couche-flottante] .seven-fil {
   color: var(--muted);
   font: inherit;
 }
+
+/* Reconnexion (lib/reconnexion.ts) : bandeau en haut, au milieu, au-dessus de tout. */
+.six-reconnexion {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel2) 92%, transparent);
+  color: var(--ink);
+  font-size: 13.5px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.six-reconnexion[data-etat='echec'] {
+  border-color: color-mix(in srgb, #e5484d 50%, transparent);
+}
+.six-reconnexion[data-etat='ok'] {
+  color: color-mix(in srgb, #3fb950 80%, var(--ink));
+}
+.six-reconnexion-rond {
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: six-reconnexion-tour 0.8s linear infinite;
+}
+@keyframes six-reconnexion-tour {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .six-reconnexion-rond {
+    animation: none;
+  }
+}
