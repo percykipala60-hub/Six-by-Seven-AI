@@ -15125,3 +15125,100 @@ html[data-couche-flottante] .seven-fil {
     0 0 0 3px var(--card),
     0 0 0 4px color-mix(in srgb, var(--ink) 14%, transparent);
 }
+
+/* Barre de saisie en carte (01/12) : le texte sur toute la largeur en haut ; en bas « + » et le modèle à gauche,
+   micro, vocal (rond clair) et arrêt à droite. Coins fixes, les rangées ne bougent plus en écrivant. */
+.seven-composer .seven-capsule.carte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border-radius: 20px;
+  transition: none;
+}
+.seven-composer .seven-capsule.carte > .pieces {
+  order: 0;
+  flex: 1 0 100%;
+}
+.seven-composer .seven-capsule.carte textarea {
+  order: 1;
+  flex: 1 0 100%;
+  padding: 4px 6px 8px;
+}
+.seven-composer .seven-capsule.carte .seven-doc {
+  order: 2;
+  margin: 0;
+}
+.seven-composer .seven-capsule.carte > .modele-choix {
+  order: 3;
+}
+.seven-composer .seven-capsule.carte .seven-carte-espace {
+  order: 4;
+  flex: 1;
+}
+.seven-composer .seven-capsule.carte .seven-mic,
+.seven-composer .seven-capsule.carte .seven-vocal,
+.seven-composer .seven-capsule.carte .seven-envoyer,
+.seven-composer .seven-capsule.carte .seven-arreter {
+  order: 5;
+}
+.seven-composer .seven-capsule.carte button.seven-vocal:not(.actif),
+.seven-composer .seven-capsule.carte button.seven-envoyer {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  order: 6;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.seven-composer .seven-capsule.carte .seven-arreter-carre {
+  background: #e5484d;
+}
+.seven-composer .seven-capsule.carte button.modele-bouton {
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+}
+.seven-composer .seven-capsule.carte button.modele-bouton:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.seven-composer .seven-capsule.carte .seven-mic {
+  order: 5;
+}
+.seven-composer .seven-capsule.carte .seven-vocal,
+.seven-composer .seven-capsule.carte .seven-envoyer {
+  order: 6;
+}
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  order: 7;
+}
+/* Double encadrement translucide : un filet intérieur, puis un anneau extérieur à peine teinté, fond transparent
+   flouté (le site ou le fond reste deviné derrière). */
+.seven-composer .seven-capsule.carte {
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+.seven-composer .seven-capsule.carte:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 12%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}

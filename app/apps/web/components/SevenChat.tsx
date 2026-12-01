@@ -924,38 +924,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     fil.scrollTo({ top: fil.scrollHeight, behavior: glisser ? 'smooth' : 'auto' });
   }, []);
   const champ = useRef<HTMLTextAreaElement>(null);
-  const [multiligne, setMultiligne] = useState(false);
-  const [rayon, setRayon] = useState(26);
-  // Beaucoup de texte : la barre grandit ligne par ligne (8 lignes au plus, puis elle défile). Mesuré avant
-  // l'affichage (pas de saut). Passage à deux rangées avec une marge : sinon, en pleine largeur le texte retient sur
-  // une ligne, la barre revient à une rangée, le texte repasse à la ligne… et la barre s'agite.
-  const longueurMulti = useRef(0);
+  // La barre est une carte : le texte en haut, les boutons en bas. Le champ grandit ligne par ligne (8 lignes au
+  // plus, puis il défile), mesuré avant l'affichage (pas de saut).
   useLayoutEffect(() => {
     const el = champ.current;
     if (!el) return;
     el.style.height = 'auto';
-    const hauteur = el.scrollHeight;
-    el.style.height = `${Math.min(hauteur, 200)}px`;
-    // Plus il y a de lignes, plus les coins se resserrent : la pilule devient peu à peu un carré arrondi.
-    const lignes = Math.max(1, Math.round((Math.min(hauteur, 200) - 16) / 22));
-    setRayon(Math.max(14, 26 - (lignes - 1) * 3));
-    // Plus d'une ligne : seuil tiré de la hauteur de ligne et des marges réelles du champ (sur téléphone, une seule
-    // ligne dépasse déjà 48 px). Champ vide : jamais multiligne, sinon la barre bascule sans fin.
-    const style = getComputedStyle(el);
-    const ligne = parseFloat(style.lineHeight) || 22;
-    const marges = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-    const plusieursLignes = saisie.length > 0 && hauteur > marges + ligne * 1.5;
-    setMultiligne((avant) => {
-      if (!avant && plusieursLignes) {
-        longueurMulti.current = saisie.length;
-        return true;
-      }
-      if (avant && (saisie.length === 0 || saisie.length < longueurMulti.current * 0.75))
-        return false;
-      return avant;
-    });
-    // multiligne : la largeur du champ change, la hauteur est recalculée avant l'affichage.
-  }, [saisie, multiligne]);
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [saisie]);
   const docInput = useRef<HTMLInputElement>(null);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const chunksAudio = useRef<Blob[]>([]);
@@ -2822,10 +2798,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             ))}
           </ul>
         )}
-        <div
-          className={`seven-capsule${multiligne ? ' multi' : ''}`}
-          style={{ borderRadius: `${rayon}px` }}
-        >
+        <div className="seven-capsule carte">
           <button
             type="button"
             className="seven-doc"
@@ -2880,6 +2853,17 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               void importerFichiers(collees);
             }}
           />
+          <ChoixModele
+            skill={skill}
+            onSkill={setSkill}
+            avecSkills={sixtouch}
+            desactive={enregistre || appel}
+            modeleActif={modeleActif}
+            fournisseur={fournisseur}
+            fournisseurs={fournisseurs}
+            onFournisseur={setFournisseur}
+          />
+          <span className="seven-carte-espace" aria-hidden="true" />
           {/* Pendant la réponse : « Arrêter », et l'envoi reste possible (le message attend son tour). Sinon, micro
               tant que le champ est vide ; dès qu'on écrit, il laisse la place au bouton d'envoi. */}
           {occupeVue && !enregistre && (
@@ -2984,16 +2968,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </optgroup>
           </select>
           <UtilisationSix usage={usageDiscussion} emplacement="saisie" />
-          <ChoixModele
-            skill={skill}
-            onSkill={setSkill}
-            avecSkills={sixtouch}
-            desactive={enregistre || appel}
-            modeleActif={modeleActif}
-            fournisseur={fournisseur}
-            fournisseurs={fournisseurs}
-            onFournisseur={setFournisseur}
-          />
         </div>
         <p className="seven-mention">Six peut se tromper : vérifie les informations importantes.</p>
       </form>
