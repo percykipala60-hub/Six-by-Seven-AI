@@ -50,6 +50,8 @@ export type ContexteOutils = {
   /** Projet Supabase de l'environnement : appliquer du SQL, avec l'accord de la personne à chaque script. */
   supabase?: { projet: string; appliquer: (sql: string, but: string) => Promise<string> };
   corpus?: boolean;
+  /** SolidWorks sur cet ordinateur : construire une pièce par code, en arrière-plan (lib/agent/cao.ts). */
+  cao?: { modeliser: (demande: string) => Promise<string> };
   /** Six en ligne, dossier sur l'ordinateur : lectures et écritures passent par l'app de bureau (pont-espace.ts). */
   pont?: PontEspace;
   /** Formats demandés en plus du texte (« en Word », « en PDF ») : produits avec chaque rapport enregistré. */
@@ -292,9 +294,29 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
         },
       ]
     : [];
-  if (!ctx.espace) return [...memoire, ...hors, ...navigation, ...ordinateur, ...web];
+  const cao: OutilDef[] = ctx.cao
+    ? [
+        {
+          nom: 'modeliser_piece',
+          description:
+            "Construit une pièce dans SolidWorks, en arrière-plan, par code : décris la pièce en français avec ses cotes en mm (ex. « demi-sphère de rayon 50 », « plaque 100 x 60 x 10 percée d'un trou de 20 »). Renvoie les mesures réelles de la pièce construite. Utilise-le dès qu'on te demande de modéliser, refaire ou corriger une pièce : tu as SolidWorks, ne dis jamais le contraire.",
+          parametres: {
+            type: 'object',
+            properties: {
+              demande: {
+                type: 'string',
+                description: 'La pièce, en français, avec ses cotes en mm',
+              },
+            },
+            required: ['demande'],
+          },
+        },
+      ]
+    : [];
+  if (!ctx.espace) return [...memoire, ...hors, ...navigation, ...ordinateur, ...cao, ...web];
   return [
     ...memoire,
+    ...cao,
     ...navigation,
     ...ordinateur,
     ...supabaseOutils,
@@ -388,6 +410,8 @@ export function libelleEtape(nom: string, args: Record<string, unknown>): string
       return "Six regarde les fichiers de l'espace de travail";
     case 'chercher_mes_documents':
       return 'Six consulte vos documents';
+    case 'modeliser_piece':
+      return `Six modélise « ${s('demande')} » dans SolidWorks`;
     case 'lire_fichier':
       return `Six lit « ${s('chemin')} »`;
     case 'lister_dossier':
@@ -696,6 +720,9 @@ export async function executerOutil(
       case 'chercher_mes_documents':
         if (!ctx.corpus) break;
         return { resultat: await chercherMesDocuments(args.requete) };
+      case 'modeliser_piece':
+        if (!ctx.cao || typeof args.demande !== 'string') break;
+        return { resultat: await ctx.cao.modeliser(args.demande.slice(0, 600)) };
       case 'lire_page':
         return { resultat: await lirePage(args.url) };
     }

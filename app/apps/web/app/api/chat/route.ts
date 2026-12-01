@@ -302,6 +302,17 @@ ${dernier.content}`;
     dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
     console.info(`[ordinateur] demandé par l'app de bureau ; compte connecté : ${Boolean(compte)}`);
+  // SolidWorks sur cet ordinateur : l'agent peut construire une pièce lui-même (outil modeliser_piece), au lieu
+  // de répondre qu'il ne peut pas ouvrir SolidWorks quand la phrase n'a pas été reconnue comme une demande de pièce.
+  const outilCao = (dossier?: string) =>
+    demandeLocale(req) && process.platform === 'win32'
+      ? {
+          modeliser: async (d: string) => {
+            const p = await modeliser(d, lireEnv, dossier);
+            return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
+          },
+        }
+      : undefined;
   const ordinateurPour = (envoyer: (o: unknown) => void) =>
     ordinateurPermis && compte
       ? {
@@ -332,6 +343,7 @@ ${dernier.content}`;
             ctx: {
               espace: '', // le Chat n'a pas d'espace de travail
               ordinateur: ordinateurPour(envoyer),
+              cao: outilCao(),
               navigateur: {
                 session: parsed.data.navigateurSession,
                 surEtat: (etat: { session: string; url: string }) =>
@@ -439,6 +451,7 @@ ${dernier.content}`;
                 ? { pont: creerPontEspace(compte, envoyer, temporaire, req.signal) }
                 : {}),
               ordinateur: cloud ? undefined : ordinateurPour(envoyer),
+              cao: cloud ? undefined : outilCao(espace || undefined),
               // Environnement relié à un projet Supabase : Six y applique du SQL, après l'accord de la personne.
               ...(cloud?.env.supabase_projet && compte
                 ? {

@@ -52,6 +52,7 @@ const GENRES: Record<string, GenreAction> = {
   lieux_proches_rdc: 'recherche',
   ordinateur: 'ordinateur',
   executer_commande: 'commande',
+  modeliser_piece: 'commande',
   appliquer_sql: 'commande',
 };
 
