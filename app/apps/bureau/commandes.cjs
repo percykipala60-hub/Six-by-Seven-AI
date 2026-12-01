@@ -70,7 +70,8 @@ function creerCommandes(ctx) {
     if (toujours.has(programme) || uneFois.has(programme)) return;
     const r = await ctx.demander({
       titre: `Autoriser Six à lancer « ${programme} » ?`,
-      texte: `Commande :\n${commande.slice(0, 600)}`,
+      texte: 'Six veut exécuter cette commande sur votre ordinateur.',
+      element: { nom: programme, detail: commande.slice(0, 600), badge: 'Commande' },
     });
     if (r === 'toujours') {
       toujours.add(programme);
