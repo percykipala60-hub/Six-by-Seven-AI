@@ -10,6 +10,15 @@ import { Icon } from './Icon';
 
 type Genre = { libelle: string; couleur: string; image?: boolean };
 
+/** Famille affichée sous le nom : « Document · DOCX », « Présentation · PPTX »… */
+function famille(g: Genre): string {
+  if (g.image) return 'Image';
+  if (/PowerPoint/.test(g.libelle)) return 'Présentation';
+  if (/Excel|CSV/.test(g.libelle)) return 'Tableur';
+  if (/Page web/.test(g.libelle)) return 'Page web';
+  return 'Document';
+}
+
 const GENRES: Record<string, Genre> = {
   pdf: { libelle: 'PDF', couleur: '#e5484d' },
   doc: { libelle: 'Word', couleur: '#2b6ce0' },
@@ -66,16 +75,21 @@ export function CarteFichier({
           ) : (
             <span
               className="carte-fichier-icone"
-              style={{ background: g.couleur }}
+              style={{
+                color: g.couleur,
+                background: `color-mix(in srgb, ${g.couleur} 16%, transparent)`,
+              }}
               aria-hidden="true"
             >
-              <Icon name="file" size={22} stroke={1.8} />
-              <b>{g.extension ? g.extension.toUpperCase().slice(0, 4) : ''}</b>
+              <Icon name="file" size={18} stroke={1.8} />
             </span>
           )}
           <span className="carte-fichier-textes">
-            <span className="carte-fichier-nom">{nom}</span>
-            <span className="carte-fichier-type">{g.libelle}</span>
+            <span className="carte-fichier-nom">{nom.replace(/\.[a-z0-9]+$/i, '')}</span>
+            <span className="carte-fichier-type">
+              {famille(g)}
+              {g.extension ? ` · ${g.extension.toUpperCase()}` : ''}
+            </span>
           </span>
         </button>
         <a

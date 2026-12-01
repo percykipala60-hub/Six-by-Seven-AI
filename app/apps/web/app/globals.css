@@ -15439,3 +15439,114 @@ html[data-couche-flottante] .seven-fil {
 .actions-message button[aria-pressed='true'] {
   color: var(--accent-b, #4d8dff);
 }
+
+/* Blocs de code comme un éditeur : en-tête (langage, @, copier), hauteur limitée, coloration. */
+.tm .tm-bloc .tm-code-cadre {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+}
+.tm .tm-code-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.tm .tm-code-langue {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.tm .tm-bloc .tm-code-actions {
+  position: static;
+}
+.tm .tm-code-arobase {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tm .tm-bloc .tm-code {
+  max-height: 460px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.tm .tm-code-bas {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 50%;
+  background: var(--panel2);
+  color: var(--ink);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.tm .c-com {
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+}
+.tm .c-chaine {
+  color: #a5d66c;
+}
+.tm .c-nombre {
+  color: #b18cf2;
+}
+.tm .c-mot {
+  color: #f0a35e;
+}
+.tm .c-appel {
+  color: #f2c55c;
+}
+html[data-theme='light'] .tm .c-chaine {
+  color: #3d7a12;
+}
+html[data-theme='light'] .tm .c-nombre {
+  color: #7a3fd1;
+}
+html[data-theme='light'] .tm .c-mot {
+  color: #b5541a;
+}
+html[data-theme='light'] .tm .c-appel {
+  color: #9a6b00;
+}
+
+/* Carte de fichier sobre : petite icône teintée, nom en gras, « Document · DOCX ». */
+.carte-fichier {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+}
+.carte-fichier-corps {
+  padding: 14px 16px;
+}
+.carte-fichier-icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.carte-fichier-icone svg {
+  margin: 0;
+}
+.carte-fichier-nom {
+  font-size: 15px;
+}
+.carte-fichier-telecharger {
+  border-left: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.carte-fichier:hover .carte-fichier-telecharger,
+.carte-fichier-telecharger:focus-visible {
+  opacity: 1;
+}
+.carte-fichier-boite {
+  max-width: 600px;
+}

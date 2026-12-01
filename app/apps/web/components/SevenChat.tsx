@@ -375,6 +375,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const sansNavigateur = telephone || !bureau;
   // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
   const chatNavigateur = !sixtouch && !sansNavigateur;
+  // « @ » d'un bloc de code : le code rejoint la barre de saisie (après ce qui y est déjà écrit).
+  useEffect(() => {
+    const ajouter = (e: Event) => {
+      const t = (e as CustomEvent<string>).detail;
+      if (typeof t === 'string') setSaisie((avant) => `${avant.trimEnd()}${t}`.replace(/^\n+/, ''));
+    };
+    window.addEventListener('six-ajouter-saisie', ajouter);
+    return () => window.removeEventListener('six-ajouter-saisie', ajouter);
+  }, []);
   // Accueil court et varié (selon l'heure), calculé sur l'appareil ; il change à chaque heure.
   const [accueil, setAccueil] = useState(sixtouch ? 'On se met au travail ?' : 'On discute ?');
   useEffect(() => {
