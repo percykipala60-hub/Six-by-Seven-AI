@@ -95,7 +95,11 @@ export async function comprendreDemande(
   env: Env,
   appeler: typeof fetch = fetch,
 ): Promise<string> {
-  const modele = env('IA_LOCALE_MODELE_CONVERSATION') || env('IA_LOCALE_MODELE');
+  // Six Expression ne fait que comprendre et reformuler ; c'est le chef qui répond par défaut.
+  const modele =
+    env('IA_LOCALE_MODELE_COMPRENDRE') ||
+    env('IA_LOCALE_MODELE_CONVERSATION') ||
+    env('IA_LOCALE_MODELE');
   if (!modele || question.trim().length < 8) return question;
   const t = await appelCourt(modele, CONSIGNE_COMPRENDRE, question, env, appeler, 80, 8000);
   const phrase = (t ?? '')
