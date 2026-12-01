@@ -15315,3 +15315,113 @@ html[data-couche-flottante] .seven-fil {
     animation: none;
   }
 }
+
+/* Fichiers livrés par Six : grandes cartes (icône du type ou aperçu d'image) et lien vers l'environnement. */
+.six-fichiers-crees.cartes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.carte-fichier-boite {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+.carte-fichier {
+  display: flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  overflow: hidden;
+}
+.carte-fichier-corps {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.carte-fichier-corps:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.carte-fichier-icone {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 54px;
+  border-radius: 9px;
+  color: #fff;
+}
+.carte-fichier-icone b {
+  position: absolute;
+  bottom: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+.carte-fichier-icone svg {
+  margin-bottom: 10px;
+}
+.carte-fichier-image {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.carte-fichier-textes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.carte-fichier-nom {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carte-fichier-type {
+  color: var(--muted);
+  font-size: 13px;
+}
+.carte-fichier-telecharger {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 48px;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--muted);
+}
+.carte-fichier-telecharger:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.carte-fichier-lien {
+  align-self: flex-start;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent-b, #4d8dff);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.explorateur-ligne.surligne {
+  background: color-mix(in srgb, var(--accent-b, #4d8dff) 22%, transparent);
+  transition: background 0.4s ease;
+}

@@ -1,4 +1,5 @@
 'use client';
+import { CarteFichier } from './CarteFichier';
 import { phraseAccueil } from '@/lib/accueil';
 import { fetchAvecReprises } from '@/lib/reconnexion';
 import { formatsParDefaut } from '@/lib/routeur-regles';
@@ -658,6 +659,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       version: 0,
       fichier,
     });
+  }
+  // Lien bleu sous un fichier livré : l'explorateur de Six s'ouvre, déplié et surligné sur ce fichier.
+  const [revele, setRevele] = useState<{ chemin: string; n: number } | null>(null);
+  function voirDansEnvironnement(chemin: string) {
+    setArtefactOuvert(null);
+    setVolet('fichiers');
+    setRevele({ chemin, n: Date.now() });
   }
   function ouvrirFichierCree(chemin: string, cloud?: string) {
     ouvrirFichier(chemin, {
@@ -2349,6 +2357,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       )}
       {(sixtouch || chatNavigateur) && volet && (
         <Volet
+          revele={revele}
           contexte={contexteNav(messages.length > 0)}
           onglet={volet}
           onOnglet={setVolet}
@@ -2561,31 +2570,19 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 </button>
               )}
               {m.fichiers && m.fichiers.length > 0 && (
-                <div className="six-fichiers-crees">
+                <div className="six-fichiers-crees cartes">
                   {m.fichiers.map((f) => (
-                    <button
+                    <CarteFichier
                       key={f}
-                      type="button"
-                      className="six-fichier-cree"
-                      title="Ouvrir l’aperçu"
-                      onClick={() => ouvrirFichierCree(f, m.cloudFichiers)}
-                    >
-                      <Icon name="file" size={14} stroke={1.8} />
-                      <span>{f}</span>
-                    </button>
-                  ))}
-                  {/* Les documents (Word, PDF…) se téléchargent aussi directement depuis la discussion. */}
-                  {m.fichiers.map((f) => (
-                    <a
-                      key={'t-' + f}
-                      className="six-fichier-cree six-fichier-telecharger"
-                      title={`Télécharger ${f.split('/').pop()}`}
-                      download={f.split('/').pop()}
-                      href={avecDossier(dossier, { f })}
-                    >
-                      <Icon name="down" size={14} stroke={2} />
-                      <span>Télécharger</span>
-                    </a>
+                      chemin={f}
+                      url={avecDossier(m.cloudFichiers ? `cloud:${m.cloudFichiers}` : dossier, {
+                        f,
+                      })}
+                      onApercu={() => ouvrirFichierCree(f, m.cloudFichiers)}
+                      onVoirDansEnvironnement={
+                        sixtouch ? () => voirDansEnvironnement(f) : undefined
+                      }
+                    />
                   ))}
                 </div>
               )}

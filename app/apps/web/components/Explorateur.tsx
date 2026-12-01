@@ -63,6 +63,7 @@ const ICONE: Record<ReturnType<typeof genreApercu>, Parameters<typeof Icon>[0]['
 export function Explorateur({
   dossier,
   dossiers = [],
+  revele,
   version,
   onJoindre,
   onInfo,
@@ -76,6 +77,8 @@ export function Explorateur({
   onInfo: (message: string) => void;
   /** Ce qui s'affiche sous l'arbre (pièces, réponses et liens de la discussion). */
   enDessous?: ReactNode;
+  /** Fichier à montrer : ses dossiers se déplient, la ligne est surlignée et amenée à l'écran. */
+  revele?: { chemin: string; n: number } | null;
 }) {
   const [etat, setEtat] = useState<
     | { statut: 'chargement' }
@@ -86,6 +89,27 @@ export function Explorateur({
   const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   const [onglets, setOnglets] = useState<string[]>([]);
   const [actif, setActif] = useState('');
+  const [surligne, setSurligne] = useState('');
+  useEffect(() => {
+    if (!revele) return;
+    const parties = revele.chemin.split('/');
+    setOuverts((o) => {
+      const s = new Set(o);
+      for (let i = 1; i < parties.length; i++) s.add(parties.slice(0, i).join('/'));
+      return s;
+    });
+    setSurligne(revele.chemin);
+    const t = setTimeout(() => {
+      document
+        .querySelector(`[data-chemin="${CSS.escape(revele.chemin)}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 300);
+    const fin = setTimeout(() => setSurligne(''), 4000);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(fin);
+    };
+  }, [revele]);
   const [arbreVisible, setArbreVisible] = useState(true);
   const [menuGeneral, setMenuGeneral] = useState(false);
   const [contexte, setContexte] = useState<{
@@ -386,7 +410,8 @@ export function Explorateur({
         <button
           type="button"
           aria-current={actif === n.chemin ? 'true' : undefined}
-          className={`explorateur-ligne fichier${actif === n.chemin ? ' actif' : ''}`}
+          className={`explorateur-ligne fichier${actif === n.chemin ? ' actif' : ''}${surligne === n.chemin ? ' surligne' : ''}`}
+          data-chemin={n.chemin}
           style={retrait}
           title={`${n.chemin} · ${taille(n.taille)}`}
           onClick={() => ouvrir(n.chemin)}
