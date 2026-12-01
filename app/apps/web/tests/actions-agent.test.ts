@@ -55,9 +55,10 @@ describe('tour de travail', () => {
     const b = blocsTour([note, lu, cmd, cmd2, ecrit]);
     expect(b.map((x) => (x.type === 'note' ? x.texte : x.resume))).toEqual([
       'Je lis le plan pour repérer les sections manquantes.',
-      'Lu plan.docx, lancé 2 commandes · 1 échec',
-      'Modifié r.md +2',
+      'Lu plan.docx, exécuté 2 commandes, créé r.md · 1 échec',
     ]);
+    const bloc = b[1];
+    expect(bloc.type === 'actions' && [bloc.ajout, bloc.retrait]).toEqual([2, 0]);
     expect(noteDe('   ')).toBeNull();
   });
 

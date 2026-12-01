@@ -4,10 +4,10 @@ import { blocsTour, type ActionAgent } from '@/lib/actions-agent';
 import { TexteMis } from './TexteMis';
 
 /**
- * Ce que Six a fait : ses phrases de travail (« Je lis le plan… ») entre des lignes
- * de résumé discrètes qu'on déplie (« Lu plan.docx, lancé 2 commandes › », « Modifié rapport.docx +12 −3 › »), dans
- * l'ordre où tout s'est passé. Dépliée, une ligne montre chaque action, le code lancé et ce qu'il a renvoyé.
- * Même format sur PC et au téléphone (remote).
+ * Ce que Six a fait, comme Claude : ses phrases de travail (« Je lis le plan… ») entre des lignes de résumé
+ * discrètes (« Exécuté 5 commandes, créé 1 fichier, modifié TexteMis.tsx +126 −5 ⌄ »), dans l'ordre où tout s'est
+ * passé. Dépliée, une ligne montre une carte : une rangée par action, qu'on déplie à son tour pour voir la commande
+ * lancée ($ …) et ce qu'elle a renvoyé. Même format sur PC et au téléphone (remote).
  */
 export function ActionsAgent({ actions, enCours }: { actions: ActionAgent[]; enCours?: boolean }) {
   const blocs = blocsTour(actions);
@@ -21,46 +21,76 @@ export function ActionsAgent({ actions, enCours }: { actions: ActionAgent[]; enC
               <TexteMis texte={b.texte} />
             </div>
           );
-        const m = b.modification;
         return (
           <details key={i} className="six-tour-ligne" data-echec={b.echecs > 0 || undefined}>
             <summary>
-              <span className="six-tour-resume">
-                {m ? (
-                  <>
-                    Modifié <b>{m.fichier ?? 'un fichier'}</b>
-                    {m.ajout ? <span className="six-action-ajout"> +{m.ajout}</span> : null}
-                    {m.retrait ? <span className="six-action-retrait"> −{m.retrait}</span> : null}
-                    {m.echec ? ' · échec' : null}
-                  </>
-                ) : (
-                  b.resume
-                )}
-              </span>
+              <span className="six-tour-resume">{b.resume}</span>
+              <Chiffres ajout={b.ajout} retrait={b.retrait} />
               {dernier && <span className="six-tour-encours" aria-label="en cours" />}
               <span className="six-tour-chevron" aria-hidden="true">
                 ›
               </span>
             </summary>
-            <ol>
+            <div className="six-tour-carte">
               {b.actions.map((x, k) => (
-                <li key={k} data-echec={x.echec || undefined}>
-                  <span>
-                    {x.texte}
-                    {x.echec ? ' — échec' : ''}
-                  </span>
-                  {(x.code || x.sortie) && (
-                    <div className="six-action-code">
-                      {x.code && <pre aria-label="Code lancé">{x.code}</pre>}
-                      {x.sortie && <pre aria-label="Résultat">{x.sortie}</pre>}
-                    </div>
-                  )}
-                </li>
+                <Rangee key={k} action={x} />
               ))}
-            </ol>
+            </div>
           </details>
         );
       })}
     </div>
+  );
+}
+
+function Chiffres({ ajout, retrait }: { ajout?: number; retrait?: number }) {
+  if (!ajout && !retrait) return null;
+  return (
+    <span className="six-tour-chiffres">
+      {ajout ? <span className="six-action-ajout">+{ajout}</span> : null}
+      {retrait ? <span className="six-action-retrait">−{retrait}</span> : null}
+    </span>
+  );
+}
+
+/** Une action de la carte : son titre, et dépliée, la commande lancée puis sa sortie. */
+function Rangee({ action: x }: { action: ActionAgent }) {
+  const titre =
+    x.genre === 'modification' ? (
+      <>
+        {x.cree ? 'Créé' : 'Modifié'} <b>{x.fichier ?? 'un fichier'}</b>{' '}
+        <Chiffres ajout={x.ajout} retrait={x.retrait} />
+      </>
+    ) : (
+      x.texte
+    );
+  const detail = x.code || x.sortie;
+  if (!detail)
+    return (
+      <div className="six-tour-rangee" data-echec={x.echec || undefined}>
+        <span className="six-tour-titre">{titre}</span>
+      </div>
+    );
+  return (
+    <details className="six-tour-rangee" data-echec={x.echec || undefined}>
+      <summary>
+        <span className="six-tour-titre">
+          {titre}
+          {x.echec ? ' — échec' : ''}
+        </span>
+        <span className="six-tour-chevron" aria-hidden="true">
+          ›
+        </span>
+      </summary>
+      <div className="six-action-code">
+        {x.code && (
+          <pre aria-label="Code lancé">
+            {x.genre === 'commande' ? <span className="six-action-invite">$ </span> : null}
+            {x.code}
+          </pre>
+        )}
+        {x.sortie && <pre aria-label="Résultat">{x.sortie}</pre>}
+      </div>
+    </details>
   );
 }
