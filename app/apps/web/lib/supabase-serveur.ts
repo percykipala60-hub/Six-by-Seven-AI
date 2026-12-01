@@ -11,6 +11,25 @@ const env = (nom: string): string => (process.env[nom] ?? '').trim();
 export type Utilisateur = { id: string; email: string; prenom: string; nom: string };
 
 const cache = new Map<string, { u: Utilisateur | null; expire: number }>();
+/**
+ * Comptes déjà vérifiés par Supabase, gardés jusqu'à l'expiration de leur jeton : si Supabase est injoignable un
+ * instant (réseau lent), la personne n'est pas renvoyée à « Connectez-vous » pour autant.
+ */
+const verifies = new Map<string, { u: Utilisateur; finJeton: number }>();
+
+/** Fin de validité d'un jeton (champ exp), en ms ; 0 si illisible. Lu seulement, jamais cru sans vérification. */
+function finDuJeton(jeton: string): number {
+  try {
+    const charge = JSON.parse(
+      Buffer.from(jeton.split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ) as {
+      exp?: unknown;
+    };
+    return typeof charge.exp === 'number' ? charge.exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
 const CACHE_MS = 60_000;
 
 /** Compte connecté qui fait la requête (en-tête Authorization: Bearer <jeton Supabase>), ou null. */
@@ -25,11 +44,21 @@ export async function utilisateurDeRequete(req: Request): Promise<Utilisateur | 
 
   let u: Utilisateur | null = null;
   try {
-    const res = await fetch(`${URL_SUPABASE}/auth/v1/user`, {
-      headers: { apikey: CLE, authorization: `Bearer ${jeton}` },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5_000),
-    });
+    // Deux essais (8 s puis 12 s) : un réseau lent ne doit pas se traduire par « Connectez-vous ».
+    let res: Response | null = null;
+    for (const delai of [8_000, 12_000]) {
+      try {
+        res = await fetch(`${URL_SUPABASE}/auth/v1/user`, {
+          headers: { apikey: CLE, authorization: `Bearer ${jeton}` },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(delai),
+        });
+        if (res.status < 500) break;
+      } catch (e) {
+        if (delai === 12_000) throw e;
+      }
+    }
+    if (!res) throw new Error('Supabase injoignable');
     if (res.ok) {
       const d = (await res.json()) as {
         id?: unknown;
@@ -49,10 +78,16 @@ export async function utilisateurDeRequete(req: Request): Promise<Utilisateur | 
       }
     }
   } catch {
-    return null; // Supabase injoignable : on ne garde rien en cache
+    // Supabase injoignable : un compte déjà vérifié avec ce même jeton, encore valide, reste connecté.
+    const deja = verifies.get(jeton);
+    return deja && deja.finJeton > Date.now() ? deja.u : null;
   }
   if (cache.size > 5_000) cache.clear();
   cache.set(jeton, { u, expire: maintenant + CACHE_MS });
+  if (u) {
+    if (verifies.size > 5_000) verifies.clear();
+    verifies.set(jeton, { u, finJeton: finDuJeton(jeton) });
+  }
   return u;
 }
 
