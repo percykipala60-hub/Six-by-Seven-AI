@@ -14340,6 +14340,65 @@ html[data-couche-flottante] .seven-fil {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   white-space: pre;
 }
+.tm .tm-bloc {
+  margin: 0 0 0.75em;
+}
+.tm .tm-code-cadre {
+  position: relative;
+}
+.tm .tm-bloc .tm-code {
+  margin: 0;
+  padding-right: 76px;
+}
+.tm .tm-code-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+}
+.tm .tm-code-bouton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tm .tm-code-bouton:hover:not(:disabled) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.tm .tm-code-bouton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tm .tm-sortie {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+}
+.tm .tm-sortie > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.tm .tm-sortie pre {
+  flex: 1;
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .tm .tm-code code {
   padding: 0;
   background: none;
@@ -14427,18 +14486,70 @@ html[data-couche-flottante] .seven-fil {
     opacity: 0.3;
   }
 }
-.six-tour-ligne ol {
+.six-tour-chiffres {
+  display: inline-flex;
+  gap: 5px;
+  font-size: 0.95em;
+}
+.six-tour-ligne > summary .six-tour-chiffres {
+  margin-left: 2px;
+}
+/* Carte dépliée : une rangée par action, séparées par un filet, comme Claude. */
+.six-tour-carte {
   margin: 6px 0 4px;
-  padding: 8px 12px 8px 30px;
-  border-left: 2px solid var(--line);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.six-tour-rangee {
+  padding: 10px 14px;
   color: var(--muted);
-  font-size: 13.5px;
 }
-.six-tour-ligne li + li {
-  margin-top: 4px;
+.six-tour-rangee + .six-tour-rangee {
+  border-top: 1px solid var(--line);
 }
-.six-tour-ligne li[data-echec] {
+.six-tour-rangee > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.six-tour-rangee > summary::-webkit-details-marker {
+  display: none;
+}
+.six-tour-rangee > summary:hover {
+  color: var(--ink);
+}
+.six-tour-rangee[open] > summary .six-tour-chevron {
+  transform: rotate(90deg);
+}
+.six-tour-titre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.six-tour-titre b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.six-tour-rangee[data-echec] .six-tour-titre {
   color: color-mix(in srgb, #e5534b 80%, var(--muted));
+}
+.six-tour-rangee .six-action-code {
+  margin: 10px 0 2px;
+}
+/* La sortie suit la commande sans cadre, comme dans un terminal. */
+.six-tour-rangee .six-action-code pre + pre {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+}
+.six-action-invite {
+  color: var(--muted);
+  user-select: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .six-tour-encours {

@@ -17,7 +17,7 @@ type Pont = {
   surEvenement: (rappel: (e: Evenement) => void) => () => void;
 };
 
-function pont(): Pont | null {
+export function pont(): Pont | null {
   if (typeof window === 'undefined') return null;
   const p = (window as unknown as { sixBureau?: { terminal?: Pont } }).sixBureau?.terminal;
   return p?.piloter ? p : null;
@@ -34,7 +34,7 @@ const SORTIE_MAX = 200_000; // caractères gardés par onglet (les plus anciens 
 const HISTORIQUE_MAX = 100;
 
 /** Sortie brute du shell → texte lisible : retours chariot Windows, séquences de couleur retirées. */
-function nettoyer(texte: string): string {
+export function nettoyer(texte: string): string {
   // eslint-disable-next-line no-control-regex -- séquences ANSI envoyées par certains programmes
   return texte.replace(/\r\n/g, '\n').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 }

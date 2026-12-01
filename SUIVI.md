@@ -79,6 +79,7 @@ _Dernière mise à jour : 01/12/2026, 16:55_
 - À vérifier : que l'échange d'adaptateurs à chaud marche avec Qwen3.5 (llama.cpp `llama-server` le permet ; Ollama, moins sûr).
 
 ## App (branche `fix/cle-recents-honnetete`)
+- **01/12 : commandes lançables dans les réponses (fait)** : un bloc de code marqué powershell/bash/sh/cmd d'une seule ligne a « Lancer » (app de bureau) et « Copier » ; la sortie s'affiche sous le bloc, comme Claude (`components/BlocCode.tsx`, test `tests/bloc-code.test.ts`). Actions de Six comme Claude : une ligne « Exécuté 5 commandes, créé 1 fichier, modifié X +126 −5 › » par série, carte dépliable, une rangée par action avec `$ commande` et sa sortie (`components/ActionsAgent.tsx`). À vérifier dans l'app de bureau.
 
 - **30/11 ~18 h 30 : EN PAUSE (suspendu, demandé)** pendant la séquence 4 du modélisateur (corrections dans SolidWorks). Reprendre : `powershell -ExecutionPolicy Bypass -File ia\outils\chaine\reprendre-pause.ps1`. Si le PC a été éteint : relancer `ia/outils/chaine/lancer-sequences-3-4.sh` (le modélisateur s4 recommence ses exercices).
 - **30/11 14 h : modélisateur s3 (six-modelisateur-4)** : pièces dures 26,7 → **90 %**, mais pièces de base 100 → **45,7 %** (oubli). NE PAS le brancher. Séquence 4 : mélange revu (toutes les familles de base, ~1/3 du lot).
