@@ -744,6 +744,51 @@ else {
       shell.showItemInFolder(path.normalize(chemin));
       return true;
     });
+    // Menu clic droit de l'explorateur : « defaut » (application de l'ordinateur ; un dossier s'ouvre dans
+    // l'Explorateur), « vscode », « terminal » (PowerShell ouvert dans le dossier). Un programme n'est jamais lancé.
+    ipcMain.handle('six:ouvrir-element', async (evenement, chemin, avec) => {
+      if (!depuisApp(evenement) || typeof chemin !== 'string' || !path.isAbsolute(chemin))
+        return false;
+      const fs = require('node:fs');
+      if (!fs.existsSync(chemin)) return false;
+      const cible = path.normalize(chemin);
+      const dossier = fs.statSync(cible).isDirectory();
+      if (avec === 'defaut') {
+        if (
+          !dossier &&
+          /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|reg|hta|cpl|jar|appref-ms)$/i.test(
+            cible,
+          )
+        )
+          return false;
+        return (await shell.openPath(cible)) === '';
+      }
+      if (avec === 'vscode') {
+        const url = pathToFileURL(cible);
+        if (url.hostname) return false;
+        await shell.openExternal(`vscode://file${url.pathname}`);
+        return true;
+      }
+      if (avec === 'terminal') {
+        const ici = dossier ? cible : path.dirname(cible);
+        const { spawn } = require('node:child_process');
+        const p =
+          process.platform === 'win32'
+            ? spawn('cmd.exe', ['/c', 'start', '', 'powershell.exe', '-NoExit'], {
+                cwd: ici,
+                detached: true,
+                stdio: 'ignore',
+                windowsHide: true,
+              })
+            : process.platform === 'darwin'
+              ? spawn('open', ['-a', 'Terminal', ici], { detached: true, stdio: 'ignore' })
+              : spawn('x-terminal-emulator', [], { cwd: ici, detached: true, stdio: 'ignore' });
+        p.on('error', () => {});
+        p.unref();
+        return true;
+      }
+      return false;
+    });
     // Menu d'une discussion « Ouvrir dans › Explorateur » : le dossier de travail dans l'Explorateur de fichiers.
     ipcMain.handle('six:ouvrir-dossier', async (evenement, chemin) => {
       if (!depuisApp(evenement) || typeof chemin !== 'string' || !path.isAbsolute(chemin))

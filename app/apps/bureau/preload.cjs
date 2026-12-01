@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('sixBureau', {
   /** Cosinus : sélecteur de dossier de l'ordinateur ; renvoie le chemin choisi, ou null. */
   choisirDossier: () => ipcRenderer.invoke('six:choisir-dossier'),
   ouvrirVSCode: (dossier) => ipcRenderer.invoke('six:ouvrir-vscode', dossier),
+  // Menu clic droit de l'explorateur de Cosinus : un fichier ou dossier dans son application, VS Code ou un terminal.
+  ouvrirElement: (chemin, avec) => ipcRenderer.invoke('six:ouvrir-element', chemin, avec),
   /** Chemin complet d'un fichier glissé, collé ou choisi (affiché sur la carte de la pièce jointe). */
   cheminFichier: (fichier) => {
     try {

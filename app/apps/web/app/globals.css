@@ -15256,3 +15256,17 @@ html[data-couche-flottante] .seven-fil {
     margin-inline: auto;
   }
 }
+/* Menu clic droit de l'explorateur : filets entre les groupes, touche « @ » à droite. */
+.explorateur-menu .explorateur-menu-filet {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.explorateur-menu .explorateur-menu-touche {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
