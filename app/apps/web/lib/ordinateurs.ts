@@ -56,7 +56,7 @@ export async function signalerOrdinateur(
   nom: string,
   environnements: EnvironnementOrdinateur[],
 ): Promise<void> {
-  await sb.from('six_ordinateurs').upsert(
+  const { error } = await sb.from('six_ordinateurs').upsert(
     {
       appareil,
       nom: nom.slice(0, 120),
@@ -67,6 +67,8 @@ export async function signalerOrdinateur(
     },
     { onConflict: 'proprietaire,appareil' },
   );
+  // Une erreur (table absente, droits) ne doit plus passer inaperçue : l'ordinateur ne serait jamais proposé.
+  if (error) throw new Error(`Signalement de l'ordinateur refusé : ${error.message}`);
 }
 
 export async function listerOrdinateurs(sb: SupabaseClient): Promise<Ordinateur[]> {
