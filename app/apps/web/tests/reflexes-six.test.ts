@@ -42,3 +42,16 @@ describe('réflexes de Six', () => {
     expect(pieceALaisserChoisir(fil.slice(1), 'Soit invente soit va voir sur internet')).toBeNull();
   });
 });
+
+describe('demi-sphère', () => {
+  it('programme exact : quart de disque tourné, boîte 2R × R × 2R', async () => {
+    const { programmeConnu, intentionCao } = await import('@/lib/agent/cao');
+    expect(programmeConnu('Va modéliser une demisphère sur solidwork')?.attendu?.boite_mm).toEqual([
+      100, 50, 100,
+    ]);
+    expect(programmeConnu('une demi-sphère de rayon 30')?.attendu?.boite_mm).toEqual([60, 30, 60]);
+    expect(programmeConnu('une demi-sphère de 80 mm')?.attendu?.boite_mm).toEqual([80, 40, 80]);
+    expect(programmeConnu('une sphère de 50 mm')).toBeNull();
+    expect(intentionCao('Va modéliser une demisphère sur solidwork')).toBe('cotes_manquantes');
+  });
+});

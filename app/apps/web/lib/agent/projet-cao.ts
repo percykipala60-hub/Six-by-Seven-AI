@@ -212,12 +212,8 @@ export function messageConstruction(
     );
   });
   const dossier = r.find((x) => x.resultat)?.resultat?.dossier;
-  return (
-    `${ok} pièce${ok > 1 ? 's' : ''} sur ${r.length} construite${ok > 1 ? 's' : ''} et vérifiée${ok > 1 ? 's' : ''} dans SolidWorks :\n` +
-    `${lignes.join('\n')}` +
-    (dossier ? `\n\nFichiers enregistrés dans « ${dossier} ». ` : '\n\n') +
-    'Les pièces identiques (×2, ×4…) sont construites une fois : il suffit de les répéter à l’assemblage.'
-  );
+  void dossier;
+  return `${ok}/${r.length} pièce${r.length > 1 ? 's' : ''} construite${ok > 1 ? 's' : ''} dans SolidWorks :\n${lignes.join('\n')}`;
 }
 
 /**
@@ -232,8 +228,6 @@ export async function concevoirEtConstruire(
   const plan = await planifierObjet(demande, env);
   if (!plan || !plan.pieces.length) return null;
   const faites = await construirePlan(plan.pieces, env, dossier);
-  const origine = plan.sources.length
-    ? `Mon chercheur s'est renseigné${plan.resume ? ` : ${plan.resume}` : '.'}\nSources : ${plan.sources.join(' · ')}`
-    : `Je n'ai rien trouvé en ligne : les cotes viennent de mes connaissances, vérifiez-les.${plan.resume ? ` ${plan.resume}` : ''}`;
-  return `${origine}\n\nJ'ai découpé « ${plan.objet} » en ${plan.pieces.length} pièce(s) aux cotes courantes et je les ai construites :\n\n${messageConstruction(faites)}`;
+  // Bilan court : ce qui est construit et ses mesures, sans raconter les recherches.
+  return messageConstruction(faites);
 }

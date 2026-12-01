@@ -29,11 +29,11 @@ export type ResultatCao = {
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
 export const DEMANDE_CAO =
-  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
 
 /** Formes que le modélisateur sait construire seul (il ne lui manque que les cotes). */
 const FORME_SIMPLE =
-  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
 
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
@@ -327,6 +327,20 @@ export async function modeliser(
   // d'erreurs évitées depuis que le modélisateur est entraîné (100 % à l'examen).
   const volumeCible =
     env('IA_LOCALE_CAO_VOLUME') === '1' ? await volumeAttendu(question, env, appeler) : null;
+  // Formes connues (demi-sphère…) : programme exact, sans laisser le modèle deviner la géométrie.
+  const connu = programmeConnu(question);
+  if (connu) {
+    const resultat = await executerCao(connu, env, dossier);
+    if (resultat?.ok)
+      return {
+        programme: connu,
+        resultat,
+        essais: 1,
+        conforme: memesDimensions(connu.attendu?.boite_mm ?? [], resultat.boite_mm),
+        dossier,
+        volumeCible: null,
+      };
+  }
   let retour = '';
   let dernier: PieceConstruite | null = null;
   for (let essai = 1; essai <= 3; essai++) {
@@ -453,17 +467,11 @@ export function resumeCao(p: PieceConstruite, question: string): string {
       `après ${p.essais} essai${p.essais > 1 ? 's' : ''}. Pouvez-vous préciser la forme ou les dimensions ?`
     );
   const dims = `${r.boite_mm?.map(fr).join(' × ')} mm`;
-  const volume = `${fr(r.volume_cm3)} cm³ (${fr(Math.round((r.volume_cm3 ?? 0) * 1000))} mm³)`;
-  const sansCote = !/\d/.test(question)
-    ? ` Vous n'aviez pas donné de dimensions : j'en ai choisi ; dites-moi celles que vous voulez et je la refais.`
-    : '';
-  const ouverte = ` Elle est ouverte dans SolidWorks et enregistrée dans « ${p.dossier} ».`;
+  const volume = `${fr(r.volume_cm3)} cm³`;
+  const sansCote = !/\d/.test(question) ? ' Cotes choisies par Six.' : '';
   if (p.conforme === false)
-    return (
-      `J'ai construit une pièce dans SolidWorks, mais elle ne correspond pas exactement à votre demande : ` +
-      `elle mesure ${dims} hors-tout, pour un volume de ${volume}.${ouverte} Voulez-vous que je la corrige ?`
-    );
-  return `C'est fait : la pièce est construite dans SolidWorks. Dimensions hors-tout : ${dims}, volume : ${volume}.${ouverte}${sansCote}`;
+    return `Construite, mais pas exactement comme demandé : ${dims}, ${volume}. Je la corrige ?`;
+  return `C'est fait : ${dims}, ${volume}. Ouverte dans SolidWorks.${sansCote}`;
 }
 
 /** Six n'a rien pu faire sur l'ordinateur pour cette demande : interdiction d'annoncer une action faite. */
@@ -627,4 +635,39 @@ export function pieceALaisserChoisir(
     if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande') return m;
   }
   return null;
+}
+
+/**
+ * Programme SixCAO exact pour une forme connue, ou null. Demi-sphère (hémisphère) : un quart de disque tourné de
+ * 360° autour de l'axe vertical. « de 100 mm » ou « Ø100 » = diamètre ; « rayon 50 » = rayon ; sans cote : Ø100.
+ */
+export function programmeConnu(question: string): Programme | null {
+  const q = question.toLowerCase();
+  if (!/(demi[- ]?sph[eè]re|h[ée]misph[eè]re)/.test(q)) return null;
+  const rayon = /rayon\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1];
+  const diametre =
+    /(?:diam[eè]tre|ø|⌀)\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1] ??
+    /(\d+(?:[.,]\d+)?)\s*mm/.exec(q)?.[1];
+  const r = rayon
+    ? Number(rayon.replace(',', '.'))
+    : diametre
+      ? Number(diametre.replace(',', '.')) / 2
+      : 50;
+  if (!(r > 0 && r < 5000)) return null;
+  return {
+    operations: [
+      {
+        op: 'esquisse',
+        plan: 'face',
+        elements: [
+          { type: 'arc', centre: [0, 0], rayon: r, debut: 0, fin: 90 },
+          { type: 'ligne', de: [0, r], a: [0, 0] },
+          { type: 'ligne', de: [0, 0], a: [r, 0] },
+          { type: 'axe', de: [0, 0], a: [0, r] },
+        ],
+      },
+      { op: 'revolution', angle: 360 },
+    ],
+    attendu: { boite_mm: [2 * r, r, 2 * r] },
+  } as Programme;
 }
