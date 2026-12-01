@@ -281,6 +281,29 @@ export function PanneauSession({
               <p className="session-vide">Rien encore</p>
             )}
           </section>
+          {messages.some((m) => m.epingle) && (
+            <section>
+              <h3>Épinglés</h3>
+              {messages.map((m, i) =>
+                m.epingle ? (
+                  <button
+                    type="button"
+                    key={i}
+                    className="session-ligne"
+                    onClick={() => {
+                      document
+                        .querySelector(`[data-message="${i}"]`)
+                        ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                      setOuvert(false);
+                    }}
+                  >
+                    <Icon name="epingle" size={16} stroke={1.8} />
+                    <span>{m.content.replace(/\s+/g, ' ').slice(0, 70)}</span>
+                  </button>
+                ) : null,
+              )}
+            </section>
+          )}
           <section>
             <h3>Sorties</h3>
             {sorties.length ? (

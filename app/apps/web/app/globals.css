@@ -15425,3 +15425,17 @@ html[data-couche-flottante] .seven-fil {
   background: color-mix(in srgb, var(--accent-b, #4d8dff) 22%, transparent);
   transition: background 0.4s ease;
 }
+
+/* Message épinglé (chapitre) : petite marque au-dessus du message. */
+.seven-epingle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--accent-b, #4d8dff);
+  font-size: 12px;
+  font-weight: 600;
+}
+.actions-message button[aria-pressed='true'] {
+  color: var(--accent-b, #4d8dff);
+}

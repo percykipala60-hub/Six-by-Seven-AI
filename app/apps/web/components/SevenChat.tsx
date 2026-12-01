@@ -2459,7 +2459,16 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           const creation = m.role === 'assistant' ? extraireArtefacts(m.content) : null;
           const texte = creation?.texte ?? m.content;
           return (
-            <div key={i} className={`seven-msg ${m.role}`}>
+            <div
+              key={i}
+              className={`seven-msg ${m.role}${m.epingle ? ' epingle' : ''}`}
+              data-message={i}
+            >
+              {m.epingle && (
+                <span className="seven-epingle" aria-label="Message épinglé">
+                  <Icon name="epingle" size={12} stroke={2} /> Épinglé
+                </span>
+              )}
               {m.role === 'assistant' && (
                 <span className="six-msg-logo" aria-hidden="true">
                   <Logo label="" small />
@@ -2550,8 +2559,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   onModifier={() => setEdition({ index: i, texte: m.content })}
                   onBifurquer={() => bifurquer(i)}
                   onVersion={(sens) => pousser(changerVersion(messagesRef.current, i, sens))}
-                  onPdf={() => void exporterMessage(m)}
-                  onWord={() => void telechargerWord(m)}
+                  onEpingler={() =>
+                    pousser(
+                      messagesRef.current.map((x, j) =>
+                        j === i ? { ...x, epingle: !x.epingle } : x,
+                      ),
+                    )
+                  }
                 />
               )}
               {m.role === 'assistant' && m.document && !m.fichiers?.length && (
