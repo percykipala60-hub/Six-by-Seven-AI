@@ -2883,15 +2883,28 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </button>
           )}
           {(saisie.trim() || pieces.length) && !enregistre ? (
-            <button
-              type="submit"
-              className="seven-envoyer"
-              disabled={lectures > 0}
-              aria-label={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
-              title={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
-            >
-              <Icon name="up" size={18} stroke={2} />
-            </button>
+            <>
+              {/* Du texte est déjà écrit : on peut encore dicter, la suite s'ajoute (comme avant l'envoi). */}
+              <button
+                type="button"
+                className="seven-mic"
+                aria-label="Dicter la suite"
+                title="Dicter : le texte s’ajoute à la suite"
+                disabled={micOccupe || appel}
+                onClick={() => void basculerMicro()}
+              >
+                <Icon name="mic" size={20} stroke={1.9} />
+              </button>
+              <button
+                type="submit"
+                className="seven-envoyer"
+                disabled={lectures > 0}
+                aria-label={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
+                title={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
+              >
+                <Icon name="up" size={18} stroke={2} />
+              </button>
+            </>
           ) : occupeVue && !enregistre ? null : (
             <>
               {!enregistre && (
