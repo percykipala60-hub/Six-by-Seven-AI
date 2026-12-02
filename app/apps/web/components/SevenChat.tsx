@@ -1,4 +1,7 @@
 'use client';
+import { CarteFichier } from './CarteFichier';
+import { phraseAccueil } from '@/lib/accueil';
+import { fetchAvecReprises } from '@/lib/reconnexion';
 import { formatsParDefaut } from '@/lib/routeur-regles';
 import { useConfirmer } from './Confirmer';
 import { copierTexte } from '@/lib/presse-papiers';
@@ -184,20 +187,6 @@ function TexteProgressif({ texte, onPas }: { texte: string; onPas?: () => void }
   );
 }
 
-const formatJetons = new Intl.NumberFormat('fr-FR');
-
-function CompteurJetons({ usage }: { usage: UsageJetons }) {
-  return (
-    <details className="seven-jetons">
-      <summary>{formatJetons.format(usage.entree + usage.sortie)} jetons</summary>
-      <p>
-        {formatJetons.format(usage.entree)} en entrée · {formatJetons.format(usage.sortie)} en
-        sortie
-      </p>
-    </details>
-  );
-}
-
 function preparerRequete(historique: ChatMessage[], content: string): string {
   const dernier: ChatMessage = { role: 'user', content };
   // Les aperçus des pièces jointes restent sur l'appareil : seuls le rôle et le texte partent au serveur.
@@ -378,6 +367,31 @@ function joindreTexte(avant: string, dit: string): string {
 export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const router = useRouter();
   const sixtouch = mode === 'sixtouch';
+  // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
+  const [telephone, setTelephone] = useState(false);
+  // Le navigateur n'existe que dans l'app de bureau (comme Cowork : le web et le téléphone n'ont pas de
+  // navigateur intégré) ; ailleurs, le volet de Cosinus n'a que les fichiers.
+  const [bureau, setBureau] = useState(false);
+  const sansNavigateur = telephone || !bureau;
+  // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
+  const chatNavigateur = !sixtouch && !sansNavigateur;
+  // « @ » d'un bloc de code : le code rejoint la barre de saisie (après ce qui y est déjà écrit).
+  useEffect(() => {
+    const ajouter = (e: Event) => {
+      const t = (e as CustomEvent<string>).detail;
+      if (typeof t === 'string') setSaisie((avant) => `${avant.trimEnd()}${t}`.replace(/^\n+/, ''));
+    };
+    window.addEventListener('six-ajouter-saisie', ajouter);
+    return () => window.removeEventListener('six-ajouter-saisie', ajouter);
+  }, []);
+  // Accueil court et varié (selon l'heure), calculé sur l'appareil ; il change à chaque heure.
+  const [accueil, setAccueil] = useState(sixtouch ? 'On se met au travail ?' : 'On discute ?');
+  useEffect(() => {
+    const maj = () => setAccueil(phraseAccueil(sixtouch ? 'cosinus' : 'chat'));
+    maj();
+    const t = setInterval(maj, 60_000);
+    return () => clearInterval(t);
+  }, [sixtouch]);
   const [fournisseur, setFournisseur] = useState<FournisseurChat | 'auto'>('auto');
   const [fournisseurs, setFournisseurs] = useState<string[]>([]);
   const [skill, setSkill] = useState<ChoixSkill>('auto');
@@ -419,28 +433,30 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // App de bureau : les boutons Navigateur, Fichiers et Terminal de la barre du haut ouvrent ou ferment le volet de Cosinus,
   // et la barre montre lequel est ouvert.
   useEffect(() => {
-    if (!sixtouch) return;
+    if (!sixtouch && !chatNavigateur) return;
     const commande = (e: Event) => {
       const d = (e as CustomEvent<{ type?: string; onglet?: string }>).detail;
-      if (
-        d?.type === 'volet' &&
-        (d.onglet === 'navigateur' || d.onglet === 'fichiers' || d.onglet === 'terminal')
-      )
+      if (d?.type !== 'volet') return;
+      // Chat : le navigateur seulement (pas d'environnement, donc ni fichiers ni terminal).
+      if (d.onglet === 'navigateur') basculerVolet('navigateur');
+      else if (sixtouch && (d.onglet === 'fichiers' || d.onglet === 'terminal'))
         basculerVolet(d.onglet);
     };
     window.addEventListener('six-bureau', commande);
     return () => window.removeEventListener('six-bureau', commande);
-  }, [sixtouch, basculerVolet]);
+  }, [sixtouch, chatNavigateur, basculerVolet]);
   useEffect(() => {
     const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
       .sixBureau;
     pont?.signaler?.({
-      volet: sixtouch ? volet : null,
+      volet: sixtouch || chatNavigateur ? volet : null,
       terminal: sixtouch && empile,
       cosinus: sixtouch,
+      // Chat de l'app de bureau : navigateur et panneau de session dans la barre du haut, sans environnement.
+      chat: chatNavigateur,
     });
     return () => pont?.signaler?.({ volet: null, cosinus: false });
-  }, [volet, empile, sixtouch]);
+  }, [volet, empile, sixtouch, chatNavigateur]);
   // Cosinus : étapes de l'agent reçues pendant la tâche en cours, et sa liste de tâches (cochée une à une).
   const [etapesEnCours, setEtapesEnCours] = useState<string[]>([]);
   const [actionsEnCours, setActionsEnCours] = useState<ActionAgent[]>([]);
@@ -565,14 +581,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     };
   }, [pieces]);
   const [attentePieces, setAttentePieces] = useState<PieceAffichee[]>([]);
-  // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
-  const [telephone, setTelephone] = useState(false);
-  // Le navigateur n'existe que dans l'app de bureau (comme Cowork : le web et le téléphone n'ont pas de
-  // navigateur intégré) ; ailleurs, le volet de Cosinus n'a que les fichiers.
-  const [bureau, setBureau] = useState(false);
-  const sansNavigateur = telephone || !bureau;
-  // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
-  const chatNavigateur = !sixtouch && !sansNavigateur;
   // Cosinus sur téléphone et web : pas d'environnement ici, il travaille à travers un ordinateur du compte.
   const viaOrdinateur = sixtouch && !bureau;
   const [envOrdinateur, setEnvOrdinateur] = useState('');
@@ -647,6 +655,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       fichier,
     });
   }
+  // Lien bleu sous un fichier livré : l'explorateur de Six s'ouvre, déplié et surligné sur ce fichier.
+  const [revele, setRevele] = useState<{ chemin: string; n: number } | null>(null);
+  function voirDansEnvironnement(chemin: string) {
+    setArtefactOuvert(null);
+    setVolet('fichiers');
+    setRevele({ chemin, n: Date.now() });
+  }
   function ouvrirFichierCree(chemin: string, cloud?: string) {
     ouvrirFichier(chemin, {
       url: avecDossier(cloud ? `cloud:${cloud}` : vueFichiers, { f: chemin }),
@@ -709,7 +724,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       120000,
     );
     try {
-      const response = await fetch(url, { ...init, signal: controleur.signal });
+      const response = await fetchAvecReprises(url, { ...init, signal: controleur.signal });
       const body = await response.text();
       return new Response(body, { status: response.status, headers: response.headers });
     } catch (error) {
@@ -747,7 +762,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       300000,
     );
     try {
-      const res = await fetch(url, { ...init, signal: controleur.signal });
+      const res = await fetchAvecReprises(url, { ...init, signal: controleur.signal });
       if (!(res.headers.get('content-type') ?? '').includes('ndjson')) {
         const data = (await res.json().catch(() => ({}))) as ChatResult & { error?: string };
         if (!res.ok) throw new Error(data.error ?? 'Erreur inattendue. Réessayez.');
@@ -924,38 +939,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     fil.scrollTo({ top: fil.scrollHeight, behavior: glisser ? 'smooth' : 'auto' });
   }, []);
   const champ = useRef<HTMLTextAreaElement>(null);
-  const [multiligne, setMultiligne] = useState(false);
-  const [rayon, setRayon] = useState(26);
-  // Beaucoup de texte : la barre grandit ligne par ligne (8 lignes au plus, puis elle défile). Mesuré avant
-  // l'affichage (pas de saut). Passage à deux rangées avec une marge : sinon, en pleine largeur le texte retient sur
-  // une ligne, la barre revient à une rangée, le texte repasse à la ligne… et la barre s'agite.
-  const longueurMulti = useRef(0);
+  // La barre est une carte : le texte en haut, les boutons en bas. Le champ grandit ligne par ligne (8 lignes au
+  // plus, puis il défile), mesuré avant l'affichage (pas de saut).
   useLayoutEffect(() => {
     const el = champ.current;
     if (!el) return;
     el.style.height = 'auto';
-    const hauteur = el.scrollHeight;
-    el.style.height = `${Math.min(hauteur, 200)}px`;
-    // Plus il y a de lignes, plus les coins se resserrent : la pilule devient peu à peu un carré arrondi.
-    const lignes = Math.max(1, Math.round((Math.min(hauteur, 200) - 16) / 22));
-    setRayon(Math.max(14, 26 - (lignes - 1) * 3));
-    // Plus d'une ligne : seuil tiré de la hauteur de ligne et des marges réelles du champ (sur téléphone, une seule
-    // ligne dépasse déjà 48 px). Champ vide : jamais multiligne, sinon la barre bascule sans fin.
-    const style = getComputedStyle(el);
-    const ligne = parseFloat(style.lineHeight) || 22;
-    const marges = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-    const plusieursLignes = saisie.length > 0 && hauteur > marges + ligne * 1.5;
-    setMultiligne((avant) => {
-      if (!avant && plusieursLignes) {
-        longueurMulti.current = saisie.length;
-        return true;
-      }
-      if (avant && (saisie.length === 0 || saisie.length < longueurMulti.current * 0.75))
-        return false;
-      return avant;
-    });
-    // multiligne : la largeur du champ change, la hauteur est recalculée avant l'affichage.
-  }, [saisie, multiligne]);
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [saisie]);
   const docInput = useRef<HTMLInputElement>(null);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const chunksAudio = useRef<Blob[]>([]);
@@ -1383,7 +1374,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             : [],
       );
       const reponseSix: ChatMessage = {
-        ...(formatsRapport.length
+        // Un vrai rapport seulement : pas de fichier Word pour un refus ou une réponse de quelques lignes.
+        ...(formatsRapport.length &&
+        data.reponse.length > 1200 &&
+        !/je ne peux pas|je n['’]ai pas (les outils|acc[eè]s)/i.test(data.reponse)
           ? { document: formatsRapport.includes('pdf') ? 'pdf' : 'docx' }
           : {}),
         role: 'assistant',
@@ -2361,6 +2355,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       )}
       {(sixtouch || chatNavigateur) && volet && (
         <Volet
+          revele={revele}
           contexte={contexteNav(messages.length > 0)}
           onglet={volet}
           onOnglet={setVolet}
@@ -2433,7 +2428,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </span>
             {sixtouch ? (
               <>
-                <h1>On se met au travail ?</h1>
+                <h1>{accueil}</h1>
                 {viaOrdinateur ? (
                   <ChoixOrdinateur
                     environnement={envOrdinateur}
@@ -2441,13 +2436,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   />
                 ) : (
                   <>
-                    <p>
-                      {dossierRequis
-                        ? espace.local
-                          ? 'Choisissez l’environnement de cette discussion : un dossier de cet ordinateur, ou votre Cloud (en ligne, avec un dépôt GitHub si vous le souhaitez). Ailleurs sur l’ordinateur, je ne vais que si vous me le demandez.'
-                          : 'Choisissez l’environnement de cette discussion : votre Cloud, en ligne, avec un dépôt GitHub si vous le souhaitez.'
-                        : `Donnez-moi une tâche : une recherche, l’analyse d’un document, d’une image ou d’une vidéo, un rapport. ${sansNavigateur ? 'Vos fichiers sont en haut à droite.' : 'Le navigateur et les fichiers sont en haut à droite.'}`}
-                    </p>
                     {choixEnvironnement && (
                       <CarteEnvironnements
                         actuel={env}
@@ -2460,11 +2448,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               </>
             ) : (
               <>
-                <h1>On discute ?</h1>
-                <p>
-                  Posez-moi une question, joignez un document ou envoyez un vocal. Vous pouvez aussi
-                  me demander d&apos;ouvrir une page, comme « ouvre les réglages ».
-                </p>
+                <h1>{accueil}</h1>
               </>
             )}
           </div>
@@ -2473,7 +2457,16 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           const creation = m.role === 'assistant' ? extraireArtefacts(m.content) : null;
           const texte = creation?.texte ?? m.content;
           return (
-            <div key={i} className={`seven-msg ${m.role}`}>
+            <div
+              key={i}
+              className={`seven-msg ${m.role}${m.epingle ? ' epingle' : ''}`}
+              data-message={i}
+            >
+              {m.epingle && (
+                <span className="seven-epingle" aria-label="Message épinglé">
+                  <Icon name="epingle" size={12} stroke={2} /> Épinglé
+                </span>
+              )}
               {m.role === 'assistant' && (
                 <span className="six-msg-logo" aria-hidden="true">
                   <Logo label="" small />
@@ -2564,51 +2557,42 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   onModifier={() => setEdition({ index: i, texte: m.content })}
                   onBifurquer={() => bifurquer(i)}
                   onVersion={(sens) => pousser(changerVersion(messagesRef.current, i, sens))}
-                  onPdf={() => void exporterMessage(m)}
-                  onWord={() => void telechargerWord(m)}
+                  onEpingler={() =>
+                    pousser(
+                      messagesRef.current.map((x, j) =>
+                        j === i ? { ...x, epingle: !x.epingle } : x,
+                      ),
+                    )
+                  }
                 />
               )}
               {m.role === 'assistant' && m.document && !m.fichiers?.length && (
-                <button
-                  type="button"
-                  className="six-document"
-                  onClick={() =>
-                    void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
-                  }
-                >
-                  <span className="six-document-type">{m.document === 'pdf' ? 'PDF' : 'DOCX'}</span>
-                  <span className="six-document-nom">
-                    {(titreDe([m]) || 'Rapport').slice(0, 60)}.{m.document}
-                  </span>
-                  <Icon name="down" size={15} stroke={2} />
-                </button>
+                <div className="six-fichiers-crees cartes">
+                  <CarteFichier
+                    chemin={`${(titreDe([m]) || 'Rapport').slice(0, 60)}.${m.document}`}
+                    onApercu={() =>
+                      void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                    }
+                    onTelecharger={() =>
+                      void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                    }
+                  />
+                </div>
               )}
               {m.fichiers && m.fichiers.length > 0 && (
-                <div className="six-fichiers-crees">
+                <div className="six-fichiers-crees cartes">
                   {m.fichiers.map((f) => (
-                    <button
+                    <CarteFichier
                       key={f}
-                      type="button"
-                      className="six-fichier-cree"
-                      title="Ouvrir l’aperçu"
-                      onClick={() => ouvrirFichierCree(f, m.cloudFichiers)}
-                    >
-                      <Icon name="file" size={14} stroke={1.8} />
-                      <span>{f}</span>
-                    </button>
-                  ))}
-                  {/* Les documents (Word, PDF…) se téléchargent aussi directement depuis la discussion. */}
-                  {m.fichiers.map((f) => (
-                    <a
-                      key={'t-' + f}
-                      className="six-fichier-cree six-fichier-telecharger"
-                      title={`Télécharger ${f.split('/').pop()}`}
-                      download={f.split('/').pop()}
-                      href={avecDossier(dossier, { f })}
-                    >
-                      <Icon name="down" size={14} stroke={2} />
-                      <span>Télécharger</span>
-                    </a>
+                      chemin={f}
+                      url={avecDossier(m.cloudFichiers ? `cloud:${m.cloudFichiers}` : dossier, {
+                        f,
+                      })}
+                      onApercu={() => ouvrirFichierCree(f, m.cloudFichiers)}
+                      onVoirDansEnvironnement={
+                        sixtouch ? () => voirDansEnvironnement(f) : undefined
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -2637,7 +2621,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (
                 <CarteLieux lieux={m.lieux} />
               )}
-              {m.role === 'assistant' && m.usage && <CompteurJetons usage={m.usage} />}
             </div>
           );
         })}
@@ -2822,10 +2805,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             ))}
           </ul>
         )}
-        <div
-          className={`seven-capsule${multiligne ? ' multi' : ''}`}
-          style={{ borderRadius: `${rayon}px` }}
-        >
+        <div className="seven-capsule carte">
           <button
             type="button"
             className="seven-doc"
@@ -2880,6 +2860,17 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               void importerFichiers(collees);
             }}
           />
+          <ChoixModele
+            skill={skill}
+            onSkill={setSkill}
+            avecSkills={sixtouch}
+            desactive={enregistre || appel}
+            modeleActif={modeleActif}
+            fournisseur={fournisseur}
+            fournisseurs={fournisseurs}
+            onFournisseur={setFournisseur}
+          />
+          <span className="seven-carte-espace" aria-hidden="true" />
           {/* Pendant la réponse : « Arrêter », et l'envoi reste possible (le message attend son tour). Sinon, micro
               tant que le champ est vide ; dès qu'on écrit, il laisse la place au bouton d'envoi. */}
           {occupeVue && !enregistre && (
@@ -2898,15 +2889,28 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </button>
           )}
           {(saisie.trim() || pieces.length) && !enregistre ? (
-            <button
-              type="submit"
-              className="seven-envoyer"
-              disabled={lectures > 0}
-              aria-label={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
-              title={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
-            >
-              <Icon name="up" size={18} stroke={2} />
-            </button>
+            <>
+              {/* Du texte est déjà écrit : on peut encore dicter, la suite s'ajoute (comme avant l'envoi). */}
+              <button
+                type="button"
+                className="seven-mic"
+                aria-label="Dicter la suite"
+                title="Dicter : le texte s’ajoute à la suite"
+                disabled={micOccupe || appel}
+                onClick={() => void basculerMicro()}
+              >
+                <Icon name="mic" size={20} stroke={1.9} />
+              </button>
+              <button
+                type="submit"
+                className="seven-envoyer"
+                disabled={lectures > 0}
+                aria-label={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
+                title={occupe ? 'Envoyer après la réponse en cours' : 'Envoyer'}
+              >
+                <Icon name="up" size={18} stroke={2} />
+              </button>
+            </>
           ) : occupeVue && !enregistre ? null : (
             <>
               {!enregistre && (
@@ -2984,16 +2988,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </optgroup>
           </select>
           <UtilisationSix usage={usageDiscussion} emplacement="saisie" />
-          <ChoixModele
-            skill={skill}
-            onSkill={setSkill}
-            avecSkills={sixtouch}
-            desactive={enregistre || appel}
-            modeleActif={modeleActif}
-            fournisseur={fournisseur}
-            fournisseurs={fournisseurs}
-            onFournisseur={setFournisseur}
-          />
         </div>
         <p className="seven-mention">Six peut se tromper : vérifie les informations importantes.</p>
       </form>

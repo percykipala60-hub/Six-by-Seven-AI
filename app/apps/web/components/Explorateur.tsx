@@ -2,6 +2,8 @@
 
 import { copierTexte } from '@/lib/presse-papiers';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { genreFichier } from './CarteFichier';
 import { Icon } from './Icon';
 import { Afficheur } from './Afficheur';
 import { avecDossier, recuperer } from '@/lib/recuperer';
@@ -31,7 +33,10 @@ type EntreeNiveau = {
  */
 
 type VersionFichier = { id: string; date: number; taille: number };
-type Pont = { montrerFichier?: (chemin: string) => Promise<boolean> };
+type Pont = {
+  montrerFichier?: (chemin: string) => Promise<boolean>;
+  ouvrirElement?: (chemin: string, avec: 'defaut' | 'vscode' | 'terminal') => Promise<boolean>;
+};
 const pont = (): Pont | undefined => (window as unknown as { sixBureau?: Pont }).sixBureau;
 
 const CLE_ARBRE = 'six-explorateur-arbre';
@@ -57,9 +62,25 @@ const ICONE: Record<ReturnType<typeof genreApercu>, Parameters<typeof Icon>[0]['
   autre: 'file',
 };
 
+/** Couleur de l'icône d'un fichier dans l'arbre, selon son type (PDF rouge, Word bleu, Excel vert…). */
+function couleurFichier(nom: string): string | undefined {
+  const g = genreFichier(nom);
+  if (g.libelle !== 'Fichier') return g.couleur;
+  const ext = g.extension;
+  if (['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'json'].includes(ext)) return '#e8c547';
+  if (['py', 'm', 'c', 'cpp', 'h', 'cs', 'java', 'rs', 'go'].includes(ext)) return '#4f9de0';
+  if (['css', 'scss'].includes(ext)) return '#8b6cf0';
+  if (['mp4', 'mov', 'webm', 'mp3', 'wav'].includes(ext)) return '#e0569e';
+  if (['zip', 'rar', '7z'].includes(ext)) return '#c9a24a';
+  if (['sldprt', 'sldasm', 'slddrw', 'step', 'stp', 'stl'].includes(ext)) return '#d4543a';
+  if (ext === 'gitignore' || nom.startsWith('.git')) return '#f05133';
+  return undefined;
+}
+
 export function Explorateur({
   dossier,
   dossiers = [],
+  revele,
   version,
   onJoindre,
   onInfo,
@@ -73,6 +94,8 @@ export function Explorateur({
   onInfo: (message: string) => void;
   /** Ce qui s'affiche sous l'arbre (pièces, réponses et liens de la discussion). */
   enDessous?: ReactNode;
+  /** Fichier à montrer : ses dossiers se déplient, la ligne est surlignée et amenée à l'écran. */
+  revele?: { chemin: string; n: number } | null;
 }) {
   const [etat, setEtat] = useState<
     | { statut: 'chargement' }
@@ -83,10 +106,37 @@ export function Explorateur({
   const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   const [onglets, setOnglets] = useState<string[]>([]);
   const [actif, setActif] = useState('');
+  const [surligne, setSurligne] = useState('');
+  useEffect(() => {
+    if (!revele) return;
+    const parties = revele.chemin.split('/');
+    setOuverts((o) => {
+      const s = new Set(o);
+      for (let i = 1; i < parties.length; i++) s.add(parties.slice(0, i).join('/'));
+      return s;
+    });
+    setSurligne(revele.chemin);
+    const t = setTimeout(() => {
+      document
+        .querySelector(`[data-chemin="${CSS.escape(revele.chemin)}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 300);
+    const fin = setTimeout(() => setSurligne(''), 4000);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(fin);
+    };
+  }, [revele]);
   const [arbreVisible, setArbreVisible] = useState(true);
   const [menuGeneral, setMenuGeneral] = useState(false);
-  const [contexte, setContexte] = useState<{ x: number; y: number; chemin: string } | null>(null);
+  const [contexte, setContexte] = useState<{
+    x: number;
+    y: number;
+    chemin: string;
+    dossier?: boolean;
+  } | null>(null);
   const [sousMenuCopier, setSousMenuCopier] = useState(false);
+  const [sousMenuOuvrir, setSousMenuOuvrir] = useState(false);
   const [historique, setHistorique] = useState<{
     chemin: string;
     versions: VersionFichier[];
@@ -338,6 +388,29 @@ export function Explorateur({
       </li>
     );
   };
+  // « ⋮ » au bout de la ligne : le même menu que le clic droit (au doigt sur téléphone, au survol sur ordinateur).
+  const points = (chemin: string, dossier?: boolean) => (
+    <button
+      type="button"
+      className="explorateur-points"
+      aria-label="Options"
+      title="Options"
+      onClick={(e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        setContexte({
+          x: Math.max(8, r.right - 230),
+          y: r.bottom + 4,
+          chemin,
+          ...(dossier ? { dossier } : {}),
+        });
+        setSousMenuCopier(false);
+        setSousMenuOuvrir(false);
+      }}
+    >
+      <Icon name="points" size={15} stroke={2} />
+    </button>
+  );
   const ligne = (n: Noeud, profondeur: number): ReactNode => {
     const retrait = { paddingLeft: `${8 + profondeur * 14}px` };
     if (n.type === 'dossier') {
@@ -349,6 +422,12 @@ export function Explorateur({
             aria-expanded={ouvert}
             className="explorateur-ligne dossier"
             style={retrait}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setContexte({ x: e.clientX, y: e.clientY, chemin: n.chemin, dossier: true });
+              setSousMenuCopier(false);
+              setSousMenuOuvrir(false);
+            }}
             onClick={() =>
               setOuverts((o) => {
                 const s = new Set(o);
@@ -361,6 +440,7 @@ export function Explorateur({
             <Icon name="chevron" size={12} stroke={2} />
             <span>{n.nom}</span>
           </button>
+          {points(n.chemin, true)}
           {ouvert && <ul role="group">{n.enfants.map((e) => ligne(e, profondeur + 1))}</ul>}
         </li>
       );
@@ -371,7 +451,8 @@ export function Explorateur({
         <button
           type="button"
           aria-current={actif === n.chemin ? 'true' : undefined}
-          className={`explorateur-ligne fichier${actif === n.chemin ? ' actif' : ''}`}
+          className={`explorateur-ligne fichier${actif === n.chemin ? ' actif' : ''}${surligne === n.chemin ? ' surligne' : ''}`}
+          data-chemin={n.chemin}
           style={retrait}
           title={`${n.chemin} · ${taille(n.taille)}`}
           onClick={() => ouvrir(n.chemin)}
@@ -379,9 +460,12 @@ export function Explorateur({
             e.preventDefault();
             setContexte({ x: e.clientX, y: e.clientY, chemin: n.chemin });
             setSousMenuCopier(false);
+            setSousMenuOuvrir(false);
           }}
         >
-          <Icon name={ICONE[genreApercu(n.nom)]} size={14} stroke={1.8} />
+          <span className="explorateur-icone" style={{ color: couleurFichier(n.nom) }}>
+            <Icon name={ICONE[genreApercu(n.nom)]} size={14} stroke={1.8} />
+          </span>
           <span>{n.nom}</span>
           {versions > 0 && (
             <span className="explorateur-versions" title={`${versions} version(s) précédente(s)`}>
@@ -389,6 +473,7 @@ export function Explorateur({
             </span>
           )}
         </button>
+        {points(n.chemin)}
       </li>
     );
   };
@@ -402,6 +487,18 @@ export function Explorateur({
       </div>
     );
 
+  async function ouvrirAvec(chemin: string, avec: 'defaut' | 'vscode' | 'terminal') {
+    const ok = await pont()
+      ?.ouvrirElement?.(absolu(chemin), avec)
+      .catch(() => false);
+    if (!ok)
+      onInfo(
+        avec === 'defaut'
+          ? 'Impossible de l’ouvrir (aucun programme n’est lancé depuis ce menu).'
+          : 'Impossible de l’ouvrir. Redémarrez l’app Six de bureau.',
+      );
+  }
+
   const menu = contexte && (
     <div
       className="explorateur-menu"
@@ -411,17 +508,43 @@ export function Explorateur({
         top: Math.min(contexte.y, window.innerHeight - 220),
       }}
     >
+      {!contexte.dossier && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            void joindre(contexte.chemin);
+            setContexte(null);
+          }}
+        >
+          Joindre comme contexte <kbd className="explorateur-menu-touche">@</kbd>
+        </button>
+      )}
       <button
         type="button"
         role="menuitem"
         onClick={() => {
-          void joindre(contexte.chemin);
+          const nom = contexte.chemin.split('/').pop() ?? contexte.chemin;
+          if (!contexte.dossier) void joindre(contexte.chemin);
+          window.dispatchEvent(
+            new CustomEvent('six-ajouter-saisie', {
+              detail: contexte.dossier
+                ? `Dans le dossier « ${contexte.chemin} » : `
+                : `À propos de « ${nom} » : `,
+            }),
+          );
           setContexte(null);
         }}
       >
-        Joindre à la barre de Six
+        Demander à Six sur ce {contexte.dossier ? 'dossier' : 'fichier'}
       </button>
-      <div className="explorateur-sous" onPointerEnter={() => setSousMenuCopier(true)}>
+      <div
+        className="explorateur-sous"
+        onPointerEnter={() => {
+          setSousMenuCopier(true);
+          setSousMenuOuvrir(false);
+        }}
+      >
         <button
           type="button"
           role="menuitem"
@@ -437,7 +560,10 @@ export function Explorateur({
               [
                 ['Chemin absolu', absolu(contexte.chemin)],
                 ['Chemin relatif', contexte.chemin],
-                ['Nom du fichier', contexte.chemin.split('/').pop() ?? contexte.chemin],
+                [
+                  contexte.dossier ? 'Nom du dossier' : 'Nom du fichier',
+                  contexte.chemin.split('/').pop() ?? contexte.chemin,
+                ],
               ] as const
             ).map(([libelle, valeur]) => (
               <button
@@ -456,22 +582,84 @@ export function Explorateur({
         )}
       </div>
       {bureau && !vue.startsWith('cloud:') && (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            void pont()
-              ?.montrerFichier?.(absolu(contexte.chemin))
-              .catch(() =>
-                onInfo(
-                  'Redémarre l’app Six de bureau pour utiliser « Montrer dans l’Explorateur ».',
-                ),
-              );
-            setContexte(null);
-          }}
-        >
-          Montrer dans l&apos;Explorateur
-        </button>
+        <>
+          <hr className="explorateur-menu-filet" />
+          {pont()?.ouvrirElement && (
+            <div
+              className="explorateur-sous"
+              onPointerEnter={() => {
+                setSousMenuOuvrir(true);
+                setSousMenuCopier(false);
+              }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={sousMenuOuvrir}
+                onClick={() => setSousMenuOuvrir((v) => !v)}
+              >
+                Ouvrir dans <Icon name="suivant" size={12} stroke={2} />
+              </button>
+              {sousMenuOuvrir && (
+                <div className="explorateur-menu explorateur-sous-menu" role="menu">
+                  {(
+                    [
+                      [
+                        contexte.dossier ? 'Explorateur de fichiers' : 'Application par défaut',
+                        'defaut',
+                      ],
+                      ['Visual Studio Code', 'vscode'],
+                    ] as const
+                  ).map(([libelle, avec]) => (
+                    <button
+                      key={avec}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        void ouvrirAvec(contexte.chemin, avec);
+                        setContexte(null);
+                      }}
+                    >
+                      {libelle}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              void pont()
+                ?.montrerFichier?.(absolu(contexte.chemin))
+                .catch(() =>
+                  onInfo(
+                    'Redémarrez l’app Six de bureau pour utiliser « Afficher dans l’Explorateur ».',
+                  ),
+                );
+              setContexte(null);
+            }}
+          >
+            Afficher dans l&apos;Explorateur
+          </button>
+          {pont()?.ouvrirElement && (
+            <>
+              <hr className="explorateur-menu-filet" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  void ouvrirAvec(contexte.chemin, 'terminal');
+                  setContexte(null);
+                }}
+              >
+                Ouvrir dans le terminal
+              </button>
+            </>
+          )}
+        </>
       )}
       {!lectureSeule && (etat.versions[contexte.chemin] ?? 0) > 0 && (
         <button
@@ -681,7 +869,7 @@ export function Explorateur({
           </div>
         )}
       </div>
-      {menu}
+      {menu && createPortal(menu, document.body)}
     </div>
   );
 }

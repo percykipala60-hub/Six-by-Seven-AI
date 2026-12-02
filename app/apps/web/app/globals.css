@@ -15125,3 +15125,555 @@ html[data-couche-flottante] .seven-fil {
     0 0 0 3px var(--card),
     0 0 0 4px color-mix(in srgb, var(--ink) 14%, transparent);
 }
+
+/* Barre de saisie en carte (01/12) : le texte sur toute la largeur en haut ; en bas « + » et le modèle à gauche,
+   micro, vocal (rond clair) et arrêt à droite. Coins fixes, les rangées ne bougent plus en écrivant. */
+.seven-composer .seven-capsule.carte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border-radius: 20px;
+  transition: none;
+}
+.seven-composer .seven-capsule.carte > .pieces {
+  order: 0;
+  flex: 1 0 100%;
+}
+.seven-composer .seven-capsule.carte textarea {
+  order: 1;
+  flex: 1 0 100%;
+  padding: 4px 6px 8px;
+}
+.seven-composer .seven-capsule.carte .seven-doc {
+  order: 2;
+  margin: 0;
+}
+.seven-composer .seven-capsule.carte > .modele-choix {
+  order: 3;
+}
+.seven-composer .seven-capsule.carte .seven-carte-espace {
+  order: 4;
+  flex: 1;
+}
+.seven-composer .seven-capsule.carte .seven-mic,
+.seven-composer .seven-capsule.carte .seven-vocal,
+.seven-composer .seven-capsule.carte .seven-envoyer,
+.seven-composer .seven-capsule.carte .seven-arreter {
+  order: 5;
+}
+.seven-composer .seven-capsule.carte button.seven-vocal:not(.actif),
+.seven-composer .seven-capsule.carte button.seven-envoyer {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  order: 6;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.seven-composer .seven-capsule.carte .seven-arreter-carre {
+  background: #e5484d;
+}
+.seven-composer .seven-capsule.carte button.modele-bouton {
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+}
+.seven-composer .seven-capsule.carte button.modele-bouton:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.seven-composer .seven-capsule.carte .seven-mic {
+  order: 5;
+}
+.seven-composer .seven-capsule.carte .seven-vocal,
+.seven-composer .seven-capsule.carte .seven-envoyer {
+  order: 6;
+}
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  order: 7;
+}
+/* Double encadrement translucide : un filet intérieur, puis un anneau extérieur à peine teinté, fond transparent
+   flouté (le site ou le fond reste deviné derrière). */
+.seven-composer .seven-capsule.carte {
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+.seven-composer .seven-capsule.carte:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 12%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+/* Téléphone : le panneau « Aide » s'ouvre dans le menu, sous sa ligne (pas de place à côté). */
+.menu-compte-aide.dedans {
+  width: auto;
+  max-width: none;
+  margin: 2px 4px 4px 14px;
+  border-color: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.menu-compte-aide.dedans .menu-compte-nouveautes span {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+/* Tuiles d'environnement : mesurées sur la zone de discussion (et non sur la fenêtre, plus large à cause des
+   panneaux). Zone étroite : les tuiles passent l'une sous l'autre, centrées. */
+.seven-screen {
+  container-type: inline-size;
+}
+.env-carte.env-carte-v2 {
+  width: min(620px, calc(100cqw - 32px));
+  margin-left: calc(50% - min(310px, 50cqw - 16px));
+}
+@container (max-width: 600px) {
+  .env-tuiles {
+    grid-template-columns: 1fr;
+    width: min(100%, 360px);
+    margin-inline: auto;
+  }
+}
+/* Menu clic droit de l'explorateur : filets entre les groupes, touche « @ » à droite. */
+.explorateur-menu .explorateur-menu-filet {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.explorateur-menu .explorateur-menu-touche {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+
+/* Reconnexion (lib/reconnexion.ts) : bandeau en haut, au milieu, au-dessus de tout. */
+.six-reconnexion {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel2) 92%, transparent);
+  color: var(--ink);
+  font-size: 13.5px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.six-reconnexion[data-etat='echec'] {
+  border-color: color-mix(in srgb, #e5484d 50%, transparent);
+}
+.six-reconnexion[data-etat='ok'] {
+  color: color-mix(in srgb, #3fb950 80%, var(--ink));
+}
+.six-reconnexion-rond {
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: six-reconnexion-tour 0.8s linear infinite;
+}
+@keyframes six-reconnexion-tour {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .six-reconnexion-rond {
+    animation: none;
+  }
+}
+
+/* Fichiers livrés par Six : grandes cartes (icône du type ou aperçu d'image) et lien vers l'environnement. */
+.six-fichiers-crees.cartes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.carte-fichier-boite {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+.carte-fichier {
+  display: flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  overflow: hidden;
+}
+.carte-fichier-corps {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.carte-fichier-corps:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.carte-fichier-icone {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 54px;
+  border-radius: 9px;
+  color: #fff;
+}
+.carte-fichier-icone b {
+  position: absolute;
+  bottom: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+.carte-fichier-icone svg {
+  margin-bottom: 10px;
+}
+.carte-fichier-image {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.carte-fichier-textes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.carte-fichier-nom {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carte-fichier-type {
+  color: var(--muted);
+  font-size: 13px;
+}
+.carte-fichier-telecharger {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 48px;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--muted);
+}
+.carte-fichier-telecharger:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.carte-fichier-lien {
+  align-self: flex-start;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent-b, #4d8dff);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.explorateur-ligne.surligne {
+  background: color-mix(in srgb, var(--accent-b, #4d8dff) 22%, transparent);
+  transition: background 0.4s ease;
+}
+
+/* Message épinglé (chapitre) : petite marque au-dessus du message. */
+.seven-epingle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--accent-b, #4d8dff);
+  font-size: 12px;
+  font-weight: 600;
+}
+.actions-message button[aria-pressed='true'] {
+  color: var(--accent-b, #4d8dff);
+}
+
+/* Blocs de code comme un éditeur : en-tête (langage, @, copier), hauteur limitée, coloration. */
+.tm .tm-bloc .tm-code-cadre {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+}
+.tm .tm-code-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.tm .tm-code-langue {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.tm .tm-bloc .tm-code-actions {
+  position: static;
+}
+.tm .tm-code-arobase {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tm .tm-bloc .tm-code {
+  max-height: 460px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.tm .tm-code-bas {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 50%;
+  background: var(--panel2);
+  color: var(--ink);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.tm .c-com {
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+}
+.tm .c-chaine {
+  color: #a5d66c;
+}
+.tm .c-nombre {
+  color: #b18cf2;
+}
+.tm .c-mot {
+  color: #f0a35e;
+}
+.tm .c-appel {
+  color: #f2c55c;
+}
+html[data-theme='light'] .tm .c-chaine {
+  color: #3d7a12;
+}
+html[data-theme='light'] .tm .c-nombre {
+  color: #7a3fd1;
+}
+html[data-theme='light'] .tm .c-mot {
+  color: #b5541a;
+}
+html[data-theme='light'] .tm .c-appel {
+  color: #9a6b00;
+}
+
+/* Carte de fichier sobre : petite icône teintée, nom en gras, « Document · DOCX ». */
+.carte-fichier {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+}
+.carte-fichier-corps {
+  padding: 14px 16px;
+}
+.carte-fichier-icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.carte-fichier-icone svg {
+  margin: 0;
+}
+.carte-fichier-nom {
+  font-size: 15px;
+}
+.carte-fichier-telecharger {
+  border-left: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.carte-fichier:hover .carte-fichier-telecharger,
+.carte-fichier-telecharger:focus-visible {
+  opacity: 1;
+}
+.carte-fichier-boite {
+  max-width: 600px;
+}
+
+/* « ⋮ » au bout d'une ligne de l'explorateur : au survol sur ordinateur, toujours visible au doigt. */
+.explorateur li {
+  position: relative;
+}
+.explorateur-points {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.explorateur li:hover > .explorateur-points,
+.explorateur-points:focus-visible {
+  opacity: 1;
+}
+.explorateur-points:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+@media (hover: none) {
+  .explorateur-points {
+    opacity: 1;
+  }
+}
+.explorateur-points svg {
+  transform: rotate(90deg);
+}
+/* Menu de l'explorateur posé sur la page (le panneau animé le rognait). */
+body > .explorateur-menu {
+  z-index: 700;
+}
+
+/* Tuile d'application d'un fichier (W, P, X, PDF…) : comme une icône de logiciel. */
+.carte-fichier-tuile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 3px 8px rgb(0 0 0 / 0.25);
+  color: #fff;
+  overflow: hidden;
+}
+.carte-fichier-tuile b {
+  position: relative;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.carte-fichier-tuile[data-long] b {
+  font-size: 12px;
+}
+.carte-fichier-feuille {
+  position: absolute;
+  right: -6px;
+  bottom: -8px;
+  width: 26px;
+  height: 30px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.18);
+  transform: rotate(-14deg);
+}
+.carte-fichier-icone {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.explorateur-icone {
+  display: inline-flex;
+  flex: none;
+}
+.explorateur-ligne .explorateur-icone svg {
+  color: inherit;
+  opacity: 1;
+}
+
+/* Responsive : même barre en carte que le Chat et Cosinus (texte en haut, « + » à gauche, envoi à droite,
+   double encadrement translucide). */
+.saisie.carte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+.saisie.carte textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding: 4px 6px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.saisie.carte .send {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.saisie.carte .send:disabled {
+  opacity: 0.35;
+}

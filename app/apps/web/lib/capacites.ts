@@ -64,7 +64,7 @@ export function outilsRetires(c: Capacites): Set<string> {
   const retires = new Set<string>();
   if (!c.fichiers) ['ecrire_resultat', 'modifier_document'].forEach((n) => retires.add(n));
   if (!c.fichiers || !c.internet)
-    ['chercher_sources', 'lire_page', 'naviguer'].forEach((n) => retires.add(n));
+    ['chercher_sources', 'chercher_web', 'lire_page', 'naviguer'].forEach((n) => retires.add(n));
   return retires;
 }
 

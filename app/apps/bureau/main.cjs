@@ -311,6 +311,7 @@ async function etatBarre() {
     origine: ORIGINE_APP,
     connecte: etatApp.connecte,
     cosinus: etatApp.cosinus && chemin.startsWith('/cosinus'),
+    chat: etatApp.chat === true && chemin.startsWith('/chat'),
     logo: `${ORIGINE_APP}/icon.png`,
     theme,
   });
@@ -486,16 +487,14 @@ function creerFenetre() {
       origine: ORIGINE_APP,
       demander: async (dossier) => {
         if (!fenetre) return false;
-        const choix = await dialog.showMessageBox(fenetre, {
-          type: 'question',
-          title: 'Espace de travail de Six',
-          message: `Autoriser Six à lire et enregistrer des fichiers dans « ${dossier} » ?`,
-          detail: 'Six ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
-          buttons: ['Autoriser', 'Refuser'],
-          defaultId: 0,
-          cancelId: 1,
+        // Carte d'autorisation de Six (conversation ou fenêtre aux couleurs de Six), pas la boîte de Windows.
+        const choix = await demanderAccord({
+          titre: 'Autoriser Six à utiliser ce dossier ?',
+          texte:
+            'Six y lit et y enregistre des fichiers, et ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
+          element: { nom: path.basename(dossier) || dossier, detail: dossier, badge: 'Dossier' },
         });
-        return choix.response === 0;
+        return choix === 'toujours' || choix === 'une-fois';
       },
     });
   }
@@ -530,15 +529,15 @@ function creerFenetre() {
     }
     try {
       if (!microAutorise) {
-        const choix = await dialog.showMessageBox(fenetre, {
-          type: 'question',
-          title: 'Microphone de Six',
-          message: 'Autoriser Six à utiliser le microphone pour les messages vocaux ?',
-          buttons: ['Autoriser', 'Refuser'],
-          defaultId: 1,
-          cancelId: 1,
+        // Même carte d'autorisation que les autres demandes (dans la conversation, ou sa fenêtre aux couleurs de
+        // Six), au lieu de la boîte de dialogue de Windows.
+        const choix = await demanderAccord({
+          titre: 'Autoriser Six à utiliser le microphone ?',
+          texte:
+            'Pour vos messages vocaux et la conversation vocale. Rien n’est enregistré sans votre action.',
+          element: { nom: 'Microphone', detail: 'Messages vocaux et mode vocal', badge: 'Micro' },
         });
-        microAutorise = choix.response === 0;
+        microAutorise = choix === 'toujours' || choix === 'une-fois';
       }
       repondre(microAutorise);
     } catch {
@@ -675,6 +674,7 @@ else {
           volet: ['navigateur', 'fichiers', 'terminal'].includes(e.volet) ? e.volet : null,
           terminal: e.terminal === true,
           cosinus: e.cosinus === true,
+          chat: e.chat === true,
         };
       void etatBarre();
     });
@@ -745,6 +745,51 @@ else {
       if (!require('node:fs').existsSync(chemin)) return false;
       shell.showItemInFolder(path.normalize(chemin));
       return true;
+    });
+    // Menu clic droit de l'explorateur : « defaut » (application de l'ordinateur ; un dossier s'ouvre dans
+    // l'Explorateur), « vscode », « terminal » (PowerShell ouvert dans le dossier). Un programme n'est jamais lancé.
+    ipcMain.handle('six:ouvrir-element', async (evenement, chemin, avec) => {
+      if (!depuisApp(evenement) || typeof chemin !== 'string' || !path.isAbsolute(chemin))
+        return false;
+      const fs = require('node:fs');
+      if (!fs.existsSync(chemin)) return false;
+      const cible = path.normalize(chemin);
+      const dossier = fs.statSync(cible).isDirectory();
+      if (avec === 'defaut') {
+        if (
+          !dossier &&
+          /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|reg|hta|cpl|jar|appref-ms)$/i.test(
+            cible,
+          )
+        )
+          return false;
+        return (await shell.openPath(cible)) === '';
+      }
+      if (avec === 'vscode') {
+        const url = pathToFileURL(cible);
+        if (url.hostname) return false;
+        await shell.openExternal(`vscode://file${url.pathname}`);
+        return true;
+      }
+      if (avec === 'terminal') {
+        const ici = dossier ? cible : path.dirname(cible);
+        const { spawn } = require('node:child_process');
+        const p =
+          process.platform === 'win32'
+            ? spawn('cmd.exe', ['/c', 'start', '', 'powershell.exe', '-NoExit'], {
+                cwd: ici,
+                detached: true,
+                stdio: 'ignore',
+                windowsHide: true,
+              })
+            : process.platform === 'darwin'
+              ? spawn('open', ['-a', 'Terminal', ici], { detached: true, stdio: 'ignore' })
+              : spawn('x-terminal-emulator', [], { cwd: ici, detached: true, stdio: 'ignore' });
+        p.on('error', () => {});
+        p.unref();
+        return true;
+      }
+      return false;
     });
     // Menu d'une discussion « Ouvrir dans › Explorateur » : le dossier de travail dans l'Explorateur de fichiers.
     ipcMain.handle('six:ouvrir-dossier', async (evenement, chemin) => {

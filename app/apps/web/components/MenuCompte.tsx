@@ -123,6 +123,8 @@ export function MenuCompte({
   const [aide, setAideBrut] = useState(false);
   // Panneau « Aide » posé au premier plan (hors de la barre latérale, qui le couperait), à côté du menu.
   const [posAide, setPosAide] = useState<CSSProperties>({});
+  // Pas de place à côté du menu (téléphone, menu en pleine largeur) : le panneau s'ouvre dans le menu, sous « Aide ».
+  const [aideDedans, setAideDedans] = useState(false);
   const ligneAide = useRef<HTMLDivElement>(null);
   const minuterie = useRef(0);
   const setAide = (v: boolean | ((a: boolean) => boolean)) => {
@@ -132,7 +134,10 @@ export function MenuCompte({
       const r = ligneAide.current?.getBoundingClientRect();
       const m = boite.current?.getBoundingClientRect();
       if (ouvert && r && m) {
-        const aGauche = m.right + 290 > window.innerWidth;
+        const place = 320;
+        const dedans = m.right + place > window.innerWidth && m.left < place;
+        setAideDedans(dedans);
+        const aGauche = m.right + place > window.innerWidth;
         setPosAide({
           position: 'fixed',
           zIndex: 450,
@@ -219,7 +224,12 @@ export function MenuCompte({
           </span>
         </div>
         <ChoixCompte />
-        <Element icon="sliders" href="/reglages" onClick={onFermer} apres={<kbd>{CTRL} ,</kbd>}>
+        <Element
+          icon="sliders"
+          href="/reglages"
+          onClick={onFermer}
+          apres={clavier ? <kbd>{CTRL} ,</kbd> : undefined}
+        >
           Réglages
         </Element>
         <Element icon="horloge" href="/reglages?v=utilisation" onClick={onFermer}>
@@ -248,13 +258,13 @@ export function MenuCompte({
             Aide
           </Element>
           {aide &&
-            createPortal(
+            (aideDedans ? (x: ReactNode) => x : (x: ReactNode) => createPortal(x, document.body))(
               <div
-                className="menu-compte-aide"
+                className={`menu-compte-aide${aideDedans ? ' dedans' : ''}`}
                 role="menu"
                 aria-label="Aide"
                 data-flottant=""
-                style={posAide}
+                style={aideDedans ? undefined : posAide}
                 onPointerEnter={() => window.clearTimeout(minuterie.current)}
                 onPointerLeave={(e) => e.pointerType === 'mouse' && fermerAideBientot()}
               >
@@ -281,7 +291,6 @@ export function MenuCompte({
                   Mentions légales
                 </Element>
               </div>,
-              document.body,
             )}
         </div>
         <hr />

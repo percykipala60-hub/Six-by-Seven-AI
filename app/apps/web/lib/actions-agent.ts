@@ -46,12 +46,14 @@ const GENRES: Record<string, GenreAction> = {
   ecrire_resultat: 'modification',
   modifier_document: 'modification',
   chercher_sources: 'recherche',
+  chercher_web: 'recherche',
   lire_page: 'recherche',
   naviguer: 'recherche',
   chercher_lieu_rdc: 'recherche',
   lieux_proches_rdc: 'recherche',
   ordinateur: 'ordinateur',
   executer_commande: 'commande',
+  modeliser_piece: 'commande',
   appliquer_sql: 'commande',
 };
 

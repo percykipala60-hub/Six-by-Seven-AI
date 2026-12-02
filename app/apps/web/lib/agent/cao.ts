@@ -29,7 +29,11 @@ export type ResultatCao = {
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
 export const DEMANDE_CAO =
-  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|paral+[ée]?l?[ée]?l?[ée]?pip[eè]des?|prismes? (rectangulaires?|droits?)|pav[ée]s? droits?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
+
+/** Formes que le modélisateur sait construire seul (il ne lui manque que les cotes). */
+const FORME_SIMPLE =
+  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|paral+[ée]?l?[ée]?l?[ée]?pip[eè]des?|prismes? (rectangulaires?|droits?)|pav[ée]s? droits?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
 
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
@@ -310,10 +314,12 @@ export async function modeliser(
   env: Env,
   dossierEspace?: string,
   appeler: typeof fetch = fetch,
+  /** Demandé explicitement (outil de l'agent) : pas besoin d'un mot-clé de pièce reconnu. */
+  force = false,
 ): Promise<PieceConstruite | null> {
   const question = normaliserCotes(questionBrute);
   if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
-  if (!DEMANDE_CAO.test(question) || !cheminExecuteur(env)) return null;
+  if ((!force && !DEMANDE_CAO.test(question)) || !cheminExecuteur(env)) return null;
   const dossier = dossierEspace
     ? path.join(dossierEspace, 'pieces')
     : path.join(homedir(), 'Documents', 'Six', 'pieces');
@@ -323,6 +329,20 @@ export async function modeliser(
   // d'erreurs évitées depuis que le modélisateur est entraîné (100 % à l'examen).
   const volumeCible =
     env('IA_LOCALE_CAO_VOLUME') === '1' ? await volumeAttendu(question, env, appeler) : null;
+  // Formes connues (demi-sphère…) : programme exact, sans laisser le modèle deviner la géométrie.
+  const connu = programmeConnu(question);
+  if (connu) {
+    const resultat = await executerCao(connu, env, dossier);
+    if (resultat?.ok)
+      return {
+        programme: connu,
+        resultat,
+        essais: 1,
+        conforme: memesDimensions(connu.attendu?.boite_mm ?? [], resultat.boite_mm),
+        dossier,
+        volumeCible: null,
+      };
+  }
   let retour = '';
   let dernier: PieceConstruite | null = null;
   for (let essai = 1; essai <= 3; essai++) {
@@ -449,17 +469,11 @@ export function resumeCao(p: PieceConstruite, question: string): string {
       `après ${p.essais} essai${p.essais > 1 ? 's' : ''}. Pouvez-vous préciser la forme ou les dimensions ?`
     );
   const dims = `${r.boite_mm?.map(fr).join(' × ')} mm`;
-  const volume = `${fr(r.volume_cm3)} cm³ (${fr(Math.round((r.volume_cm3 ?? 0) * 1000))} mm³)`;
-  const sansCote = !/\d/.test(question)
-    ? ` Vous n'aviez pas donné de dimensions : j'en ai choisi ; dites-moi celles que vous voulez et je la refais.`
-    : '';
-  const ouverte = ` Elle est ouverte dans SolidWorks et enregistrée dans « ${p.dossier} ».`;
+  const volume = `${fr(r.volume_cm3)} cm³`;
+  const sansCote = !/\d/.test(question) ? ' Cotes choisies par Six.' : '';
   if (p.conforme === false)
-    return (
-      `J'ai construit une pièce dans SolidWorks, mais elle ne correspond pas exactement à votre demande : ` +
-      `elle mesure ${dims} hors-tout, pour un volume de ${volume}.${ouverte} Voulez-vous que je la corrige ?`
-    );
-  return `C'est fait : la pièce est construite dans SolidWorks. Dimensions hors-tout : ${dims}, volume : ${volume}.${ouverte}${sansCote}`;
+    return `Construite, mais pas exactement comme demandé : ${dims}, ${volume}. Je la corrige ?`;
+  return `C'est fait : ${dims}, ${volume}. Ouverte dans SolidWorks.${sansCote}`;
 }
 
 /** Six n'a rien pu faire sur l'ordinateur pour cette demande : interdiction d'annoncer une action faite. */
@@ -506,7 +520,7 @@ export function demandePieceAvecCorrection(
 
 /** Objets trop complexes pour le langage actuel (assemblages, mécanismes) : Six le dit au lieu de bricoler. */
 const HORS_PORTEE =
-  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?|v[ée]rins?|pistons?|pompes?|vannes?|roulements?|paliers?|accouplements?|r[ée]ducteurs?|bielles?|manivelles?|charni[eè]res?|pinces?|[ée]taux|cl[ée]s? (plate|[àa] molette)|poulies? courroie|turbines?|compresseurs?)(?![\wÀ-ÿ])/i;
 const VERBE_CREER =
   /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir|je veux|il me faut|donne[- ]moi|refais)(?![\wÀ-ÿ])/i;
 const QUESTION =
@@ -530,7 +544,14 @@ export function intentionCao(question: string): IntentionCao {
   const q = question.trim();
   if (NEGATION.test(q) || QUESTION.test(q) || !VERBE_CREER.test(q)) return 'pas_une_demande';
   if (HORS_PORTEE.test(q)) return 'hors_portee';
-  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) return 'cotes_manquantes';
+  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) {
+    // Forme simple sans cotes : on demande les dimensions. Objet qu'il ne connaît pas (« une bouteille sur
+    // SolidWorks ») : il va d'abord s'informer sur internet (plan à valider), au lieu de demander des cotes.
+    const objet = nomObjet(q);
+    return FORME_SIMPLE.test(q) || objet.length < 3 || /^(pi[eè]ce|mod[eè]le|objet)s?$/i.test(objet)
+      ? 'cotes_manquantes'
+      : 'hors_portee';
+  }
   return 'construire';
 }
 
@@ -570,4 +591,179 @@ export function consigneCao(p: PieceConstruite): string {
     `Programme utilisé :\n\`\`\`json\n${JSON.stringify(p.programme)}\n\`\`\`\n` +
     'Réponds à la personne en t’appuyant uniquement sur ces informations, en quelques phrases.'
   );
+}
+
+/**
+ * Le nom de l'objet seul, pour la recherche web : sans le verbe, l'article, le logiciel ni la façon de travailler.
+ * « fais-moi un vérin hydraulique sur SolidWorks en arrière-plan » → « vérin hydraulique ».
+ */
+export function nomObjet(demande: string): string {
+  return demande
+    .replace(/^\s*(peux[- ]tu|pourrais[- ]tu|tu peux|merci de|s['’]il te pla[iî]t,?)\s*/i, '')
+    .replace(
+      /^\s*(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|con[çc]ois|g[ée]n[èe]re[rz]?|refais|je veux|il me faut|donne[- ]moi)([- ]?moi)?\s*/i,
+      '',
+    )
+    .replace(/^((une|un|les|le|la|des)\s+|l['’]\s*)/i, '')
+    .replace(
+      /\s*(,\s*)?(sur|dans|avec|sous|en utilisant)\s+(solidworks|catia|inventor|fusion 360|freecad|la cao|cao)(?![wÀ-ÿ])/gi,
+      '',
+    )
+    .replace(
+      /\s*(,\s*)?(en arri[eè]re[- ]plan|au premier plan|en avant[- ]plan|par code|stp|s['’]il te pla[iî]t|s['’]il vous pla[iî]t|merci)(?![wÀ-ÿ])/gi,
+      '',
+    )
+    .replace(/[\s.,;:!?]+$/, '')
+    .trim();
+}
+
+/** « Invente », « va voir sur internet », « choisis toi-même »… : la personne laisse Six fixer les cotes. */
+const LAISSE_CHOISIR =
+  /(?<![\wÀ-ÿ])(invente[rz]?|imagine[rz]?|vas? (voir )?sur (internet|le web)|r[ée]essaye?|cherche sur (internet|le web)|regarde sur (internet|le web)|renseigne[- ]toi|choisis|[àa] toi de voir|comme tu veux|dimensions? (standard|classiques?|courantes?)|n['’]importe quelles?|des cotes? (standard|classiques?))(?![\wÀ-ÿ])/i;
+
+/**
+ * Réponse à « quelles dimensions ? » qui laisse Six choisir ou s'informer : renvoie la demande de pièce d'avant
+ * (pour chercher l'objet sur internet et proposer un plan à valider), ou null.
+ */
+export function pieceALaisserChoisir(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (q.length > 160 || !LAISSE_CHOISIR.test(q) || concernePiece(q)) return null;
+  return objetEnCours(messages);
+}
+
+/**
+ * L'objet en cours dans la conversation : la dernière demande de pièce, ou un nom d'objet donné juste après
+ * (« Un bras du drone DJI F450 » après une demande de pièce devient « Fais un bras du drone DJI F450 »).
+ */
+export function objetEnCours(messages: { role: string; content: string }[]): string | null {
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 4); i--) {
+    const m = precedentes[i].content.trim();
+    if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande') return m;
+    const avant = precedentes.slice(Math.max(0, i - 3), i).some((p) => concernePiece(p.content));
+    if (avant && estNomDObjet(m)) return `Fais ${m[0].toLowerCase()}${m.slice(1)}`;
+  }
+  return null;
+}
+
+/** Un nom d'objet seul, sans verbe ni question (« Un bras du drone DJI F450 »). */
+export function estNomDObjet(t: string): boolean {
+  const q = t.trim();
+  return (
+    q.length >= 3 &&
+    q.length <= 90 &&
+    !/[?]$/.test(q) &&
+    /^(un|une|le|la|les|des|l['’])\s/i.test(q) &&
+    !LAISSE_CHOISIR.test(q) &&
+    !REMARQUE_PIECE.test(q)
+  );
+}
+
+/**
+ * Programme SixCAO exact pour une forme connue, ou null. Demi-sphère (hémisphère) : un quart de disque tourné de
+ * 360° autour de l'axe vertical. « de 100 mm » ou « Ø100 » = diamètre ; « rayon 50 » = rayon ; sans cote : Ø100.
+ */
+export function programmeConnu(question: string): Programme | null {
+  const q = question.toLowerCase();
+  const pave = programmePave(q);
+  if (pave) return pave;
+  if (!/(demi[- ]?sph[eè]re|h[ée]misph[eè]re)/.test(q)) return null;
+  const rayon = /rayon\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1];
+  const diametre =
+    /(?:diam[eè]tre|ø|⌀)\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1] ??
+    /(\d+(?:[.,]\d+)?)\s*mm/.exec(q)?.[1];
+  const r = rayon
+    ? Number(rayon.replace(',', '.'))
+    : diametre
+      ? Number(diametre.replace(',', '.')) / 2
+      : 50;
+  if (!(r > 0 && r < 5000)) return null;
+  return {
+    operations: [
+      {
+        op: 'esquisse',
+        plan: 'face',
+        elements: [
+          { type: 'arc', centre: [0, 0], rayon: r, debut: 0, fin: 90 },
+          { type: 'ligne', de: [0, r], a: [0, 0] },
+          { type: 'ligne', de: [0, 0], a: [r, 0] },
+          { type: 'axe', de: [0, 0], a: [0, r] },
+        ],
+      },
+      { op: 'revolution', angle: 360 },
+    ],
+    attendu: { boite_mm: [2 * r, r, 2 * r] },
+  } as Programme;
+}
+
+/** Remarque sur la pièce qu'il vient de faire : « ce que tu as réalisé est une sphère », « il suffit d'un quart de cercle ». */
+const REMARQUE_PIECE =
+  /(ce que tu as (fait|r[ée]alis[ée]|construit|mod[ée]lis[ée])|c['’]est (faux|pas [çc]a|pas bon|une sph[eè]re)|il (suffit|faut)|tu (t['’]es tromp[ée]|as oubli[ée])|quart de cercle|demi[- ]?cercle|enl[eè]ve (de la )?mati[eè]re|coupe[rz]? en deux|refais|corrige)/i;
+
+/**
+ * Remarque ou explication sur la pièce demandée juste avant : renvoie la demande d'origine complétée par la
+ * remarque (Six la reconstruit lui-même), ou null.
+ */
+export function remarqueSurPiece(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (q.length > 400 || !REMARQUE_PIECE.test(q)) return null;
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 4); i--) {
+    const m = precedentes[i].content;
+    if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande')
+      return `${m}\nRemarque de la personne sur la pièce précédente : ${q}`;
+  }
+  return null;
+}
+
+/** Réponse où Six disait ne pas pouvoir utiliser SolidWorks : retirée de l'historique (le modèle la recopiait). */
+export function refusSolidWorks(texte: string): boolean {
+  return /ne peux pas (utiliser|ouvrir|mod[ée]liser)[^.]{0,60}solidworks|fichiers list[ée]s dans l['’]espace de travail/i.test(
+    texte,
+  );
+}
+
+/**
+ * Pavé droit (parallélépipède rectangle) ou cube, SANS autre forme (trou, poche, bossage…) : rectangle extrudé.
+ * « L = 10, l = 5, h = 3 », « 10 x 5 x 3 », « cube de 40 ». Sans cote : null (le reste de Six choisit).
+ */
+function programmePave(q: string): Programme | null {
+  const forme =
+    /(paral+[ée]?l?[ée]?l?[ée]?pip[eè]de|pav[ée]|cube|prisme (rectangulaire|droit)|bloc)/.exec(
+      q,
+    )?.[1];
+  if (!forme) return null;
+  if (/(trou|perc|poche|bossage|chanfrein|cong[ée]|rainure|filet|creux|[ée]vid)/.test(q))
+    return null;
+  const nombre = (v?: string) => (v ? Number(v.replace(',', '.')) : NaN);
+  let L: number, l: number, h: number;
+  // « L = 10, l = 5 » : majuscule et minuscule distinguées dans le texte d'origine (q est en minuscules).
+  const etiquettes = [
+    ...q.matchAll(/(?<![a-zà-ÿ])(longueur|largeur|hauteur|[lh])\s*[=:]\s*(\d+(?:[.,]\d+)?)/g),
+  ];
+  if (etiquettes.length >= 3) [L, l, h] = etiquettes.slice(0, 3).map((m) => nombre(m[2]));
+  else {
+    const nombres = [...q.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => nombre(m[0]));
+    if (forme === 'cube' && nombres.length >= 1) [L, l, h] = [nombres[0], nombres[0], nombres[0]];
+    else if (nombres.length >= 3) [L, l, h] = nombres.slice(0, 3);
+    else return null;
+  }
+  if (![L, l, h].every((x) => x > 0 && x < 10_000)) return null;
+  return {
+    operations: [
+      {
+        op: 'esquisse',
+        plan: 'face',
+        elements: [{ type: 'rectangle', centre: [0, 0], largeur: L, hauteur: l }],
+      },
+      { op: 'extrusion', profondeur: h },
+    ],
+    attendu: { boite_mm: [L, l, h] },
+  } as Programme;
 }

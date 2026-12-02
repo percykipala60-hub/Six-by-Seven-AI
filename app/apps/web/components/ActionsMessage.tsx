@@ -7,7 +7,7 @@ import type { ChatMessage } from '@/lib/types';
 
 /**
  * Boutons sous un message,
- * - réponse de Six : copier, Word, PDF, relancer ;
+ * - réponse de Six : copier, dupliquer à partir d'ici, épingler (chapitre), lire à haute voix, relancer, moment ;
  * - question de la personne : moment de l'envoi, partir d'ici (nouvelle discussion), relancer, modifier, copier ;
  * - versions « < 2/3 > » quand la question a été modifiée ou relancée (rien n'est perdu).
  * Pendant une réponse, ce qui changerait la discussion est désactivé.
@@ -20,8 +20,7 @@ export function ActionsMessage({
   onModifier,
   onBifurquer,
   onVersion,
-  onPdf,
-  onWord,
+  onEpingler,
 }: {
   message: ChatMessage;
   occupe: boolean;
@@ -30,8 +29,7 @@ export function ActionsMessage({
   onModifier?: () => void;
   onBifurquer?: () => void;
   onVersion?: (sens: -1 | 1) => void;
-  onPdf?: () => void;
-  onWord?: () => void;
+  onEpingler?: () => void;
 }) {
   const [copie, setCopie] = useState(false);
   useEffect(() => {
@@ -39,6 +37,37 @@ export function ActionsMessage({
     const t = setTimeout(() => setCopie(false), 1600);
     return () => clearTimeout(t);
   }, [copie]);
+  // Lecture à haute voix (voix de l'appareil, en français) ; un second appui l'arrête.
+  const [lit, setLit] = useState(false);
+  useEffect(
+    () => () => {
+      if (lit) window.speechSynthesis?.cancel();
+    },
+    [lit],
+  );
+  function lireAHauteVoix() {
+    const synthese = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    if (!synthese) return;
+    if (lit) {
+      synthese.cancel();
+      setLit(false);
+      return;
+    }
+    const texte = message.content
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[*_`#>|]/g, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .trim();
+    const enonce = new SpeechSynthesisUtterance(texte);
+    enonce.lang = 'fr-FR';
+    const voix = synthese.getVoices().find((v) => v.lang?.toLowerCase().startsWith('fr'));
+    if (voix) enonce.voice = voix;
+    enonce.onend = () => setLit(false);
+    enonce.onerror = () => setLit(false);
+    synthese.cancel();
+    synthese.speak(enonce);
+    setLit(true);
+  }
   const version = numeroVersion(message);
   const utilisateur = message.role === 'user';
   const bouton = (
@@ -117,29 +146,33 @@ export function ActionsMessage({
       ) : (
         <>
           {copier}
-          {onWord && (
+          {bouton('bifurquer', 'Dupliquer à partir d’ici', onBifurquer, occupe)}
+          {onEpingler && (
             <button
               type="button"
-              className="actions-texte"
-              aria-label="Télécharger en Word"
-              title="Télécharger en Word"
-              onClick={onWord}
+              aria-label={message.epingle ? 'Retirer l’épingle' : 'Épingler comme un chapitre'}
+              title={message.epingle ? 'Retirer l’épingle' : 'Épingler comme un chapitre'}
+              aria-pressed={Boolean(message.epingle)}
+              onClick={onEpingler}
             >
-              DOCX
+              <Icon name="epingle" size={15} stroke={1.8} />
             </button>
           )}
-          {onPdf && (
-            <button
-              type="button"
-              className="actions-texte"
-              aria-label="Exporter cette réponse en PDF"
-              title="Exporter en PDF"
-              onClick={onPdf}
-            >
-              PDF
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={lit ? 'Arrêter la lecture' : 'Lire à haute voix'}
+            title={lit ? 'Arrêter la lecture' : 'Lire à haute voix'}
+            aria-pressed={lit}
+            onClick={lireAHauteVoix}
+          >
+            <Icon name={lit ? 'pause' : 'vocal'} size={15} stroke={1.8} />
+          </button>
           {bouton('refresh', 'Relancer la réponse', onRelancer, occupe)}
+          {message.date && (
+            <time className="actions-date" dateTime={new Date(message.date).toISOString()}>
+              {depuis(message.date)}
+            </time>
+          )}
         </>
       )}
     </div>

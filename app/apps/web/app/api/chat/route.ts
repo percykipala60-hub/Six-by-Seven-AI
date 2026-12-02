@@ -9,15 +9,18 @@ import {
   concernePiece,
   demandePieceAvecCorrection,
   intentionCao,
+  pieceALaisserChoisir,
+  remarqueSurPiece,
+  estNomDObjet,
+  objetEnCours,
   reponseSansConstruction,
   modeliser,
 } from '@/lib/agent/cao';
 import {
   construirePlan,
   messageConstruction,
-  messagePlan,
   planAConfirmer,
-  planifierObjet,
+  concevoirEtConstruire,
 } from '@/lib/agent/projet-cao';
 import {
   chercherFichiers,
@@ -201,6 +204,7 @@ ${dernier.content}`;
   // Pièce : construire seulement sur une vraie demande. Une question ou une négation (« je n'ai pas demandé de
   // modéliser ») repart en conversation ; un assemblage complexe ou une demande sans cote reçoit une réponse honnête.
   const textePiece = demandePiece ?? questionBrute;
+  let coteLibre = false;
   // Aussi les objets complexes demandés (« fais un drone S500 ») : sinon le modèle répondait « j'ai créé le drone ».
   // « oui » après un plan de pièces : chaque pièce est construite, mesurée et vérifiée, puis Six fait le bilan.
   const piecesValidees = demandeLocale(req)
@@ -213,22 +217,61 @@ ${dernier.content}`;
     const faites = await construirePlan(piecesValidees, lireEnv, dossierPlan || undefined);
     return NextResponse.json({ reponse: messageConstruction(faites), demo: false });
   }
+  // « Invente » / « va voir sur internet » après « quelles dimensions ? » : Six s'informe sur l'objet demandé
+  // juste avant et propose un plan de pièces avec des cotes, à valider (au lieu de répondre qu'il ne peut pas).
+  const pieceLibre = demandeLocale(req)
+    ? pieceALaisserChoisir(parsed.data.messages, questionBrute)
+    : null;
+  const dossierCao = async () =>
+    parsed.data.pontEspace
+      ? undefined
+      : (await espaceAutorise(req, parsed.data.dossier).catch(() => '')) || undefined;
+  // Remarque sur la pièce qu'il vient de faire (« c'est une sphère », « il suffit d'un quart de cercle ») : Six la
+  // reconstruit lui-même avec la remarque, au lieu de laisser l'agent répondre qu'il ne peut pas.
+  const remarque =
+    !pieceLibre && demandeLocale(req) && process.platform === 'win32'
+      ? remarqueSurPiece(parsed.data.messages, questionBrute)
+      : null;
+  if (remarque) {
+    const piece = await modeliser(remarque, lireEnv, await dossierCao());
+    if (piece)
+      return NextResponse.json({
+        reponse: `Merci, c'est noté. ${resumeCao(piece, remarque)}`,
+        demo: false,
+      });
+  }
+  const objetSeul =
+    !pieceLibre && !remarque && demandeLocale(req) && estNomDObjet(questionBrute)
+      ? objetEnCours([...parsed.data.messages, { role: 'user', content: '' }])
+      : null;
+  if (objetSeul && objetSeul !== questionBrute && /^Fais /.test(objetSeul)) {
+    const bilan = await concevoirEtConstruire(objetSeul, lireEnv, await dossierCao());
+    if (bilan) return NextResponse.json({ reponse: bilan, demo: false });
+  }
+  if (pieceLibre) {
+    const bilan = await concevoirEtConstruire(pieceLibre, lireEnv, await dossierCao());
+    return NextResponse.json({
+      reponse: bilan ?? reponseSansConstruction('hors_portee', pieceLibre),
+      demo: false,
+    });
+  }
   if (concernePiece(textePiece) && demandeLocale(req)) {
     const intention = intentionCao(textePiece);
     if (intention === 'construire') fixerSpecialite('arriere_plan');
     else if (intention === 'pas_une_demande') fixerSpecialite('conversation');
     else if (intention === 'hors_portee') {
-      // Objet complexe : le chercheur trouve ce que c'est, le chef le découpe en pièces simples, la personne valide.
-      const plan = await planifierObjet(textePiece, lireEnv);
+      // Objet complexe : le chercheur s'informe, le chef découpe, le modélisateur construit — entre eux, sans
+      // redemander à la personne ; elle reçoit le bilan (sources, cotes choisies, mesures).
+      const bilan = await concevoirEtConstruire(textePiece, lireEnv, await dossierCao());
       return NextResponse.json({
-        reponse: plan ? messagePlan(plan) : reponseSansConstruction(intention, textePiece),
+        reponse: bilan ?? reponseSansConstruction(intention, textePiece),
         demo: false,
       });
-    } else
-      return NextResponse.json({
-        reponse: reponseSansConstruction(intention, textePiece),
-        demo: false,
-      });
+    } else {
+      // Forme simple sans cotes : Six choisit des cotes courantes et construit (il le dit dans son bilan).
+      fixerSpecialite('arriere_plan');
+      coteLibre = true;
+    }
   }
   if (
     !actionSw &&
@@ -240,7 +283,9 @@ ${dernier.content}`;
       ? ''
       : await espaceAutorise(req, parsed.data.dossier).catch(() => '');
     const piece = await modeliser(
-      demandePiece ?? questionBrute,
+      coteLibre
+        ? `${demandePiece ?? questionBrute}\n(Aucune cote donnée : choisis des dimensions courantes et réalistes, en mm.)`
+        : (demandePiece ?? questionBrute),
       lireEnv,
       dossierLocal || undefined,
     );
@@ -282,6 +327,17 @@ ${dernier.content}`;
     dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
     console.info(`[ordinateur] demandé par l'app de bureau ; compte connecté : ${Boolean(compte)}`);
+  // SolidWorks sur cet ordinateur : l'agent peut construire une pièce lui-même (outil modeliser_piece), au lieu
+  // de répondre qu'il ne peut pas ouvrir SolidWorks quand la phrase n'a pas été reconnue comme une demande de pièce.
+  const outilCao = (dossier?: string) =>
+    demandeLocale(req) && process.platform === 'win32'
+      ? {
+          modeliser: async (d: string) => {
+            const p = await modeliser(d, lireEnv, dossier, fetch, true);
+            return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
+          },
+        }
+      : undefined;
   const ordinateurPour = (envoyer: (o: unknown) => void) =>
     ordinateurPermis && compte
       ? {
@@ -296,7 +352,9 @@ ${dernier.content}`;
     parsed.data.vocal !== true &&
     !process.env.VERCEL &&
     agentDisponible() &&
-    (demandeNavigation(questionBrute) || (ordinateurPermis && demandeOrdinateur(questionBrute)))
+    (demandeNavigation(questionBrute) ||
+      specialiteCourante() === 'recherche' ||
+      (ordinateurPermis && demandeOrdinateur(questionBrute)))
   ) {
     const messages = parsed.data.messages;
     const encodeur = new TextEncoder();
@@ -312,6 +370,7 @@ ${dernier.content}`;
             ctx: {
               espace: '', // le Chat n'a pas d'espace de travail
               ordinateur: ordinateurPour(envoyer),
+              cao: outilCao(),
               navigateur: {
                 session: parsed.data.navigateurSession,
                 surEtat: (etat: { session: string; url: string }) =>
@@ -419,6 +478,7 @@ ${dernier.content}`;
                 ? { pont: creerPontEspace(compte, envoyer, temporaire, req.signal) }
                 : {}),
               ordinateur: cloud ? undefined : ordinateurPour(envoyer),
+              cao: cloud ? undefined : outilCao(espace || undefined),
               // Environnement relié à un projet Supabase : Six y applique du SQL, après l'accord de la personne.
               ...(cloud?.env.supabase_projet && compte
                 ? {

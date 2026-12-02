@@ -1,3 +1,5 @@
+import { consigneSouvenirs, rappeler, retenir } from './memoire-recherche';
+import { refusSolidWorks } from './cao';
 import { appelAgent } from '@/lib/ai';
 import { formatsParDefaut } from '@/lib/routeur';
 import { actionDe, noteDe, type ActionAgent } from '@/lib/actions-agent';
@@ -146,6 +148,23 @@ export function demandeRedaction(question: string): boolean {
   );
 }
 
+/** La personne parle de ses propres documents ou fichiers (« dans mes documents », « mon ancien rapport »…). */
+export function parleDeSesDocuments(question: string): boolean {
+  return /(?<![\wÀ-ÿ])(mes|mon|ma|nos|notre)\s+(anciens?\s+|propres?\s+)?(documents?|fichiers?|dossiers?|rapports?|tp|travaux|notes?|cours|pr[ée]sentations?|archives?)(?![\wÀ-ÿ])/i.test(
+    question,
+  );
+}
+
+/**
+ * Refus sans vraie raison (« je n'ai pas les outils nécessaires », « je peux seulement utiliser les documents… »,
+ * « je ne peux pas accéder à internet ») : Six a ces outils, il est relancé une fois pour faire la tâche.
+ */
+export function refusInjustifie(texte: string): boolean {
+  return /(je n['’]ai pas (les outils|acc[eè]s|la possibilit[ée])|pas les outils n[ée]cessaires|je peux seulement utiliser|je ne peux pas (acc[ée]der [àa] internet|cr[ée]er|r[ée]diger|faire|chercher|naviguer|utiliser))/i.test(
+    texte,
+  );
+}
+
 /** La réponse annonce une action à venir au lieu de la faire (et au lieu de donner un résultat). */
 export function annonceAction(texte: string): boolean {
   const t = texte.trim();
@@ -186,9 +205,22 @@ export function demandeEnregistrement(question: string): boolean {
  * App de bureau : Six peut piloter l'ordinateur de la personne. Sans cette consigne, il croit n'avoir que les outils
  * de l'espace de travail (listés dans son système) et refuse d'ouvrir une application.
  */
+/** Ce qu'il ne connaît pas (un objet, une notion, un nom) : il s'informe d'abord sur internet au lieu d'inventer. */
+export const CONSIGNE_S_INFORMER = `
+
+## S'informer d'abord
+- Tu as SolidWorks quand l'outil modeliser_piece est proposé : pour toute pièce à modéliser, refaire ou corriger, utilise-le (en arrière-plan). Si la personne t'explique comment faire (« une demi-sphère, c'est un quart de cercle tourné »), remercie-la en une phrase et refais la pièce avec l'outil.
+- Si la demande parle de quelque chose que tu ne connais pas bien (un objet comme un vérin hydraulique, une notion, un produit, un nom), cherche d'abord sur internet (chercher_web, puis lire_page sur les meilleures pages ; chercher_sources pour des publications scientifiques) avant de répondre ou d'agir. N'invente jamais.
+- Un sigle prend son sens le plus courant en français dans le contexte (IST = infections sexuellement transmissibles ; IA = intelligence artificielle) ; s'il reste ambigu, cherche-le.
+- Ne refuse jamais une tâche faute d'outils : tu as internet (chercher_web, lire_page) et tu peux rédiger et enregistrer des documents.
+- Comprends la demande avant d'agir : sépare l'objet demandé de la façon de travailler (« sur SolidWorks », « en arrière-plan » ne font pas partie de l'objet).
+- Ne fouille pas les fichiers ni les documents de la personne de toi-même : seulement si elle te le demande ou t'indique où chercher.
+`;
+
 export const CONSIGNE_ORDINATEUR = `
 
 ## Ordinateur de la personne (app de bureau)
+- RÉFLEXE N° 1 : toute action se fait d'abord en ARRIÈRE-PLAN, par code (commande, script, API du logiciel, fichiers), sans prendre la souris ni l'écran de la personne. Ne passe au premier plan (outil « ordinateur » : cliquer, taper à l'écran) que si l'arrière-plan échoue ou est impossible, et dis-le en une phrase. Les autorisations restent demandées comme d'habitude ; une fois accordées, enchaîne les actions demandées sans redemander.
 - Tu peux piloter l'ordinateur avec l'outil « ordinateur » : ouvrir une application, lire une fenêtre, cliquer, écrire, utiliser des raccourcis. Quand on te demande d'agir dans une application (Bloc-notes, Explorateur, Word, Excel, réglages…), fais-le avec cet outil au lieu de dire que tu ne peux pas.
 - Méthode : « ouvrir » l'application (ou « fenetres » puis « focaliser »), puis « observer » ; agis sur un identifiant de la dernière observation (cliquer, remplir) ou au clavier (taper, raccourci) ; observe de nouveau pour vérifier avant de dire que c'est fait.
 - Après « ouvrir », regarde le champ « ouverte » du résultat : si ce n'est pas l'application demandée (par exemple Word au lieu du Bloc-notes), dis-le, « fermer » cette fenêtre et ouvre la bonne. Si l'application est introuvable, utilise les noms proches proposés ou demande à la personne.
@@ -270,6 +302,9 @@ export async function executerAgent({
     ...ctx,
     // Internet coupé : le navigateur interne n'est pas donné à Six (ni ses consignes).
     navigateur: retires.has('naviguer') ? undefined : ctx.navigateur,
+    // Ses anciens documents : seulement pour rédiger (rapport, plan…) ou quand la personne en parle. Jamais
+    // fouillés de lui-même pour une autre tâche (« fais un vérin sur SolidWorks » ne regarde pas ses fichiers).
+    corpus: ctx.corpus && (demandeRedaction(question) || parleDeSesDocuments(question)),
     // Rapport sans format demandé : Word par défaut, envoyé dans la discussion (« va sur Word » = l'ordinateur).
     formats: formatsParDefaut(question, formatsDemandes(question)),
     // Hors du dossier de l'environnement : seulement ce que cette demande cite ou autorise (jamais de lui-même).
@@ -296,10 +331,14 @@ export async function executerAgent({
     ctx.corpus && /mon style|ma fa[çc]on|comme (mes|d'habitude)|à ma mani[èe]re/i.test(question)
       ? await ficheStyle()
       : '';
+  // Ce que le chercheur a déjà appris sur ce sujet (mémoire locale des recherches).
+  const souvenirs = await rappeler(question).catch(() => []);
   const system =
     sevenAiSystem(ctx.espace ? 'sixtouch' : 'chat', true) +
     consignesSkill(skill, question, Boolean(images?.length)) +
     CONSIGNE_PLAN +
+    (retires.has('chercher_sources') ? '' : CONSIGNE_S_INFORMER) +
+    consigneSouvenirs(souvenirs) +
     (ctxTache.ordinateur ? CONSIGNE_ORDINATEUR : '') +
     consignesCapacites(capacites) +
     // Consignes détaillées des spécialités que la tâche concerne (rapports…), seulement quand elles servent.
@@ -322,7 +361,10 @@ ${style}
 Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, longueur des phrases), sauf si la personne demande autre chose.`
       : '');
   const messages: MessageAgent[] = [
-    ...historique.map((m) => ({ role: m.role, content: m.content }) as MessageAgent),
+    // Ses anciens refus (« je ne peux pas utiliser SolidWorks ») ne sont pas renvoyés : le petit modèle les recopiait.
+    ...historique
+      .filter((m) => !(m.role === 'assistant' && refusSolidWorks(m.content)))
+      .map((m) => ({ role: m.role, content: m.content }) as MessageAgent),
     {
       role: 'user',
       // Demande qui vise une application et ordinateur disponible : on le rappelle à Six dans la demande même (un
@@ -384,6 +426,15 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       if (faites?.size)
         majPlan(plan.map((t, i) => ({ ...t, faite: t.faite || faites.has(i + 1) })));
     }
+    // Il retient en passant : ce qu'une recherche sur internet a appris est gardé pour la prochaine fois.
+    const lues = actions
+      .filter((a) => a.code && /lire_page|chercher_web/.test(a.code))
+      .flatMap((a) => (a.code ?? '').match(/https?:\/\/[^\s"'),]+/g) ?? []);
+    if (
+      actions.some((a) => a.code && /chercher_web|lire_page/.test(a.code)) &&
+      texte.trim().length > 80
+    )
+      await retenir(question, texte.trim(), [...new Set(lues)]);
     return {
       reponse: site
         ? ajouterPhotoRestaurant(texte.trim(), question)
@@ -400,6 +451,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
   };
   let relance = false;
   let relanceAction = false;
+  let relanceRefus = false;
   const utilisations = new Map<string, number>();
   let plan: Tache[] = [];
   let planReclame = false;
@@ -478,6 +530,19 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
             content: annonceEnregistrement(r.texte)
               ? "Tu dis avoir enregistré un fichier, mais tu n'as pas appelé ecrire_resultat : rien n'est enregistré. Appelle ecrire_resultat maintenant avec le document complet, puis réponds."
               : "La personne a demandé d'enregistrer le résultat, et rien n'est encore enregistré. Appelle ecrire_resultat maintenant avec le document complet (le nom demandé s'il y en a un), puis réponds.",
+          },
+        );
+        continue;
+      }
+      // Refus sans vraie raison : il a les outils (internet, lecture de pages, documents) ; relancé une fois.
+      if (!relanceRefus && refusInjustifie(r.texte)) {
+        relanceRefus = true;
+        messages.push(
+          { role: 'assistant', content: r.texte },
+          {
+            role: 'user',
+            content:
+              "Tu refuses alors que tu as les outils : chercher_web (internet), lire_page, et l'enregistrement de documents. Ne refuse pas : fais la tâche maintenant, avec ces outils. Un sigle ambigu prend son sens le plus courant en français (ex. IST = infections sexuellement transmissibles), ou cherche-le sur internet.",
           },
         );
         continue;

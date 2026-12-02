@@ -730,6 +730,7 @@ export function Volet({
   telephone,
   dossier = '',
   dossiers = [],
+  revele,
   espaceDistant,
   contexte,
   empile = false,
@@ -755,6 +756,8 @@ export function Volet({
   dossier?: string;
   /** Tous les dossiers de l'environnement (le premier = dossier de travail), affichables dans l'explorateur. */
   dossiers?: string[];
+  /** Fichier à montrer dans l'explorateur (lien « Voir dans l'environnement » d'un fichier livré). */
+  revele?: { chemin: string; n: number } | null;
   /** Téléphone (Remote) : l'espace de travail de l'ordinateur, à la place de celui de cet appareil. */
   espaceDistant?: {
     nom: string;
@@ -1626,6 +1629,7 @@ export function Volet({
                 <Explorateur
                   dossier={dossier}
                   dossiers={dossiers}
+                  revele={revele}
                   version={versionEspace}
                   onJoindre={onJoindre}
                   onInfo={setInfo}
