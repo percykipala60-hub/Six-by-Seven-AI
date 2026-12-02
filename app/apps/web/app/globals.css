@@ -15747,3 +15747,25 @@ body > .explorateur-menu {
 .seven-composer .seven-capsule.carte button.modele-bouton {
   height: 28px;
 }
+
+/* Demande d'autorisation au premier plan : voile léger et carte centrée en bas, au-dessus de tout. */
+.accord-premier-plan {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 16px 120px;
+  background: rgb(0 0 0 / 0.35);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.accord-premier-plan .accord-msg {
+  width: min(560px, 100%);
+  margin: 0;
+}
+.accord-premier-plan {
+  align-items: center;
+  padding: 16px;
+}

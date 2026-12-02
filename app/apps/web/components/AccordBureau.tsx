@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * Demandes d'accord de l'app de bureau (contrôle de l'ordinateur, une application, une commande), affichées DANS la
@@ -56,12 +57,13 @@ export function AccordBureau() {
     return () => window.removeEventListener('keydown', surTouche, true);
   });
   if (!demandes.length) return null;
-  return (
-    <>
-      {demandes.map((d) => (
+  // Au premier plan, sur ce que la personne est en train de faire (n'importe quelle page), jamais caché derrière.
+  return createPortal(
+    <div className="accord-premier-plan">
+      {demandes.slice(0, 1).map((d) => (
         <div
           key={d.id}
-          className="seven-msg assistant accord-msg"
+          className="accord-msg"
           role="alertdialog"
           aria-labelledby={`accord-${d.id}`}
           aria-describedby={`accord-${d.id}-texte`}
@@ -119,6 +121,7 @@ export function AccordBureau() {
           </div>
         </div>
       ))}
-    </>
+    </div>,
+    document.body,
   );
 }

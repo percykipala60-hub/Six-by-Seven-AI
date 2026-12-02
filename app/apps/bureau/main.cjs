@@ -187,6 +187,12 @@ let accordSuivant = 1;
  * l'a pas affichée dans la seconde (autre écran que le Chat ou Cosinus), dans une fenêtre d'accord à part.
  */
 function demanderAccord(demande) {
+  // La demande s'affiche devant : la fenêtre de Six revient au premier plan si elle était derrière ou réduite.
+  if (fenetre && !fenetre.isDestroyed()) {
+    if (fenetre.isMinimized()) fenetre.restore();
+    fenetre.show();
+    fenetre.focus();
+  }
   if (!appli) return demanderAccordFenetre(demande);
   const id = accordSuivant++;
   return new Promise((resoudre) => {
@@ -527,7 +533,7 @@ function creerFenetre() {
         if (!fenetre) return false;
         // Carte d'autorisation de Six (conversation ou fenêtre aux couleurs de Six), pas la boîte de Windows.
         const choix = await demanderAccord({
-          titre: 'Autoriser Six à utiliser ce dossier ?',
+          titre: 'Faire confiance à ce dossier ?',
           texte:
             'Six y lit et y enregistre des fichiers, et ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
           element: { nom: path.basename(dossier) || dossier, detail: dossier, badge: 'Dossier' },
