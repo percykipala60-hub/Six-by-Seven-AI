@@ -231,10 +231,7 @@ function MemoireSix() {
               <div className="lg-bloc muted small">Aucun contact noté.</div>
             )}
           </Groupe>
-          <Groupe
-            titre="Sur cet appareil"
-            pied="Vos conversations terminées restent ici tant que vous les gardez. Vous pouvez aussi les effacer une par une depuis l’accueil."
-          >
+          <Groupe titre="Sur cet appareil">
             <LigneInfo icon="chat" label="Conversations gardées" valeur={nbConv} />
             <LigneInfo icon="bell" label="Suivis en attente" valeur={m.suivis.length} />
           </Groupe>
