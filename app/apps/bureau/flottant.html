@@ -46,6 +46,12 @@
       </div>
       <form id="saisie" class="saisie">
         <div id="pieces" class="pieces" hidden></div>
+        <textarea
+          id="texte"
+          rows="1"
+          placeholder="Demander à Six"
+          aria-label="Demander à Six"
+        ></textarea>
         <div class="ligne">
           <button
             id="plus"
@@ -57,12 +63,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </button>
           <input id="choix" type="file" multiple hidden />
-          <textarea
-            id="texte"
-            rows="1"
-            placeholder="Demander à Six"
-            aria-label="Demander à Six"
-          ></textarea>
+          <span class="espace"></span>
           <button
             id="envoyer"
             class="envoyer"

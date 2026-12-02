@@ -1932,7 +1932,7 @@ export function Flow() {
             </button>
           </div>
         )}
-        <div className={`saisie${dragging ? ' over' : ''}`}>
+        <div className={`saisie carte${dragging ? ' over' : ''}`}>
           {!actif && (
             <button
               className={`saisie-btn${attach ? ' on' : ''}`}

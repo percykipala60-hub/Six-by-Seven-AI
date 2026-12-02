@@ -15639,3 +15639,41 @@ body > .explorateur-menu {
   color: inherit;
   opacity: 1;
 }
+
+/* Responsive : même barre en carte que le Chat et Cosinus (texte en haut, « + » à gauche, envoi à droite,
+   double encadrement translucide). */
+.saisie.carte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+.saisie.carte textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding: 4px 6px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.saisie.carte .send {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.saisie.carte .send:disabled {
+  opacity: 0.35;
+}

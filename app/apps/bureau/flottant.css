@@ -260,3 +260,41 @@ body.reduit .logo {
   font-size: 14px;
   line-height: 20px;
 }
+
+/* Même barre en carte que dans l'app (01/12) : texte en haut sur toute la largeur, « + » à gauche, envoi à droite,
+   double encadrement translucide. */
+.saisie {
+  gap: 4px;
+  margin: 7px;
+  padding: 10px 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 11%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.3);
+}
+.saisie textarea {
+  margin: 4px 6px 6px;
+}
+.ligne {
+  align-items: center;
+}
+.ligne .espace {
+  flex: 1;
+}
+.plus {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  color: var(--ink);
+}
+.plus:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.envoyer {
+  width: 36px;
+  height: 36px;
+  background: var(--ink);
+  color: var(--card);
+}
