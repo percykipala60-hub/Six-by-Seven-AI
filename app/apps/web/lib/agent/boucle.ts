@@ -154,6 +154,16 @@ export function parleDeSesDocuments(question: string): boolean {
   );
 }
 
+/**
+ * Refus sans vraie raison (« je n'ai pas les outils nécessaires », « je peux seulement utiliser les documents… »,
+ * « je ne peux pas accéder à internet ») : Six a ces outils, il est relancé une fois pour faire la tâche.
+ */
+export function refusInjustifie(texte: string): boolean {
+  return /(je n['’]ai pas (les outils|acc[eè]s|la possibilit[ée])|pas les outils n[ée]cessaires|je peux seulement utiliser|je ne peux pas (acc[ée]der [àa] internet|cr[ée]er|r[ée]diger|faire|chercher|naviguer|utiliser))/i.test(
+    texte,
+  );
+}
+
 /** La réponse annonce une action à venir au lieu de la faire (et au lieu de donner un résultat). */
 export function annonceAction(texte: string): boolean {
   const t = texte.trim();
@@ -200,6 +210,8 @@ export const CONSIGNE_S_INFORMER = `
 ## S'informer d'abord
 - Tu as SolidWorks quand l'outil modeliser_piece est proposé : pour toute pièce à modéliser, refaire ou corriger, utilise-le (en arrière-plan). Si la personne t'explique comment faire (« une demi-sphère, c'est un quart de cercle tourné »), remercie-la en une phrase et refais la pièce avec l'outil.
 - Si la demande parle de quelque chose que tu ne connais pas bien (un objet comme un vérin hydraulique, une notion, un produit, un nom), cherche d'abord sur internet (chercher_web, puis lire_page sur les meilleures pages ; chercher_sources pour des publications scientifiques) avant de répondre ou d'agir. N'invente jamais.
+- Un sigle prend son sens le plus courant en français dans le contexte (IST = infections sexuellement transmissibles ; IA = intelligence artificielle) ; s'il reste ambigu, cherche-le.
+- Ne refuse jamais une tâche faute d'outils : tu as internet (chercher_web, lire_page) et tu peux rédiger et enregistrer des documents.
 - Comprends la demande avant d'agir : sépare l'objet demandé de la façon de travailler (« sur SolidWorks », « en arrière-plan » ne font pas partie de l'objet).
 - Ne fouille pas les fichiers ni les documents de la personne de toi-même : seulement si elle te le demande ou t'indique où chercher.
 `;
@@ -426,6 +438,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
   };
   let relance = false;
   let relanceAction = false;
+  let relanceRefus = false;
   const utilisations = new Map<string, number>();
   let plan: Tache[] = [];
   let planReclame = false;
@@ -504,6 +517,19 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
             content: annonceEnregistrement(r.texte)
               ? "Tu dis avoir enregistré un fichier, mais tu n'as pas appelé ecrire_resultat : rien n'est enregistré. Appelle ecrire_resultat maintenant avec le document complet, puis réponds."
               : "La personne a demandé d'enregistrer le résultat, et rien n'est encore enregistré. Appelle ecrire_resultat maintenant avec le document complet (le nom demandé s'il y en a un), puis réponds.",
+          },
+        );
+        continue;
+      }
+      // Refus sans vraie raison : il a les outils (internet, lecture de pages, documents) ; relancé une fois.
+      if (!relanceRefus && refusInjustifie(r.texte)) {
+        relanceRefus = true;
+        messages.push(
+          { role: 'assistant', content: r.texte },
+          {
+            role: 'user',
+            content:
+              "Tu refuses alors que tu as les outils : chercher_web (internet), lire_page, et l'enregistrement de documents. Ne refuse pas : fais la tâche maintenant, avec ces outils. Un sigle ambigu prend son sens le plus courant en français (ex. IST = infections sexuellement transmissibles), ou cherche-le sur internet.",
           },
         );
         continue;

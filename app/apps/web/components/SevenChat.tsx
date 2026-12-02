@@ -1374,7 +1374,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             : [],
       );
       const reponseSix: ChatMessage = {
-        ...(formatsRapport.length
+        // Un vrai rapport seulement : pas de fichier Word pour un refus ou une réponse de quelques lignes.
+        ...(formatsRapport.length &&
+        data.reponse.length > 1200 &&
+        !/je ne peux pas|je n['’]ai pas (les outils|acc[eè]s)/i.test(data.reponse)
           ? { document: formatsRapport.includes('pdf') ? 'pdf' : 'docx' }
           : {}),
         role: 'assistant',

@@ -105,3 +105,17 @@ describe('suite de conversation sur une pièce', () => {
     expect(pieceALaisserChoisir(fil, 'Vas sur internet')).toBe('Fais un bras du drone DJI F450');
   });
 });
+
+describe('refus injustifié', () => {
+  it('reconnaît « je n’ai pas les outils nécessaires » et laisse passer une vraie réponse', async () => {
+    const { refusInjustifie } = await import('@/lib/agent/boucle');
+    expect(
+      refusInjustifie(
+        "Je ne peux pas créer un rapport de 10 pages car je n'ai pas les outils nécessaires. Je peux seulement utiliser les documents.",
+      ),
+    ).toBe(true);
+    expect(
+      refusInjustifie('Voici le rapport sur les infections sexuellement transmissibles.'),
+    ).toBe(false);
+  });
+});
