@@ -1659,6 +1659,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // App de bureau : tâche envoyée par un téléphone appairé (?tache=…). La discussion prend l'identifiant choisi par
   // le téléphone, son Remote privé est activé (le téléphone la suit en direct), puis la tâche part.
   const tacheId = params.get('tache') ?? '';
+  // Discussion démarrée depuis le téléphone (tâche envoyée à cet ordinateur) : son Remote s'active tout seul.
+  const [depuisTelephone, setDepuisTelephone] = useState(false);
+  useEffect(() => {
+    if (tacheId) setDepuisTelephone(true);
+  }, [tacheId]);
   const [, setRelance] = useState(0);
   useEffect(() => {
     if (!tacheId || !sixtouch) return;
@@ -2122,9 +2127,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Cosinus seulement (le Chat suit déjà le compte partout, et se partage avec son bouton « Partager ») ;
     // activable dès l'ouverture, même sans message.
     discussion: remoteId || !sixtouch ? null : chatId.current,
-    // Plus d'activation d'office : la personne active le Remote d'une discussion quand elle le veut (sinon elle
-    // croit la discussion visible sur son téléphone alors qu'elle ne l'est pas).
-    auto: false,
+    // Créée sur l'ordinateur : Remote éteint par défaut (la personne l'allume si elle veut). Démarrée depuis le
+    // téléphone : il s'active tout seul, pour qu'elle la suive là-bas.
+    auto: sixtouch && bureau && !remoteId && depuisTelephone,
     messages,
     titre: titreDe(messages),
     // Les messages du téléphone rejoignent la file comme ceux tapés ici (pendant un enregistrement vocal, ils
