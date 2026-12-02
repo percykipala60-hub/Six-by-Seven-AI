@@ -165,9 +165,10 @@ export function PresenceBureau() {
       const { data } = await sb.auth.getSession();
       if (fini) return;
       if (data.session) demarrer();
+      // Jamais d'appel à Supabase DANS l'écouteur (il bloquerait la connexion, avertissement de supabase-js) :
+      // on le fait juste après, hors de l'écouteur.
       const { data: abonnement } = sb.auth.onAuthStateChange((_evenement, session) => {
-        if (session) demarrer();
-        else arreterSignal();
+        setTimeout(() => (session ? demarrer() : arreterSignal()), 0);
       });
       ecouteAuth = () => abonnement.subscription.unsubscribe();
     });
