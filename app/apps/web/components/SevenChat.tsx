@@ -2567,19 +2567,17 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 />
               )}
               {m.role === 'assistant' && m.document && !m.fichiers?.length && (
-                <button
-                  type="button"
-                  className="six-document"
-                  onClick={() =>
-                    void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
-                  }
-                >
-                  <span className="six-document-type">{m.document === 'pdf' ? 'PDF' : 'DOCX'}</span>
-                  <span className="six-document-nom">
-                    {(titreDe([m]) || 'Rapport').slice(0, 60)}.{m.document}
-                  </span>
-                  <Icon name="down" size={15} stroke={2} />
-                </button>
+                <div className="six-fichiers-crees cartes">
+                  <CarteFichier
+                    chemin={`${(titreDe([m]) || 'Rapport').slice(0, 60)}.${m.document}`}
+                    onApercu={() =>
+                      void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                    }
+                    onTelecharger={() =>
+                      void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                    }
+                  />
+                </div>
               )}
               {m.fichiers && m.fichiers.length > 0 && (
                 <div className="six-fichiers-crees cartes">
