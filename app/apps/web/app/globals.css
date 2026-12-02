@@ -15677,3 +15677,10 @@ body > .explorateur-menu {
 .saisie.carte .send:disabled {
   opacity: 0.35;
 }
+
+/* Choix du modèle dans la barre en carte (à gauche) : le menu s'ouvre vers la droite et reste dans l'écran. */
+.seven-capsule.carte .modele-menu {
+  left: 0;
+  right: auto;
+  width: min(300px, calc(100vw - 24px));
+}
