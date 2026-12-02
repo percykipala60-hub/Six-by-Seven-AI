@@ -2122,8 +2122,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Cosinus seulement (le Chat suit déjà le compte partout, et se partage avec son bouton « Partager ») ;
     // activable dès l'ouverture, même sans message.
     discussion: remoteId || !sixtouch ? null : chatId.current,
-    // App de bureau : chaque discussion Cosinus apparaît d'office sur les téléphones appairés (sauf si masquée).
-    auto: sixtouch && bureau && !remoteId,
+    // Plus d'activation d'office : la personne active le Remote d'une discussion quand elle le veut (sinon elle
+    // croit la discussion visible sur son téléphone alors qu'elle ne l'est pas).
+    auto: false,
     messages,
     titre: titreDe(messages),
     // Les messages du téléphone rejoignent la file comme ceux tapés ici (pendant un enregistrement vocal, ils
