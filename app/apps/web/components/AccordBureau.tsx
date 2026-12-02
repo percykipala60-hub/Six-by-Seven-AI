@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon, type IconName } from './Icon';
 
 /**
  * Demandes d'accord de l'app de bureau (contrôle de l'ordinateur, une application, une commande), affichées DANS la
@@ -19,6 +20,18 @@ type Pont = {
   recu: (id: number) => void;
   repondre: (id: number, choix: Choix) => void;
 };
+
+/** L'icône de ce qui est demandé : micro, dossier, notifications, commande, contrôle de l'ordinateur… */
+function iconeDe(e: Element): IconName {
+  const t = `${e.nom} ${e.badge ?? ''}`.toLowerCase();
+  if (/micro/.test(t)) return 'mic';
+  if (/notif/.test(t)) return 'bell';
+  if (/dossier/.test(t)) return 'dossier';
+  if (/commande|terminal/.test(t)) return 'terminal';
+  if (/cam[ée]ra|image/.test(t)) return 'image';
+  if (/contr[oô]le|ordinateur|application/.test(t)) return 'ordinateur';
+  return 'shield';
+}
 
 function pont(): Pont | null {
   if (typeof window === 'undefined') return null;
@@ -77,7 +90,9 @@ export function AccordBureau() {
               {d.element && (
                 <div className="accord-element">
                   <div className="accord-element-ligne">
-                    <span className="accord-case" aria-hidden="true" />
+                    <span className="accord-icone" aria-hidden="true">
+                      <Icon name={iconeDe(d.element)} size={18} stroke={1.9} />
+                    </span>
                     <span className="accord-nom">{d.element.nom}</span>
                     {d.element.badge && <span className="accord-badge">{d.element.badge}</span>}
                   </div>

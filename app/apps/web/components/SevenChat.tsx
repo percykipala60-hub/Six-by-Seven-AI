@@ -10,7 +10,13 @@ import { cleHistorique, compteHistorique } from '@/lib/historique-compte';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
-import { lireInstructions, notifierFinReponse } from '@/lib/preferences';
+import {
+  autoriserNotifications,
+  ecrirePrefsNotifications,
+  lireInstructions,
+  lirePrefsNotifications,
+  notifierFinReponse,
+} from '@/lib/preferences';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { UtilisationSix } from './UtilisationSix';
@@ -680,6 +686,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     `${espaceNav}:${avecMessages && chatId.current ? chatId.current : 'nouvelle'}`;
   const cleAgent = () => `six-navigateur-agent:${contexteNav(nbMessages.current > 0)}`;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Nouvelle discussion : Six propose de prévenir quand il a fini (tant que ce n'est pas déjà activé).
+  const [proposerNotif, setProposerNotif] = useState(false);
+  const premierEnvoi = useRef('');
+  useEffect(() => {
+    if (messages.length !== 1 || messages[0].role !== 'user') return;
+    if (premierEnvoi.current === chatId.current) return;
+    premierEnvoi.current = chatId.current;
+    const dejaActif =
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted' &&
+      lirePrefsNotifications().finReponse;
+    const impossible = typeof Notification === 'undefined' || Notification.permission === 'denied';
+    setProposerNotif(!dejaActif && !impossible);
+  }, [messages]);
   // Derniers messages pour la conversation affichée dans la couche par-dessus le site (app de bureau).
   useEffect(() => {
     publierFil(messages);
@@ -2762,6 +2782,32 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           void importerFichiers(e.dataTransfer.files);
         }}
       >
+        {proposerNotif && (
+          <div className="seven-notif" role="dialog" aria-label="Notification de fin">
+            <Icon name="bell" size={15} stroke={1.9} />
+            <span>Être prévenu quand Six a fini ?</span>
+            <button
+              type="button"
+              className="seven-notif-oui"
+              onClick={() =>
+                void autoriserNotifications().then((ok) => {
+                  if (ok)
+                    ecrirePrefsNotifications({ ...lirePrefsNotifications(), finReponse: true });
+                  setProposerNotif(false);
+                })
+              }
+            >
+              Oui
+            </button>
+            <button
+              type="button"
+              className="seven-notif-non"
+              onClick={() => setProposerNotif(false)}
+            >
+              Non
+            </button>
+          </div>
+        )}
         {projetId && (
           <p className="seven-projet">
             Contexte du projet actif · <a href="/projets">Mes projets</a>

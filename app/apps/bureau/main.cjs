@@ -536,7 +536,7 @@ function creerFenetre() {
           titre: 'Faire confiance à ce dossier ?',
           texte:
             'Six y lit et y enregistre des fichiers, et ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
-          element: { nom: path.basename(dossier) || dossier, detail: dossier, badge: 'Dossier' },
+          element: { nom: path.basename(dossier) || dossier, detail: dossier },
         });
         return choix === 'toujours' || choix === 'une-fois';
       },
@@ -579,7 +579,7 @@ function creerFenetre() {
           titre: 'Autoriser Six à utiliser le microphone ?',
           texte:
             'Pour vos messages vocaux et la conversation vocale. Rien n’est enregistré sans votre action.',
-          element: { nom: 'Microphone', detail: 'Messages vocaux et mode vocal', badge: 'Micro' },
+          element: { nom: 'Microphone' },
         });
         microAutorise = choix === 'toujours' || choix === 'une-fois';
       }
