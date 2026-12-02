@@ -163,7 +163,7 @@ export function PanneauSession({
               )}
               {cosinus && (
                 <>
-                  {/* Sur mes téléphones : la discussion apparaît d'office sur les téléphones appairés. */}
+                  {/* Sur mes téléphones : interrupteur — bleu seulement quand la discussion est vraiment visible sur les téléphones. */}
                   <div className="session-remote">
                     <Icon name="phone" size={16} stroke={1.8} />
                     <span>Sur mes téléphones</span>
@@ -171,12 +171,12 @@ export function PanneauSession({
                       type="button"
                       role="switch"
                       className="session-interrupteur"
-                      aria-checked={!remote.masque}
+                      aria-checked={remote.visible}
                       aria-label={
-                        remote.masque ? 'Montrer sur mes téléphones' : 'Cacher sur mes téléphones'
+                        remote.visible ? 'Cacher sur mes téléphones' : 'Montrer sur mes téléphones'
                       }
                       disabled={remote.occupe || !remote.possible}
-                      onClick={() => void remote.montrer(remote.masque)}
+                      onClick={() => void remote.montrer(!remote.visible)}
                     />
                   </div>
                   {/* Lien de partage : pour d'autres personnes (lecture seule, écriture pour les adresses autorisées). */}

@@ -106,13 +106,51 @@ const web = (u) => {
   }
 };
 
+/**
+ * Fenêtres cachées qui traitent une discussion écrite depuis le téléphone, sans l'ouvrir devant la personne
+ * (webContents → discussion). Elles ont les mêmes droits que la page de l'app (même origine, même preload).
+ */
+const travailleurs = new Map();
+const TRAVAIL_MAX_MS = 20 * 60_000;
+
+function travailArrierePlan(chemin) {
+  if (typeof chemin !== 'string' || !/^\/cosinus\?c=[\w-]{1,80}$/.test(chemin)) return false;
+  for (const c of travailleurs.values()) if (c === chemin) return true;
+  const f = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: ['--six-profils-v1', '--six-travailleur'],
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      backgroundThrottling: false,
+    },
+  });
+  const wc = f.webContents;
+  travailleurs.set(wc, chemin);
+  const fermer = () => {
+    travailleurs.delete(wc);
+    if (!f.isDestroyed()) f.destroy();
+  };
+  setTimeout(fermer, TRAVAIL_MAX_MS);
+  wc.on('will-navigate', (e, u) => {
+    if (new URL(u).origin !== ORIGINE_APP) e.preventDefault();
+  });
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.on('closed', () => travailleurs.delete(wc));
+  void wc.loadURL(ORIGINE_APP + chemin);
+  return true;
+}
+
 /** Le message vient-il bien de la page de l'app (et pas d'un site ouvert dans le navigateur) ? */
 function depuisApp(evenement) {
   try {
     return (
       fenetre !== null &&
       appli !== null &&
-      evenement.sender === appli.webContents &&
+      (evenement.sender === appli.webContents || travailleurs.has(evenement.sender)) &&
       new URL(evenement.senderFrame?.url ?? '').origin === ORIGINE_APP
     );
   } catch {
@@ -746,6 +784,12 @@ else {
       shell.showItemInFolder(path.normalize(chemin));
       return true;
     });
+    // Discussion écrite depuis le téléphone : traitée dans une fenêtre cachée, sans changer ce que la personne voit.
+    ipcMain.handle('six:travail-arriere-plan', (evenement, chemin) =>
+      depuisApp(evenement) && !travailleurs.has(evenement.sender)
+        ? travailArrierePlan(chemin)
+        : false,
+    );
     // Menu clic droit de l'explorateur : « defaut » (application de l'ordinateur ; un dossier s'ouvre dans
     // l'Explorateur), « vscode », « terminal » (PowerShell ouvert dans le dossier). Un programme n'est jamais lancé.
     ipcMain.handle('six:ouvrir-element', async (evenement, chemin, avec) => {

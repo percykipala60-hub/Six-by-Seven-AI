@@ -67,7 +67,9 @@ export function ChoixOrdinateur({
           return;
         }
         const connectes = new Map(comptes.appareils.map((a) => [a.appareil, a]));
-        const gardes = l.filter((o) => connectes.has(o.appareil));
+        // Un ordinateur en ligne (signalé il y a moins de 2 minutes) reste proposé même s'il manque dans la liste
+        // des appareils (cas d'un serveur qui n'a pas pu l'y inscrire) : il est bien là, connecté au compte.
+        const gardes = l.filter((o) => connectes.has(o.appareil) || enLigne(o));
         const noms = nomsDistincts(
           gardes.map((o) => ({
             appareil: o.appareil,

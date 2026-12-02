@@ -310,3 +310,11 @@ export function ecouterEnvironnements(fn: () => void): () => void {
     window.removeEventListener('storage', fn);
   };
 }
+
+/**
+ * Environnement Cloud à montrer : un vrai environnement créé ou relié par la personne. « Mon cloud » vide (créé
+ * d'office, sans dépôt) et « Auto » restent cachés tant qu'elle n'a rien relié : ils ne lui disent rien.
+ */
+export function cloudVisible(e: Environnement): boolean {
+  return e.type === 'cloud' && e.id !== ID_AUTO && !(e.parDefaut && !e.depot);
+}

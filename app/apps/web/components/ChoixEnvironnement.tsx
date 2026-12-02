@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import {
+  cloudVisible,
   ID_AUTO,
   creerEnvironnement,
   dossiersConnus,
@@ -179,7 +180,7 @@ function MenuEnvironnements({
   const trouves = envs.filter((e) => e.type !== 'cloud' && correspond(e));
   const auto = envs.find((e) => e.id === ID_AUTO);
   const enLigne = envs
-    .filter((e) => e.type === 'cloud' && e.id !== ID_AUTO && correspond(e))
+    .filter((e) => cloudVisible(e) && correspond(e))
     .sort((a, b) => Number(Boolean(b.parDefaut)) - Number(Boolean(a.parDefaut)));
   const ligneCloud = (e: Environnement, titre: string, sous?: string) => (
     <button
@@ -240,7 +241,19 @@ function MenuEnvironnements({
         <p className="env-vide">Chargement…</p>
       ) : (
         <>
+          {/* Rien de relié : pas de « Mon cloud » vide ni d'« Auto », mais de quoi en créer un. */}
+          {!enLigne.length && !t && (
+            <div className="env-cloud-vide">
+              <a className="env-cloud-bouton" href="/reglages?v=cloud#github">
+                <Icon name="cloud" size={14} stroke={1.8} /> Relier GitHub
+              </a>
+              <button type="button" className="env-cloud-bouton" onClick={onNouveau}>
+                <Icon name="plus" size={14} stroke={2} /> Nouvel environnement Cloud
+              </button>
+            </div>
+          )}
           {auto &&
+            enLigne.length > 0 &&
             (!t || 'auto'.includes(t)) &&
             ligneCloud(auto, 'Auto', 'Choisit selon le dépôt cité')}
           {enLigne.map((e) =>
@@ -356,32 +369,35 @@ export function CarteEnvironnements({
     <div className="env-carte env-carte-v2" ref={zone}>
       {envs.length > 0 && (
         <div className="env-tuiles">
-          {envs.slice(0, 3).map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              className="env-tuile"
-              data-genre={e.type === 'cloud' ? 'cloud' : 'local'}
-              aria-pressed={e.id === actuel?.id}
-              title={
-                e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')
-              }
-              onClick={() => onChoisi(e)}
-            >
-              <span className="env-tuile-icone" aria-hidden="true">
-                <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={17} stroke={1.8} />
-              </span>
-              <span className="env-tuile-textes">
-                <b>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</b>
-                <small>{sousTitre(e)}</small>
-              </span>
-              {e.id === actuel?.id && (
-                <span className="env-tuile-coche" aria-hidden="true">
-                  <Icon name="check" size={12} stroke={2.6} />
+          {envs
+            .filter((e) => e.type !== 'cloud' || cloudVisible(e))
+            .slice(0, 3)
+            .map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                className="env-tuile"
+                data-genre={e.type === 'cloud' ? 'cloud' : 'local'}
+                aria-pressed={e.id === actuel?.id}
+                title={
+                  e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')
+                }
+                onClick={() => onChoisi(e)}
+              >
+                <span className="env-tuile-icone" aria-hidden="true">
+                  <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={17} stroke={1.8} />
                 </span>
-              )}
-            </button>
-          ))}
+                <span className="env-tuile-textes">
+                  <b>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</b>
+                  <small>{sousTitre(e)}</small>
+                </span>
+                {e.id === actuel?.id && (
+                  <span className="env-tuile-coche" aria-hidden="true">
+                    <Icon name="check" size={12} stroke={2.6} />
+                  </span>
+                )}
+              </button>
+            ))}
         </div>
       )}
       <div className="env-carte-choisir">

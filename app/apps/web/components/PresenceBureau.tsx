@@ -19,13 +19,20 @@ import {
  * App de bureau seulement : l'ordinateur se signale au compte (nom, environnements) chaque minute, et répond aux
  * téléphones du compte. « qr » : affiche un grand code QR à scanner ; « tache » : ouvre la tâche dans Cosinus.
  */
+/** Cette page est une fenêtre cachée de l'app de bureau (elle traite une discussion du téléphone). */
+function estTravailleur(): boolean {
+  return Boolean(
+    (window as unknown as { sixBureau?: { travailleur?: boolean } }).sixBureau?.travailleur,
+  );
+}
+
 export function PresenceBureau() {
   const router = useRouter();
   const [qr, setQr] = useState<{ id: string; image: string; code: string } | null>(null);
 
   // Fichiers de l'ordinateur demandés par un téléphone du compte : envoyés quelle que soit la discussion affichée.
   useEffect(() => {
-    if (!estBureau()) return;
+    if (!estBureau() || estTravailleur()) return;
     let fini = false;
     let occupe = false;
     const t = setInterval(() => {
@@ -65,7 +72,7 @@ export function PresenceBureau() {
   // Un téléphone a écrit dans une discussion qui n'est pas ouverte ici : on l'ouvre pour que Six la traite (sauf si
   // Six travaille déjà sur la discussion affichée ; il la reprendra ensuite).
   useEffect(() => {
-    if (!estBureau()) return;
+    if (!estBureau() || estTravailleur()) return;
     let fini = false;
     // Une discussion déjà ouverte pour cette raison n'est pas rouverte avant 2 minutes (pas de va-et-vient).
     const essais = new Map<string, number>();
@@ -95,7 +102,16 @@ export function PresenceBureau() {
       if (html.hasAttribute('data-six-occupe')) return;
       if (Date.now() - (essais.get(discussion) ?? 0) < 120_000) return;
       essais.set(discussion, Date.now());
-      router.push(`/cosinus?c=${encodeURIComponent(discussion)}`);
+      const chemin = `/cosinus?c=${encodeURIComponent(discussion)}`;
+      const pont = (
+        window as unknown as {
+          sixBureau?: { travailArrierePlan?: (c: string) => Promise<boolean> };
+        }
+      ).sixBureau;
+      // Traitée dans une fenêtre cachée : la personne garde ce qu'elle regarde ; sinon (ancienne app), on l'ouvre.
+      if (pont?.travailArrierePlan) {
+        if (!(await pont.travailArrierePlan(chemin).catch(() => false))) router.push(chemin);
+      } else router.push(chemin);
     };
     const t = setInterval(() => void verifier().catch(() => {}), 5000);
     return () => {
@@ -105,7 +121,7 @@ export function PresenceBureau() {
   }, [router]);
 
   useEffect(() => {
-    if (!estBureau()) return;
+    if (!estBureau() || estTravailleur()) return;
     let fini = false;
     let arreter: (() => void) | undefined;
     let minuterie: ReturnType<typeof setInterval> | undefined;
@@ -165,9 +181,10 @@ export function PresenceBureau() {
       const { data } = await sb.auth.getSession();
       if (fini) return;
       if (data.session) demarrer();
+      // Jamais d'appel à Supabase DANS l'écouteur (il bloquerait la connexion, avertissement de supabase-js) :
+      // on le fait juste après, hors de l'écouteur.
       const { data: abonnement } = sb.auth.onAuthStateChange((_evenement, session) => {
-        if (session) demarrer();
-        else arreterSignal();
+        setTimeout(() => (session ? demarrer() : arreterSignal()), 0);
       });
       ecouteAuth = () => abonnement.subscription.unsubscribe();
     });

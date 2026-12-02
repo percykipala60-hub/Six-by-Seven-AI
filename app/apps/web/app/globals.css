@@ -15677,3 +15677,35 @@ body > .explorateur-menu {
 .saisie.carte .send:disabled {
   opacity: 0.35;
 }
+
+/* Choix du modèle dans la barre en carte (à gauche) : le menu s'ouvre vers la droite et reste dans l'écran. */
+.seven-capsule.carte .modele-menu {
+  left: 0;
+  right: auto;
+  width: min(300px, calc(100vw - 24px));
+}
+
+/* Partie Cloud sans environnement relié : deux boutons au lieu d'un « Mon cloud » vide. */
+.env-cloud-vide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+.env-cloud-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.env-cloud-bouton:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
