@@ -3,6 +3,7 @@
 import { copierTexte } from '@/lib/presse-papiers';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { genreFichier } from './CarteFichier';
 import { Icon } from './Icon';
 import { Afficheur } from './Afficheur';
 import { avecDossier, recuperer } from '@/lib/recuperer';
@@ -60,6 +61,21 @@ const ICONE: Record<ReturnType<typeof genreApercu>, Parameters<typeof Icon>[0]['
   texte: 'type',
   autre: 'file',
 };
+
+/** Couleur de l'icône d'un fichier dans l'arbre, selon son type (PDF rouge, Word bleu, Excel vert…). */
+function couleurFichier(nom: string): string | undefined {
+  const g = genreFichier(nom);
+  if (g.libelle !== 'Fichier') return g.couleur;
+  const ext = g.extension;
+  if (['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'json'].includes(ext)) return '#e8c547';
+  if (['py', 'm', 'c', 'cpp', 'h', 'cs', 'java', 'rs', 'go'].includes(ext)) return '#4f9de0';
+  if (['css', 'scss'].includes(ext)) return '#8b6cf0';
+  if (['mp4', 'mov', 'webm', 'mp3', 'wav'].includes(ext)) return '#e0569e';
+  if (['zip', 'rar', '7z'].includes(ext)) return '#c9a24a';
+  if (['sldprt', 'sldasm', 'slddrw', 'step', 'stp', 'stl'].includes(ext)) return '#d4543a';
+  if (ext === 'gitignore' || nom.startsWith('.git')) return '#f05133';
+  return undefined;
+}
 
 export function Explorateur({
   dossier,
@@ -447,7 +463,9 @@ export function Explorateur({
             setSousMenuOuvrir(false);
           }}
         >
-          <Icon name={ICONE[genreApercu(n.nom)]} size={14} stroke={1.8} />
+          <span className="explorateur-icone" style={{ color: couleurFichier(n.nom) }}>
+            <Icon name={ICONE[genreApercu(n.nom)]} size={14} stroke={1.8} />
+          </span>
           <span>{n.nom}</span>
           {versions > 0 && (
             <span className="explorateur-versions" title={`${versions} version(s) précédente(s)`}>

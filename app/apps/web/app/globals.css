@@ -15631,3 +15631,11 @@ body > .explorateur-menu {
   color: var(--muted);
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
+.explorateur-icone {
+  display: inline-flex;
+  flex: none;
+}
+.explorateur-ligne .explorateur-icone svg {
+  color: inherit;
+  opacity: 1;
+}
