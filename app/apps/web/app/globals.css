@@ -15709,3 +15709,41 @@ body > .explorateur-menu {
 .env-cloud-bouton:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
+
+/* Barres plus compactes (02/12). Responsive : une seule ligne (+, texte, envoi), même style. */
+.saisie.carte {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 22px;
+}
+.saisie.carte textarea {
+  order: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+}
+.saisie.carte .send {
+  margin-left: 0;
+  width: 34px;
+  height: 34px;
+}
+/* Chat et Cosinus : la carte garde ses deux rangées, mais moins haute. */
+.seven-composer .seven-capsule.carte {
+  gap: 2px;
+  padding: 6px 8px 4px;
+  border-radius: 18px;
+}
+.seven-composer .seven-capsule.carte textarea {
+  padding: 4px 6px 2px;
+}
+.seven-composer .seven-capsule.carte button.seven-vocal:not(.actif),
+.seven-composer .seven-capsule.carte button.seven-envoyer,
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  width: 32px;
+  height: 32px;
+}
+.seven-composer .seven-capsule.carte button.modele-bouton {
+  height: 28px;
+}
