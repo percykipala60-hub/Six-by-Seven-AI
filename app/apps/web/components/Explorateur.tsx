@@ -2,6 +2,7 @@
 
 import { copierTexte } from '@/lib/presse-papiers';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { Afficheur } from './Afficheur';
 import { avecDossier, recuperer } from '@/lib/recuperer';
@@ -371,6 +372,29 @@ export function Explorateur({
       </li>
     );
   };
+  // « ⋮ » au bout de la ligne : le même menu que le clic droit (au doigt sur téléphone, au survol sur ordinateur).
+  const points = (chemin: string, dossier?: boolean) => (
+    <button
+      type="button"
+      className="explorateur-points"
+      aria-label="Options"
+      title="Options"
+      onClick={(e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        setContexte({
+          x: Math.max(8, r.right - 230),
+          y: r.bottom + 4,
+          chemin,
+          ...(dossier ? { dossier } : {}),
+        });
+        setSousMenuCopier(false);
+        setSousMenuOuvrir(false);
+      }}
+    >
+      <Icon name="points" size={15} stroke={2} />
+    </button>
+  );
   const ligne = (n: Noeud, profondeur: number): ReactNode => {
     const retrait = { paddingLeft: `${8 + profondeur * 14}px` };
     if (n.type === 'dossier') {
@@ -400,6 +424,7 @@ export function Explorateur({
             <Icon name="chevron" size={12} stroke={2} />
             <span>{n.nom}</span>
           </button>
+          {points(n.chemin, true)}
           {ouvert && <ul role="group">{n.enfants.map((e) => ligne(e, profondeur + 1))}</ul>}
         </li>
       );
@@ -430,6 +455,7 @@ export function Explorateur({
             </span>
           )}
         </button>
+        {points(n.chemin)}
       </li>
     );
   };
@@ -476,6 +502,24 @@ export function Explorateur({
           Joindre comme contexte <kbd className="explorateur-menu-touche">@</kbd>
         </button>
       )}
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          const nom = contexte.chemin.split('/').pop() ?? contexte.chemin;
+          if (!contexte.dossier) void joindre(contexte.chemin);
+          window.dispatchEvent(
+            new CustomEvent('six-ajouter-saisie', {
+              detail: contexte.dossier
+                ? `Dans le dossier « ${contexte.chemin} » : `
+                : `À propos de « ${nom} » : `,
+            }),
+          );
+          setContexte(null);
+        }}
+      >
+        Demander à Six sur ce {contexte.dossier ? 'dossier' : 'fichier'}
+      </button>
       <div
         className="explorateur-sous"
         onPointerEnter={() => {
@@ -807,7 +851,7 @@ export function Explorateur({
           </div>
         )}
       </div>
-      {menu}
+      {menu && createPortal(menu, document.body)}
     </div>
   );
 }

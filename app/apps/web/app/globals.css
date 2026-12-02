@@ -15550,3 +15550,44 @@ html[data-theme='light'] .tm .c-appel {
 .carte-fichier-boite {
   max-width: 600px;
 }
+
+/* « ⋮ » au bout d'une ligne de l'explorateur : au survol sur ordinateur, toujours visible au doigt. */
+.explorateur li {
+  position: relative;
+}
+.explorateur-points {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.explorateur li:hover > .explorateur-points,
+.explorateur-points:focus-visible {
+  opacity: 1;
+}
+.explorateur-points:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+@media (hover: none) {
+  .explorateur-points {
+    opacity: 1;
+  }
+}
+.explorateur-points svg {
+  transform: rotate(90deg);
+}
+/* Menu de l'explorateur posé sur la page (le panneau animé le rognait). */
+body > .explorateur-menu {
+  z-index: 700;
+}
