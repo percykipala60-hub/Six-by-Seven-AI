@@ -132,3 +132,16 @@ describe('relais entre spécialistes', () => {
     expect(demandeEnPlusieursEtapes('Rédige un rapport sur les IST')).toBe(false);
   });
 });
+
+describe('environnements', () => {
+  it('un même dossier ne s’affiche qu’une fois', async () => {
+    const { sansDoublons } = await import('@/lib/environnements');
+    const e = (id: string, d: string, maj: number) => ({ id, nom: 'siteg7', dossiers: [d], maj });
+    const l = sansDoublons([
+      e('a', 'C:/Users/omen/Downloads/siteg7', 2),
+      e('b', 'C:/Users/omen/Downloads/siteg7/', 1),
+      e('c', 'C:/Users/omen/Downloads/CV', 0),
+    ]);
+    expect(l.map((x) => x.id)).toEqual(['a', 'c']);
+  });
+});

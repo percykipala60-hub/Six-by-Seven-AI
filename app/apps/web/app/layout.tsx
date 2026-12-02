@@ -10,6 +10,7 @@ import { Clavier } from '@/components/Clavier';
 import { Fond } from '@/components/Fond';
 import { PontBureau } from '@/components/PontBureau';
 import { NetworkStatus } from '@/components/NetworkStatus';
+import { AccordBureau } from '@/components/AccordBureau';
 import { InterAppLaunchHandler } from '@/components/InterAppNotifications';
 import { ThemeIcon } from '@/components/ThemeIcon';
 import { ANCIENS_ACCENTS } from '@/lib/theme-ids';
@@ -56,6 +57,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Fond />
         <Clavier />
         <NetworkStatus />
+        {/* App de bureau : demandes d'autorisation, au premier plan sur n'importe quelle page. */}
+        <AccordBureau />
         <InterAppLaunchHandler />
         <ThemeIcon />
         <Suspense fallback={null}>

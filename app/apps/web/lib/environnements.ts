@@ -218,6 +218,17 @@ export function environnementDuDossier(dossier: string): Environnement | undefin
 export function creerEnvironnement(nom: string, dossiers: string[]): Environnement {
   const propres: string[] = [];
   for (const d of dossiers) if (d && !propres.some((p) => memeDossier(p, d))) propres.push(d);
+  // Même dossier(s) qu'un environnement existant : on le réutilise (il remonte en tête) au lieu d'en créer un double.
+  const existant = lireEnvironnements().find(
+    (e) =>
+      e.type !== 'cloud' &&
+      e.dossiers.length === propres.length &&
+      e.dossiers.every((d) => propres.some((p) => memeDossier(p, d))),
+  );
+  if (existant) {
+    utiliserEnvironnement(existant.id);
+    return existant;
+  }
   const env: Environnement = {
     id: `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     nom: nom.trim().slice(0, 60) || nomParDefaut(propres),
@@ -317,4 +328,19 @@ export function ecouterEnvironnements(fn: () => void): () => void {
  */
 export function cloudVisible(e: Environnement): boolean {
   return e.type === 'cloud' && e.id !== ID_AUTO && !(e.parDefaut && !e.depot);
+}
+
+/** Une seule entrée par dossier (la plus récente) : les doubles déjà créés ne s'affichent plus. */
+export function sansDoublons(envs: Environnement[]): Environnement[] {
+  const vus = new Set<string>();
+  return envs.filter((e) => {
+    if (e.type === 'cloud' || !e.dossiers.length) return true;
+    const cle = e.dossiers
+      .map((d) => d.replace(/[\\/]+$/, '').toLowerCase())
+      .sort()
+      .join('|');
+    if (vus.has(cle)) return false;
+    vus.add(cle);
+    return true;
+  });
 }
