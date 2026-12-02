@@ -1,3 +1,4 @@
+import { demandeEnPlusieursEtapes } from '@/lib/routeur-regles';
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
 import { classerAvecChef, fixerSpecialite, specialiteCourante } from '@/lib/routeur';
 import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
@@ -255,7 +256,8 @@ ${dernier.content}`;
       demo: false,
     });
   }
-  if (concernePiece(textePiece) && demandeLocale(req)) {
+  const plusieursEtapes = demandeEnPlusieursEtapes(questionBrute);
+  if (!plusieursEtapes && concernePiece(textePiece) && demandeLocale(req)) {
     const intention = intentionCao(textePiece);
     if (intention === 'construire') fixerSpecialite('arriere_plan');
     else if (intention === 'pas_une_demande') fixerSpecialite('conversation');
@@ -276,6 +278,7 @@ ${dernier.content}`;
   if (
     !actionSw &&
     specialiteCourante() === 'arriere_plan' &&
+    !plusieursEtapes &&
     dernierMessage &&
     demandeLocale(req)
   ) {
@@ -354,6 +357,7 @@ ${dernier.content}`;
     agentDisponible() &&
     (demandeNavigation(questionBrute) ||
       specialiteCourante() === 'recherche' ||
+      plusieursEtapes ||
       (ordinateurPermis && demandeOrdinateur(questionBrute)))
   ) {
     const messages = parsed.data.messages;

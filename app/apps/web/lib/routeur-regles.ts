@@ -95,3 +95,29 @@ export function formatsParDefaut(
   if (demandes.length) return demandes;
   return classer(question) === 'rapport' ? ['docx'] : [];
 }
+
+/** Verbes d'action des différents spécialistes (chercher, modéliser, rédiger, calculer, ranger, ouvrir…). */
+const ACTIONS =
+  /(?<![\wÀ-ÿ])(cherche[rz]?|renseigne|trouve[rz]?|mod[ée]lise[rz]?|construi[st]|dessine[rz]?|r[ée]dige[rz]?|[ée]cri[st]|fais(?:[- ]moi)? (?:un |une |le |la )?(?:rapport|synth[eè]se|plan|pr[ée]sentation|pi[eè]ce)|calcule[rz]?|range[rz]?|renomme[rz]?|ouvre[rz]?|envoie[rz]?|compare[rz]?|r[ée]sume[rz]?|traduis|v[ée]rifie[rz]?)(?![\wÀ-ÿ])/gi;
+
+/**
+ * Demande en plusieurs étapes, pour plusieurs spécialistes (« cherche les cotes d'un vérin, modélise-le, puis
+ * fais-moi un rapport ») : le chef les fait travailler l'un après l'autre, chacun repartant du travail du précédent.
+ */
+export function demandeEnPlusieursEtapes(question: string): boolean {
+  const verbes = new Set(
+    [...question.matchAll(ACTIONS)].map((m) =>
+      m[1]
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .slice(0, 5),
+    ),
+  );
+  return (
+    verbes.size >= 2 &&
+    /(puis|ensuite|apr[eè]s (?:[çc]a|cela)|et (?:apr[eè]s|enfin)|,\s*(?:et\s+)?(?:puis\s+)?\w+[- ]?(?:le|la|les|moi)\b|\bet\b)/i.test(
+      question,
+    )
+  );
+}

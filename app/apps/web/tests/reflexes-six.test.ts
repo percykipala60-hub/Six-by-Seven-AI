@@ -119,3 +119,16 @@ describe('refus injustifié', () => {
     ).toBe(false);
   });
 });
+
+describe('relais entre spécialistes', () => {
+  it('reconnaît une demande en plusieurs étapes', async () => {
+    const { demandeEnPlusieursEtapes } = await import('@/lib/routeur-regles');
+    expect(
+      demandeEnPlusieursEtapes(
+        "Cherche les cotes d'un vérin hydraulique, modélise-le puis fais-moi un rapport",
+      ),
+    ).toBe(true);
+    expect(demandeEnPlusieursEtapes('Fais un cube de 40 mm')).toBe(false);
+    expect(demandeEnPlusieursEtapes('Rédige un rapport sur les IST')).toBe(false);
+  });
+});

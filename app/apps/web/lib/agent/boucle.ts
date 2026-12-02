@@ -74,6 +74,12 @@ export const OUTILS_PLAN: OutilDef[] = [
 
 const CONSIGNE_PLAN =
   "\nPlan de travail : pour toute tâche qui demande d'utiliser des outils, appelle d'abord planifier (une tâche par ligne), puis fais les tâches une à une dans l'ordre et appelle tache_faite après chacune. Pour une simple question, réponds directement sans plan.";
+/**
+ * Relais entre spécialistes : une tâche en plusieurs étapes se fait dans l'ordre, chaque étape repartant du résultat
+ * de la précédente ; à la fin, le chef relit l'ensemble avant de répondre.
+ */
+export const CONSIGNE_RELAIS =
+  "\nRelais : si la demande a plusieurs étapes (s'informer, modéliser, calculer, rédiger, enregistrer…), fais-les l'une après l'autre dans ton plan, chaque étape repartant de ce que la précédente a trouvé ou produit (ex. chercher_web les cotes, puis modeliser_piece avec ces cotes, puis rédiger le rapport avec les mesures obtenues). Avant de répondre, relis tout comme un chef : chaque étape demandée est-elle faite, et le résultat d'une étape a-t-il bien servi à la suivante ?";
 const REFUS_SANS_PLAN =
   "Pas encore de plan : appelle d'abord planifier avec ta liste de tâches (une par ligne), puis refais cet appel.";
 
@@ -337,6 +343,7 @@ export async function executerAgent({
     sevenAiSystem(ctx.espace ? 'sixtouch' : 'chat', true) +
     consignesSkill(skill, question, Boolean(images?.length)) +
     CONSIGNE_PLAN +
+    CONSIGNE_RELAIS +
     (retires.has('chercher_sources') ? '' : CONSIGNE_S_INFORMER) +
     consigneSouvenirs(souvenirs) +
     (ctxTache.ordinateur ? CONSIGNE_ORDINATEUR : '') +
