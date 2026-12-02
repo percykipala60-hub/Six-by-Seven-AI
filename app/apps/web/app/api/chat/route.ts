@@ -352,7 +352,9 @@ ${dernier.content}`;
     parsed.data.vocal !== true &&
     !process.env.VERCEL &&
     agentDisponible() &&
-    (demandeNavigation(questionBrute) || (ordinateurPermis && demandeOrdinateur(questionBrute)))
+    (demandeNavigation(questionBrute) ||
+      specialiteCourante() === 'recherche' ||
+      (ordinateurPermis && demandeOrdinateur(questionBrute)))
   ) {
     const messages = parsed.data.messages;
     const encodeur = new TextEncoder();

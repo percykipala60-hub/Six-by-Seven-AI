@@ -1,3 +1,4 @@
+import { consigneSouvenirs, rappeler, retenir } from './memoire-recherche';
 import { refusSolidWorks } from './cao';
 import { appelAgent } from '@/lib/ai';
 import { formatsParDefaut } from '@/lib/routeur';
@@ -330,11 +331,14 @@ export async function executerAgent({
     ctx.corpus && /mon style|ma fa[çc]on|comme (mes|d'habitude)|à ma mani[èe]re/i.test(question)
       ? await ficheStyle()
       : '';
+  // Ce que le chercheur a déjà appris sur ce sujet (mémoire locale des recherches).
+  const souvenirs = await rappeler(question).catch(() => []);
   const system =
     sevenAiSystem(ctx.espace ? 'sixtouch' : 'chat', true) +
     consignesSkill(skill, question, Boolean(images?.length)) +
     CONSIGNE_PLAN +
     (retires.has('chercher_sources') ? '' : CONSIGNE_S_INFORMER) +
+    consigneSouvenirs(souvenirs) +
     (ctxTache.ordinateur ? CONSIGNE_ORDINATEUR : '') +
     consignesCapacites(capacites) +
     // Consignes détaillées des spécialités que la tâche concerne (rapports…), seulement quand elles servent.
@@ -422,6 +426,15 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       if (faites?.size)
         majPlan(plan.map((t, i) => ({ ...t, faite: t.faite || faites.has(i + 1) })));
     }
+    // Il retient en passant : ce qu'une recherche sur internet a appris est gardé pour la prochaine fois.
+    const lues = actions
+      .filter((a) => a.code && /lire_page|chercher_web/.test(a.code))
+      .flatMap((a) => (a.code ?? '').match(/https?:\/\/[^\s"'),]+/g) ?? []);
+    if (
+      actions.some((a) => a.code && /chercher_web|lire_page/.test(a.code)) &&
+      texte.trim().length > 80
+    )
+      await retenir(question, texte.trim(), [...new Set(lues)]);
     return {
       reponse: site
         ? ajouterPhotoRestaurant(texte.trim(), question)

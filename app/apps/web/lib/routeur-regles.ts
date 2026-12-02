@@ -14,7 +14,14 @@
 import { styleSiteDemande } from './styles-site';
 
 export type Specialite =
-  'conversation' | 'rapport' | 'arriere_plan' | 'ordinateur' | 'calcul' | 'web' | 'culture';
+  | 'conversation'
+  | 'rapport'
+  | 'arriere_plan'
+  | 'ordinateur'
+  | 'calcul'
+  | 'web'
+  | 'culture'
+  | 'recherche';
 
 export const SPECIALITES: Specialite[] = [
   'conversation',
@@ -24,6 +31,8 @@ export const SPECIALITES: Specialite[] = [
   'calcul',
   'web',
   'culture',
+  // Le chercheur : vers lui que le chef se tourne quand aucun autre ne sait faire la tâche (il s'informe, il retient).
+  'recherche',
 ];
 
 const B = '(?<![\\wÀ-ÿ])';

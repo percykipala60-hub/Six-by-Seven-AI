@@ -33,7 +33,7 @@ export function modeleLocalSpecialiste(env: Env): string {
   if (!s) return '';
   const propre = env(`IA_LOCALE_MODELE_${s.toUpperCase()}`);
   if (propre) return propre;
-  if (s === 'ordinateur' || s === 'web' || s === 'arriere_plan')
+  if (s === 'ordinateur' || s === 'web' || s === 'arriere_plan' || s === 'recherche')
     return env('IA_LOCALE_MODELE_AGENT') ?? '';
   return '';
 }
@@ -46,6 +46,8 @@ const ROLES: Record<Specialite, string> = {
   calcul: 'calcul, mathématiques, équation, conversion, pourcentage',
   web: 'chercher ou naviguer sur internet',
   culture: 'question de connaissance générale (histoire, sciences, géographie…)',
+  recherche:
+    "tâche qu'aucun autre ne sait faire, objet ou notion inconnus, demande qui exige de s'informer d'abord : le chercheur s'informe sur internet et retient ce qu'il apprend",
 };
 
 /** Appel court à un modèle local (Ollama), sans réflexion. Null en cas d'échec ou de lenteur. */
@@ -127,6 +129,7 @@ export async function classerAvecChef(
   const consigne =
     'Tu es Six Chef. Tu reçois la demande de la personne, reformulée par Six Expression. Analyse-la et choisis le spécialiste qui doit faire le travail. ' +
     "Toute action se fait d'abord en arrière-plan (par code) ; « ordinateur » seulement pour un geste à l'écran demandé. " +
+    "Si aucun spécialiste ne sait faire la tâche, ou s'il faut d'abord s'informer, choisis « recherche » (le chercheur). " +
     `Les règles proposent : ${regle}. Réponds par UN SEUL mot parmi : ` +
     SPECIALITES.map((s) => `${s} (${ROLES[s]})`).join(' ; ') +
     '.';
