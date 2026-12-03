@@ -6,6 +6,8 @@ _Dernière mise à jour : 01/12/2026, 16:55_
 
 ## En cours
 
+- **03/12 : barre de saisie, version téléphone** (≤ 600 px) : Modèle et Façon de faire sur une seule ligne, largeur fixe (le nom Mercure / Vénus / Pluton ne fait plus bouger les boutons), effort caché sur le bouton ; menus ouverts sur toute la largeur de la barre, au-dessus, jamais hors de l'écran. Ordinateur inchangé. Vérifié à 375 et 320 px sur une page d'essai avec les vrais styles (app connectée non vue : pas de connexion dans l'aperçu).
+
 - **03/12 (nuit) : correction de fin de dictée, rapports moins « tous pareils », menus opaques** — non commité :
   - Dictée (navigateur, téléphone, transcription) : le texte brut s'affiche dans la barre puis se réécrit proprement (`/api/chat/corriger-dictee`, lib/correction-dictee.ts : orthographe, ponctuation, mots mal entendus, hésitations ; sans reformuler). Correction refusée si douteuse (réponse, trop courte, trop longue) ; barre modifiée entre-temps : on n'y touche pas. Léger clignotement pendant la réécriture.
   - Rapports 5G-6 à 10 (demandés dans l'app) : tous le même plan « Technologies / Applications / Défis », titre « Rapport sur … ». Cause : un exemple de plan 5G dans la consigne. Remplacé par : problématique propre au sujet d'abord, titre qui l'annonce, plan tiré du sujet et des sources, pas de plan passe-partout. À revérifier après l'entraînement.

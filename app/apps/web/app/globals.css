@@ -15917,3 +15917,50 @@ textarea[data-correction] {
     opacity: 0.7;
   }
 }
+
+/* ---------- Barre de saisie sur téléphone (03/12) ----------
+   Version téléphone ≠ version ordinateur :
+   - Modèle et Façon de faire se partagent la place restante, à parts égales, sans jamais passer à la ligne
+     (le nom choisi — Mercure, Vénus, Pluton — ne fait plus bouger les boutons ; trop long : « … ») ;
+   - leurs menus s'ouvrent sur toute la largeur de la barre, centrés, au-dessus d'elle : plus rien hors de l'écran. */
+@media (max-width: 600px) {
+  .seven-composer .seven-capsule.carte {
+    position: relative;
+  }
+  .seven-composer .seven-capsule.carte > .modele-choix {
+    position: static;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+  .seven-composer .seven-capsule.carte > .modele-choix.conduite-choix {
+    flex-grow: 1.4;
+  }
+  .seven-composer .seven-capsule.carte .seven-carte-espace {
+    flex: 0 0 0;
+  }
+  .seven-composer .seven-capsule.carte button.modele-bouton {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 6px;
+  }
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-actif {
+    min-width: 0;
+    max-width: none;
+  }
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-skill {
+    display: none;
+  }
+  .seven-composer .seven-capsule.carte .modele-menu {
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: auto;
+    max-height: min(420px, 62vh);
+    border-radius: 16px;
+  }
+  .seven-composer .seven-capsule.carte .modele-menu button {
+    min-height: 44px;
+  }
+}
