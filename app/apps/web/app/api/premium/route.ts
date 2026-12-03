@@ -45,6 +45,8 @@ export async function GET(req: Request) {
       apple: appleOuvert(),
       veille,
       usage,
+      // Moyen de paiement du dernier achat réussi (aujourd'hui : l'App Store ; la carte arrivera sur le site).
+      moyenPaiement: paiements.find((p) => p.statut === 'REUSSI')?.canal ?? null,
       factures: paiements
         .filter((p) => p.statut === 'REUSSI')
         .map((p) => ({

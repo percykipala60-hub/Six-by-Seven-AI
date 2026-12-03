@@ -93,6 +93,9 @@ const PATHS = {
   // Billet (Facturation) : un billet avec son médaillon et ses coins.
   billet:
     'M2.5 6.5h19v11h-19zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM5.5 9.5v.01M18.5 14.5v.01',
+  // Carte bancaire (Moyen de paiement) : la carte, sa bande et la puce.
+  carte:
+    'M3 6.5a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM3 9.5h18M6.5 15h4',
   // Cible (Focus) : trois cercles, la méthode qu'on vise.
   cible:
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',

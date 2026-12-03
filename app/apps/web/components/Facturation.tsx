@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { Groupe, LigneInfo, LigneInterrupteur } from './Liste';
+import { Groupe, LigneInfo, LigneInterrupteur, LigneLien } from './Liste';
 import { EVT_PREMIUM } from './Premium';
 import styles from './Facturation.module.css';
 import {
@@ -323,6 +323,38 @@ export function FacturationSix() {
           );
         })}
       </div>
+
+      <Groupe
+        titre="Moyen de paiement"
+        pied={
+          etat.moyenPaiement === 'apple' || achatIci
+            ? 'Les achats faits dans l’app iPhone sont encaissés par Apple : la carte se change dans les réglages de votre identifiant Apple.'
+            : 'Six n’enregistre jamais votre numéro de carte : le paiement passe par l’App Store, et bientôt par un prestataire de paiement sécurisé sur le site.'
+        }
+      >
+        {etat.moyenPaiement === 'apple' || achatIci ? (
+          <LigneLien
+            externe
+            href="https://apps.apple.com/account/subscriptions"
+            icon="phone"
+            label="App Store (Apple)"
+            sous="Gérer la carte et les abonnements"
+          />
+        ) : (
+          <LigneInfo
+            icon="phone"
+            label="App Store (Apple)"
+            sous="Dans l’app Six pour iPhone"
+            valeur={etat.veille ? 'Bientôt' : undefined}
+          />
+        )}
+        <LigneInfo
+          icon="carte"
+          label="Carte bancaire"
+          sous="Visa, Mastercard, directement sur le site"
+          valeur="Bientôt"
+        />
+      </Groupe>
 
       <Groupe
         titre="Factures"
