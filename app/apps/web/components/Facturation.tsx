@@ -541,7 +541,7 @@ export function ForfaitsSix() {
                       USD / mois
                       <br />
                       {periode === 'an'
-                        ? `${dollars(prix * 12)} facturés par an`
+                        ? `${dollars(prix * 12)} payés en une fois, pour 12 mois`
                         : 'facturé chaque mois'}
                     </>
                   )}
@@ -559,7 +559,7 @@ export function ForfaitsSix() {
                         titre: `Forfait ${x.nom}`,
                         detail:
                           periode === 'an'
-                            ? `Abonnement annuel · ${dollars(prix)} par mois`
+                            ? `Abonnement annuel, payé en une fois (soit ${dollars(prix)} par mois)`
                             : 'Abonnement mensuel',
                         montant: periode === 'an' ? prix * 12 : prix,
                         forfait: x.id,
@@ -577,7 +577,11 @@ export function ForfaitsSix() {
                         : 'Bientôt disponible'}
               </button>
               {x.id !== 'gratuit' && (
-                <p className={styles.engagement}>Sans engagement · résiliable à tout moment</p>
+                <p className={styles.engagement}>
+                  {periode === 'an'
+                    ? 'Payé d’avance pour l’année · non remboursable'
+                    : 'Sans engagement · résiliable à tout moment'}
+                </p>
               )}
               <div className={styles.inclus}>
                 <p>{x.inclusTitre}</p>
