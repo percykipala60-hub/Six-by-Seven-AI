@@ -13,6 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { calculerParCode } from '../calcul-code';
+import { estPluton } from '../reglages-modele-serveur';
 
 type Env = (n: string) => string | undefined;
 
@@ -222,12 +223,51 @@ export async function executerCao(
   }
 }
 
+/**
+ * Objets réels (grenade, bouteille, manette…) : le modèle local, entraîné sur des formes simples, retombe sur un
+ * cylindre. Claude écrit alors le programme : avec Pluton (Opus), ou dès que l'objet n'est pas une forme simple.
+ * Sans clé Anthropic sur cet ordinateur, rien ne change (modèle local).
+ */
+export function modelisateurClaude(question: string, env: Env, pluton = estPluton()): boolean {
+  if (!env('ANTHROPIC_API_KEY') || env('IA_LOCALE_CAO_CLAUDE') === '0') return false;
+  return pluton || !FORME_SIMPLE.test(question);
+}
+
+const CONSIGNE_OBJET = `
+Objet réel (grenade, bouteille, lampe, manette…) : décompose-le en volumes simples qui se touchent, avec des proportions réalistes (cotes plausibles si elles ne sont pas données) :
+- corps arrondi ou ovale → « revolution » d'un profil fermé (polygone qui suit la silhouette, ou arcs + lignes) autour d'un axe ;
+- bouchons, goupilles, anneaux, tiges → cylindres (cercle + extrusion), posés avec « depart » au bon niveau ;
+- pièces plates (levier, ailette, poignée) → polygone qui suit le contour, extrudé sur le bon plan.
+Une révolution et une extrusion peuvent se suivre dans le même programme. « attendu.boite_mm » = l'encombrement de l'objet entier.`;
+
+async function ecrireProgrammeClaude(question: string, retour: string): Promise<Programme | null> {
+  const { callChat } = await import('../ai');
+  const texte = await callChat(
+    `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.
+
+${LANGAGE}
+${CONSIGNE_OBJET}`,
+    question.slice(0, 3000) + retour,
+    [],
+    4000,
+    true,
+    undefined,
+    'claude',
+  );
+  return extraireProgramme(texte);
+}
+
 async function ecrireProgramme(
   question: string,
   retour: string,
   env: Env,
   appeler: typeof fetch,
 ): Promise<Programme | null> {
+  if (modelisateurClaude(question, env)) {
+    const p = await ecrireProgrammeClaude(question, retour).catch(() => null);
+    if (p) return p;
+    // Claude indisponible (crédit, réseau) : le modèle local prend le relais.
+  }
   // Modélisateur entraîné (IA_LOCALE_MODELE_CAO), sinon le spécialiste d'arrière-plan.
   const modele =
     env('IA_LOCALE_MODELE_CAO') ||
