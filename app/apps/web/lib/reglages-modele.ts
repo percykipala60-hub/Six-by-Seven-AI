@@ -28,7 +28,7 @@ export const GAMMES: { id: Gamme; nom: string; description: string; avertissemen
     id: 'pluton',
     nom: 'Pluton',
     description: 'Notre modèle le plus puissant : réfléchit longuement avant de répondre',
-    avertissement: 'Consomme vite votre forfait : un message vaut environ 7 messages Vénus',
+    avertissement: 'Consomme environ 7 fois plus que Vénus',
   },
 ];
 

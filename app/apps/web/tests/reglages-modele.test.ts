@@ -65,7 +65,7 @@ describe('Mercure, Vénus, Pluton, effort et façon de faire', () => {
 });
 
 describe('Pluton : un vrai modèle plus puissant', () => {
-  it('reconnu, et l’avertissement « environ 7 messages Vénus » reste vrai', async () => {
+  it('reconnu, et l’avertissement « environ 7 fois plus que Vénus » reste vrai', async () => {
     const { estPluton } = await import('@/lib/reglages-modele-serveur');
     const { coutDemande } = await import('@/lib/forfaits');
     expect(estPluton(r({ gamme: 'pluton' }))).toBe(true);
