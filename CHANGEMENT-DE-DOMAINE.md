@@ -29,7 +29,7 @@ Notation : `ANCIEN` = sixbysevenai.com, `NOUVEAU` = le futur domaine.
 - [ ] Authentication > Providers : Google (client « Six web ») et Apple : vérifier les identifiants.
 - [ ] **Si on change de projet Supabase** : recréer les tables en rejouant tous les `app/setup_*.sql` (cloud, partage, partage direct, gmail, connecteurs, cosinus…), puis changer `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (serveur + local), l'URL de retour Supabase dans Google et Apple, et le domaine autorisé `*.supabase.co` dans Google. Les comptes des utilisateurs ne suivent pas automatiquement : prévoir une migration.
 
-### Google Cloud (projet `six-by-seven-ai`)
+### Google Cloud (projet « Six App », ID `six-by-seven-ai` — un ID ne peut jamais changer chez Google)
 - [ ] Google Auth Platform > Branding : page d'accueil, règles de confidentialité, conditions (`https://NOUVEAU/legal/...`), **domaines autorisés** (`NOUVEAU`, `xxx.supabase.co`), e-mail développeur.
 - [ ] Clients > **Six web** (connexion avec Google via Supabase) : origines JavaScript et URI de retour.
 - [ ] Clients > **Six Google (Gmail, Docs, Slides)** : URI de retour `https://app.NOUVEAU/api/gmail/retour` (+ `http://localhost:3000/api/gmail/retour`).
