@@ -5,6 +5,9 @@ import {
   modeleLocalGamme,
   premiumSelonGamme,
   reflexionLocale,
+  effortEnLigne,
+  jetonsReflexionEnLigne,
+  accepteEffort,
 } from './reglages-modele-serveur';
 import { modeleLocalSpecialiste } from './routeur';
 import type { MessageAgent, OutilSchema, ReponseAgent } from './agent/types';
@@ -87,7 +90,9 @@ const claude: Provider = {
       const msg = await client.beta.messages.create(
         {
           model,
-          max_tokens: maxTokens,
+          max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
+          // Pluton réfléchit plus longtemps que Vénus (lib/reglages-modele-serveur.ts).
+          ...(accepteEffort(model) ? { output_config: { effort: effortEnLigne() } } : {}),
           // Cache sur le prompt système, identique pour tous : relu à ~0,1x du prix pendant 5 min.
           // En dessous du minimum du modèle (512 tokens pour Sonnet 5.5, 4096 pour Haiku 4.5), l'API l'ignore sans frais.
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
@@ -149,7 +154,11 @@ function fournisseurCompatible(id: 'openai' | 'openrouter', label: string, url: 
         },
         body: JSON.stringify({
           model,
-          max_completion_tokens: maxTokens,
+          max_completion_tokens: maxTokens + (id === 'openrouter' ? jetonsReflexionEnLigne() : 0),
+          // OpenRouter : Pluton demande une vraie réflexion (ignorée par les modèles qui n'en ont pas), sans l'afficher.
+          ...(id === 'openrouter' && jetonsReflexionEnLigne()
+            ? { reasoning: { effort: 'high', exclude: true } }
+            : {}),
           messages: [
             { role: 'system', content: system },
             ...(history ?? []),
@@ -501,7 +510,8 @@ const claudeOutils: AppelAvecOutils = async (
     const msg = await client.beta.messages.create(
       {
         model,
-        max_tokens: maxTokens,
+        max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
+        ...(accepteEffort(model) ? { output_config: { effort: effortEnLigne() } } : {}),
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages: msgs,
         tools: outils.map((o) => ({

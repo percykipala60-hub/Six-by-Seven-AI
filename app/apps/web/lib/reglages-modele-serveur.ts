@@ -84,3 +84,31 @@ export function consignesReglages(r: ReglagesModele = reglagesCourants()): strin
     l.push('La personne accepte les modifications de fichiers : enchaîne sans redemander.');
   return l.length ? `\n\n${l.join('\n')}` : '';
 }
+
+export type EffortEnLigne = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+/**
+ * En ligne : profondeur de réflexion du modèle principal (paramètre « effort » de l'API).
+ * Pluton réfléchit vraiment plus que Vénus ; l'effort choisi sous la barre de saisie module le tout.
+ */
+export function effortEnLigne(r: ReglagesModele = reglagesCourants()): EffortEnLigne {
+  if (r.gamme === 'pluton')
+    return r.effort === 'bas'
+      ? 'high'
+      : r.effort === 'extra' || r.effort === 'max'
+        ? 'max'
+        : 'xhigh';
+  return ({ bas: 'low', moyen: 'medium', eleve: 'high', extra: 'xhigh', max: 'max' } as const)[
+    r.effort
+  ];
+}
+
+/** En ligne : la réflexion prend aussi des jetons ; Pluton en reçoit en plus de la réponse. */
+export function jetonsReflexionEnLigne(r: ReglagesModele = reglagesCourants()): number {
+  return r.gamme === 'pluton' ? 6000 : 0;
+}
+
+/** Modèles en ligne qui acceptent le paramètre « effort » (les plus anciens le refusent). */
+export function accepteEffort(modele: string): boolean {
+  return /claude-(opus|sonnet|haiku)-5|claude-fable|claude-mythos/.test(modele);
+}

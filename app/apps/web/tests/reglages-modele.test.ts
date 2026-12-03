@@ -8,6 +8,9 @@ import {
   modeleLocalGamme,
   premiumSelonGamme,
   reflexionLocale,
+  effortEnLigne,
+  jetonsReflexionEnLigne,
+  accepteEffort,
 } from '@/lib/reglages-modele-serveur';
 
 const r = (m: Partial<typeof REGLAGES_DEFAUT>) => ({ ...REGLAGES_DEFAUT, ...m });
@@ -48,5 +51,15 @@ describe('Mercure, Vénus, Pluton, effort et façon de faire', () => {
     expect(ChatBodySchema.safeParse(ok).success).toBe(true);
     expect(ChatBodySchema.safeParse({ ...base, gamme: 'jupiter' }).success).toBe(false);
     expect(ChatBodySchema.safeParse({ ...base, conduite: 'tout-permis' }).success).toBe(false);
+  });
+
+  it('en ligne : Pluton réfléchit plus que Vénus, sans toucher aux anciens modèles', () => {
+    expect(effortEnLigne(REGLAGES_DEFAUT)).toBe('medium');
+    expect(effortEnLigne(r({ gamme: 'pluton' }))).toBe('xhigh');
+    expect(effortEnLigne(r({ gamme: 'pluton', effort: 'max' }))).toBe('max');
+    expect(jetonsReflexionEnLigne(REGLAGES_DEFAUT)).toBe(0);
+    expect(jetonsReflexionEnLigne(r({ gamme: 'pluton' }))).toBeGreaterThan(0);
+    expect(accepteEffort('claude-sonnet-5-5')).toBe(true);
+    expect(accepteEffort('claude-haiku-4-5-20251001')).toBe(false);
   });
 });
