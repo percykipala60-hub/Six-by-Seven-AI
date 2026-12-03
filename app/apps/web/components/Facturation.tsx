@@ -142,20 +142,6 @@ export function FacturationSix() {
 
   return (
     <>
-      <Groupe titre="Votre forfait">
-        <LigneInfo
-          icon="sparkles"
-          label={`Six ${FORFAITS.find((f) => f.id === actuel)?.nom ?? 'Gratuit'}`}
-          sous={
-            actuel !== 'gratuit' && etat.jusquA
-              ? `Actif jusqu’au ${dateFin(etat.jusquA)}`
-              : etat.veille
-                ? 'Pendant le lancement, Six est gratuit et sans limite.'
-                : 'Limites de session et de semaine (Réglages → Utilisation)'
-          }
-        />
-      </Groupe>
-
       {lancement && (
         <div className={styles.offre} role="note">
           <Icon name="sparkles" size={18} />
