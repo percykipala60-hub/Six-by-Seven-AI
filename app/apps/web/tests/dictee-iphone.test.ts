@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Rappel = (e: Record<string, unknown>) => void;
 const ecoutes = vi.hoisted(() => new Map<string, (e: Record<string, unknown>) => void>());
@@ -92,4 +92,25 @@ it('iPhone : si le moteur récent reste muet malgré la voix, Six repasse à l�
   expect(speech.start).toHaveBeenLastCalledWith(
     expect.objectContaining({ preferLegacyRecognizer: true }),
   );
+});
+
+describe('dictée qui reprend après une pause', () => {
+  it('garde ce qui a été dit avant la pause, et suit les corrections du morceau en cours', async () => {
+    const { SuiteDictee } = await import('@/lib/dictee-native');
+    const s = new SuiteDictee();
+    s.ajouter('Bonjour');
+    s.ajouter('Bonjour je voudrais');
+    expect(s.ajouter('Bonjour je voudrais un rapport sur la 5G')).toBe(
+      'Bonjour je voudrais un rapport sur la 5G',
+    );
+    // Pause : iOS repart sur un nouveau morceau.
+    expect(s.ajouter('Pour demain')).toBe('Bonjour je voudrais un rapport sur la 5G Pour demain');
+    expect(s.ajouter('Pour demain matin')).toBe(
+      'Bonjour je voudrais un rapport sur la 5G Pour demain matin',
+    );
+    // Correction du morceau en cours (même début) : remplacée, pas ajoutée.
+    expect(s.ajouter('Pour demain matin.')).toBe(
+      'Bonjour je voudrais un rapport sur la 5G Pour demain matin.',
+    );
+  });
 });

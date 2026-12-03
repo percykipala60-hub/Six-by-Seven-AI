@@ -112,20 +112,53 @@ function noterAncienMoteurIphone(): void {
   }
 }
 
+const premiersMots = (t: string, n: number) =>
+  t
+    .toLocaleLowerCase('fr')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, n)
+    .join(' ');
+
+/**
+ * Texte d'une dictée qui continue après une pause (03/12 : « je parle, je m'arrête, je parle, ça supprime ce que
+ * j'avais dit avant »). Après une pause, iOS commence un nouveau morceau et n'envoie plus que celui-ci : le morceau
+ * précédent est alors gardé devant. Une simple correction du même morceau (mêmes premiers mots, ou plus long) le
+ * remplace, comme avant.
+ */
+export class SuiteDictee {
+  private garde = '';
+  private courant = '';
+  ajouter(t: string): string {
+    if (!t) return this.texte();
+    const c = this.courant;
+    const memeDebut = premiersMots(t, 2) === premiersMots(c, 2);
+    const nouveauMorceau = c && !memeDebut && t.length < c.length * 0.8;
+    if (nouveauMorceau) this.garde = (this.garde ? this.garde + ' ' : '') + c;
+    this.courant = t;
+    return this.texte();
+  }
+  texte(): string {
+    return [this.garde, this.courant].filter(Boolean).join(' ');
+  }
+}
+
 async function dicterSurIphone(
   signal: AbortSignal,
   options: { language: string; preferLegacyRecognizer: boolean },
   { surNiveau, surTexte, silenceMs = SILENCE_FIN_MS }: SuiviDictee,
 ): Promise<string> {
   let texte = '';
+  const suite = new SuiteDictee();
   let dernierMot = Date.now();
   let sessionFinie = false;
   let sonEntendu = false;
   const ecoutes = [
     await SpeechRecognition.addListener('partialResults', (e) => {
-      const t = (
-        e.accumulatedText ?? [e.accumulated, e.matches?.[0]].filter(Boolean).join(' ')
-      ).trim();
+      const t = suite.ajouter(
+        (e.accumulatedText ?? [e.accumulated, e.matches?.[0]].filter(Boolean).join(' ')).trim(),
+      );
       if (t && t !== texte) {
         texte = t;
         dernierMot = Date.now();

@@ -36,6 +36,36 @@ Notation : `ANCIEN` = sixbysevenai.com, `NOUVEAU` = le futur domaine.
 - [ ] Google Search Console : vérifier `NOUVEAU` (nécessaire pour la validation de la marque et des autorisations).
 - [ ] Refaire la validation Google (branding + accès aux données) si le domaine change.
 
+#### Détail complet : Google Cloud ↔ application Six (état au 03/12/2026)
+
+**Projet** : nom « Six App » (renommé le 03/12), ID `six-by-seven-ai`, numéro 853694728395. Propriétaire : le compte Google personnel (à compléter par contact@sixbysevenai.com quand ce compte Google existera).
+
+**API activées** (APIs & Services > Bibliothèque) : Gmail API, Google Docs API, Google Slides API, Google Drive API.
+
+**Google Auth Platform**
+- *Branding* : nom de l'application **« Six »**, logo de Six (ajouté le 03/12), e-mail d'assistance (aujourd'hui l'adresse personnelle ; c'est elle qui s'affiche comme « développeur » sur l'écran d'avertissement), page d'accueil `https://sixbysevenai.com`, confidentialité `https://sixbysevenai.com/legal/politique-confidentialite`, conditions `https://sixbysevenai.com/legal/conditions-utilisation`, domaines autorisés `sixbysevenai.com` et `omlrwtzfqmfwjmwxmehe.supabase.co`, e-mail développeur `contact@sixbysevenai.com`.
+- *Audience* : Externe, « En production », non validée → écran « Google n'a pas validé cette application » et 100 utilisateurs au plus.
+- *Accès aux données* (niveaux demandés) : `openid`, `email`, `gmail.send` (sensible), `documents` (sensible), `presentations` (sensible), `drive.file` (non sensible). Jamais la lecture des e-mails.
+- *Centre de validation* : branding non validé, accès aux données non validés. Prérequis : domaine vérifié dans Search Console ; le domaine `…supabase.co` ne peut pas être prouvé → domaine personnalisé Supabase (payant) avant la validation.
+
+**Clients OAuth**
+| Client | Type | Sert à | Où sont l'ID et le secret | Adresses de retour |
+|---|---|---|---|---|
+| **Six web** (22/11) | Application Web | « Continuer avec Google » pour se connecter à Six (passe par Supabase) | Supabase > Authentication > Providers > Google | `https://omlrwtzfqmfwjmwxmehe.supabase.co/auth/v1/callback` |
+| **Six Google (Gmail, Docs, Slides)** (03/12) | Application Web | Relier Gmail/Docs/Slides au compte Six (envoyer un e-mail, créer un document) | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` dans `deploy/.env` (serveur) et `app/apps/web/.env.local` | `https://app.sixbysevenai.com/api/gmail/retour`, `http://localhost:3000/api/gmail/retour` |
+
+Autres réglages liés : `GMAIL_REDIRECT_URI` (une des adresses ci-dessus), `GMAIL_ENCRYPTION_KEY` (chiffre les autorisations enregistrées ; la changer oblige chaque personne à relier Google de nouveau).
+
+**Dans le code de Six**
+- `lib/gmail-serveur.ts` : niveaux demandés (`scopesGoogle`), début de l'autorisation (`debutGmail`, état chiffré), tickets de l'app iPhone/Android.
+- `app/api/gmail/route.ts` (démarrer, état, ticket, déconnecter) et `app/api/gmail/retour/route.ts` (retour de Google ; trace `[google]` dans les journaux en cas d'échec).
+- `lib/google-serveur.ts` (envoi Gmail, création Docs/Slides), `app/api/google/route.ts` (actions après le clic), `lib/google-outils.ts` (lecture du brouillon, Markdown → Docs/Slides), `lib/google-lien.ts`, `lib/google-client.ts` (relier Google depuis le web, le bureau ou l'app native).
+- `components/CarteGoogle.tsx` (cartes « Brouillon Gmail », Google Docs, Google Slides), `components/ConnecteurExterne.tsx` (Réglages > Plug-ins > Gmail, Docs et Slides), `lib/prompt.ts` (consignes à l'IA : blocs `brouillon-gmail`, `google-doc`, `google-slides`).
+- Google Drive (connecteur plus ancien, lecture des noms de fichiers) : même client, niveau `drive.metadata.readonly`, `app/api/connecteurs/[service]/route.ts`.
+- Supabase : table `six_gmail` (autorisation chiffrée par compte), `app/setup_gmail_supabase.sql`.
+
+**Pour quitter Google Cloud ou changer de projet** : créer le nouveau projet, réactiver les 4 API, refaire Branding + niveaux d'accès, recréer les deux clients (mêmes adresses de retour), mettre le nouveau client « Six web » dans Supabase, les nouvelles valeurs `GMAIL_*` sur le serveur et en local, redéployer. Les personnes devront relier Google de nouveau (les anciennes autorisations ne passent pas d'un projet à l'autre).
+
 ### Apple (développeur + App Store Connect)
 - [ ] Sign in with Apple : Service ID, domaines et URL de retour (Supabase).
 - [ ] Associated Domains de l'app iOS (`applinks:app.NOUVEAU`) — voir aussi `App.entitlements` plus bas.
