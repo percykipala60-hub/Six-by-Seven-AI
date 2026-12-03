@@ -246,7 +246,7 @@ function MenuEnvironnements({
           {/* Rien de relié : pas de « Mon cloud » vide ni d'« Auto », mais de quoi en créer un. */}
           {!enLigne.length && !t && (
             <div className="env-cloud-vide">
-              <a className="env-cloud-bouton" href="/reglages?v=cloud#github">
+              <a className="env-cloud-bouton" href="/reglages?v=plugins&connecteur=github-app">
                 <Icon name="cloud" size={14} stroke={1.8} /> Relier GitHub
               </a>
               <button type="button" className="env-cloud-bouton" onClick={() => onNouveau('cloud')}>
@@ -666,8 +666,8 @@ export function NouvelEnvironnement({
             )}
             {!depotsGithub.length && (
               <p className="env-note">
-                <a href="/reglages?v=cloud#github">Relier GitHub</a> pour choisir vos dépôts, privés
-                compris.
+                <a href="/reglages?v=plugins&connecteur=github-app">Relier GitHub</a> pour choisir
+                vos dépôts, privés compris.
               </p>
             )}
             {erreur && (

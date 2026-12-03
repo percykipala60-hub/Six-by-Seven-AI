@@ -543,7 +543,7 @@ ${dernier.content}`;
                           return 'La personne a refusé ce script : ne l’applique pas et demande-lui ce qu’elle souhaite.';
                         const chiffre = await lireLienSupabase(compte);
                         if (!chiffre)
-                          return 'Supabase n’est pas relié : la personne doit le relier dans Réglages → Cloud.';
+                          return 'Supabase n’est pas relié : la personne doit le relier dans Réglages → Plug-ins.';
                         return executerSql(
                           ouvrirSecret(chiffre, `supabase:${compte}`),
                           projet,
@@ -609,7 +609,7 @@ ${dernier.content}`;
                   const env = travail.env;
                   try {
                     const lien = await lireLienGithub(travail.userId);
-                    if (!lien) throw new ErreurGithub('Reliez GitHub dans Réglages → Cloud.');
+                    if (!lien) throw new ErreurGithub('Reliez GitHub dans Réglages → Plug-ins.');
                     const url = await publierSurGithub(
                       await jetonInstallation(lien.installation_id),
                       env.depot_github ?? '',

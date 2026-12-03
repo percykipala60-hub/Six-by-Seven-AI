@@ -11,6 +11,8 @@ import { estBureau } from '@/lib/plateforme';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { SKILLS } from '@/lib/skills-cosinus';
 import styles from './PluginsParametres.module.css';
+import { GithubCloud } from './GithubCloud';
+import { SupabaseCloud } from './SupabaseCloud';
 import {
   ConnecteurExterne,
   connecteursExternes,
@@ -37,6 +39,8 @@ type Entree = {
   detail: string;
   href: string;
   connecteur?: Connecteur;
+  /** Réglage ouvert sous la ligne pour GitHub (Cosinus) et Supabase. */
+  panneau?: 'github-app' | 'supabase';
   action?: 'Connecter' | 'Gérer' | 'Configurer' | 'Ouvrir';
   surAction?: () => void;
 };
@@ -53,11 +57,12 @@ export function PluginsParametres() {
   const demande = connecteursExternes.find(
     (outil) => params.get('connecteur') === outil.service || params.has(outil.service),
   );
+  const panneauDemande = ['github-app', 'supabase'].find((p) => params.get('connecteur') === p);
   const [filtre, setFiltre] = useState<Filtre>('Tous');
   const [q, setQ] = useState('');
   const [tri, setTri] = useState(false);
   const [detail, setDetail] = useState('');
-  const [ouvert, setOuvert] = useState<string>(demande?.service ?? '');
+  const [ouvert, setOuvert] = useState<string>(demande?.service ?? panneauDemande ?? '');
   const [deplie, setDeplie] = useState(false);
   const [github, setGithub] = useState<EtatGithub | null>(null);
   const [supabaseRelie, setSupabaseRelie] = useState(false);
@@ -101,16 +106,17 @@ export function PluginsParametres() {
   const githubRelie = Boolean(github && 'relie' in github && github.relie);
   const loginGithub = github && 'login' in github ? github.login : '';
   const git: Entree = {
-    nom: 'GitHub (environnements Cloud)',
+    nom: 'GitHub · Dépôts de travail',
     meta: githubRelie
       ? 'Connecté' + (loginGithub ? ' · ' + loginGithub : '')
       : 'Intégration native',
     logos: ['/plugins/github.svg'],
     detail: githubRelie
-      ? 'Six travaille dans les dépôts que vous avez choisis.'
-      : 'Choisissez les dépôts auxquels Six peut accéder.',
-    href: '/reglages?v=cloud#github',
+      ? 'Cosinus travaille dans les dépôts que vous avez choisis (environnements Cloud).'
+      : 'Choisissez les dépôts dans lesquels Cosinus peut travailler (environnements Cloud).',
+    href: '/reglages?v=plugins&connecteur=github-app',
     action: githubRelie ? 'Gérer' : 'Connecter',
+    panneau: 'github-app',
     surAction:
       !githubRelie && github && 'adresse' in github
         ? () => connecterGithub(github.adresse)
@@ -118,11 +124,12 @@ export function PluginsParametres() {
   };
   const supabase: Entree = {
     nom: 'Supabase',
-    meta: supabaseRelie ? 'Connecté' : 'Connecteur · Cosinus',
+    meta: supabaseRelie ? 'Connecté' : 'Base de données · Cosinus',
     logos: ['/plugins/supabase.svg'],
-    detail: 'Reliez votre compte et choisissez un projet pour chaque environnement Cloud.',
-    href: '/reglages?v=cloud#supabase',
-    action: supabaseRelie ? 'Gérer' : 'Configurer',
+    detail: 'Six applique du SQL dans vos projets Supabase, toujours après votre accord.',
+    href: '/reglages?v=plugins&connecteur=supabase',
+    action: supabaseRelie ? 'Gérer' : 'Connecter',
+    panneau: 'supabase',
   };
   const nav: Entree = {
     nom: 'Navigateur de Six',
@@ -218,6 +225,14 @@ export function PluginsParametres() {
                 {ouvert === c.service ? 'Fermer' : e.action}
               </button>
             )
+          ) : e.panneau && !(e.surAction && e.action === 'Connecter') ? (
+            <button
+              className={styles.connecter}
+              aria-expanded={ouvert === e.panneau}
+              onClick={() => setOuvert(ouvert === e.panneau ? '' : (e.panneau ?? ''))}
+            >
+              {ouvert === e.panneau ? 'Fermer' : e.action}
+            </button>
           ) : e.surAction ? (
             <button className={styles.connecter} onClick={e.surAction}>
               {e.action}
@@ -239,6 +254,11 @@ export function PluginsParametres() {
           </button>
         </div>
         {detail === e.nom && <div className={styles.precision}>{e.detail}</div>}
+        {e.panneau && ouvert === e.panneau && (
+          <div className={styles.reglage}>
+            {e.panneau === 'github-app' ? <GithubCloud /> : <SupabaseCloud />}
+          </div>
+        )}
         {c && ouvert === c.service && (
           <div className={styles.reglage}>
             <ConnecteurExterne

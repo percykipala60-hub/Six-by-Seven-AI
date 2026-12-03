@@ -6,6 +6,7 @@ _Dernière mise à jour : 01/12/2026, 16:55_
 
 ## En cours
 
+- **03/12 : Cloud et Plug-ins séparés** : Réglages → Cloud montre ce qui vit en ligne (environnements Cloud de Cosinus, synchronisation, liens partagés), sans section verrouillée. GitHub (dépôts de travail de Cosinus) et Supabase sont dans Plug-ins, avec leur réglage ouvert sous leur ligne ; vrai logo Supabase partout.
 - **03/12 : messages qui se suivent** : un message envoyé pendant que Six travaille lui parvient sans arrêter le travail (Chat, Responsive, Cosinus) ; « Envoyer maintenant » n'arrête plus jamais la réponse. Consigne : un détail ajouté ne fait pas tout recommencer.
 - **03/12 : « Enregistrer ou partager »** dans l'afficheur des présentations et fichiers du Chat (feuille de partage du téléphone : Fichiers, WhatsApp…).
 - **03/12 : Canva, Slack, Notion, GitHub reliés comme Google** (code prêt, cartes `canva` / `slack` / `notion` / `github-depot` dans les réponses, bouton « Connecter … » dans la carte et dans Plug-ins). **Reste** : déclarer l'application chez chaque service (voir CHANGEMENT-DE-DOMAINE.md), poser les clés sur le serveur, et passer `setup_connecteurs_supabase.sql` (nouvelle liste de services) avec l'accord de la personne. En attendant : « Bientôt disponible », et Six dit qu'il ne peut pas.

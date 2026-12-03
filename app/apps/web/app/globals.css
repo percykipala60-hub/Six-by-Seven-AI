@@ -16198,3 +16198,11 @@ textarea[data-correction] {
 .gg-relier p {
   margin: 0;
 }
+.lg-note {
+  margin: 14px 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lg-note a {
+  color: var(--accent-b);
+}

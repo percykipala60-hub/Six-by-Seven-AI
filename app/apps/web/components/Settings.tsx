@@ -1,6 +1,5 @@
 'use client';
 
-import { SupabaseCloud } from './SupabaseCloud';
 import { useRouter } from 'next/navigation';
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
@@ -58,7 +57,6 @@ import {
 } from './Liste';
 import { plateforme } from '@/lib/plateforme';
 import { AppareilsVue } from './Appareils';
-import { GithubCloud } from './GithubCloud';
 import { ecranAvantParametres } from './RetourParametres';
 import { PluginsParametres } from './PluginsParametres';
 import { ReglagesSkills } from './ReglagesSkills';
@@ -1144,13 +1142,8 @@ export function Settings() {
       )}
       {vue === 'cloud' && (
         <>
+          {/* Le Cloud de Six (environnements, synchronisation, partages). GitHub et Supabase : Plug-ins. */}
           <CloudSix onPremium={() => ouvrir('facturation')} />
-          <div id="github">
-            <GithubCloud />
-          </div>
-          <div id="supabase">
-            <SupabaseCloud />
-          </div>
         </>
       )}
       {vue === 'facturation' && <FacturationVue />}
@@ -1306,8 +1299,8 @@ export function Settings() {
       id: 'cloud',
       icon: 'cloud',
       label: 'Cloud et partages',
-      sous: 'Synchronisation, liens partagés, GitHub',
-      cles: 'cloud synchroniser partager partages liens github dépôt premium',
+      sous: 'Environnements Cloud, synchronisation, liens partagés',
+      cles: 'cloud synchroniser partager partages liens mémoire premium',
       groupe: 3,
       mobile: 'compte',
     },

@@ -1,20 +1,24 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Groupe, Ligne, LigneInfo, LigneInterrupteur } from './Liste';
 import { useConfirmer } from './Confirmer';
 import { autoriserSync, ecouterCompte, lireCompte, syncAutorisee } from '@/lib/compte';
 import { lienPartage, mesPartages, supprimerPartage, type Partage } from '@/lib/cloud';
 import { lireEtatPremium } from '@/lib/premium-client';
+import { useEnvironnementsCloud } from './ChoixEnvironnement';
+import { ecouterEnvironnements, lireEnvironnementsCloud } from '@/lib/environnements';
 
 /**
- * Réglages > Cloud : ce qui vit sur le compte, réservé à Six Premium.
- * - Synchroniser : la mémoire de Six suit la personne sur ses appareils (téléphone, ordinateur, web).
- * - Partages : les discussions partagées par lien (bouton « Partager » d'une discussion), à copier ou supprimer.
- * Sans Premium, la section est verrouillée ; la mémoire de l'appareil (en dessous) marche toujours.
+ * Réglages > Cloud : tout ce qui vit en ligne sur le compte, visible par tous (plus de section verrouillée) :
+ * - Environnements Cloud : là où Cosinus travaille en ligne (dépôt GitHub lié, environnement par défaut) ;
+ * - Synchroniser : la mémoire de Six suit la personne sur ses appareils (Six Premium) ;
+ * - Partages : les discussions partagées par lien, à copier ou supprimer.
  */
 export function CloudSix({ onPremium }: { onPremium: () => void }) {
   const [demande, demander] = useConfirmer();
+  const router = useRouter();
   const [premium, setPremium] = useState<boolean | null>(null);
   const [paiementOuvert, setPaiementOuvert] = useState(false);
   const [connecte, setConnecte] = useState(false);
@@ -39,31 +43,20 @@ export function CloudSix({ onPremium }: { onPremium: () => void }) {
 
   const recharger = useCallback(() => void mesPartages().then(setPartages), []);
   useEffect(() => {
-    if (premium) recharger();
-  }, [premium, recharger]);
+    if (connecte) recharger();
+  }, [connecte, recharger]);
+  const envCloud = useEnvironnementsCloud(connecte);
+  const lireVrais = () => lireEnvironnementsCloud().filter((e) => e.cloud !== 'auto');
+  const [environnements, setEnvironnements] = useState(lireVrais);
+  useEffect(() => {
+    setEnvironnements(lireVrais());
+    return ecouterEnvironnements(() => setEnvironnements(lireVrais()));
+  }, [envCloud.pret]);
 
-  if (premium === null) return <Groupe titre="Cloud">{demande}</Groupe>;
-
-  if (!premium || !connecte)
+  if (!connecte)
     return (
-      <Groupe
-        titre="Cloud"
-        pied={
-          !connecte
-            ? 'Connectez-vous pour utiliser le Cloud.'
-            : paiementOuvert
-              ? 'Le Cloud fait partie de Six Premium.'
-              : 'Le Cloud arrivera avec Six Premium.'
-        }
-      >
-        <LigneInfo
-          icon="lock"
-          label="Cloud verrouillé"
-          sous="Votre mémoire sur tous vos appareils, et vos discussions partagées par lien"
-        />
-        {connecte && paiementOuvert && (
-          <Ligne icon="sparkles" label="Découvrir Six Premium" onClick={onPremium} />
-        )}
+      <Groupe titre="Cloud" pied="Connectez-vous pour retrouver votre Cloud.">
+        <LigneInfo icon="cloud" label="Non connecté" />
       </Groupe>
     );
 
@@ -74,37 +67,77 @@ export function CloudSix({ onPremium }: { onPremium: () => void }) {
     <>
       {demande}
       <Groupe
-        titre="Cloud"
+        titre="Environnements Cloud"
+        pied="Là où Cosinus travaille en ligne, sans votre ordinateur : vos fichiers du compte, et le dépôt GitHub lié s'il y en a un."
+      >
+        {environnements.length === 0 ? (
+          <LigneInfo
+            icon="cloud"
+            label={envCloud.erreur ? 'Environnements indisponibles' : 'Aucun environnement'}
+            sous={envCloud.erreur || 'Créez-en un dans Cosinus (« Choisir un environnement »).'}
+          />
+        ) : (
+          environnements.map((e) => (
+            <LigneInfo
+              key={e.id}
+              icon="cloud"
+              label={e.nom + (e.parDefaut ? ' (par défaut)' : '')}
+              sous={e.depot ? 'Dépôt GitHub : ' + e.depot : 'Fichiers du compte'}
+            />
+          ))
+        )}
+        <Ligne icon="plus" label="Ouvrir Cosinus" onClick={() => router.push('/cosinus')} />
+      </Groupe>
+
+      <Groupe
+        titre="Synchronisation"
         pied={
           sync
             ? 'Vos habitudes, vos notes sur vos contacts et vos rappels vous suivent sur vos autres appareils.'
             : 'Activez la synchronisation pour retrouver la mémoire de Six sur vos autres appareils.'
         }
       >
-        <LigneInterrupteur
-          id="cloud-sync"
-          icon="refresh"
-          label="Synchroniser sur mes appareils"
-          checked={sync}
-          disabled={busy}
-          onChange={async (on) => {
-            if (on) {
-              setBusy(true);
-              const err = await autoriserSync(true);
-              setBusy(false);
-              setErreur(err ?? '');
-              return;
-            }
-            demander({
-              titre: 'Arrêter la synchronisation ?',
-              texte:
-                'La copie de votre mémoire gardée dans le Cloud sera effacée. Celle de cet appareil ne change pas.',
-              action: 'Arrêter et effacer la copie',
-              danger: true,
-              onConfirmer: async () => setErreur((await autoriserSync(false)) ?? ''),
-            });
-          }}
-        />
+        {premium === false ? (
+          paiementOuvert ? (
+            <Ligne
+              icon="refresh"
+              label="Synchroniser sur mes appareils"
+              sous="Inclus dans Six Premium"
+              onClick={onPremium}
+            />
+          ) : (
+            <LigneInfo
+              icon="refresh"
+              label="Synchroniser sur mes appareils"
+              sous="Bientôt avec Six Premium"
+            />
+          )
+        ) : (
+          <LigneInterrupteur
+            id="cloud-sync"
+            icon="refresh"
+            label="Synchroniser sur mes appareils"
+            checked={sync}
+            disabled={busy}
+            onChange={async (on) => {
+              if (on) {
+                setBusy(true);
+                const err = await autoriserSync(true);
+                setBusy(false);
+                setErreur(err ?? '');
+                return;
+              }
+              demander({
+                titre: 'Arrêter la synchronisation ?',
+                texte:
+                  'La copie de votre mémoire gardée dans le Cloud sera effacée. Celle de cet appareil ne change pas.',
+                action: 'Arrêter et effacer la copie',
+                danger: true,
+                onConfirmer: async () => setErreur((await autoriserSync(false)) ?? ''),
+              });
+            }}
+          />
+        )}
       </Groupe>
 
       <Groupe

@@ -42,7 +42,7 @@ export const connecteursExternes = [
   },
   ...(['canva', 'slack', 'notion', 'github'] as const).map((service) => ({
     service,
-    nom: service === 'github' ? 'GitHub (vos dépôts)' : SERVICES[service].nom,
+    nom: service === 'github' ? 'GitHub · Créer des dépôts' : SERVICES[service].nom,
     aide: SERVICES[service].aide,
     oauth: true as const,
   })),
