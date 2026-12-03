@@ -9,8 +9,10 @@ import {
   accesGmail,
   cheminRetour,
   gmailRetour,
+  prendreTicket,
 } from '@/lib/gmail-serveur';
 import { adresseGoogle } from '@/lib/google-serveur';
+import { enregistrerLienGoogle } from '@/lib/google-lien';
 
 async function connexion(req: Request, demarrer: boolean) {
   const bloque = await guard(req);
@@ -20,8 +22,24 @@ async function connexion(req: Request, demarrer: boolean) {
   if (!gmailConfigure) return fail(503, 'La connexion Gmail doit être configurée sur le serveur.');
   try {
     if (demarrer) {
-      const corps = (await req.json().catch(() => ({}))) as { retour?: unknown };
-      const { adresse, cookie } = debutGmail(u.id, 'gmail', cheminRetour(corps.retour));
+      const corps = (await req.json().catch(() => ({}))) as {
+        retour?: unknown;
+        natif?: unknown;
+        ticket?: unknown;
+      };
+      // App iPhone / Android : fin de l'autorisation avec le ticket reçu par six://auth (à ce compte seulement).
+      if (typeof corps.ticket === 'string') {
+        const t = prendreTicket(corps.ticket, u.id);
+        if (!t) return fail(400, 'Autorisation expirée. Recommencez.');
+        const r = await enregistrerLienGoogle(u.id, t.service, t);
+        return NextResponse.json({ relie: r === 'ok', manque: r === 'manque' });
+      }
+      const { adresse, cookie } = debutGmail(
+        u.id,
+        'gmail',
+        cheminRetour(corps.retour),
+        corps.natif === true,
+      );
       const res = NextResponse.json({ adresse });
       res.cookies.set('six-gmail-oauth', cookie, {
         httpOnly: true,

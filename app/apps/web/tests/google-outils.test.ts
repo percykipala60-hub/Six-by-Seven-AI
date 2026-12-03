@@ -71,3 +71,13 @@ describe('Google dans Six', () => {
     expect(r.texte).toContain('brouillon-gmail');
   });
 });
+
+describe('connexion Google depuis l’app iPhone / Android', () => {
+  it('le ticket ne sert qu’une fois, et seulement au compte qui a commencé', async () => {
+    const { creerTicket, prendreTicket } = await import('@/lib/gmail-serveur');
+    const t = creerTicket({ id: 'moi', service: 'gmail', refresh: 'r', access: 'a', scope: 's' });
+    expect(prendreTicket(t, 'quelqu-un-d-autre')).toBeNull();
+    expect(prendreTicket(t, 'moi')?.refresh).toBe('r');
+    expect(prendreTicket(t, 'moi')).toBeNull();
+  });
+});

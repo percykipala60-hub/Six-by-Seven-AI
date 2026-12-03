@@ -176,6 +176,9 @@ public class SixAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPres
                 }
             }
             connexion.presentationContextProvider = self
+            // Fenêtre privée : iOS n'affiche plus l'alerte « … souhaite utiliser …supabase.co pour se connecter »
+            // (adresse technique peu rassurante). La personne choisit son compte dans la fenêtre elle-même.
+            connexion.prefersEphemeralWebBrowserSession = true
             self.session = connexion
             if !connexion.start() {
                 self.session = nil

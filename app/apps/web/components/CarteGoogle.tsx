@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Icon } from './Icon';
 import { entetesCompte } from '@/lib/premium-client';
+import { relierGoogle } from '@/lib/google-client';
 import { lireBrouillon, titreDocument, type Brouillon } from '@/lib/google-outils';
 
 /**
@@ -37,32 +38,18 @@ async function appeler(corps: Record<string, string>): Promise<Etat & { envoye?:
   }
 }
 
-async function relierGoogle(): Promise<string> {
-  try {
-    const r = await fetch('/api/gmail', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
-      body: JSON.stringify({ retour: window.location.pathname + window.location.search }),
-    });
-    const d = (await r.json()) as { adresse?: string; error?: string };
-    if (d.adresse?.startsWith('https://accounts.google.com/')) {
-      window.location.assign(d.adresse);
-      return '';
-    }
-    return d.error ?? 'Connexion Google indisponible.';
-  } catch {
-    return 'Le serveur de Six est inaccessible.';
-  }
-}
-
-function Relier({ onErreur }: { onErreur: (e: string) => void }) {
+function Relier({ onErreur, onRelie }: { onErreur: (e: string) => void; onRelie: () => void }) {
   return (
     <div className="gg-relier">
       <p>Reliez votre compte Google pour envoyer depuis votre adresse et créer vos documents.</p>
       <button
         type="button"
         className="btn primary"
-        onClick={() => void relierGoogle().then((e) => e && onErreur(e))}
+        onClick={() =>
+          void relierGoogle(window.location.pathname + window.location.search).then((r) =>
+            r === 'ok' ? onRelie() : r && onErreur(r),
+          )
+        }
       >
         Continuer avec Google
       </button>
@@ -143,7 +130,12 @@ function BrouillonGmail({ texte }: { texte: string }) {
           <p className="gg-corps">{b.corps}</p>
         </div>
       )}
-      {etat.relier && <Relier onErreur={(e) => setEtat({ erreur: e })} />}
+      {etat.relier && (
+        <Relier
+          onErreur={(e) => setEtat({ relier: true, erreur: e })}
+          onRelie={() => void envoyer()}
+        />
+      )}
       {etat.erreur && <p role="alert">{etat.erreur}</p>}
       <div className="gg-pied">
         {etat.fait ? (
@@ -181,7 +173,12 @@ function DocumentGoogle({ type, contenu }: { type: 'doc' | 'slides'; contenu: st
       </div>
       <p className="gg-objet">{titreDocument(contenu)}</p>
       <p className="gg-corps gg-court">{contenu.replace(/[#*`]/g, '').trim()}</p>
-      {etat.relier && <Relier onErreur={(e) => setEtat({ erreur: e })} />}
+      {etat.relier && (
+        <Relier
+          onErreur={(e) => setEtat({ relier: true, erreur: e })}
+          onRelie={() => void creer()}
+        />
+      )}
       {etat.erreur && <p role="alert">{etat.erreur}</p>}
       <div className="gg-pied">
         {etat.lien ? (

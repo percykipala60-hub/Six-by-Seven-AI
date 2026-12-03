@@ -5,6 +5,7 @@ import { entetesCompte } from '@/lib/premium-client';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { Groupe, LigneInfo } from './Liste';
 import { useConfirmer } from './Confirmer';
+import { relierGoogle, messageRetourGoogle } from '@/lib/google-client';
 
 export const connecteursExternes = [
   {
@@ -71,7 +72,7 @@ export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
     const retour = new URLSearchParams(window.location.search).get(service);
     setEtat(null);
     setJeton('');
-    setErreur(retour === 'echec' ? 'L’autorisation Google a échoué ou a été annulée.' : '');
+    setErreur(messageRetourGoogle(retour));
     if (compte.statut === 'connecte')
       void appeler(service).then((r) => {
         if (actif) setEtat(r);
@@ -84,6 +85,13 @@ export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
   async function modifier(action: 'POST' | 'DELETE') {
     setAttente(true);
     setErreur('');
+    if (service === 'gmail' && action === 'POST') {
+      const r = await relierGoogle('');
+      setAttente(false);
+      if (r === 'ok') setEtat(await appeler(service));
+      else if (r) setErreur(r);
+      return;
+    }
     const r = await appeler(service, action, action === 'POST' ? jeton : undefined);
     setAttente(false);
     if (r.error) return setErreur(r.error);
