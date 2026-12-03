@@ -94,18 +94,21 @@ export type EffortEnLigne = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export function effortEnLigne(r: ReglagesModele = reglagesCourants()): EffortEnLigne {
   if (r.gamme === 'pluton')
     return r.effort === 'bas'
-      ? 'high'
+      ? 'medium'
       : r.effort === 'extra' || r.effort === 'max'
-        ? 'max'
-        : 'xhigh';
+        ? 'xhigh'
+        : 'high';
   return ({ bas: 'low', moyen: 'medium', eleve: 'high', extra: 'xhigh', max: 'max' } as const)[
     r.effort
   ];
 }
 
-/** En ligne : la réflexion prend aussi des jetons ; Pluton en reçoit en plus de la réponse. */
+/**
+ * En ligne : la réflexion prend aussi des jetons ; Pluton en reçoit en plus de la réponse. Allégé (3 000 au lieu
+ * de 6 000, effort « high » par défaut) : un message Pluton coûte environ 3 fois un message Vénus, pas 5.
+ */
 export function jetonsReflexionEnLigne(r: ReglagesModele = reglagesCourants()): number {
-  return r.gamme === 'pluton' ? 6000 : 0;
+  return r.gamme === 'pluton' ? 3000 : 0;
 }
 
 /** Modèles en ligne qui acceptent le paramètre « effort » (les plus anciens le refusent). */

@@ -55,8 +55,8 @@ describe('Mercure, Vénus, Pluton, effort et façon de faire', () => {
 
   it('en ligne : Pluton réfléchit plus que Vénus, sans toucher aux anciens modèles', () => {
     expect(effortEnLigne(REGLAGES_DEFAUT)).toBe('medium');
-    expect(effortEnLigne(r({ gamme: 'pluton' }))).toBe('xhigh');
-    expect(effortEnLigne(r({ gamme: 'pluton', effort: 'max' }))).toBe('max');
+    expect(effortEnLigne(r({ gamme: 'pluton' }))).toBe('high');
+    expect(effortEnLigne(r({ gamme: 'pluton', effort: 'max' }))).toBe('xhigh');
     expect(jetonsReflexionEnLigne(REGLAGES_DEFAUT)).toBe(0);
     expect(jetonsReflexionEnLigne(r({ gamme: 'pluton' }))).toBeGreaterThan(0);
     expect(accepteEffort('claude-sonnet-5-5')).toBe(true);
