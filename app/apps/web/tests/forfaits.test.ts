@@ -17,11 +17,11 @@ afterEach(() => viderUsage());
 describe('forfaits', () => {
   it('prix : lancement puis prix normal, annuel moins cher', () => {
     const pro = FORFAITS[1];
-    expect(prixForfait(pro, 'mois', true)).toBe(12);
-    expect(prixForfait(pro, 'an', true)).toBe(10);
-    expect(prixForfait(pro, 'mois', false)).toBe(15);
-    expect(prixForfait(pro, 'an', false)).toBe(12);
-    expect(economieAnnuelle(pro, false)).toBe(20);
+    expect(prixForfait(pro, 'mois', true)).toBe(12.99);
+    expect(prixForfait(pro, 'an', true)).toBe(10.99);
+    expect(prixForfait(pro, 'mois', false)).toBe(15.99);
+    expect(prixForfait(pro, 'an', false)).toBe(12.99);
+    expect(economieAnnuelle(pro, false)).toBe(19);
   });
 
   it('coût réel : moteur local gratuit, petit moteur peu cher, grand moteur cher', () => {
@@ -143,7 +143,7 @@ describe('promesses des forfaits', () => {
   });
 
   it('proportionnel au prix : Ultra ne donne pas plus que son prix ne le permet par rapport à Plus', () => {
-    const rapportPrix = 49 / 15;
+    const rapportPrix = FORFAITS[2].prix.mois / FORFAITS[1].prix.mois;
     expect(LIMITES.ultra.semaine / LIMITES.plus.semaine).toBeLessThanOrEqual(rapportPrix);
     expect(LIMITES.ultra.session / LIMITES.plus.session).toBeLessThanOrEqual(rapportPrix);
     expect(LIMITES.ultra.session).toBeLessThan(LIMITES.ultra.semaine);

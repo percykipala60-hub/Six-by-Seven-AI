@@ -20,18 +20,18 @@ export const PROMESSES = {
   plusSession: 4,
   plusSemaine: 4,
   ultraSurPlus: 3,
-  ultraSemaine: 13,
+  ultraSemaine: 12,
 } as const;
 
 /**
- * Ultra (49 $) est à Plus ce que le forfait à 100 $ des grands assistants est à leur forfait à 20 $, au prorata du
- * prix : jamais plus de 49/15 de Plus, et une limite de 5 heures. Plus est fixé par la rentabilité (voir
+ * Ultra (49,99 $) est à Plus ce que le forfait à 100 $ des grands assistants est à leur forfait à 20 $, au prorata du
+ * prix : jamais plus que le rapport de leurs prix, et une limite de 5 heures. Plus est fixé par la rentabilité (voir
  * PIRE_CAS) : même un abonné qui épuise chaque semaine sa limite, payé au plus bas, nous laisse PROFIT_MINIMUM.
  */
 export const LIMITES: Record<ForfaitId, Limites> = {
-  gratuit: { session: 38, semaine: 115 },
-  plus: { session: 160, semaine: 480 },
-  ultra: { session: 520, semaine: 1565 },
+  gratuit: { session: 55, semaine: 165 },
+  plus: { session: 225, semaine: 675 },
+  ultra: { session: 700, semaine: 2110 },
 };
 
 /**
@@ -41,7 +41,7 @@ export const LIMITES: Record<ForfaitId, Limites> = {
  */
 export const PIRE_CAS = { commission: 0.3, tva: 0.27, semainesMois: 5, semainesAn: 54 } as const;
 /** Ce qu'il nous reste au minimum par abonné et par mois, en dollars, même dans le pire cas. */
-export const PROFIT_MINIMUM = 3.25;
+export const PROFIT_MINIMUM = 3;
 
 /** Ce qui nous reste par mois dans le pire cas, pour un prix et une période donnés (dollars). */
 export function profitPireCas(id: ForfaitId, prixParMois: number, periode: Periode): number {
@@ -93,8 +93,8 @@ export const FORFAITS: Forfait[] = [
     id: 'plus',
     nom: 'Plus',
     accroche: 'Pour travailler avec Six tous les jours',
-    prix: { mois: 15, an: 12 },
-    lancement: { mois: 12, an: 10 },
+    prix: { mois: 15.99, an: 12.99 },
+    lancement: { mois: 12.99, an: 10.99 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
       '4 fois plus d’usage toutes les 5 heures et chaque semaine',
@@ -110,7 +110,7 @@ export const FORFAITS: Forfait[] = [
     id: 'ultra',
     nom: 'Ultra',
     accroche: 'Pour confier à Six vos plus longues journées',
-    prix: { mois: 49, an: 40 },
+    prix: { mois: 49.99, an: 39.99 },
     inclusTitre: 'Tout Plus, plus :',
     avantages: [
       '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine',
@@ -137,9 +137,9 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
     lignes: [
       {
         libelle: 'Toutes les 5 heures',
-        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 13' },
+        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12' },
       },
-      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 4', ultra: '× 13' } },
+      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12' } },
       {
         libelle: 'Crédits d’utilisation',
         detail: 'Continuer une fois la limite atteinte',
@@ -229,6 +229,11 @@ export function prixForfait(f: Forfait, periode: Periode, lancementOuvert: boole
 }
 
 /** Économie de l'annuel sur le mensuel, en pourcentage arrondi. */
+/** Montant payé en une fois pour l'année (12 mois au prix annuel), arrondi au centime. */
+export function prixAnnuel(f: Forfait, lancementOuvert: boolean): number {
+  return Math.round(prixForfait(f, 'an', lancementOuvert) * 1200) / 100;
+}
+
 export function economieAnnuelle(f: Forfait, lancementOuvert: boolean): number {
   const m = prixForfait(f, 'mois', lancementOuvert);
   return m ? Math.round((1 - prixForfait(f, 'an', lancementOuvert) / m) * 100) : 0;

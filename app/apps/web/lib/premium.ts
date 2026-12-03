@@ -7,7 +7,13 @@ import {
   utilisateurDeRequete,
   type Utilisateur,
 } from './supabase-serveur';
-import { PACKS_CREDITS, forfait as infosForfait, prixForfait, type ForfaitId } from './forfaits';
+import {
+  PACKS_CREDITS,
+  forfait as infosForfait,
+  prixAnnuel,
+  prixForfait,
+  type ForfaitId,
+} from './forfaits';
 
 /**
  * Six Premium : un pass de 7 ou 30 jours, acheté par achat intégré Apple dans l'app iPhone (lib/achat-apple.ts).
@@ -55,7 +61,7 @@ export function abonnements(lancement = lancementOuvert()): Offre[] {
     const f = infosForfait(id);
     liste.push(
       { id: `${id}-mois`, jours: 31, montant: prixForfait(f, 'mois', lancement), devise: 'USD' },
-      { id: `${id}-an`, jours: 366, montant: prixForfait(f, 'an', lancement) * 12, devise: 'USD' },
+      { id: `${id}-an`, jours: 366, montant: prixAnnuel(f, lancement), devise: 'USD' },
     );
   }
   return liste;

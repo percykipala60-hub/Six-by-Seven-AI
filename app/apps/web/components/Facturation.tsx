@@ -485,8 +485,9 @@ export function ForfaitsSix() {
         <div className={styles.offre} role="note">
           <Icon name="sparkles" size={18} />
           <span>
-            <b>Offre de lancement</b> : Plus à {dollars(12)} par mois, ou {dollars(10)} en annuel.
-            Ce prix reste le vôtre tant que vous restez abonné.
+            <b>Offre de lancement</b> : Plus à {dollars(FORFAITS[1].lancement?.mois ?? 0)} par mois,
+            ou {dollars(FORFAITS[1].lancement?.an ?? 0)} en annuel. Ce prix reste le vôtre tant que
+            vous restez abonné.
           </span>
         </div>
       )}
@@ -541,7 +542,7 @@ export function ForfaitsSix() {
                       USD / mois
                       <br />
                       {periode === 'an'
-                        ? `${dollars(prix * 12)} payés en une fois, pour 12 mois`
+                        ? `${dollars(Math.round(prix * 1200) / 100)} payés en une fois, pour 12 mois`
                         : 'facturé chaque mois'}
                     </>
                   )}
@@ -561,7 +562,7 @@ export function ForfaitsSix() {
                           periode === 'an'
                             ? `Abonnement annuel, payé en une fois (soit ${dollars(prix)} par mois)`
                             : 'Abonnement mensuel',
-                        montant: periode === 'an' ? prix * 12 : prix,
+                        montant: periode === 'an' ? Math.round(prix * 1200) / 100 : prix,
                         forfait: x.id,
                       })
                 }
