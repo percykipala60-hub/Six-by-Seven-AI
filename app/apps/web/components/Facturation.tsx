@@ -215,7 +215,7 @@ function Section({
           <h2>{titre}</h2>
           {texte && <p>{texte}</p>}
         </div>
-        {action}
+        {action && <div className={styles.sectionAction}>{action}</div>}
       </div>
       {children}
     </section>

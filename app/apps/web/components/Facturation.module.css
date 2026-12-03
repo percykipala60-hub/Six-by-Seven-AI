@@ -645,3 +645,151 @@
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Facturation sur petit téléphone : tout aligné, en cartes, rien ne se chevauche ---------- */
+.forfait .btn,
+.sectionAction .btn {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .page {
+    gap: 0;
+  }
+  /* En-tête du forfait : une carte. Emblème + nom + période en haut, renouvellement dessous, bouton pleine largeur. */
+  .forfait {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-areas:
+      'emb nom'
+      'emb per'
+      'txt txt'
+      'btn btn';
+    gap: 2px 14px;
+    margin: 4px 0 8px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background:
+      radial-gradient(
+        120% 90% at 0% 0%,
+        color-mix(in srgb, var(--accent-b) 9%, transparent),
+        transparent 60%
+      ),
+      var(--card);
+  }
+  .forfait .embleme {
+    grid-area: emb;
+    align-self: center;
+    width: 48px;
+    height: 48px;
+  }
+  .forfaitTxt {
+    display: contents;
+  }
+  .forfaitTxt b {
+    grid-area: nom;
+    align-self: end;
+    font-size: 1.12rem;
+  }
+  .forfaitTxt .periode {
+    grid-area: per;
+    align-self: start;
+    color: var(--muted) !important;
+    font-size: 0.86rem !important;
+  }
+  .forfaitTxt span:last-child {
+    grid-area: txt;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+  }
+  .forfait .btn {
+    grid-area: btn;
+    width: 100%;
+    margin: 14px 0 0;
+    min-height: 44px;
+  }
+
+  /* Sections : titre et phrase, le contenu, puis le bouton d'action en bas, pleine largeur. */
+  .section {
+    gap: 12px;
+    padding: 22px 0;
+  }
+  .sectionHaut {
+    display: contents;
+  }
+  .sectionHaut p {
+    max-width: none;
+  }
+  .sectionAction {
+    order: 1;
+  }
+  .sectionAction .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Lignes (moyen de paiement, numéro fiscal, résiliation) : une carte douce, bouton compact à droite. */
+  .moyen {
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .moyen .ligneTxt b {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .moyen .btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+  .tuile {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Factures : une carte par facture (date et montant, puis statut et PDF), plus de tableau serré. */
+  .factures {
+    display: grid;
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .factureTete {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .facture,
+  .factureTete + .facture {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 14px;
+    font-size: 0.92rem;
+  }
+  .factureTete + .facture {
+    border-top: 0;
+  }
+  .facture > :nth-child(1) {
+    font-weight: 600;
+  }
+  .facture > :nth-child(2) {
+    justify-self: end;
+    font-weight: 600;
+  }
+  .facture > :nth-child(3) {
+    font-size: 0.8rem;
+  }
+  .facture > :nth-child(4) {
+    justify-self: end;
+  }
+  .facture .lien {
+    font-size: 0.82rem;
+    text-decoration: none;
+  }
+}
