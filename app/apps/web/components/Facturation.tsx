@@ -489,10 +489,11 @@ export function ForfaitsSix() {
             {etat.lancementFin
               ? ` (jusqu’au ${new Date(etat.lancementFin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })})`
               : ''}
-            : Plus à {dollars(FORFAITS[1].lancement?.mois ?? 0)} par mois ou{' '}
-            {dollars(FORFAITS[1].lancement?.an ?? 0)} en annuel, Ultra à{' '}
-            {dollars(FORFAITS[2].lancement?.mois ?? 0)} et Ultra+ à{' '}
-            {dollars(FORFAITS[3].lancement?.mois ?? 0)} par mois. Ce prix reste le vôtre tant que
+            : Plus à {dollars(FORFAITS[1].lancement?.mois ?? 0)} par mois, Ultra à{' '}
+            {dollars(FORFAITS[2].lancement?.mois ?? 0)} par mois ou{' '}
+            {dollars(FORFAITS[2].lancement?.an ?? 0)} en annuel, Ultra+ à{' '}
+            {dollars(FORFAITS[3].lancement?.mois ?? 0)} par mois ou{' '}
+            {dollars(FORFAITS[3].lancement?.an ?? 0)} en annuel. Ce prix reste le vôtre tant que
             vous restez abonné.
           </span>
         </div>
@@ -510,7 +511,9 @@ export function ForfaitsSix() {
           >
             {p === 'mois' ? 'Mensuel' : 'Annuel'}
             {p === 'an' && (
-              <span className={styles.economie}>−{economieAnnuelle(FORFAITS[1], lancement)} %</span>
+              <span className={styles.economie}>
+                −{Math.max(...FORFAITS.map((x) => economieAnnuelle(x, lancement)))} %
+              </span>
             )}
           </button>
         ))}

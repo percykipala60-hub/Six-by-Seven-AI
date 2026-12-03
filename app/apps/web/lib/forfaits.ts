@@ -74,7 +74,8 @@ export type Forfait = {
   prix: Record<Periode, number>;
   /**
    * Prix de l'offre de lancement (une semaine après la sortie, gardé tant que l'abonnement continue). Échelle :
-   * tous les mensuels sont réduits ; en annuel, seul Plus l'est (l'annuel réduit est le cas le plus serré).
+   * tous les mensuels sont réduits ; en annuel, seulement Ultra et Ultra+ (Plus annuel réduit tombait à l'équilibre
+   * exact dans le pire cas, Ultra et Ultra+ gardent une marge).
    */
   lancement?: Partial<Record<Periode, number>>;
   /** Titre de la liste : « Pour commencer », « Tout Gratuit, plus : »… */
@@ -103,7 +104,7 @@ export const FORFAITS: Forfait[] = [
     nom: 'Plus',
     accroche: 'Pour travailler avec Six tous les jours',
     prix: { mois: 15.99, an: 13.59 },
-    lancement: { mois: 12.99, an: 10.99 },
+    lancement: { mois: 12.99 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
       '8 fois plus d’usage toutes les 5 heures et chaque semaine',
@@ -120,7 +121,7 @@ export const FORFAITS: Forfait[] = [
     nom: 'Ultra',
     accroche: 'Pour confier à Six vos plus longues journées',
     prix: { mois: 49.99, an: 42.49 },
-    lancement: { mois: 44.99 },
+    lancement: { mois: 44.99, an: 38.24 },
     inclusTitre: 'Tout Plus, plus :',
     avantages: [
       '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine',
@@ -135,7 +136,7 @@ export const FORFAITS: Forfait[] = [
     nom: 'Ultra+',
     accroche: 'Pour ceux qui ne veulent jamais attendre',
     prix: { mois: 99.99, an: 84.99 },
-    lancement: { mois: 89.99 },
+    lancement: { mois: 89.99, an: 76.49 },
     inclusTitre: 'Tout Ultra, plus :',
     avantages: [
       'Aucune limite de 5 heures',

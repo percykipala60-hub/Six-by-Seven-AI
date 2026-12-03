@@ -18,7 +18,9 @@ describe('forfaits', () => {
   it('prix : lancement puis prix normal, annuel moins cher', () => {
     const pro = FORFAITS[1];
     expect(prixForfait(pro, 'mois', true)).toBe(12.99);
-    expect(prixForfait(pro, 'an', true)).toBe(10.99);
+    expect(prixForfait(pro, 'an', true)).toBe(13.59);
+    expect(prixForfait(FORFAITS[2], 'an', true)).toBe(38.24);
+    expect(prixForfait(FORFAITS[3], 'an', true)).toBe(76.49);
     expect(prixForfait(pro, 'mois', false)).toBe(15.99);
     expect(prixForfait(pro, 'an', false)).toBe(13.59);
     expect(economieAnnuelle(pro, false)).toBe(15);
