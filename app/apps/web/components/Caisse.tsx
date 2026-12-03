@@ -58,23 +58,32 @@ function Vignette({ article }: { article: ArticleCaisse }) {
 }
 
 function Etapes({ etape, onEtape }: { etape: 1 | 2; onEtape: (e: 1 | 2) => void }) {
+  const etapes = [
+    { n: 1 as const, long: 'Informations de paiement', court: 'Paiement' },
+    { n: 2 as const, long: 'Vérification et achat', court: 'Vérification' },
+  ];
   return (
-    <ol className={styles.etapes}>
-      <li className={etape === 1 ? styles.etapeActive : undefined}>
-        <button type="button" onClick={() => onEtape(1)}>
-          <span className={styles.long}>Informations de paiement</span>
-          <span className={styles.court}>1. Paiement</span>
-        </button>
-      </li>
-      <li aria-hidden="true" className={styles.fleche}>
-        ▸
-      </li>
-      <li className={etape === 2 ? styles.etapeActive : undefined}>
-        <span>
-          <span className={styles.long}>Vérification et achat</span>
-          <span className={styles.court}>2. Vérification</span>
-        </span>
-      </li>
+    <ol className={styles.etapes} aria-label="Étapes du paiement">
+      {etapes.map((e, i) => {
+        const fait = e.n < etape;
+        const actif = e.n === etape;
+        return (
+          <li
+            key={e.n}
+            className={`${styles.etape}${actif ? ` ${styles.actif}` : ''}${fait ? ` ${styles.fait}` : ''}`}
+            aria-current={actif ? 'step' : undefined}
+          >
+            {i > 0 && <span className={styles.trait} aria-hidden="true" />}
+            <button type="button" disabled={e.n > etape} onClick={() => onEtape(e.n)}>
+              <span className={styles.pastille}>
+                {fait ? <Icon name="check" size={13} /> : e.n}
+              </span>
+              <span className={styles.long}>{e.long}</span>
+              <span className={styles.court}>{e.court}</span>
+            </button>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -115,8 +124,8 @@ export function Caisse({ article, onFermer }: { article: ArticleCaisse; onFermer
           </button>
           <Etapes etape={etape} onEtape={setEtape} />
           <span className={styles.marque}>
-            <Icon name="lock" size={14} />
-            Six
+            <Icon name="lock" size={13} />
+            Paiement sécurisé
           </span>
         </div>
       </header>

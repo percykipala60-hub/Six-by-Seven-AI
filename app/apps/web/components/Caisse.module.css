@@ -40,62 +40,81 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.92rem;
 }
-.etapes button,
-.etapes > li > span {
-  display: inline-block;
-  white-space: nowrap;
-  padding: 9px 14px;
+.etape {
+  display: flex;
+  align-items: center;
+}
+.etape button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
   border: 0;
-  border-radius: 999px;
   background: none;
   color: var(--muted);
   font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
-.etapes .long,
-.etapes .court {
-  padding: 0;
-  background: none;
-  color: inherit;
+.etape button:disabled {
+  cursor: default;
 }
-.etapes .court {
-  display: none;
+.pastille {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
-.etapeActive button,
-.etapeActive > span {
-  position: relative;
+.actif button {
+  color: var(--ink);
+}
+.actif .pastille {
+  border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
 }
-.etapeActive button::after,
-.etapeActive > span::after {
-  content: '';
-  position: absolute;
-  bottom: -6px;
-  left: 50%;
-  border: 6px solid transparent;
-  border-top-color: var(--ink);
-  border-bottom: 0;
-  transform: translateX(-50%);
+.fait button {
+  color: var(--ink);
 }
-.fleche {
-  color: var(--c-label);
-  font-size: 0.7rem;
+.fait .pastille {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+.trait {
+  width: 56px;
+  height: 1.5px;
+  margin: 0 14px;
+  background: var(--line);
+}
+.fait + .etape .trait,
+.actif .trait {
+  background: var(--ink);
+}
+.court {
+  display: none;
 }
 .marque {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--muted);
-  font-size: 1.05rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .contenu {
@@ -370,17 +389,20 @@
     display: none;
   }
   .etapes {
-    gap: 6px;
-    font-size: 0.78rem;
+    justify-content: flex-start;
   }
-  .etapes button,
-  .etapes > li > span {
-    padding: 8px 11px;
+  .etape button {
+    gap: 8px;
+    font-size: 0.85rem;
   }
-  .etapes .long {
+  .trait {
+    width: 28px;
+    margin: 0 8px;
+  }
+  .long {
     display: none;
   }
-  .etapes .court {
+  .court {
     display: inline;
   }
   .contenu {
