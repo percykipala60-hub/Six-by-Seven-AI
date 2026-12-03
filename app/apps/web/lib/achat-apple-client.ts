@@ -15,6 +15,8 @@ export const PRODUIT_APPLE: Record<OffrePremium['id'], string> = {
   'plus-an': 'com.sevenai.six.plus.annuel',
   'ultra-mois': 'com.sevenai.six.ultra.mensuel',
   'ultra-an': 'com.sevenai.six.ultra.annuel',
+  'ultraplus-mois': 'com.sevenai.six.ultraplus.mensuel',
+  'ultraplus-an': 'com.sevenai.six.ultraplus.annuel',
   'credits-5': 'com.sevenai.six.credits.5',
   'credits-10': 'com.sevenai.six.credits.10',
   'credits-25': 'com.sevenai.six.credits.25',

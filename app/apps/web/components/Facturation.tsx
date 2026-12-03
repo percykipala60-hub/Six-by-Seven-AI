@@ -623,15 +623,16 @@ export function ForfaitsSix() {
                   <Valeur v={l.v.gratuit} />
                   <Valeur v={l.v.plus} />
                   <Valeur v={l.v.ultra} />
+                  <Valeur v={l.v.ultraplus} />
                 </div>
               ))}
             </div>
           ))}
         </div>
         <p className="lg-pied">
-          Chaque forfait a une limite par session de 5 heures et une limite par semaine, mesurées
-          selon la lourdeur réelle des demandes. Prix en dollars US, taxes comprises lorsqu’elles
-          s’appliquent.
+          Chaque forfait a une limite par semaine et, sauf Ultra+, une limite par session de 5
+          heures, mesurées selon la lourdeur réelle des demandes. Prix en dollars US, taxes
+          comprises lorsqu’elles s’appliquent.
           {f.achatIci &&
             ' Abonnement renouvelé automatiquement, résiliable dans les réglages de votre identifiant Apple.'}
         </p>

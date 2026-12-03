@@ -8,7 +8,7 @@
 alter table public.paiements drop constraint if exists paiements_offre_check;
 alter table public.paiements add constraint paiements_offre_check check (offre in (
   '7j', '30j',
-  'plus-mois', 'plus-an', 'ultra-mois', 'ultra-an',
+  'plus-mois', 'plus-an', 'ultra-mois', 'ultra-an', 'ultraplus-mois', 'ultraplus-an',
   'credits-5', 'credits-10', 'credits-25', 'credits-50'
 ));
 alter table public.paiements drop constraint if exists paiements_jours_check;

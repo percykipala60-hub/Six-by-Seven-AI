@@ -75,30 +75,40 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           'Chaque demande compte selon sa lourdeur réelle : une question courte compte très peu, une longue tâche avec Pluton beaucoup plus. Le Chat, Responsive et Cosinus partagent les mêmes limites.'
         }
       >
-        <Jauge
-          label="Session en cours"
-          part={u.session.part}
-          bas={
-            u.session.fin
-              ? `Se renouvelle ${dans(u.session.fin)}`
-              : 'Commence à votre prochain message, pour 5 heures'
-          }
-        />
+        {u.forfait !== 'ultraplus' && (
+          <Jauge
+            label="Session en cours"
+            part={u.session.part}
+            bas={
+              u.session.fin
+                ? `Se renouvelle ${dans(u.session.fin)}`
+                : 'Commence à votre prochain message, pour 5 heures'
+            }
+          />
+        )}
         <Jauge
           label="Cette semaine"
           part={u.semaine.part}
           bas={`Se renouvelle ${jourEtHeure(u.semaine.fin)}`}
         />
       </Groupe>
-      {u.forfait !== 'ultra' && !u.sansLimite && (
+      {u.forfait !== 'ultraplus' && !u.sansLimite && (
         <Groupe>
           <Ligne
             icon="haut"
-            label={u.forfait === 'gratuit' ? 'Passer à Plus' : 'Passer à Ultra'}
+            label={
+              u.forfait === 'gratuit'
+                ? 'Passer à Plus'
+                : u.forfait === 'plus'
+                  ? 'Passer à Ultra'
+                  : 'Passer à Ultra+'
+            }
             sous={
               u.forfait === 'gratuit'
                 ? '4 fois plus d’usage, Vénus, Pluton et Cosinus'
-                : '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine'
+                : u.forfait === 'plus'
+                  ? '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine'
+                  : 'Aucune limite de 5 heures, 2,5 fois l’usage d’Ultra'
             }
             onClick={() => onOuvrir('forfaits')}
           />

@@ -99,6 +99,7 @@ describe('crédits d’utilisation', () => {
     expect(estCredits('credits-25')).toBe(true);
     expect(estCredits('plus-mois')).toBe(false);
     expect(forfaitDeLOffre('ultra-an')).toBe('ultra');
+    expect(forfaitDeLOffre('ultraplus-mois')).toBe('ultraplus');
   });
   it('prix sur le solde : coût réel majoré, une question Mercure coûte un peu plus d’un centime', async () => {
     const { prixCredits } = await import('@/lib/credits');
@@ -140,6 +141,14 @@ describe('promesses des forfaits', () => {
     expect(LIMITES.ultra.session).toBeGreaterThanOrEqual(
       LIMITES.plus.session * PROMESSES.ultraSurPlus * marge,
     );
+    expect(LIMITES.ultraplus.semaine).toBeGreaterThanOrEqual(
+      LIMITES.ultra.semaine * PROMESSES.ultraplusSurUltra * marge,
+    );
+    expect(LIMITES.ultraplus.semaine).toBeGreaterThanOrEqual(
+      g.semaine * PROMESSES.ultraplusSemaine * marge,
+    );
+    // Ultra+ : pas de limite de 5 heures (la session vaut toute la semaine).
+    expect(LIMITES.ultraplus.session).toBe(LIMITES.ultraplus.semaine);
   });
 
   it('proportionnel au prix : Ultra ne donne pas plus que son prix ne le permet par rapport à Plus', () => {

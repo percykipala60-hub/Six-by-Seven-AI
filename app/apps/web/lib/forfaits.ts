@@ -6,7 +6,7 @@
  * Partagé par l'app et le serveur : aucune lecture d'environnement ici.
  */
 
-export type ForfaitId = 'gratuit' | 'plus' | 'ultra';
+export type ForfaitId = 'gratuit' | 'plus' | 'ultra' | 'ultraplus';
 export type Periode = 'mois' | 'an';
 
 /** Limites en millièmes de dollar de coût réel (1000 = 1 $). */
@@ -21,6 +21,8 @@ export const PROMESSES = {
   plusSemaine: 4,
   ultraSurPlus: 3,
   ultraSemaine: 12,
+  ultraplusSurUltra: 2.5,
+  ultraplusSemaine: 32,
 } as const;
 
 /**
@@ -32,6 +34,8 @@ export const LIMITES: Record<ForfaitId, Limites> = {
   gratuit: { session: 55, semaine: 165 },
   plus: { session: 225, semaine: 675 },
   ultra: { session: 700, semaine: 2110 },
+  // Ultra+ (99,99 $) : 2,5 fois Ultra chaque semaine, et pas de limite de 5 heures.
+  ultraplus: { session: 5400, semaine: 5400 },
 };
 
 /**
@@ -120,6 +124,18 @@ export const FORFAITS: Forfait[] = [
       'Nouveautés en avant-première',
     ],
   },
+  {
+    id: 'ultraplus',
+    nom: 'Ultra+',
+    accroche: 'Pour ceux qui ne veulent jamais attendre',
+    prix: { mois: 99.99, an: 79.99 },
+    inclusTitre: 'Tout Ultra, plus :',
+    avantages: [
+      'Aucune limite de 5 heures',
+      '2,5 fois l’usage d’Ultra chaque semaine',
+      'La plus haute priorité aux heures chargées',
+    ],
+  },
 ];
 
 /** Une valeur du tableau comparatif : inclus (true), absent (false) ou précisé (texte). */
@@ -137,60 +153,86 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
     lignes: [
       {
         libelle: 'Toutes les 5 heures',
-        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12' },
+        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12', ultraplus: 'Sans limite' },
       },
-      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12' } },
+      {
+        libelle: 'Chaque semaine',
+        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12', ultraplus: '× 32' },
+      },
       {
         libelle: 'Crédits d’utilisation',
         detail: 'Continuer une fois la limite atteinte',
-        v: { gratuit: true, plus: true, ultra: true },
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
       },
-      { libelle: 'Priorité aux heures chargées', v: { gratuit: false, plus: false, ultra: true } },
+      {
+        libelle: 'Priorité aux heures chargées',
+        v: { gratuit: false, plus: false, ultra: true, ultraplus: true },
+      },
     ],
   },
   {
     titre: 'Modèles',
     lignes: [
-      { libelle: 'Mercure', detail: 'Rapide', v: { gratuit: true, plus: true, ultra: true } },
-      { libelle: 'Vénus', detail: 'Équilibré', v: { gratuit: false, plus: true, ultra: true } },
+      {
+        libelle: 'Mercure',
+        detail: 'Rapide',
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
+      },
+      {
+        libelle: 'Vénus',
+        detail: 'Équilibré',
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
+      },
       {
         libelle: 'Pluton',
         detail: 'Le plus capable',
-        v: { gratuit: false, plus: true, ultra: true },
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
       },
     ],
   },
   {
     titre: 'Ce que Six fait pour vous',
     lignes: [
-      { libelle: 'Chat et Responsive', v: { gratuit: true, plus: true, ultra: true } },
-      { libelle: 'Recherche sur le web', v: { gratuit: true, plus: true, ultra: true } },
+      {
+        libelle: 'Chat et Responsive',
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
+      },
+      {
+        libelle: 'Recherche sur le web',
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
+      },
       {
         libelle: 'Documents Word, Excel, PowerPoint',
-        v: { gratuit: true, plus: true, ultra: true },
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
       },
-      { libelle: 'Dictée et voix', v: { gratuit: true, plus: true, ultra: true } },
+      { libelle: 'Dictée et voix', v: { gratuit: true, plus: true, ultra: true, ultraplus: true } },
       {
         libelle: 'Cosinus',
         detail: 'Navigateur, fichiers, ordinateur',
-        v: { gratuit: false, plus: true, ultra: true },
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
       },
       {
         libelle: 'Tâches confiées et planifiées',
-        v: { gratuit: false, plus: true, ultra: 'Plus longues' },
+        v: { gratuit: false, plus: true, ultra: 'Plus longues', ultraplus: 'Plus longues' },
       },
     ],
   },
   {
     titre: 'Connecteurs',
     lignes: [
-      { libelle: 'Gmail, Agenda, Drive', v: { gratuit: false, plus: true, ultra: true } },
-      { libelle: 'GitHub', v: { gratuit: false, plus: true, ultra: true } },
-      { libelle: 'Notion, Slack, Canva', v: { gratuit: false, plus: true, ultra: true } },
+      {
+        libelle: 'Gmail, Agenda, Drive',
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
+      },
+      { libelle: 'GitHub', v: { gratuit: false, plus: true, ultra: true, ultraplus: true } },
+      {
+        libelle: 'Notion, Slack, Canva',
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
+      },
       {
         libelle: 'En arrière-plan',
         detail: 'Tâches qui utilisent vos connecteurs',
-        v: { gratuit: false, plus: false, ultra: true },
+        v: { gratuit: false, plus: false, ultra: true, ultraplus: true },
       },
     ],
   },
@@ -199,19 +241,28 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
     lignes: [
       {
         libelle: 'Fichiers joints',
-        v: { gratuit: 'Légers', plus: 'Lourds', ultra: 'Très lourds' },
+        v: { gratuit: 'Légers', plus: 'Lourds', ultra: 'Très lourds', ultraplus: 'Très lourds' },
       },
-      { libelle: 'Mémoire entre conversations', v: { gratuit: true, plus: true, ultra: true } },
+      {
+        libelle: 'Mémoire entre conversations',
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
+      },
       {
         libelle: 'Synchronisation sur vos appareils',
-        v: { gratuit: false, plus: true, ultra: true },
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
       },
       {
         libelle: 'Environnements Cloud et partages',
-        v: { gratuit: false, plus: true, ultra: true },
+        v: { gratuit: false, plus: true, ultra: true, ultraplus: true },
       },
-      { libelle: 'App de bureau, Remote', v: { gratuit: true, plus: true, ultra: true } },
-      { libelle: 'Nouveautés en avant-première', v: { gratuit: false, plus: false, ultra: true } },
+      {
+        libelle: 'App de bureau, Remote',
+        v: { gratuit: true, plus: true, ultra: true, ultraplus: true },
+      },
+      {
+        libelle: 'Nouveautés en avant-première',
+        v: { gratuit: false, plus: false, ultra: true, ultraplus: true },
+      },
     ],
   },
 ];

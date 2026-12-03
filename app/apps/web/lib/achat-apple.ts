@@ -35,6 +35,8 @@ export const PRODUITS_APPLE: Record<string, OffreId> = {
   'com.sevenai.six.plus.annuel': 'plus-an',
   'com.sevenai.six.ultra.mensuel': 'ultra-mois',
   'com.sevenai.six.ultra.annuel': 'ultra-an',
+  'com.sevenai.six.ultraplus.mensuel': 'ultraplus-mois',
+  'com.sevenai.six.ultraplus.annuel': 'ultraplus-an',
   // Crédits d'utilisation (achats consommables).
   'com.sevenai.six.credits.5': 'credits-5',
   'com.sevenai.six.credits.10': 'credits-10',

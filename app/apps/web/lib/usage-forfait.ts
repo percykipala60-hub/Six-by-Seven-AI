@@ -176,7 +176,9 @@ export async function limiteAtteinte(
       ? ' Passez à Plus pour continuer (Réglages → Facturation).'
       : forfait === 'plus'
         ? ' Passez à Ultra pour aller plus loin (Réglages → Facturation).'
-        : '';
+        : forfait === 'ultra'
+          ? ' Passez à Ultra+ pour ne plus avoir de limite de 5 heures (Réglages → Facturation).'
+          : '';
   if (lecture.semaine >= l.semaine)
     return `Vous avez atteint la limite de la semaine. Elle se renouvelle ${jourEtHeure(lecture.finSemaine)}.${suite}`;
   if (lecture.session && lecture.session.somme >= l.session)

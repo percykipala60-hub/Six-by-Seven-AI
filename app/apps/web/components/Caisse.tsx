@@ -32,7 +32,12 @@ const usd = (n: number) =>
   `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $ US`;
 
 function Vignette({ article }: { article: ArticleCaisse }) {
-  const n = article.forfait === 'ultra' ? 3 : article.forfait === 'plus' ? 2 : 1;
+  const n =
+    article.forfait === 'ultraplus' || article.forfait === 'ultra'
+      ? 3
+      : article.forfait === 'plus'
+        ? 2
+        : 1;
   return (
     <span className={styles.vignette} aria-hidden="true">
       {article.forfait ? (

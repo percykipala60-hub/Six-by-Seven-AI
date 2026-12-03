@@ -29,6 +29,8 @@ export type OffrePremium = {
     | 'plus-an'
     | 'ultra-mois'
     | 'ultra-an'
+    | 'ultraplus-mois'
+    | 'ultraplus-an'
     | 'credits-5'
     | 'credits-10'
     | 'credits-25'

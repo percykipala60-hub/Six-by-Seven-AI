@@ -33,6 +33,8 @@ export type OffreId =
   | 'plus-an'
   | 'ultra-mois'
   | 'ultra-an'
+  | 'ultraplus-mois'
+  | 'ultraplus-an'
   | 'credits-5'
   | 'credits-10'
   | 'credits-25'
@@ -57,7 +59,7 @@ export function lancementOuvert(maintenant = Date.now()): boolean {
 /** Abonnements Plus et Ultra, mensuels ou annuels (montant payé à chaque échéance, en dollars). */
 export function abonnements(lancement = lancementOuvert()): Offre[] {
   const liste: Offre[] = [];
-  for (const id of ['plus', 'ultra'] as const) {
+  for (const id of ['plus', 'ultra', 'ultraplus'] as const) {
     const f = infosForfait(id);
     liste.push(
       { id: `${id}-mois`, jours: 31, montant: prixForfait(f, 'mois', lancement), devise: 'USD' },
@@ -80,7 +82,7 @@ export function offre(id: unknown): Offre | null {
 
 /** Forfait qu'active une offre : les anciens pass de 7 et 30 jours valent Plus. */
 export function forfaitDeLOffre(id: string): ForfaitId {
-  return id.startsWith('ultra') ? 'ultra' : 'plus';
+  return id.startsWith('ultraplus') ? 'ultraplus' : id.startsWith('ultra') ? 'ultra' : 'plus';
 }
 
 /** Limites gratuites par jour (0 = pas de limite). */
