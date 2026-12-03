@@ -3089,6 +3089,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             ))}
           </ul>
         )}
+        {/* Outils du navigateur (repères) : petite barre posée sur la barre de saisie, placée ici par le volet. */}
+        <div id="six-outils-volet" className="seven-outils-volet" />
         <div className="seven-capsule carte">
           <button
             type="button"

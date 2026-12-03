@@ -280,6 +280,8 @@ function creerNavigateur(ctx) {
       'taille',
       'fichier',
       'retirer',
+      'outil',
+      'masquer-outils',
     ];
     if (!permis.includes(m.type)) return false;
     if (m.type === 'fichier') {
@@ -305,6 +307,12 @@ function creerNavigateur(ctx) {
         type: 'retirer',
         index: borne(m.index, 0, 50),
       });
+      return true;
+    }
+    if (m.type === 'outil') {
+      // Petite barre des repères : seulement l'un des quatre outils.
+      if (!['pointeur', 'crayon', 'cadre', 'texte'].includes(m.outil)) return false;
+      ctx.appli()?.webContents.send('six:flottant-message', { type: 'outil', outil: m.outil });
       return true;
     }
     const message =

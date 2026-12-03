@@ -298,3 +298,70 @@ body.reduit .logo {
   background: var(--ink);
   color: var(--card);
 }
+
+/* Petite barre des repères : posée sur la barre de saisie, comme si elles ne faisaient qu'un. */
+.reperes {
+  display: flex;
+  align-self: flex-end;
+  gap: 2px;
+  margin: 0 auto -23px;
+  padding: 4px 10px 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+}
+.reperes[hidden] {
+  display: none;
+}
+.reperes button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+}
+.reperes button:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+.reperes button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  color: var(--ink);
+}
+.reperes svg {
+  width: 16px;
+  height: 16px;
+}
+/* Sans barre de saisie (volet non agrandi) : la petite barre seule, en bas au milieu du site. */
+body.seulement-outils .saisie,
+body.seulement-outils .pastille,
+body.seulement-outils .rond,
+body.seulement-outils .fil,
+body.seulement-outils .logo {
+  display: none !important;
+}
+body.seulement-outils .barre {
+  align-items: center;
+  padding: 0 0 8px;
+}
+body.seulement-outils .outils {
+  justify-content: center;
+}
+body.seulement-outils .reperes {
+  margin: 0;
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+/* La barre de saisie passe devant le bas de la petite barre : les deux ne font qu'un. */
+.saisie {
+  position: relative;
+  z-index: 1;
+}

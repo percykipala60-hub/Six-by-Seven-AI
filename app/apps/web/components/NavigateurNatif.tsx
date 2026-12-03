@@ -52,6 +52,7 @@ type PontBureau = {
         mime?: string;
         donnees?: ArrayBuffer | Uint8Array;
         index?: number;
+        outil?: string;
       }) => void,
     ) => () => void;
     ouvrir: (url: string) => Promise<boolean>;
@@ -76,13 +77,18 @@ type PontBureau = {
 };
 /** État affiché par la barre posée par-dessus le site. */
 type EtatCouche = {
-  reduit: boolean;
-  conversation: boolean;
+  reduit?: boolean;
+  conversation?: boolean;
   /** Derniers messages, quand la conversation est ouverte (affichée dans la couche, au-dessus du site). */
-  fil: MessageFil[];
-  pieces: PieceFil[];
+  fil?: MessageFil[];
+  pieces?: PieceFil[];
   couleurs: Record<string, string>;
-  logo: string;
+  logo?: string;
+  /** Petite barre des repères : affichée, outil choisi, repères en cours ; seule (sans la barre de saisie). */
+  outils?: boolean;
+  outil?: string;
+  actifs?: boolean;
+  seulementOutils?: boolean;
 };
 
 /** Élément choisi par la personne dans la vraie page (sélection en direct). */
@@ -208,6 +214,12 @@ export function NavigateurNatif({
         const r = el.getBoundingClientRect();
         // Barre de saisie par-dessus le site : seulement quand la discussion est devenue la barre flottante.
         const couche = Boolean(pont.navigateur.flottant) && html.hasAttribute('data-chat-flottant');
+        // Petite barre des repères (Volet.tsx publie data-reperes-*) : sur la barre posée, ou seule en bas au milieu.
+        const outils = {
+          outils: html.hasAttribute('data-reperes-outils'),
+          outil: html.dataset.reperesOutil ?? '',
+          actifs: html.hasAttribute('data-reperes-actifs'),
+        };
         void pont.navigateur.afficher({
           x: r.left,
           y: r.top,
@@ -242,6 +254,23 @@ export function NavigateurNatif({
               pieces: lirePieces(),
               couleurs,
               logo: `${location.origin}/icon.png`,
+              ...outils,
+            },
+          );
+        } else if (outils.outils && pont.navigateur.flottant) {
+          delete html.dataset.coucheFlottante;
+          const style = getComputedStyle(html);
+          void pont.navigateur.flottant(
+            { x: r.left + r.width / 2 - 130, y: r.bottom - 64, largeur: 260, hauteur: 52 },
+            {
+              seulementOutils: true,
+              couleurs: Object.fromEntries(
+                ['--card', '--ink', '--muted', '--line', '--brand'].map((k) => [
+                  k,
+                  style.getPropertyValue(k).trim(),
+                ]),
+              ),
+              ...outils,
             },
           );
         } else {
@@ -268,6 +297,9 @@ export function NavigateurNatif({
       else if (m.type === 'reduire') window.dispatchEvent(new Event('six-chat-reduire'));
       else if (m.type === 'agrandir') window.dispatchEvent(new Event('six-chat-afficher'));
       else if (m.type === 'conversation') window.dispatchEvent(new Event('six-chat-conversation'));
+      else if (m.type === 'outil' && typeof m.outil === 'string')
+        window.dispatchEvent(new CustomEvent('six-outil-repere', { detail: m.outil }));
+      else if (m.type === 'masquer-outils') window.dispatchEvent(new Event('six-outils-masquer'));
     });
     placer();
     // Navigateur natif affiché : la bulle flottante de la discussion laisse la place à celle de la rangée d'onglets.
@@ -286,6 +318,9 @@ export function NavigateurNatif({
         'data-pieces-jointes',
         'data-theme',
         'data-accent',
+        'data-reperes-outils',
+        'data-reperes-outil',
+        'data-reperes-actifs',
       ],
     });
     window.addEventListener('resize', placer);
