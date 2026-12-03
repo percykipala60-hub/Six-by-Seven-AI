@@ -219,124 +219,116 @@ function Section({
   );
 }
 
-// ---------- Forfait ----------
+// ---------- Facturation : forfait, paiement, numéro fiscal, factures, annulation ----------
 
-export function ForfaitSix({
-  onChoisir,
-  onPaiement,
-}: {
-  onChoisir: () => void;
-  onPaiement: () => void;
-}) {
+/** Ouvre la page de paiement (/paiement) dans le navigateur, avec le lien personnel du compte. */
+async function ouvrirPagePaiement(section?: 'fiscal'): Promise<string | null> {
+  // Fenêtre ouverte tout de suite (dans le geste de la personne), puis dirigée vers le lien signé.
+  const fenetre = window.open('about:blank', '_blank');
+  try {
+    const r = await fetch(`/api/paiement/lien${section ? `?section=${section}` : ''}`, {
+      method: 'POST',
+      headers: await entetesCompte(),
+    });
+    const d = (await r.json().catch(() => ({}))) as { adresse?: string; error?: string };
+    if (!r.ok || !d.adresse) {
+      fenetre?.close();
+      return d.error ?? 'Page de paiement indisponible pour le moment.';
+    }
+    if (fenetre) fenetre.location.href = d.adresse;
+    else window.location.assign(d.adresse);
+    return null;
+  } catch {
+    fenetre?.close();
+    return 'Pas de réseau. Réessayez dans un instant.';
+  }
+}
+
+export function FacturationPage({ onChoisir }: { onChoisir: () => void }) {
   const f = useFacturation();
-  const [packs, setPacks] = useState(false);
   const { etat } = f;
   if (!etat) return <Chargement etat={etat} />;
   const infos = infosForfait(f.actuel);
   const payant = f.actuel !== 'gratuit';
-  const credits = etat.credits ?? { solde: 0, actif: true, packs: [] };
-
-  async function basculer(actif: boolean) {
-    if (!etat?.credits) return;
-    f.setErreur('');
-    const avant = etat;
-    f.setEtat({ ...etat, credits: { ...etat.credits, actif } });
-    if (!(await reglerCredits(actif))) {
-      f.setEtat(avant);
-      f.setErreur('Réglage impossible pour le moment. Réessayez.');
-    }
-  }
+  const apple = etat.moyenPaiement === 'apple' || f.achatIci;
+  const derniere = etat.factures?.[0];
+  const periode = derniere?.libelle.endsWith('annuel') ? 'Annuel' : 'Mensuel';
+  const ouvrir = (section?: 'fiscal') =>
+    void ouvrirPagePaiement(section).then((m) => m && f.setErreur(m));
 
   return (
     <div className={styles.page}>
       <Messages info={f.info} erreur={f.erreur} />
 
-      <div className={styles.entete}>
-        <Embleme id={f.actuel} taille={44} />
-        <div className={styles.enteteTxt}>
-          <b>Six {infos.nom}</b>
+      <div className={styles.forfait}>
+        <Embleme id={f.actuel} taille={52} />
+        <div className={styles.forfaitTxt}>
+          <b>{payant ? `Forfait ${infos.nom}` : 'Six Gratuit'}</b>
+          <span className={styles.periode}>{payant ? periode : 'Sans abonnement'}</span>
           <span>
             {payant && etat.jusquA
-              ? `Se renouvelle le ${dateFin(etat.jusquA)}`
-              : 'Limites de session et de semaine'}
+              ? `Votre abonnement se renouvellera automatiquement le ${dateFin(etat.jusquA)}.`
+              : 'Limites de session et de semaine. Passez à Plus pour aller plus loin.'}
           </span>
         </div>
-        <button
-          type="button"
-          className={`${styles.btn} ${payant ? '' : styles.btnFort}`}
-          onClick={onChoisir}
-        >
-          {payant ? 'Changer de forfait' : 'Voir les forfaits'}
+        <button type="button" className={styles.btn} onClick={onChoisir}>
+          {payant ? 'Modifier le forfait' : 'Changer de forfait'}
         </button>
       </div>
 
       <Section
-        titre="Crédits d’utilisation"
-        texte="Quand la limite de votre forfait est atteinte, Six continue en déduisant chaque demande de votre solde, selon sa lourdeur réelle. Sans crédits, rien n’est prélevé."
-      >
-        <div className={styles.ligne}>
-          <div className={styles.ligneTxt}>
-            <b className={styles.gros}>{solde(credits.solde)}</b>
-            <span>Solde actuel · n’expire pas</span>
-          </div>
-          <button
-            type="button"
-            className={styles.btn}
-            aria-expanded={packs}
-            onClick={() => setPacks(!packs)}
-          >
-            Acheter des crédits
+        titre="Paiement"
+        texte="Vous pouvez ajouter un moyen de secours au cas où celui par défaut serait refusé."
+        action={
+          <button type="button" className={styles.btn} onClick={() => ouvrir()}>
+            Ajouter un moyen de paiement
           </button>
-        </div>
-        {packs && (
-          <div className={styles.packs}>
-            {credits.packs.map((p) => {
-              const achetable = f.achatIci && Boolean(f.prixA[p.id]);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={styles.pack}
-                  disabled={!achetable || Boolean(f.busy)}
-                  onClick={() => void f.acheter(p.id, 'credits')}
-                >
-                  <b>{dollars(p.montant)}</b>
-                  <span>
-                    {f.busy === p.id
-                      ? 'Achat…'
-                      : achetable
-                        ? 'Ajouter'
-                        : etat.veille
-                          ? 'Bientôt'
-                          : 'Sur iPhone'}
-                  </span>
-                </button>
-              );
-            })}
+        }
+      >
+        {apple ? (
+          <div className={styles.moyen}>
+            <span className={styles.tuile}>
+              <Icon name="magasin" size={18} />
+            </span>
+            <div className={styles.ligneTxt}>
+              <b>
+                App Store <span className={styles.defaut}>Par défaut</span>
+              </b>
+              <span>Carte de votre identifiant Apple</span>
+            </div>
+            <a
+              className={styles.btn}
+              href="https://apps.apple.com/account/subscriptions"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Mettre à jour
+            </a>
           </div>
+        ) : (
+          <p className={styles.rien}>Aucun moyen de paiement enregistré.</p>
         )}
-        <div className={styles.liste}>
-          <LigneInterrupteur
-            id="credits-actifs"
-            icon="sparkles"
-            label="Continuer avec mes crédits"
-            sous="Une fois la limite de session ou de semaine atteinte"
-            checked={credits.actif}
-            disabled={!etat.connecte || etat.veille}
-            onChange={(on) => void basculer(on)}
-          />
+      </Section>
+
+      <Section titre="Numéro fiscal" texte="Votre numéro fiscal apparaît sur vos factures.">
+        <div className={styles.moyen}>
+          <div className={styles.ligneTxt}>
+            <b className={styles.normal}>
+              {etat.numeroFiscal ? etat.numeroFiscal : 'Aucun numéro fiscal enregistré'}
+            </b>
+            <span>
+              {etat.numeroFiscal
+                ? 'Affiché sur vos factures.'
+                : 'Ajoutez-en un pour l’afficher sur vos factures.'}
+            </span>
+          </div>
+          <button type="button" className={styles.btn} onClick={() => ouvrir('fiscal')}>
+            {etat.numeroFiscal ? 'Modifier' : 'Ajouter'}
+          </button>
         </div>
       </Section>
 
-      <Section
-        titre="Moyen de paiement"
-        texte="Carte, Mobile Money, App Store et vos factures."
-        action={
-          <button type="button" className={styles.btn} onClick={onPaiement}>
-            Gérer
-          </button>
-        }
-      />
+      <Factures factures={etat.factures ?? []} onErreur={f.setErreur} />
 
       {f.achatIci && (
         <Section
@@ -356,10 +348,12 @@ export function ForfaitSix({
       )}
 
       {payant && (
-        <Section
-          titre="Résiliation"
-          texte="Votre forfait reste actif jusqu’à la fin de la période payée."
-          action={
+        <Section titre="Annulation">
+          <div className={styles.moyen}>
+            <div className={styles.ligneTxt}>
+              <b className={styles.normal}>Résilier le forfait</b>
+              <span>Il reste actif jusqu’à la fin de la période payée.</span>
+            </div>
             <a
               className={`${styles.btn} ${styles.btnDanger}`}
               href="https://apps.apple.com/account/subscriptions"
@@ -368,10 +362,88 @@ export function ForfaitSix({
             >
               Résilier
             </a>
-          }
-        />
+          </div>
+        </Section>
       )}
     </div>
+  );
+}
+
+/** Réglages → Utilisation : crédits d'utilisation (solde, achat, interrupteur), comme chez les grands assistants. */
+export function CreditsSix() {
+  const f = useFacturation();
+  const [packs, setPacks] = useState(false);
+  const { etat } = f;
+  if (!etat) return null;
+  const credits = etat.credits ?? { solde: 0, actif: true, packs: [] };
+
+  async function basculer(actif: boolean) {
+    if (!etat?.credits) return;
+    f.setErreur('');
+    const avant = etat;
+    f.setEtat({ ...etat, credits: { ...etat.credits, actif } });
+    if (!(await reglerCredits(actif))) {
+      f.setEtat(avant);
+      f.setErreur('Réglage impossible pour le moment. Réessayez.');
+    }
+  }
+
+  return (
+    <Section
+      titre="Crédits d’utilisation"
+      texte="Disponibles pour toutes les tâches, une fois la limite de votre forfait atteinte. Ils n’expirent pas."
+      action={<b className={styles.gros}>{solde(credits.solde)}</b>}
+    >
+      <Messages info={f.info} erreur={f.erreur} />
+      <div className={styles.liste}>
+        <LigneInterrupteur
+          id="credits-actifs"
+          icon="sparkles"
+          label="Continuer avec mes crédits"
+          sous="Quand vous atteignez une limite de session ou de semaine"
+          checked={credits.actif}
+          disabled={!etat.connecte || etat.veille}
+          onChange={(on) => void basculer(on)}
+        />
+      </div>
+      <div className={styles.droite}>
+        <button
+          type="button"
+          className={styles.btn}
+          aria-expanded={packs}
+          onClick={() => setPacks(!packs)}
+        >
+          Acheter des crédits
+        </button>
+      </div>
+      {packs && (
+        <div className={styles.packs}>
+          {credits.packs.map((p) => {
+            const achetable = f.achatIci && Boolean(f.prixA[p.id]);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={styles.pack}
+                disabled={!achetable || Boolean(f.busy)}
+                onClick={() => void f.acheter(p.id, 'credits')}
+              >
+                <b>{dollars(p.montant)}</b>
+                <span>
+                  {f.busy === p.id
+                    ? 'Achat…'
+                    : achetable
+                      ? 'Ajouter'
+                      : etat.veille
+                        ? 'Bientôt'
+                        : 'Sur iPhone'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </Section>
   );
 }
 
@@ -547,26 +619,7 @@ export function ForfaitsSix() {
   );
 }
 
-// ---------- Moyens de paiement ----------
-
-/** Marques des moyens de paiement, en pastilles. */
-function Marque({ nom }: { nom: 'visa' | 'mastercard' | 'amex' | 'mpesa' | 'orange' | 'airtel' }) {
-  if (nom === 'mastercard')
-    return (
-      <span className={`${styles.marque} ${styles.mc}`} aria-label="Mastercard">
-        <i />
-        <i />
-      </span>
-    );
-  const texte = {
-    visa: 'VISA',
-    amex: 'AMEX',
-    mpesa: 'M-PESA',
-    orange: 'Orange',
-    airtel: 'airtel',
-  }[nom];
-  return <span className={`${styles.marque} ${styles[nom]}`}>{texte}</span>;
-}
+// ---------- Factures ----------
 
 async function telechargerRecu(f: Facture): Promise<string | null> {
   try {
@@ -599,152 +652,48 @@ async function telechargerRecu(f: Facture): Promise<string | null> {
   }
 }
 
-export function MoyensPaiementSix() {
-  const f = useFacturation();
-  const [ajout, setAjout] = useState(false);
-  const { etat } = f;
-  if (!etat) return <Chargement etat={etat} />;
-  const apple = etat.moyenPaiement === 'apple' || f.achatIci;
-  const factures = etat.factures ?? [];
-
+/** Factures des paiements déjà faits, avec leur reçu PDF. */
+function Factures({ factures, onErreur }: { factures: Facture[]; onErreur: (m: string) => void }) {
   return (
-    <div className={styles.page}>
-      <Messages info={f.info} erreur={f.erreur} />
-
-      <Section
-        titre="Vos moyens de paiement"
-        texte="Six n’enregistre jamais votre numéro de carte : il reste chez le prestataire de paiement."
-        action={
-          <button
-            type="button"
-            className={styles.btn}
-            aria-expanded={ajout}
-            onClick={() => setAjout(!ajout)}
-          >
-            Ajouter
-          </button>
-        }
-      >
-        {apple ? (
-          <div className={styles.moyen}>
-            <span className={`${styles.marque} ${styles.apple}`}>
-              <Icon name="phone" size={14} />
-            </span>
-            <div className={styles.ligneTxt}>
-              <b>
-                App Store <span className={styles.defaut}>Par défaut</span>
-              </b>
-              <span>Carte de votre identifiant Apple</span>
-            </div>
-            <a
-              className={styles.btn}
-              href="https://apps.apple.com/account/subscriptions"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Gérer
-            </a>
+    <Section
+      titre="Factures"
+      texte={factures.length ? 'Chaque reçu est aussi envoyé par e-mail.' : undefined}
+    >
+      {factures.length ? (
+        <div className={styles.factures} role="table" aria-label="Factures">
+          <div className={`${styles.facture} ${styles.factureTete}`} role="row">
+            <span role="columnheader">Date</span>
+            <span role="columnheader">Total</span>
+            <span role="columnheader">Statut</span>
+            <span role="columnheader">Actions</span>
           </div>
-        ) : (
-          <div className={styles.vide}>
-            <Icon name="carte" size={22} />
-            <span>Aucun moyen de paiement enregistré.</span>
-          </div>
-        )}
-      </Section>
-
-      {ajout && (
-        <div className={styles.feuille} role="dialog" aria-label="Ajouter un moyen de paiement">
-          <div className={styles.feuilleHaut}>
-            <b>Ajouter un moyen de paiement</b>
-            <button type="button" aria-label="Fermer" onClick={() => setAjout(false)}>
-              <Icon name="x" size={18} />
-            </button>
-          </div>
-          <div className={styles.option}>
-            <div className={styles.marques}>
-              <Marque nom="visa" />
-              <Marque nom="mastercard" />
-              <Marque nom="amex" />
-            </div>
-            <div className={styles.ligneTxt}>
-              <b>Carte bancaire</b>
-              <span>Visa, Mastercard, American Express</span>
-            </div>
-            <span className={styles.bientot}>Bientôt</span>
-          </div>
-          <div className={styles.option}>
-            <div className={styles.marques}>
-              <Marque nom="mpesa" />
-              <Marque nom="orange" />
-              <Marque nom="airtel" />
-            </div>
-            <div className={styles.ligneTxt}>
-              <b>Mobile Money</b>
-              <span>M-Pesa, Orange Money, Airtel Money</span>
-            </div>
-            <span className={styles.bientot}>Bientôt</span>
-          </div>
-          <div className={styles.option}>
-            <div className={styles.marques}>
-              <span className={`${styles.marque} ${styles.apple}`}>
-                <Icon name="phone" size={14} />
+          {factures.map((x) => (
+            <div key={x.reference} className={styles.facture} role="row">
+              <span role="cell" title={x.libelle}>
+                {dateCourte(x.date)}
+              </span>
+              <span role="cell">{montant(x)}</span>
+              <span role="cell" className={styles.payee}>
+                Payée
+              </span>
+              <span role="cell">
+                <button
+                  type="button"
+                  className={styles.lien}
+                  onClick={() => void telechargerRecu(x).then((m) => m && onErreur(m))}
+                >
+                  Télécharger le PDF
+                </button>
               </span>
             </div>
-            <div className={styles.ligneTxt}>
-              <b>App Store</b>
-              <span>Dans l’app Six pour iPhone</span>
-            </div>
-            <span className={styles.bientot}>{f.achatIci ? 'Actif' : 'Sur iPhone'}</span>
-          </div>
+          ))}
+        </div>
+      ) : (
+        <div className={styles.vide}>
+          <Icon name="recu" size={22} />
+          <span>Aucune facture pour le moment. Vos reçus apparaîtront ici.</span>
         </div>
       )}
-
-      <Section
-        titre="Factures"
-        texte={factures.length ? 'Chaque reçu est aussi envoyé par e-mail.' : undefined}
-      >
-        {factures.length ? (
-          <div className={styles.factures} role="table" aria-label="Factures">
-            <div className={`${styles.facture} ${styles.factureTete}`} role="row">
-              <span role="columnheader">Date</span>
-              <span role="columnheader">Total</span>
-              <span role="columnheader">Statut</span>
-              <span role="columnheader">Reçu</span>
-            </div>
-            {factures.map((x) => (
-              <div key={x.reference} className={styles.facture} role="row">
-                <span role="cell" title={x.libelle}>
-                  {dateCourte(x.date)}
-                </span>
-                <span role="cell">{montant(x)}</span>
-                <span role="cell" className={styles.payee}>
-                  Payée
-                </span>
-                <span role="cell">
-                  <button
-                    type="button"
-                    className={styles.lien}
-                    onClick={() => void telechargerRecu(x).then((m) => m && f.setErreur(m))}
-                  >
-                    PDF
-                  </button>
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className={styles.vide}>
-            <Icon name="billet" size={22} />
-            <span>Aucune facture pour le moment. Vos reçus apparaîtront ici.</span>
-          </div>
-        )}
-      </Section>
-    </div>
+    </Section>
   );
-}
-
-/** Ancien nom, gardé pour les écrans qui l'importent encore. */
-export function FacturationSix() {
-  return <ForfaitsSix />;
 }

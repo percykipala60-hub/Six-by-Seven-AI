@@ -195,6 +195,37 @@ export async function reglerCreditsCompte(userId: string, actif: boolean): Promi
   });
 }
 
+/** Profil de facturation : adresse et numéro fiscal (setup_paiement_supabase.sql). */
+export type ProfilFacturation = {
+  nom: string;
+  ligne1: string;
+  ligne2: string;
+  ville: string;
+  region: string;
+  code_postal: string;
+  pays: string;
+  telephone: string;
+  numero_fiscal: string;
+};
+
+export async function lireProfilFacturation(userId: string): Promise<ProfilFacturation | null> {
+  const lignes = await rest(
+    `profils_facturation?select=nom,ligne1,ligne2,ville,region,code_postal,pays,telephone,numero_fiscal&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+  );
+  return Array.isArray(lignes) && lignes[0] ? (lignes[0] as ProfilFacturation) : null;
+}
+
+export async function enregistrerProfilFacturation(
+  userId: string,
+  profil: ProfilFacturation,
+): Promise<void> {
+  await rest('profils_facturation?on_conflict=user_id', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, ...profil, maj: new Date().toISOString() }),
+  });
+}
+
 // ---------- Sécurité des connexions (voir app/setup_securite_connexion_supabase.sql) ----------
 
 const sha256 = async (texte: string): Promise<string> =>

@@ -13,7 +13,7 @@ import {
   premiumEnVeille,
 } from '@/lib/premium';
 import { etatUsage } from '@/lib/usage-forfait';
-import { listerPaiements } from '@/lib/supabase-serveur';
+import { adminDisponible, lireProfilFacturation, listerPaiements } from '@/lib/supabase-serveur';
 import { libelleOffre, numeroRecu } from '@/lib/recu';
 import { lireCredits } from '@/lib/credits';
 
@@ -22,12 +22,15 @@ export async function GET(req: Request) {
   if (foreignOrigin(req)) return fail(403, 'Requête non autorisée.');
   const a = await appelant(req);
   const veille = premiumEnVeille();
-  const [analyses, messages, usage, paiements, credits] = await Promise.all([
+  const [analyses, messages, usage, paiements, credits, profil] = await Promise.all([
     utilise('analyses', a.cle),
     utilise('messages', a.cle),
     etatUsage(a.cle, a.forfait, veille),
     a.utilisateur ? listerPaiements(a.utilisateur.id).catch(() => []) : Promise.resolve([]),
     a.utilisateur ? lireCredits(a.utilisateur.id) : Promise.resolve({ solde: 0, actif: true }),
+    a.utilisateur && adminDisponible()
+      ? lireProfilFacturation(a.utilisateur.id).catch(() => null)
+      : Promise.resolve(null),
   ]);
   const demain = new Date();
   demain.setUTCHours(24, 0, 0, 0);
@@ -46,6 +49,7 @@ export async function GET(req: Request) {
       veille,
       usage,
       // Moyen de paiement du dernier achat réussi (aujourd'hui : l'App Store ; la carte arrivera sur le site).
+      numeroFiscal: profil?.numero_fiscal || null,
       moyenPaiement: paiements.find((p) => p.statut === 'REUSSI')?.canal ?? null,
       factures: paiements
         .filter((p) => p.statut === 'REUSSI')

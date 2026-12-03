@@ -63,6 +63,8 @@ export type EtatPremium = {
   factures?: Facture[];
   /** Moyen de paiement du dernier achat : 'apple' (App Store), plus tard la carte. */
   moyenPaiement?: 'apple' | 'carte' | null;
+  /** Numéro fiscal du profil de facturation (affiché sur les factures). */
+  numeroFiscal?: string | null;
   /** Crédits d'utilisation : solde en dollars, s'ils servent après la limite, montants à ajouter. */
   credits?: { solde: number; actif: boolean; packs: OffrePremium[] };
   limites: { analyses: number; messages: number };

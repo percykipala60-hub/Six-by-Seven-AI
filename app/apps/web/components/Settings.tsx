@@ -68,7 +68,6 @@ import {
   ExporterDonnees,
   FacturationVue,
   ForfaitsVue,
-  PaiementVue,
   InstructionsSix,
   NotificationsSixVue,
   UtilisationVue,
@@ -280,7 +279,6 @@ type Vue =
   | 'compte'
   | 'facturation'
   | 'forfaits'
-  | 'paiement'
   | 'utilisation'
   | 'apparence'
   | 'votre-six'
@@ -298,9 +296,8 @@ type Vue =
   | 'raccourcis';
 const TITRES: Record<Exclude<Vue, ''>, string> = {
   compte: 'Compte',
-  facturation: 'Forfait',
+  facturation: 'Facturation',
   forfaits: 'Forfaits',
-  paiement: 'Moyens de paiement',
   utilisation: 'Utilisation',
   apparence: 'Apparence',
   'votre-six': 'Votre Six',
@@ -325,7 +322,8 @@ const ALIAS: Record<string, Exclude<Vue, ''>> = {
   memoire: 'cloud',
   premium: 'facturation',
   forfait: 'facturation',
-  paiements: 'paiement',
+  paiement: 'facturation',
+  paiements: 'facturation',
   sixtouch: 'cosinus',
   skills: 'focus',
 };
@@ -1156,7 +1154,6 @@ export function Settings() {
       )}
       {vue === 'facturation' && <FacturationVue onOuvrir={(v) => ouvrir(v as Vue)} />}
       {vue === 'forfaits' && <ForfaitsVue />}
-      {vue === 'paiement' && <PaiementVue />}
       {vue === 'utilisation' && <UtilisationVue onOuvrir={(v) => ouvrir(v as Vue)} />}
       {vue === 'compte' && <CompteVue />}
       {vue === 'notifications' && (
@@ -1204,19 +1201,10 @@ export function Settings() {
   const entrees: Entree[] = [
     {
       id: 'facturation',
-      icon: 'billet',
-      label: 'Forfait',
-      sous: premium ? 'Plus ou Ultra, crédits' : 'Gratuit, crédits d’utilisation',
-      cles: 'forfait facturation premium abonnement plus ultra gratuit prix crédits utilisation résilier',
-      groupe: 1,
-      mobile: 'compte',
-    },
-    {
-      id: 'paiement',
       icon: 'carte',
-      label: 'Moyens de paiement',
-      sous: 'Carte, Mobile Money, App Store, factures',
-      cles: 'moyens paiement carte bancaire visa mastercard mobile money mpesa orange airtel app store factures reçus',
+      label: 'Facturation',
+      sous: premium ? 'Forfait, paiement, factures' : 'Gratuit · paiement, factures',
+      cles: 'facturation forfait premium abonnement plus ultra gratuit prix paiement carte mobile money numéro fiscal factures reçus résilier',
       groupe: 1,
       mobile: 'compte',
     },

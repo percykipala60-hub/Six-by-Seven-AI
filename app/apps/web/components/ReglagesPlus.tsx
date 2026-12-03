@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Groupe, Ligne, LigneInfo, LigneInterrupteur, LigneLien } from './Liste';
-import { ForfaitSix, ForfaitsSix, MoyensPaiementSix } from './Facturation';
+import { CreditsSix, FacturationPage, ForfaitsSix } from './Facturation';
 import styles from './Facturation.module.css';
 import { lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
 import { FORFAITS, dans, jourEtHeure } from '@/lib/forfaits';
@@ -28,14 +28,11 @@ import { LIEN_CONDITIONS, LIEN_CONFIDENTIALITE, LIEN_MENTIONS } from '@/lib/lien
 type Ouvrir = (vue: string) => void;
 
 // ---------- Facturation ----------
-/** Réglages → Forfait, Forfaits (choix) et Moyens de paiement. */
+/** Réglages → Facturation, et la page de choix des forfaits. */
 export function FacturationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
-  return (
-    <ForfaitSix onChoisir={() => onOuvrir('forfaits')} onPaiement={() => onOuvrir('paiement')} />
-  );
+  return <FacturationPage onChoisir={() => onOuvrir('forfaits')} />;
 }
 export const ForfaitsVue = ForfaitsSix;
-export const PaiementVue = MoyensPaiementSix;
 
 // ---------- Utilisation : session de 5 h et semaine, comme chez les grands assistants ----------
 function Jauge({ label, part, bas }: { label: string; part: number; bas: string }) {
@@ -75,9 +72,7 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
       <Groupe
         titre={`Limites d’utilisation · ${nom}`}
         pied={
-          u.sansLimite
-            ? 'Pendant le lancement, Six est gratuit et sans limite : les jauges montrent ce que vous auriez utilisé.'
-            : 'Chaque demande compte selon sa lourdeur réelle : une question courte compte très peu, une longue tâche avec Pluton beaucoup plus. Le Chat, Responsive et Cosinus partagent les mêmes limites.'
+          'Chaque demande compte selon sa lourdeur réelle : une question courte compte très peu, une longue tâche avec Pluton beaucoup plus. Le Chat, Responsive et Cosinus partagent les mêmes limites.'
         }
       >
         <Jauge
@@ -107,6 +102,7 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           />
         </Groupe>
       )}
+      <CreditsSix />
       <Groupe>
         <Ligne
           icon="refresh"

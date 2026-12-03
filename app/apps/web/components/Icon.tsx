@@ -96,6 +96,13 @@ const PATHS = {
   // Carte bancaire (Moyen de paiement) : la carte, sa bande et la puce.
   carte:
     'M3 6.5a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM3 9.5h18M6.5 15h4',
+  // Forfait : un astre et son orbite (Mercure, Vénus, Pluton).
+  forfait:
+    'M12 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM18 6v.01',
+  // Magasin d'applications : un sac.
+  magasin: 'M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8',
+  // Reçu : une feuille au bord dentelé et ses lignes.
+  recu: 'M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 8h6M9 12h6M9 16h3',
   // Cible (Focus) : trois cercles, la méthode qu'on vise.
   cible:
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',

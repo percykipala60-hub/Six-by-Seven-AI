@@ -456,59 +456,17 @@
 }
 
 /* ---------- Moyens de paiement ---------- */
-.marque {
+.tuile {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 26px;
-  padding: 0 6px;
-  border-radius: 5px;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-.visa {
-  background: #1a1f71;
-  color: #fff;
-  font-style: italic;
-}
-.amex {
-  background: #2e77bc;
-  color: #fff;
-}
-.mc {
-  gap: 0;
-  background: #252525;
-}
-.mc i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #eb001b;
-}
-.mc i + i {
-  margin-left: -6px;
-  background: #f79e1b;
-  mix-blend-mode: screen;
-}
-.mpesa {
-  background: #43b02a;
-  color: #fff;
-}
-.orange {
-  background: #ff7900;
-  color: #000;
-}
-.airtel {
-  background: #e40000;
-  color: #fff;
-  text-transform: lowercase;
-}
-.apple {
-  background: var(--ink);
-  color: var(--bg, #fff);
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--ink);
 }
 .defaut {
   padding: 1px 7px;
@@ -559,20 +517,6 @@
   gap: 12px;
   padding: 12px 8px;
   border-top: 1px solid var(--line);
-}
-.marques {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  width: 132px;
-}
-@media (max-width: 420px) {
-  .option {
-    flex-wrap: wrap;
-  }
-  .marques {
-    width: 100%;
-  }
 }
 .bientot {
   flex: none;
@@ -639,4 +583,65 @@
 .jaugeBas {
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+/* ---------- Facturation : en-tête du forfait (emblème, nom, période, renouvellement) ---------- */
+.forfait {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 2px 22px;
+}
+.forfaitTxt {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.forfaitTxt b {
+  font-size: 1.08rem;
+}
+.periode {
+  color: var(--ink) !important;
+  font-size: 0.95rem !important;
+}
+.forfaitTxt span {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+@media (max-width: 480px) {
+  .forfait {
+    flex-wrap: wrap;
+    gap: 14px 16px;
+  }
+  .forfaitTxt {
+    flex: 1 1 200px;
+  }
+  .forfait .btn {
+    margin-left: 68px;
+  }
+  .facture {
+    grid-template-columns: 1.15fr 0.85fr 0.75fr 1.25fr;
+    gap: 6px;
+    padding: 11px 10px;
+    font-size: 0.8rem;
+  }
+}
+.rien {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.normal {
+  font-weight: 500 !important;
+}
+.droite {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 480px) {
+  .sectionHaut {
+    flex-wrap: wrap;
+  }
 }

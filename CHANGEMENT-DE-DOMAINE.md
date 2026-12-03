@@ -27,7 +27,7 @@ Notation : `ANCIEN` = sixbysevenai.com, `NOUVEAU` = le futur domaine.
 - [ ] Authentication > URL Configuration : **Site URL** et **Redirect URLs** (`https://app.NOUVEAU/**`, schémas de l'app mobile).
 - [ ] Authentication > Hooks : hook d'envoi d'e-mails → `https://app.NOUVEAU/api/auth/email` (secret `SUPABASE_EMAIL_HOOK_SECRET`).
 - [ ] Authentication > Providers : Google (client « Six web ») et Apple : vérifier les identifiants.
-- [ ] **Si on change de projet Supabase** : recréer les tables en rejouant tous les `app/setup_*.sql` (cloud, partage, partage direct, gmail, connecteurs, cosinus…), puis changer `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (serveur + local), l'URL de retour Supabase dans Google et Apple, et le domaine autorisé `*.supabase.co` dans Google. Les comptes des utilisateurs ne suivent pas automatiquement : prévoir une migration.
+- [ ] **Si on change de projet Supabase** : recréer les tables en rejouant tous les `app/setup_*.sql` (cloud, partage, partage direct, gmail, connecteurs, cosinus, premium, crédits, paiement…), puis changer `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (serveur + local), l'URL de retour Supabase dans Google et Apple, et le domaine autorisé `*.supabase.co` dans Google. Les comptes des utilisateurs ne suivent pas automatiquement : prévoir une migration.
 
 ### Google Cloud (projet « Six App », ID `six-by-seven-ai` — un ID ne peut jamais changer chez Google)
 - [ ] Google Auth Platform > Branding : page d'accueil, règles de confidentialité, conditions (`https://NOUVEAU/legal/...`), **domaines autorisés** (`NOUVEAU`, `xxx.supabase.co`), e-mail développeur.
@@ -142,3 +142,8 @@ Commande pour tout retrouver : `git grep -n "sixbysevenai"` (à la racine du dé
 3. Supabase, Google, Apple, GitHub, Resend : ajouter les nouvelles adresses **en plus** des anciennes.
 4. Code + nouvelles versions des apps (iOS, Android, bureau).
 5. Redirection 301 de l'ancien domaine ; retirer les anciennes adresses des consoles seulement après quelques semaines.
+
+## Page de paiement (ajoutée le 03/12/2026)
+
+- [ ] `https://app.NOUVEAU/paiement` : page ouverte depuis Réglages → Facturation (« Ajouter un moyen de paiement », « Numéro fiscal »). Le lien porte un jeton signé de 15 min (secret `PAIEMENT_LIEN_SECRET`, sinon `RATE_LIMIT_HASH_SECRET`) : rien à changer côté secret, seulement le domaine.
+- [ ] Le jour où un prestataire de carte / Mobile Money est relié (`PAIEMENT_PRESTATAIRE`) : y déclarer le nouveau domaine (URL de retour, webhooks).
