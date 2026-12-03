@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Icon } from './Icon';
 import {
   autorisationsProposees,
@@ -108,12 +109,22 @@ export function PremierLancement() {
     }
     let actif = true;
     void (async () => {
-      const n = await etatNotifications();
-      const m = await etatMicro();
+      let n = await etatNotifications();
+      let m = await etatMicro();
       if (!actif) return;
+      // Téléphone (app native) : les demandes du SYSTÈME s'ouvrent tout de suite, au premier lancement — micro
+      // (et reconnaissance vocale sur iPhone), puis notifications avec sons et pastilles. Pas de carte avant.
+      const systemeDirect = Capacitor.isNativePlatform() && !autorisationsProposees();
+      if (systemeDirect) {
+        if (m === 'inconnu') m = await demanderMicroAppareil();
+        if (n === 'inconnu') n = await demanderNotifications();
+        noterAutorisationsProposees();
+        if (!actif) return;
+      }
       setNotifs(n);
       setMicro(m);
       if (!accueilFait) {
+        if (systemeDirect) setEtape(2);
         setPolice(document.documentElement.dataset.font ?? 'systeme');
         setOuvert(true);
       } else if (!autorisationsProposees() && (n === 'inconnu' || m === 'inconnu')) {
@@ -140,6 +151,7 @@ export function PremierLancement() {
 
   const demanderNotifs = async () => setNotifs(await demanderNotifications());
   const demanderMicro = async () => setMicro(await demanderMicroAppareil());
+  const aDemander = notifs === 'inconnu' || micro === 'inconnu';
   const toutAutoriser = async () => {
     if (notifs === 'inconnu') await demanderNotifs();
     if (micro === 'inconnu') await demanderMicro();
@@ -233,12 +245,25 @@ export function PremierLancement() {
               {ligne('mic', 'Micro', 'Dicter vos messages et parler à Six.', micro, demanderMicro)}
             </div>
             <div className="confirm-acts">
-              <button type="button" className="btn ghost" onClick={() => void toutAutoriser()}>
-                Tout autoriser
-              </button>
-              <button type="button" className="btn primary" onClick={apresAutorisations}>
-                {seules ? 'Terminé' : 'Continuer'}
-              </button>
+              {aDemander ? (
+                <>
+                  <button type="button" className="btn ghost" onClick={apresAutorisations}>
+                    Plus tard
+                  </button>
+                  {/* Un seul bouton : il ouvre directement les demandes du système (micro, notifications). */}
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => void toutAutoriser().then(apresAutorisations)}
+                  >
+                    Autoriser
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn primary" onClick={apresAutorisations}>
+                  {seules ? 'Terminé' : 'Continuer'}
+                </button>
+              )}
             </div>
           </>
         ) : (
