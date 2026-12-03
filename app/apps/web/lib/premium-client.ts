@@ -60,6 +60,8 @@ export type EtatPremium = {
   abonnements?: OffrePremium[];
   /** Offre de lancement ouverte. */
   lancement?: boolean;
+  /** Fin de l'offre de lancement (une semaine seulement). */
+  lancementFin?: string | null;
   /** Limites de session et de semaine. */
   usage?: EtatUsage;
   factures?: Facture[];

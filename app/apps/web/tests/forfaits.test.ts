@@ -202,3 +202,20 @@ describe('cache compté à son vrai prix', () => {
     expect(vus).toEqual([1900, 4000, 2000]);
   });
 });
+
+describe('offre de lancement', () => {
+  it('une semaine seulement, à partir du début ou avant la fin', async () => {
+    const { vi } = await import('vitest');
+    const { lancementOuvert } = await import('@/lib/premium');
+    const debut = Date.UTC(2027, 0, 10);
+    vi.stubEnv('OFFRE_LANCEMENT_DEBUT', new Date(debut).toISOString());
+    expect(lancementOuvert(debut - 1)).toBe(false);
+    expect(lancementOuvert(debut + 6 * 86_400_000)).toBe(true);
+    expect(lancementOuvert(debut + 7 * 86_400_000)).toBe(false);
+    vi.stubEnv('OFFRE_LANCEMENT_DEBUT', '');
+    vi.stubEnv('OFFRE_LANCEMENT_FIN', new Date(debut).toISOString());
+    expect(lancementOuvert(debut - 8 * 86_400_000)).toBe(false);
+    expect(lancementOuvert(debut - 86_400_000)).toBe(true);
+    vi.unstubAllEnvs();
+  });
+});

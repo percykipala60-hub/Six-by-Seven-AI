@@ -50,10 +50,23 @@ export function offres(): Offre[] {
   ];
 }
 
-/** Offre de lancement ouverte jusqu'à OFFRE_LANCEMENT_FIN (date ISO), par exemple 2026-12-31T23:59:00Z. */
-export function lancementOuvert(maintenant = Date.now()): boolean {
+/** L'offre de lancement dure une semaine seulement. */
+export const DUREE_LANCEMENT_MS = 7 * 86_400_000;
+
+/**
+ * Fenêtre de l'offre de lancement : 7 jours à partir de OFFRE_LANCEMENT_DEBUT (date ISO), ou les 7 jours qui
+ * précèdent OFFRE_LANCEMENT_FIN si seule la fin est donnée. Jamais plus d'une semaine.
+ */
+export function fenetreLancement(): { debut: number; fin: number } | null {
+  const debut = Date.parse(env('OFFRE_LANCEMENT_DEBUT'));
+  if (Number.isFinite(debut)) return { debut, fin: debut + DUREE_LANCEMENT_MS };
   const fin = Date.parse(env('OFFRE_LANCEMENT_FIN'));
-  return Number.isFinite(fin) && maintenant < fin;
+  return Number.isFinite(fin) ? { debut: fin - DUREE_LANCEMENT_MS, fin } : null;
+}
+
+export function lancementOuvert(maintenant = Date.now()): boolean {
+  const f = fenetreLancement();
+  return Boolean(f && maintenant >= f.debut && maintenant < f.fin);
 }
 
 /** Abonnements Plus et Ultra, mensuels ou annuels (montant payé à chaque échéance, en dollars). */

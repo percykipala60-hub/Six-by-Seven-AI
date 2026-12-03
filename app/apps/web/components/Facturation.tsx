@@ -485,8 +485,12 @@ export function ForfaitsSix() {
         <div className={styles.offre} role="note">
           <Icon name="sparkles" size={18} />
           <span>
-            <b>Offre de lancement</b> : Plus à {dollars(FORFAITS[1].lancement?.mois ?? 0)} par mois,
-            ou {dollars(FORFAITS[1].lancement?.an ?? 0)} en annuel. Ce prix reste le vôtre tant que
+            <b>Offre de lancement, une semaine seulement</b>
+            {etat.lancementFin
+              ? ` (jusqu’au ${new Date(etat.lancementFin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })})`
+              : ''}
+            : Plus à {dollars(FORFAITS[1].lancement?.mois ?? 0)} par mois, ou{' '}
+            {dollars(FORFAITS[1].lancement?.an ?? 0)} en annuel. Ce prix reste le vôtre tant que
             vous restez abonné.
           </span>
         </div>
