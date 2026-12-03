@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
   let ok = false;
   let service = 'gmail';
   let retour = '';
+  let etape = 'cookie';
   try {
     const {
       id,
@@ -28,26 +29,37 @@ export async function GET(req: NextRequest) {
     retour = cheminRetour(chemin);
     const p = req.nextUrl.searchParams,
       code = p.get('code');
-    if (code && fin > Date.now() && p.get('state') === state) {
+    etape = !code
+      ? 'refus:' + (p.get('error') ?? 'sans-code').slice(0, 40)
+      : fin <= Date.now()
+        ? 'delai'
+        : p.get('state') !== state
+          ? 'etat'
+          : 'jetons';
+    if (code && etape === 'jetons') {
       const d = await jetonsGmail({
         grant_type: 'authorization_code',
         code,
         redirect_uri: gmailRetour,
         code_verifier: verifier,
       });
+      etape = !d ? 'code-refuse' : !d.refresh_token ? 'sans-refresh' : 'acces';
       if (d?.refresh_token) {
         if (service === 'drive' && (await ressourcesConnecteur('drive', d.access_token))) {
           await lienConnecteur(id, 'drive', sceller(d.refresh_token, `drive:${id}`));
           ok = true;
         } else if (service === 'gmail' && accesGmail(d.scope)) {
+          etape = 'enregistrement';
           await ecrireLienGmail(id, sceller(d.refresh_token, id));
           ok = true;
         }
       }
     }
-  } catch {
-    /* Le client reçoit un résultat sans code ni jeton. */
+  } catch (e) {
+    etape += ':' + (e instanceof Error ? e.message.slice(0, 80) : 'erreur');
   }
+  // Trace sans code ni jeton : seulement l'étape où la connexion s'est arrêtée.
+  if (!ok) console.warn('[google] connexion échouée à l’étape', etape);
   const res = NextResponse.redirect(
     new URL(
       retour
