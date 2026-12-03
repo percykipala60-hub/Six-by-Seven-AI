@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { LigneInterrupteur } from './Liste';
 import { AjoutMoyenPaiement, FenetreNumeroFiscal } from './MoyenPaiement';
+import { Caisse, type ArticleCaisse } from './Caisse';
 import { EVT_PREMIUM } from './Premium';
 import styles from './Facturation.module.css';
 import {
@@ -168,6 +169,7 @@ function useFacturation() {
     acheter,
     restaurer,
     achatIci,
+    natif,
     actuel,
   };
 }
@@ -364,6 +366,7 @@ export function FacturationPage({ onChoisir }: { onChoisir: () => void }) {
 /** Réglages → Utilisation : crédits d'utilisation (solde, achat, interrupteur), comme chez les grands assistants. */
 export function CreditsSix() {
   const f = useFacturation();
+  const [caisse, setCaisse] = useState<ArticleCaisse | null>(null);
   const [packs, setPacks] = useState(false);
   const { etat } = f;
   if (!etat) return null;
@@ -387,6 +390,7 @@ export function CreditsSix() {
       action={<b className={styles.gros}>{solde(credits.solde)}</b>}
     >
       <Messages info={f.info} erreur={f.erreur} />
+      {caisse && <Caisse article={caisse} onFermer={() => setCaisse(null)} />}
       <div className={styles.liste}>
         <LigneInterrupteur
           id="credits-actifs"
@@ -411,25 +415,27 @@ export function CreditsSix() {
       {packs && (
         <div className={styles.packs}>
           {credits.packs.map((p) => {
-            const achetable = f.achatIci && Boolean(f.prixA[p.id]);
+            const parApple = f.achatIci && Boolean(f.prixA[p.id]);
+            const ouvert = parApple || !f.natif;
             return (
               <button
                 key={p.id}
                 type="button"
                 className={styles.pack}
-                disabled={!achetable || Boolean(f.busy)}
-                onClick={() => void f.acheter(p.id, 'credits')}
+                disabled={!ouvert || Boolean(f.busy)}
+                onClick={() =>
+                  parApple
+                    ? void f.acheter(p.id, 'credits')
+                    : setCaisse({
+                        id: p.id,
+                        titre: 'Crédits d’utilisation Six',
+                        detail: 'Ajoutés à votre solde, sans expiration',
+                        montant: p.montant,
+                      })
+                }
               >
                 <b>{dollars(p.montant)}</b>
-                <span>
-                  {f.busy === p.id
-                    ? 'Achat…'
-                    : achetable
-                      ? 'Ajouter'
-                      : etat.veille
-                        ? 'Bientôt'
-                        : 'Sur iPhone'}
-                </span>
+                <span>{f.busy === p.id ? 'Achat…' : ouvert ? 'Ajouter' : 'Bientôt'}</span>
               </button>
             );
           })}
@@ -459,6 +465,7 @@ function Valeur({ v }: { v: ValeurComparee }) {
 
 export function ForfaitsSix() {
   const f = useFacturation();
+  const [caisse, setCaisse] = useState<ArticleCaisse | null>(null);
   const [periode, setPeriode] = useState<Periode>('an');
   const { etat } = f;
   if (!etat) return <Chargement etat={etat} />;
@@ -500,6 +507,7 @@ export function ForfaitsSix() {
       </div>
 
       <Messages info={f.info} erreur={f.erreur} />
+      {caisse && <Caisse article={caisse} onFermer={() => setCaisse(null)} />}
 
       <div className={styles.cartes}>
         {FORFAITS.map((x) => {
@@ -507,7 +515,9 @@ export function ForfaitsSix() {
           const barre = lancement && x.lancement ? x.prix[periode] : null;
           const estActuel = x.id === f.actuel;
           const offreId = `${x.id}-${periode}` as OffrePremium['id'];
-          const achetable = x.id !== 'gratuit' && f.achatIci && Boolean(f.prixA[offreId]);
+          const parApple = f.achatIci && Boolean(f.prixA[offreId]);
+          // Dans l'app iPhone, Apple impose son propre achat ; partout ailleurs, la caisse de Six.
+          const ouvert = x.id !== 'gratuit' && !estActuel && (parApple || !f.natif);
           return (
             <article
               key={x.id}
@@ -536,9 +546,22 @@ export function ForfaitsSix() {
               </p>
               <button
                 type="button"
-                className={`${styles.cta}${achetable ? ` ${styles.ctaFort}` : ''}`}
-                disabled={estActuel || !achetable || Boolean(f.busy)}
-                onClick={() => void f.acheter(offreId, 'forfait')}
+                className={`${styles.cta}${ouvert ? ` ${styles.ctaFort}` : ''}`}
+                disabled={!ouvert || Boolean(f.busy)}
+                onClick={() =>
+                  parApple
+                    ? void f.acheter(offreId, 'forfait')
+                    : setCaisse({
+                        id: offreId,
+                        titre: `Forfait ${x.nom}`,
+                        detail:
+                          periode === 'an'
+                            ? `Abonnement annuel · ${dollars(prix)} par mois`
+                            : 'Abonnement mensuel',
+                        montant: periode === 'an' ? prix * 12 : prix,
+                        forfait: x.id,
+                      })
+                }
               >
                 {estActuel
                   ? 'Votre forfait actuel'
@@ -546,11 +569,9 @@ export function ForfaitsSix() {
                     ? 'Inclus'
                     : f.busy === offreId
                       ? 'Achat en cours…'
-                      : achetable
+                      : ouvert
                         ? `Passer à ${x.nom}`
-                        : etat.veille
-                          ? 'Bientôt disponible'
-                          : 'Dans l’app iPhone'}
+                        : 'Bientôt disponible'}
               </button>
               {x.id !== 'gratuit' && (
                 <p className={styles.engagement}>Sans engagement · résiliable à tout moment</p>

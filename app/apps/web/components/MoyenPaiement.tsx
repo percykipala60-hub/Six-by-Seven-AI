@@ -152,9 +152,9 @@ function Fenetre({
 }
 
 /** Petites marques de carte, dessinées simplement, dans la case du numéro. */
-function Marques() {
+export function Marques({ libres = false }: { libres?: boolean }) {
   return (
-    <span className={styles.marques} aria-hidden="true">
+    <span className={libres ? styles.marquesLibres : styles.marques} aria-hidden="true">
       <svg viewBox="0 0 34 22" className={styles.marque}>
         <rect width="34" height="22" rx="3" fill="#1a1f71" />
         <text
@@ -339,7 +339,7 @@ export function AjoutMoyenPaiement({
         <p className={styles.bientot}>
           <Icon name="lock" size={14} />
           L’ajout de carte ouvre bientôt. La carte se saisira dans les champs sécurisés du
-          prestataire de paiement : Six ne verra jamais son numéro.
+          prestataire de paiement : nous ne verrons jamais son numéro.
         </p>
       )}
 

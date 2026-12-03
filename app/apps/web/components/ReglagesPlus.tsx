@@ -75,15 +75,17 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           'Chaque demande compte selon sa lourdeur réelle : une question courte compte très peu, une longue tâche avec Pluton beaucoup plus. Le Chat, Responsive et Cosinus partagent les mêmes limites.'
         }
       >
-        <Jauge
-          label="Session en cours"
-          part={u.session.part}
-          bas={
-            u.session.fin
-              ? `Se renouvelle ${dans(u.session.fin)}`
-              : 'Commence à votre prochain message, pour 5 heures'
-          }
-        />
+        {u.forfait !== 'ultra' && (
+          <Jauge
+            label="Session en cours"
+            part={u.session.part}
+            bas={
+              u.session.fin
+                ? `Se renouvelle ${dans(u.session.fin)}`
+                : 'Commence à votre prochain message, pour 5 heures'
+            }
+          />
+        )}
         <Jauge
           label="Cette semaine"
           part={u.semaine.part}
@@ -96,7 +98,9 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
             icon="haut"
             label={u.forfait === 'gratuit' ? 'Passer à Plus' : 'Passer à Ultra'}
             sous={
-              u.forfait === 'gratuit' ? 'Environ 7 fois plus par session' : '3 fois l’usage de Plus'
+              u.forfait === 'gratuit'
+                ? 'Environ 7 fois plus d’usage, Vénus, Pluton et Cosinus'
+                : 'Aucune limite de 5 heures, 3 fois l’usage de Plus'
             }
             onClick={() => onOuvrir('forfaits')}
           />
@@ -266,12 +270,12 @@ export function ConfidentialiteVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
               Dans Responsive, les noms, numéros, adresses et liens sont masqués sur votre appareil
               avant tout envoi.
             </li>
-            <li>Le serveur de Six n’enregistre pas le contenu de vos messages.</li>
+            <li>Nos serveurs n’enregistrent pas le contenu de vos messages.</li>
             <li>
               Vos discussions et la mémoire de Six restent sur cet appareil ; elles ne vont sur
               votre compte que si vous l’autorisez.
             </li>
-            <li>Six ne vend pas vos données.</li>
+            <li>Nous ne vendons pas vos données.</li>
           </ul>
         </details>
         <details className="lg-accordeon">

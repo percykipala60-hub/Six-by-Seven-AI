@@ -123,6 +123,15 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+.marquesLibres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.marquesLibres .marque {
+  width: 46px;
+  height: 30px;
+}
 .marque {
   width: 34px;
   height: 22px;
