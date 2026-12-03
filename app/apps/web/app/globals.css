@@ -16333,3 +16333,44 @@ textarea[data-correction] {
     white-space: normal;
   }
 }
+
+/* Compactage de la discussion (« /compacter » ou automatique) : un trait fin avec une mention au milieu, comme un
+   séparateur de date, puis une ligne d'état discrète pendant le compactage. */
+.seven-compacte {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+.seven-compacte::before,
+.seven-compacte::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.seven-compacte span {
+  max-width: 34ch;
+}
+.seven-compactage {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.seven-compactage.en-cours {
+  animation: seven-compactage-pulse 1.4s ease-in-out infinite;
+}
+@keyframes seven-compactage-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seven-compactage.en-cours {
+    animation: none;
+  }
+}

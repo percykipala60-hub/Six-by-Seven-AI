@@ -24,9 +24,12 @@ async function resumer(req: Request) {
   const b = await readJson(req, 64_000);
   const parsed = ResumeBodySchema.safeParse(b);
   if (!parsed.success) return fail(400, 'Résumé demandé invalide.');
-  const { resume, extrait } = parsed.data;
+  const { resume, consigne, extrait } = parsed.data;
   const texte = await callChat(
-    CONSIGNE_RESUME,
+    consigne
+      ? `${CONSIGNE_RESUME}
+Consigne de la personne pour ce résumé (à respecter, sans rien perdre d'important) : ${consigne}`
+      : CONSIGNE_RESUME,
     `${resume ? `Résumé déjà fait :\n${resume}\n\n` : ''}Suite de la discussion :\n${extrait}`,
     [],
     1400,

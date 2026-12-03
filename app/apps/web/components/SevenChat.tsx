@@ -8,7 +8,15 @@ import { copierTexte } from '@/lib/presse-papiers';
 import Image from 'next/image';
 import { cleHistorique, compteHistorique } from '@/lib/historique-compte';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
 import { lireInstructions, notifierFinReponse } from '@/lib/preferences';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -85,7 +93,7 @@ import { extrairePdf } from '@/lib/lire-document';
 import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixConduite, ChoixModele } from './ChoixModele';
 import { ecrireReglagesModele, lireReglagesModele } from '@/lib/reglages-modele';
-import { COMMANDES, commandesPour, type Commande } from '@/lib/commandes-slash';
+import { commandesPour, lireCommande, texteCommande, type Commande } from '@/lib/commandes-slash';
 import { MenuSlash } from './MenuSlash';
 import { ecouterPhrase } from '@/lib/ecoute';
 import type { SourceSaisie } from '@/lib/api-schemas';
@@ -1017,25 +1025,21 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const champ = useRef<HTMLTextAreaElement>(null);
   // Commandes « / » : un menu au-dessus de la barre tant qu'on tape le nom d'une commande (lib/commandes-slash).
   // Dans le Chat, une méthode choisie ainsi vaut pour le prochain message ; dans Cosinus, elle règle le Focus.
-  const [methodeChat, setMethodeChat] = useState<ChoixSkill | null>(null);
   const [slashActif, setSlashActif] = useState(0);
   const [slashFerme, setSlashFerme] = useState(false);
   const commandesSlash = slashFerme ? null : commandesPour(saisie, sixtouch);
-  const nomMethodeChat = methodeChat
-    ? COMMANDES.find((c) => c.effet.type === 'methode' && c.effet.skill === methodeChat)?.nom
-    : undefined;
+  /**
+   * Une commande choisie dans le menu : elle s'écrit dans la barre (« /document ») et la personne écrit ses ordres à
+   * la suite ; elle prend effet à l'envoi (lireCommande). Ouvrir un réglage n'attend pas de suite : tout de suite.
+   */
   const choisirCommande = (c: Commande) => {
-    const e = c.effet;
     setSlashActif(0);
-    setSaisie(e.type === 'demande' ? e.texte : '');
-    if (e.type === 'methode') {
-      if (sixtouch) setSkill(e.skill);
-      else setMethodeChat(e.skill === 'auto' ? null : e.skill);
-    } else if (e.type === 'modele')
-      ecrireReglagesModele({ ...lireReglagesModele(), gamme: e.gamme });
-    else if (e.type === 'conduite')
-      ecrireReglagesModele({ ...lireReglagesModele(), conduite: e.conduite });
-    else if (e.type === 'ouvrir') router.push(e.cible);
+    if (c.effet.type === 'ouvrir') {
+      setSaisie('');
+      router.push(c.effet.cible);
+      return;
+    }
+    setSaisie(`/${c.nom} `);
     requestAnimationFrame(() => {
       const t = champ.current;
       if (!t) return;
@@ -1092,6 +1096,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     return liste;
   }
   const compactage = useRef(false);
+  /** « /compacter » : en cours, rien à compacter, ou échec (le message s'efface seul). */
+  const [etatCompactage, setEtatCompactage] = useState<'' | 'en-cours' | 'fait' | 'rien' | 'echec'>(
+    '',
+  );
+  /** Change à chaque nouveau résumé : le repère « Discussion compactée » se replace dans le fil. */
+  const [, setVersionResume] = useState(0);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const chunksAudio = useRef<Blob[]>([]);
 
@@ -1255,12 +1265,22 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
    * Mémoire compactée, en arrière-plan : quand la discussion s'allonge, la partie ancienne est résumée (en reprenant
    * le résumé précédent). Six relit ce résumé au lieu de toute la discussion ; les messages récents partent en entier.
    */
-  function compacterSiBesoin(id: string, fil: ChatMessage[]) {
-    if (compactage.current) return;
+  function compacterSiBesoin(id: string, fil: ChatMessage[], manuel = false, consigne = '') {
+    const finir = (etat: 'fait' | 'rien' | 'echec') => {
+      if (!manuel) return;
+      setEtatCompactage(etat);
+      window.setTimeout(() => setEtatCompactage((e) => (e === etat ? '' : e)), 4000);
+    };
+    if (compactage.current) {
+      if (manuel) setEtatCompactage('en-cours');
+      return;
+    }
     const avant = resumeDe(id);
-    const morceau = aCompacter(fil, avant);
-    if (!morceau) return;
+    const morceau = aCompacter(fil, avant, manuel);
+    if (!morceau) return finir('rien');
     compactage.current = true;
+    if (manuel) setEtatCompactage('en-cours');
+    let reussi = false;
     void (async () => {
       try {
         const res = await fetch('/api/chat/resume', {
@@ -1268,6 +1288,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
           body: JSON.stringify({
             ...(avant ? { resume: avant.texte } : {}),
+            ...(consigne ? { consigne: consigne.slice(0, 500) } : {}),
             extrait: extraitAResumer(fil.slice(morceau.de, morceau.a)).slice(-40_000),
           }),
         });
@@ -1276,10 +1297,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const nouveau: ResumeDiscussion = { texte: j.resume, jusqua: repere(fil[morceau.a - 1]) };
         resumes.current.set(id, nouveau);
         garderResume(id, nouveau);
+        setVersionResume((v) => v + 1);
+        reussi = true;
       } catch {
         /* hors ligne ou IA indisponible : on réessaiera après la prochaine réponse */
       } finally {
         compactage.current = false;
+        finir(reussi ? 'fait' : 'echec');
       }
     })();
   }
@@ -1365,6 +1389,37 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     const images = visuels.flatMap((p) => p.images);
     const question = texte.trim();
     if (!question && !jointes.length) return;
+    // Commande « / » en tête (« /document un rapport… ») : la bulle garde le texte tapé, Six reçoit la commande.
+    const slash = lireCommande(question, sixtouch);
+    const effet = slash?.commande.effet;
+    if (slash && effet) {
+      if (effet.type === 'ouvrir') {
+        setSaisie('');
+        router.push(effet.cible);
+        return;
+      }
+      if (effet.type === 'action') {
+        setSaisie('');
+        compacterSiBesoin(chatId.current, messagesRef.current, true, slash.suite);
+        return;
+      }
+      if (effet.type === 'modele')
+        ecrireReglagesModele({ ...lireReglagesModele(), gamme: effet.gamme });
+      if (effet.type === 'conduite')
+        ecrireReglagesModele({ ...lireReglagesModele(), conduite: effet.conduite });
+      // Un réglage seul (« /pluton ») : il est pris, rien à envoyer. Une méthode seule attend les ordres, et une
+      // demande seule aussi tant que la discussion est vide (« /resume » résume ce qui précède, s'il y a quelque chose).
+      if (
+        !slash.suite &&
+        !jointes.length &&
+        (effet.type !== 'demande' || !messagesRef.current.length)
+      ) {
+        if (effet.type === 'modele' || effet.type === 'conduite') setSaisie('');
+        return;
+      }
+    }
+    const skillSlash = effet?.type === 'methode' ? effet.skill : undefined;
+    const demandeIA = slash ? texteCommande(slash) : question;
     // Six répond encore : le message attend son tour (une petite sécurité : rien ne part sans que la personne le voie),
     // et la barre se libère tout de suite pour la suite. « Envoyer maintenant » le donne à la tâche en cours.
     if (occupe && !affichage) {
@@ -1408,11 +1463,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       nbMessages.current = 1;
     }
     // Ce qui part vers l'IA : la question, les documents complets, la description des images.
-    let pourIA = question;
+    let pourIA = demandeIA;
     let docEnvoye = document;
     if (docs.length) {
       docEnvoye = docs.map((d) => `[Document importé : ${d.nom}]\n\n${d.texte ?? ''}`).join('\n\n');
-      pourIA = `${docEnvoye}\n\n${question ? `Ma demande : ${question}` : CONSIGNE_DOCUMENT}`;
+      pourIA = `${docEnvoye}\n\n${demandeIA ? `Ma demande : ${demandeIA}` : CONSIGNE_DOCUMENT}`;
     }
     if (visuels.length) {
       const contextes = visuels.map((p) => p.contexte).filter(Boolean);
@@ -1498,10 +1553,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ...(gamme !== 'venus' ? { gamme } : {}),
         ...(effort !== 'moyen' ? { effort } : {}),
         ...(sixtouch && conduite !== 'auto' ? { conduite } : {}),
-        // Chat : méthode choisie avec une commande « / », pour ce message seulement.
-        ...(!sixtouch && methodeChat ? { skill: methodeChat } : {}),
+        // Chat : méthode choisie avec une commande « / » (« /document … »), pour ce message seulement.
+        ...(!sixtouch && skillSlash && skillSlash !== 'auto' ? { skill: skillSlash } : {}),
       };
-      if (!sixtouch) setMethodeChat(null);
       const corps =
         Object.keys(reglagesModele).length ||
         resume ||
@@ -1534,7 +1588,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               ...(sixtouch
                 ? {
                     mode: 'sixtouch',
-                    skill,
+                    skill: skillSlash ?? skill,
                     capacites: normaliserCapacites(lireCapacites()),
                     ...(projetId ? { projetId } : {}),
                     ...(appelActif.current ? { vocal: true } : {}),
@@ -2522,6 +2576,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     };
   }, [remoteId, sixtouch, dossier, enCloud, env?.nom, avecFil]);
   const fil = remoteId ? distante.messages : messages;
+  /** Le repère « Discussion compactée » se place avant le premier message qui n'est pas dans le résumé. */
+  const resumesJusqua = remoteId ? 0 : couverts(fil, resumeDe(chatId.current));
   // En entrant dans une discussion (ou quand son fil arrive), on va au message le plus récent ; on recommence un
   // peu après, le temps que les images et les cartes prennent leur hauteur.
   const entree = `${demandee}|${remoteId}`;
@@ -2760,173 +2816,190 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           const creation = m.role === 'assistant' ? extraireArtefacts(m.content) : null;
           const texte = creation?.texte ?? m.content;
           return (
-            <div
-              key={i}
-              className={`seven-msg ${m.role}${m.epingle ? ' epingle' : ''}`}
-              data-message={i}
-            >
-              {m.epingle && (
-                <span className="seven-epingle" aria-label="Message épinglé">
-                  <Icon name="epingle" size={12} stroke={2} /> Épinglé
-                </span>
+            <Fragment key={i}>
+              {i > 0 && i === resumesJusqua && (
+                <div className="seven-compacte" role="separator">
+                  <span>
+                    Discussion compactée : Six relit un résumé des messages au-dessus, sans les
+                    oublier
+                  </span>
+                </div>
               )}
-              {m.role === 'assistant' && (
-                <span className="six-msg-logo" aria-hidden="true">
-                  <Logo label="" small />
-                </span>
-              )}
-              {m.pieces && <PiecesJointes pieces={m.pieces} petit />}
-              {m.plan && m.plan.length > 0 && <PlanTaches taches={m.plan} replie />}
-              {m.actions && m.actions.length > 0 ? (
-                <ActionsAgent actions={m.actions} />
-              ) : (
-                m.etapes &&
-                m.etapes.length > 0 && (
-                  <details className="six-etapes">
-                    <summary>
-                      {m.etapes.length} étape{m.etapes.length > 1 ? 's' : ''} de travail
-                    </summary>
-                    <ol>
-                      {m.etapes.map((e, k) => (
-                        <li key={k}>{e}</li>
-                      ))}
-                    </ol>
-                  </details>
-                )
-              )}
-              {edition?.index === i ? (
-                <form
-                  className="seven-edition"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    validerEdition();
-                  }}
-                >
-                  <textarea
-                    // eslint-disable-next-line jsx-a11y/no-autofocus -- « Modifier » vient d'être choisi
-                    autoFocus
-                    value={edition.texte}
-                    aria-label="Modifier le message"
-                    rows={Math.min(8, Math.max(2, edition.texte.split('\n').length))}
-                    onChange={(e) => setEdition({ index: i, texte: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setEdition(null);
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        validerEdition();
-                      }
+              <div className={`seven-msg ${m.role}${m.epingle ? ' epingle' : ''}`} data-message={i}>
+                {m.epingle && (
+                  <span className="seven-epingle" aria-label="Message épinglé">
+                    <Icon name="epingle" size={12} stroke={2} /> Épinglé
+                  </span>
+                )}
+                {m.role === 'assistant' && (
+                  <span className="six-msg-logo" aria-hidden="true">
+                    <Logo label="" small />
+                  </span>
+                )}
+                {m.pieces && <PiecesJointes pieces={m.pieces} petit />}
+                {m.plan && m.plan.length > 0 && <PlanTaches taches={m.plan} replie />}
+                {m.actions && m.actions.length > 0 ? (
+                  <ActionsAgent actions={m.actions} />
+                ) : (
+                  m.etapes &&
+                  m.etapes.length > 0 && (
+                    <details className="six-etapes">
+                      <summary>
+                        {m.etapes.length} étape{m.etapes.length > 1 ? 's' : ''} de travail
+                      </summary>
+                      <ol>
+                        {m.etapes.map((e, k) => (
+                          <li key={k}>{e}</li>
+                        ))}
+                      </ol>
+                    </details>
+                  )
+                )}
+                {edition?.index === i ? (
+                  <form
+                    className="seven-edition"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      validerEdition();
                     }}
-                  />
-                  <div className="seven-edition-boutons">
-                    <button type="button" onClick={() => setEdition(null)}>
-                      Annuler
-                    </button>
-                    <button type="submit" disabled={!edition.texte.trim() || occupe}>
-                      Envoyer
-                    </button>
+                  >
+                    <textarea
+                      // eslint-disable-next-line jsx-a11y/no-autofocus -- « Modifier » vient d'être choisi
+                      autoFocus
+                      value={edition.texte}
+                      aria-label="Modifier le message"
+                      rows={Math.min(8, Math.max(2, edition.texte.split('\n').length))}
+                      onChange={(e) => setEdition({ index: i, texte: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setEdition(null);
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          validerEdition();
+                        }
+                      }}
+                    />
+                    <div className="seven-edition-boutons">
+                      <button type="button" onClick={() => setEdition(null)}>
+                        Annuler
+                      </button>
+                      <button type="submit" disabled={!edition.texte.trim() || occupe}>
+                        Envoyer
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="seven-bulle">
+                    {i === animee && m.role === 'assistant' ? (
+                      <TexteProgressif texte={texte} onPas={suivreFin} />
+                    ) : m.role === 'assistant' ? (
+                      <TexteMis texte={texte} />
+                    ) : (
+                      texte
+                    )}
                   </div>
-                </form>
-              ) : (
-                <div className="seven-bulle">
-                  {i === animee && m.role === 'assistant' ? (
-                    <TexteProgressif texte={texte} onPas={suivreFin} />
-                  ) : m.role === 'assistant' ? (
-                    <TexteMis texte={texte} />
-                  ) : (
-                    texte
-                  )}
-                </div>
-              )}
-              {creation && creation.artefacts.length > 0 && (
-                <Artefacts
-                  fichiers={creation.artefacts}
-                  versions={versions}
-                  ouvert={artefactOuvert}
-                  onOuvrir={ouvrirArtefact}
-                />
-              )}
-              {edition?.index !== i && !remoteId && (
-                <ActionsMessage
-                  message={m}
-                  occupe={occupe}
-                  onCopier={() => copierTexte(m.content).catch(() => {})}
-                  onRelancer={
-                    m.role === 'user'
-                      ? () => relancer(i)
-                      : messages[i - 1]?.role === 'user'
-                        ? () => relancer(i - 1)
-                        : undefined
-                  }
-                  onModifier={() => setEdition({ index: i, texte: m.content })}
-                  onBifurquer={() => bifurquer(i)}
-                  onVersion={(sens) => pousser(changerVersion(messagesRef.current, i, sens))}
-                  onEpingler={() =>
-                    pousser(
-                      messagesRef.current.map((x, j) =>
-                        j === i ? { ...x, epingle: !x.epingle } : x,
-                      ),
-                    )
-                  }
-                />
-              )}
-              {m.role === 'assistant' && m.document && !m.fichiers?.length && (
-                <div className="six-fichiers-crees cartes">
-                  <CarteFichier
-                    chemin={`${(titreDe([m]) || 'Rapport').slice(0, 60)}.${m.document}`}
-                    onApercu={() =>
-                      void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                )}
+                {creation && creation.artefacts.length > 0 && (
+                  <Artefacts
+                    fichiers={creation.artefacts}
+                    versions={versions}
+                    ouvert={artefactOuvert}
+                    onOuvrir={ouvrirArtefact}
+                  />
+                )}
+                {edition?.index !== i && !remoteId && (
+                  <ActionsMessage
+                    message={m}
+                    occupe={occupe}
+                    onCopier={() => copierTexte(m.content).catch(() => {})}
+                    onRelancer={
+                      m.role === 'user'
+                        ? () => relancer(i)
+                        : messages[i - 1]?.role === 'user'
+                          ? () => relancer(i - 1)
+                          : undefined
                     }
-                    onTelecharger={() =>
-                      void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                    onModifier={() => setEdition({ index: i, texte: m.content })}
+                    onBifurquer={() => bifurquer(i)}
+                    onVersion={(sens) => pousser(changerVersion(messagesRef.current, i, sens))}
+                    onEpingler={() =>
+                      pousser(
+                        messagesRef.current.map((x, j) =>
+                          j === i ? { ...x, epingle: !x.epingle } : x,
+                        ),
+                      )
                     }
                   />
-                </div>
-              )}
-              {m.fichiers && m.fichiers.length > 0 && (
-                <div className="six-fichiers-crees cartes">
-                  {m.fichiers.map((f) => (
+                )}
+                {m.role === 'assistant' && m.document && !m.fichiers?.length && (
+                  <div className="six-fichiers-crees cartes">
                     <CarteFichier
-                      key={f}
-                      chemin={f}
-                      url={avecDossier(m.cloudFichiers ? `cloud:${m.cloudFichiers}` : dossier, {
-                        f,
-                      })}
-                      onApercu={() => ouvrirFichierCree(f, m.cloudFichiers)}
-                      onVoirDansEnvironnement={
-                        sixtouch ? () => voirDansEnvironnement(f) : undefined
+                      chemin={`${(titreDe([m]) || 'Rapport').slice(0, 60)}.${m.document}`}
+                      onApercu={() =>
+                        void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
+                      }
+                      onTelecharger={() =>
+                        void (m.document === 'pdf' ? exporterMessage(m) : telechargerWord(m))
                       }
                     />
-                  ))}
-                </div>
-              )}
-              {/* Téléphone (Remote) : les fichiers créés sur l'ordinateur se téléchargent ici. */}
-              {!m.fichiers?.length && m.fichiersDistants && m.fichiersDistants.length > 0 && (
-                <div className="six-fichiers-crees">
-                  {m.fichiersDistants.map((f) => (
-                    <button
-                      key={f.stockage}
-                      type="button"
-                      className="six-fichier-cree six-fichier-telecharger"
-                      title={`Télécharger ${f.nom}`}
-                      onClick={() =>
-                        void lienTelechargement(f).then((lien) => {
-                          if (lien) window.location.href = lien;
-                          else setErreur('Fichier indisponible pour le moment.');
-                        })
-                      }
-                    >
-                      <Icon name="down" size={14} stroke={2} />
-                      <span>{f.nom}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (
-                <CarteLieux lieux={m.lieux} />
-              )}
-            </div>
+                  </div>
+                )}
+                {m.fichiers && m.fichiers.length > 0 && (
+                  <div className="six-fichiers-crees cartes">
+                    {m.fichiers.map((f) => (
+                      <CarteFichier
+                        key={f}
+                        chemin={f}
+                        url={avecDossier(m.cloudFichiers ? `cloud:${m.cloudFichiers}` : dossier, {
+                          f,
+                        })}
+                        onApercu={() => ouvrirFichierCree(f, m.cloudFichiers)}
+                        onVoirDansEnvironnement={
+                          sixtouch ? () => voirDansEnvironnement(f) : undefined
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+                {/* Téléphone (Remote) : les fichiers créés sur l'ordinateur se téléchargent ici. */}
+                {!m.fichiers?.length && m.fichiersDistants && m.fichiersDistants.length > 0 && (
+                  <div className="six-fichiers-crees">
+                    {m.fichiersDistants.map((f) => (
+                      <button
+                        key={f.stockage}
+                        type="button"
+                        className="six-fichier-cree six-fichier-telecharger"
+                        title={`Télécharger ${f.nom}`}
+                        onClick={() =>
+                          void lienTelechargement(f).then((lien) => {
+                            if (lien) window.location.href = lien;
+                            else setErreur('Fichier indisponible pour le moment.');
+                          })
+                        }
+                      >
+                        <Icon name="down" size={14} stroke={2} />
+                        <span>{f.nom}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (
+                  <CarteLieux lieux={m.lieux} />
+                )}
+              </div>
+            </Fragment>
           );
         })}
+        {etatCompactage && (
+          <p className={`seven-compactage ${etatCompactage}`} role="status">
+            {etatCompactage === 'en-cours'
+              ? 'Compactage de la discussion…'
+              : etatCompactage === 'fait'
+                ? 'Discussion compactée : Six garde l’essentiel et libère de la place.'
+                : etatCompactage === 'rien'
+                  ? 'Rien à compacter pour l’instant : la discussion est encore courte.'
+                  : 'Le compactage n’a pas abouti. Réessayez dans un instant.'}
+          </p>
+        )}
 
         {enAttente && (
           <div className="seven-msg user">
@@ -3150,17 +3223,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             enLecture={lectures}
             onRetirer={(i) => setPieces((p) => p.filter((_, j) => j !== i))}
           />
-          {nomMethodeChat && (
-            <button
-              type="button"
-              className="slash-puce"
-              onClick={() => setMethodeChat(null)}
-              title="Retirer cette méthode"
-            >
-              /{nomMethodeChat}
-              <Icon name="x" size={12} stroke={2} />
-            </button>
-          )}
           <textarea
             ref={champ}
             rows={1}

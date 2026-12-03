@@ -150,6 +150,8 @@ export const AchatAppleBodySchema = z.object({
 /** Compacter une discussion : l'ancien résumé (s'il existe) et la partie à résumer. */
 export const ResumeBodySchema = z.object({
   resume: z.string().trim().max(RESUME_MAX).optional(),
+  /** « /compacter garde surtout les chiffres » : ce sur quoi la personne veut que le résumé insiste. */
+  consigne: z.string().trim().max(500).optional(),
   extrait: z.string().trim().min(1).max(40_000),
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMANDES, commandesPour } from '@/lib/commandes-slash';
+import { COMMANDES, commandesPour, lireCommande, texteCommande } from '@/lib/commandes-slash';
 
 describe('commandes « / »', () => {
   it('le menu s’ouvre seulement en tapant le nom de la commande', () => {
@@ -20,5 +20,27 @@ describe('commandes « / »', () => {
     const noms = COMMANDES.map((c) => c.nom);
     expect(new Set(noms).size).toBe(noms.length);
     for (const n of noms) expect(n).toMatch(/^[a-z]+$/);
+  });
+});
+
+describe('commande gardée dans le message', () => {
+  it('la commande et les ordres qui suivent sont lus tels quels', () => {
+    const l = lireCommande('/document un rapport sur les ventes', false);
+    expect(l?.commande.nom).toBe('document');
+    expect(l?.suite).toBe('un rapport sur les ventes');
+    expect(l && texteCommande(l)).toBe('un rapport sur les ventes');
+    expect(lireCommande('/inconnue bonjour', false)).toBeNull();
+    expect(lireCommande('bonjour /document', false)).toBeNull();
+  });
+  it('compacter existe, avec ou sans consigne', () => {
+    expect(lireCommande('/compacter', false)?.commande.effet).toEqual({
+      type: 'action',
+      action: 'compacter',
+    });
+    expect(lireCommande('/compacter garde les chiffres', false)?.suite).toBe('garde les chiffres');
+  });
+  it('une demande courante reçoit sa consigne, la bulle garde le texte tapé', () => {
+    const l = lireCommande('/traduire bonjour', false);
+    expect(l && texteCommande(l)).toBe('Traduis en anglais, en gardant le ton : bonjour');
   });
 });

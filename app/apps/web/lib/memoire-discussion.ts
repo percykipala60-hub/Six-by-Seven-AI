@@ -17,6 +17,14 @@ export const RESUME_MAX = 6000;
 export const GARDER_RECENTS = 12;
 /** Au-delà de ce nombre de messages non résumés, Six compacte (en gardant les GARDER_RECENTS derniers). */
 export const SEUIL_COMPACTER = 24;
+/**
+ * Au-delà de ce volume de texte non résumé (en caractères, environ 15 000 mots), Six compacte aussi, même avec peu de
+ * messages : quelques très longs messages (documents collés, code) remplissent le contexte aussi vite que beaucoup de
+ * petits.
+ */
+export const SEUIL_CARACTERES = 60_000;
+/** « /compacter » : tout est résumé sauf la dernière question et sa réponse. */
+export const GARDER_MANUEL = 2;
 /** Longueur gardée de chaque message dans ce qu'on donne à résumer. */
 const PAR_MESSAGE = 1500;
 
@@ -46,14 +54,24 @@ export function couverts(messages: ChatMessage[], resume?: ResumeDiscussion): nu
   return 0;
 }
 
-/** Les messages à résumer maintenant (null : pas encore besoin de compacter). */
+/**
+ * Les messages à résumer maintenant (null : rien à compacter). Automatique : trop de messages ou trop de texte non
+ * résumés. Manuel (« /compacter ») : tout ce qui n'est pas encore résumé, sauf le dernier échange.
+ */
 export function aCompacter(
   messages: ChatMessage[],
   resume?: ResumeDiscussion,
+  manuel = false,
 ): { de: number; a: number } | null {
   const de = couverts(messages, resume);
-  if (messages.length - de <= SEUIL_COMPACTER) return null;
-  return { de, a: messages.length - GARDER_RECENTS };
+  const n = messages.length;
+  if (manuel) return n - GARDER_MANUEL > de ? { de, a: n - GARDER_MANUEL } : null;
+  if (n - de > SEUIL_COMPACTER) return { de, a: n - GARDER_RECENTS };
+  const volume = messages.slice(de).reduce((t, m) => t + m.content.length, 0);
+  if (volume <= SEUIL_CARACTERES) return null;
+  // Peu de messages mais très longs : on garde quand même les récents en entier, ou au moins le dernier échange.
+  const a = n - GARDER_RECENTS > de ? n - GARDER_RECENTS : n - GARDER_MANUEL;
+  return a > de ? { de, a } : null;
 }
 
 /** La partie de la discussion à résumer, en texte (« Personne : … », « Six : … »). */

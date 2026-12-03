@@ -62,3 +62,21 @@ describe('mémoire compactée d’une discussion longue', () => {
     expect(ResumeBodySchema.safeParse({ extrait: '' }).success).toBe(false);
   });
 });
+
+describe('compactage « /compacter » et discussions très longues', () => {
+  it('à la main : tout est résumé sauf le dernier échange', () => {
+    expect(aCompacter(fil(6), undefined, true)).toEqual({ de: 0, a: 4 });
+    expect(aCompacter(fil(2), undefined, true)).toBeNull();
+  });
+  it('peu de messages mais beaucoup de texte : compacte quand même', () => {
+    const long = fil(6).map((m) => ({ ...m, content: 'x'.repeat(15_000) }));
+    expect(aCompacter(long)).toEqual({ de: 0, a: 4 });
+    expect(aCompacter(fil(6))).toBeNull();
+  });
+  it('accepte une consigne pour le résumé', () => {
+    expect(
+      ResumeBodySchema.safeParse({ extrait: 'Personne : bonjour', consigne: 'garde les chiffres' })
+        .success,
+    ).toBe(true);
+  });
+});

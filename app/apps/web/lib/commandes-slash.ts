@@ -2,17 +2,21 @@ import type { SkillId, ChoixSkill } from './skills-cosinus';
 import type { Conduite, Gamme } from './reglages-modele';
 
 /**
- * Commandes « / » de la barre de saisie : taper « / » ouvre un menu au-dessus de la barre. Une commande choisit une
- * méthode de travail, un modèle, prépare une demande courante, règle la façon de faire de Cosinus ou ouvre un réglage.
+ * Commandes « / » de la barre de saisie : taper « / » ouvre un menu au-dessus de la barre. Choisir une commande l'écrit
+ * dans la barre (« /document ») et la personne écrit ses ordres à la suite (« /document un rapport sur les ventes ») :
+ * rien n'est reformulé, la bulle montre exactement ce qui a été tapé, et Six comprend la commande à l'envoi
+ * (lireCommande). Seules les commandes sans suite possible (ouvrir un réglage) agissent dès qu'on les choisit.
  */
 export type EffetCommande =
   | { type: 'methode'; skill: ChoixSkill }
   | { type: 'modele'; gamme: Gamme }
   | { type: 'demande'; texte: string }
   | { type: 'conduite'; conduite: Conduite }
-  | { type: 'ouvrir'; cible: string };
+  | { type: 'ouvrir'; cible: string }
+  | { type: 'action'; action: 'compacter' };
 
-export type GroupeCommande = 'Méthodes' | 'Modèles' | 'Demandes' | 'Façon de faire' | 'Réglages';
+export type GroupeCommande =
+  'Méthodes' | 'Modèles' | 'Demandes' | 'Discussion' | 'Façon de faire' | 'Réglages';
 
 export type Commande = {
   nom: string;
@@ -89,6 +93,12 @@ export const COMMANDES: Commande[] = [
     'Compare ces options dans un tableau, puis conseille-moi : ',
   ),
   {
+    nom: 'compacter',
+    description: 'Résumer la discussion pour libérer de la place, sans rien oublier',
+    groupe: 'Discussion',
+    effet: { type: 'action', action: 'compacter' },
+  },
+  {
     nom: 'plan',
     description: 'Six propose un plan avant de modifier quoi que ce soit',
     groupe: 'Façon de faire',
@@ -139,4 +149,25 @@ export function commandesPour(saisie: string, cosinus: boolean): Commande[] | nu
     (c) => !c.nom.startsWith(q) && sansAccents(`${c.nom} ${c.description}`).includes(q),
   );
   return [...debut, ...ailleurs];
+}
+
+/** Une commande en tête du message envoyé (« /document un rapport… ») : la commande et les ordres qui suivent. */
+export function lireCommande(
+  texte: string,
+  cosinus: boolean,
+): { commande: Commande; suite: string } | null {
+  const m = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(texte.trim());
+  if (!m) return null;
+  const nom = sansAccents(m[1] ?? '');
+  const commande = COMMANDES.find((c) => c.nom === nom && (cosinus || !c.cosinus));
+  return commande ? { commande, suite: (m[2] ?? '').trim() } : null;
+}
+
+/** Ce que l'IA reçoit pour une commande : pour une demande courante, la consigne puis les ordres ; sinon les ordres. */
+export function texteCommande({ commande, suite }: { commande: Commande; suite: string }): string {
+  const e = commande.effet;
+  if (e.type !== 'demande') return suite;
+  return suite
+    ? `${e.texte}${suite}`
+    : `${e.texte.replace(/\s*:\s*$/, '')} ce qui précède dans la discussion.`;
 }
