@@ -142,6 +142,42 @@ export default function ArtefactPanneau({
     };
   }, [onFermer]);
 
+  // Téléphone : « Enregistrer ou partager » ouvre la feuille du système (Fichiers, WhatsApp, Mail…). Le fichier
+  // est préparé d'avance, car iOS n'ouvre cette feuille qu'au moment même du toucher.
+  const [tactile, setTactile] = useState(false);
+  const [aPartager, setAPartager] = useState<File | null>(null);
+  useEffect(() => {
+    const t =
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      matchMedia('(pointer: coarse)').matches;
+    setTactile(t);
+    setAPartager(null);
+    if (!t) return;
+    let annule = false;
+    (async () => {
+      let blob: Blob | null = null;
+      if (presentation) {
+        const { pptxEnOctets } = await import('@/lib/pptx');
+        const octets = await pptxEnOctets(presentation, theme);
+        blob = new Blob([octets as BlobPart], {
+          type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        });
+      } else if (blobApercu) blob = blobApercu;
+      else if (!fichier && !(estSite && contenu.includes(PHOTO_RESTAURANT_URL)))
+        blob = new Blob([contenu], { type: typeMime(artefact) });
+      if (!blob || annule) return;
+      const nom =
+        presentation && !/\.pptx$/i.test(artefact.nom) ? `${artefact.nom}.pptx` : artefact.nom;
+      const f = new File([blob], nom, { type: blob.type || 'application/octet-stream' });
+      if (navigator.canShare({ files: [f] })) setAPartager(f);
+    })().catch(() => {});
+    return () => {
+      annule = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refait quand le contenu ou le thème change
+  }, [presentation, theme, blobApercu, contenu, artefact.nom]);
+
   async function copier() {
     try {
       await copierTexte(contenu);
@@ -165,6 +201,10 @@ export default function ArtefactPanneau({
   }
 
   async function telecharger() {
+    if (aPartager) {
+      void navigator.share({ files: [aPartager] }).catch(() => {});
+      return;
+    }
     if (presentation) {
       void telechargerPresentation();
       return;
@@ -359,12 +399,22 @@ export default function ArtefactPanneau({
           <button
             type="button"
             className="volet-action"
-            aria-label={`Télécharger (${artefact.nom})`}
-            title={presentation ? 'Télécharger en PowerPoint (.pptx)' : 'Télécharger'}
+            aria-label={
+              tactile
+                ? `Enregistrer ou partager (${artefact.nom})`
+                : `Télécharger (${artefact.nom})`
+            }
+            title={
+              tactile
+                ? 'Enregistrer ou partager'
+                : presentation
+                  ? 'Télécharger en PowerPoint (.pptx)'
+                  : 'Télécharger'
+            }
             disabled={export_ === 'encours' || Boolean(format && !blobDocument)}
             onClick={telecharger}
           >
-            <Icon name="down" size={17} />
+            <Icon name={tactile ? 'partager' : 'down'} size={17} />
           </button>
         )}
       </div>

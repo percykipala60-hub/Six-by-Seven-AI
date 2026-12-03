@@ -1,5 +1,6 @@
 import { BlocCode } from './BlocCode';
 import { CarteGoogle, LANGUES_GOOGLE } from './CarteGoogle';
+import { CarteService, LANGUES_SERVICES } from './CarteService';
 import { Fragment, type ReactNode } from 'react';
 
 /**
@@ -75,6 +76,8 @@ function blocs(texte: string): ReactNode[] {
       out.push(
         LANGUES_GOOGLE.test(langue) ? (
           <CarteGoogle key={cle} langue={langue} code={corps.join('\n')} />
+        ) : LANGUES_SERVICES.test(langue) ? (
+          <CarteService key={cle} langue={langue} code={corps.join('\n')} />
         ) : (
           <BlocCode key={cle} langue={langue} code={corps.join('\n')} />
         ),

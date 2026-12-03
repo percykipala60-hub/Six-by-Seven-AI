@@ -7,6 +7,7 @@
  * tard dans la discussion est une nouvelle version (versionsDe).
  */
 import { LANGUES_GOOGLE } from './google-outils';
+import { LANGUES_SERVICES } from './services-liste';
 import { lirePresentation } from './presentation';
 import { PHOTO_RESTAURANT, PHOTO_RESTAURANT_URL } from './photos-site';
 
@@ -81,7 +82,7 @@ export function extraireArtefacts(texte: string): { texte: string; artefacts: Ar
   let restant = texte.replace(
     /^```([\w+-]*)[^\S\r\n]*(?:filename="([^"\r\n]+)")?[^\S\r\n]*\r?\n([\s\S]*?)^```[^\S\r\n]*(?=\r?$)/gm,
     (bloc: string, langue: string, nom: string | undefined, contenu: string) => {
-      if (!nom && LANGUES_GOOGLE.test(langue)) return bloc; // carte Google, montrée dans la réponse
+      if (!nom && (LANGUES_GOOGLE.test(langue) || LANGUES_SERVICES.test(langue))) return bloc; // carte Google, montrée dans la réponse
       const type = langue.toLowerCase();
       const langage =
         (!type || type === 'json') && (!nom || /\.pptx$/i.test(nom)) && lirePresentation(contenu)

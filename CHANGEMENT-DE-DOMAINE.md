@@ -66,6 +66,17 @@ Autres réglages liés : `GMAIL_REDIRECT_URI` (une des adresses ci-dessus), `GMA
 
 **Pour quitter Google Cloud ou changer de projet** : créer le nouveau projet, réactiver les 4 API, refaire Branding + niveaux d'accès, recréer les deux clients (mêmes adresses de retour), mettre le nouveau client « Six web » dans Supabase, les nouvelles valeurs `GMAIL_*` sur le serveur et en local, redéployer. Les personnes devront relier Google de nouveau (les anciennes autorisations ne passent pas d'un projet à l'autre).
 
+### Canva, Slack, Notion, GitHub (connexion directe des comptes, ajoutée le 03/12/2026)
+Une application déclarée chez chaque service, toutes avec la **même adresse de retour** :
+`https://app.sixbysevenai.com/api/oauth/retour` (+ `http://localhost:3000/api/oauth/retour` pour les essais).
+- **Canva** : developers (Canva Developers → Your integrations) ; droits `design:content:write`, `design:meta:read`, `profile:read` → `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET`.
+- **Slack** : api.slack.com/apps ; « User Token Scopes » `chat:write`, `channels:read`, `groups:read` ; distribution publique activée → `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`.
+- **Notion** : notion.so/my-integrations, intégration **publique** (OAuth) → `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET`.
+- **GitHub (créer des dépôts)** : une « OAuth App » à part de la GitHub App (github.com/settings/developers), droit `repo` → `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`.
+- Optionnel : `OAUTH_REDIRECT_URI` (sinon déduite de `GMAIL_REDIRECT_URI`). Les jetons sont chiffrés avec `GMAIL_ENCRYPTION_KEY` dans la table `six_connecteurs` (services `canva`, `slack`, `notion`, `github`).
+- Le jour du changement : mettre la nouvelle adresse de retour chez les quatre services, puis la variable.
+- Code : `lib/services-oauth.ts`, `lib/services-actions.ts`, `lib/services-liste.ts`, `app/api/oauth/*`, `app/api/services/route.ts`, `components/CarteService.tsx`.
+
 ### Apple (développeur + App Store Connect)
 - [ ] Sign in with Apple : Service ID, domaines et URL de retour (Supabase).
 - [ ] Associated Domains de l'app iOS (`applinks:app.NOUVEAU`) — voir aussi `App.entitlements` plus bas.

@@ -1338,6 +1338,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Six répond encore : le message attend son tour (une petite sécurité : rien ne part sans que la personne le voie),
     // et la barre se libère tout de suite pour la suite. « Envoyer maintenant » le donne à la tâche en cours.
     if (occupe && !affichage) {
+      // Un détail ajouté pendant le travail : Six le reçoit entre deux étapes, sans s'arrêter ni recommencer
+      // (comme Claude Code). Avec des pièces jointes, ou si la réponse se termine déjà, il part juste après.
+      if (tacheRef.current && !jointes.length && question) {
+        donnerALaTache(tacheRef.current, question);
+        setSaisie('');
+        return;
+      }
       setFile((f) => mettreEnFile(f, texte, jointes));
       setSaisie('');
       setPieces([]);
@@ -1452,10 +1459,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       // Sous la barre : Mercure / Vénus / Pluton, l'effort et (Cosinus) la façon de faire.
       const { gamme, effort, conduite } = lireReglagesModele();
       // Tâche d'agent : un identifiant pour que les messages envoyés pendant le travail lui parviennent.
-      const tacheId =
-        sixtouch || navigateurChat
-          ? `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
-          : null;
+      // Partout (Chat, Responsive, Cosinus) : un message ajouté en plein travail ne l'arrête jamais.
+      const tacheId = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       tacheRef.current = tacheId;
       ajoutsRef.current = [];
       setAjouts([]);
@@ -3047,31 +3052,18 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     </span>
                   )}
                 </span>
-                {occupe && (
+                {occupe && tacheRef.current && !m.pieces.length && (
                   <button
                     type="button"
                     className="seven-file-maintenant"
-                    aria-label={
-                      tacheRef.current && !m.pieces.length
-                        ? 'Envoyer maintenant : Six reçoit ce message sans arrêter son travail'
-                        : 'Envoyer maintenant : arrêter la réponse en cours et envoyer ce message'
-                    }
-                    title={
-                      tacheRef.current && !m.pieces.length
-                        ? 'Envoyer maintenant (Six le prend en compte sans s’arrêter)'
-                        : 'Envoyer maintenant (arrête la réponse en cours)'
-                    }
+                    aria-label="Envoyer maintenant : Six reçoit ce message sans arrêter son travail"
+                    title="Envoyer maintenant (Six le prend en compte sans s’arrêter)"
                     onClick={() => {
-                      // Six travaille sur une tâche : il reçoit le message entre deux étapes (complète, corrige ou
-                      // ajoute une étape) sans s'arrêter. Sinon (simple réponse) : la réponse en cours s'arrête.
-                      if (tacheRef.current && !m.pieces.length) {
-                        setFile((f) => retirerDeFile(f, m.id));
-                        donnerALaTache(tacheRef.current, m.texte);
-                        return;
-                      }
-                      passerDevant.current = true;
-                      arretVolontaire.current = true;
-                      operation.current?.abort();
+                      // Jamais d'arrêt : Six reçoit le message entre deux étapes (complète, corrige ou ajoute une
+                      // étape) ; si la réponse se termine déjà, il revient dans la file et part juste après.
+                      if (!tacheRef.current) return;
+                      setFile((f) => retirerDeFile(f, m.id));
+                      donnerALaTache(tacheRef.current, m.texte);
                     }}
                   >
                     Envoyer maintenant

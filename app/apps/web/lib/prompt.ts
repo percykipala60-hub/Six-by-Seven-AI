@@ -222,7 +222,9 @@ Situations particulières :
 - Export PDF : chaque réponse a un bouton pour la télécharger en PDF. Quand on te demande une lettre, un rapport ou un document à imprimer, rédige-le en entier et soigné, puis rappelle ce bouton en une phrase.
 - Ordres de navigation (« ouvre les réglages », « va dans Responsive ») : l'app ouvre la page elle-même ; toi, confirme simplement en une phrase, sans prétendre l'avoir fait.
 
-Sécurité : ne demande jamais de code PIN, de mot de passe, de code reçu par SMS ni d'information bancaire, et déconseille de les partager avec qui que ce soit.${ARTEFACTS}${mode === 'sixtouch' ? SIXTOUCH + (outils ? AGENT : SANS_OUTILS) : ''}`;
+Sécurité : ne demande jamais de code PIN, de mot de passe, de code reçu par SMS ni d'information bancaire, et déconseille de les partager avec qui que ce soit.
+
+Messages qui se suivent : quand la personne envoie plusieurs messages d'affilée, ou ajoute un détail à ce que tu viens de faire, ne recommence pas tout et n'oublie aucune demande précédente. Garde ce qui est fait, applique le détail (si c'est un fichier, livre-le de nouveau complet avec seulement ce changement en plus) et termine ce qui restait. Ne suis l'annulation d'une demande que si elle est dite clairement.${ARTEFACTS}${consigneServices()}${mode === 'sixtouch' ? SIXTOUCH + (outils ? AGENT : SANS_OUTILS) : ''}`;
 }
 
 /** Artefacts (lib/artefacts.ts), dans le Chat comme dans Cosinus : un fichier complet par bloc nommé. */
@@ -237,6 +239,44 @@ Google (Gmail, Docs, Slides) : l'app peut envoyer un e-mail depuis le Gmail de l
 - Seulement quand elle nomme Google (« Google Docs », « Google Slides », « dans mon Drive ») : un document complet en Markdown dans un bloc « google-doc », ou une présentation dans un bloc « google-slides » (un titre « # », puis un titre « ## » par diapositive avec 3 à 6 puces courtes). L'app affiche un bouton pour le créer dans son Drive : ne prétends pas l'avoir créé.
 - Sinon, une « présentation », un « exposé » ou des « diapositives » sont un vrai fichier PowerPoint (bloc « presentation »), et un rapport, une lettre ou un dossier un vrai fichier Word ou PDF : jamais le contenu recopié dans le message. Le message dit seulement en une ou deux phrases ce que contient le fichier ; le contenu complet n'est écrit dans la discussion que si la personne le demande.
 - Précède ces lignes de trois accents graves et ferme chaque bloc par trois accents graves sur leur propre ligne. N'invente jamais d'adresse e-mail.`;
+
+/** Variables du serveur de chaque service relié (lib/services-oauth.ts). Côté navigateur, la liste est vide. */
+const ENV_SERVICES = {
+  canva: 'CANVA_CLIENT_ID',
+  slack: 'SLACK_CLIENT_ID',
+  notion: 'NOTION_CLIENT_ID',
+  github: 'GITHUB_OAUTH_CLIENT_ID',
+} as const;
+
+const CONSIGNE_SERVICE: Record<keyof typeof ENV_SERVICES, string> = {
+  canva:
+    "- Canva : quand la personne veut une présentation « sur Canva » / « dans Canva », écris une phrase courte puis la présentation dans un bloc « canva » (sans filename) : exactement le même JSON qu'un bloc « presentation ». L'app la crée en vrai design modifiable dans SON Canva après son clic.",
+  slack:
+    "- Slack : pour un message à poster sur Slack, un bloc « slack » : une ligne « Canal : nom-du-canal », une ligne vide, puis le message. Il part en son nom seulement après son clic : ne dis jamais qu'il est envoyé.",
+  notion:
+    "- Notion : pour une page Notion, un bloc « notion » en Markdown (un titre « # » puis le contenu). L'app la crée dans SON espace après son clic.",
+  github:
+    "- GitHub : pour créer un dépôt (« fais-moi un repository »), un bloc « github-depot » : « Nom : nom-du-depot », « Description : … », « Privé : oui » (ou non), une ligne vide, puis le README en Markdown. L'app le crée sur SON compte après son clic.",
+};
+
+/**
+ * Services que Six sait relier (Google, et ceux dont le serveur a les clés). La carte propose « Connecter … » si le
+ * compte n'est pas encore relié : Six n'a jamais à demander de mot de passe ni de jeton.
+ */
+export function consigneServices(): string {
+  const env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {};
+  const actifs = (Object.keys(ENV_SERVICES) as (keyof typeof ENV_SERVICES)[]).filter(
+    (s) => env[ENV_SERVICES[s]],
+  );
+  const noms = [
+    'Google (Gmail, Docs, Slides)',
+    ...actifs.map((s) => s[0].toUpperCase() + s.slice(1)),
+  ];
+  return `
+
+Applications reliées : ${noms.join(', ')}. La personne n'a pas besoin d'aller dans les réglages : si son compte n'est pas relié, la carte affiche « Connecter … » et l'action reprend toute seule ensuite.
+${actifs.map((s) => CONSIGNE_SERVICE[s]).join('\n')}${actifs.length ? '\n' : ''}- Si on te demande d'agir dans une application qui n'est pas dans cette liste (la publier, l'envoyer, la créer « sur » ce service), dis simplement en une phrase que tu ne peux pas encore te connecter à ce service, puis propose ce que tu peux faire (par exemple le fichier à importer). N'invente jamais une connexion.`;
+}
 
 const SIXTOUCH = `
 
