@@ -30,8 +30,8 @@ describe('forfaits', () => {
     expect(coutDemande('claude-opus-4-6', 2000, 500)).toBeCloseTo(22.5);
   });
 
-  it('Plus offre au moins 5 fois l’usage gratuit par session', () => {
-    expect(LIMITES.plus.session / LIMITES.gratuit.session).toBeGreaterThanOrEqual(5);
+  it('Plus offre au moins 4 fois l’usage gratuit par session', () => {
+    expect(LIMITES.plus.session / LIMITES.gratuit.session).toBeGreaterThanOrEqual(4);
     expect(LIMITES.ultra.semaine).toBeGreaterThan(LIMITES.plus.semaine * 3);
   });
 
@@ -54,7 +54,9 @@ describe('limites de session et de semaine', () => {
     const e = await etatUsage('u:a', 'gratuit', false, t + 60_000);
     expect(e.session.part).toBe(100);
     expect(e.session.fin).toBe(t + SESSION_MS);
-    expect(e.semaine.part).toBe(34);
+    expect(e.semaine.part).toBe(
+      Math.round((100 * LIMITES.gratuit.session) / LIMITES.gratuit.semaine),
+    );
   });
 
   it('bloque une fois la semaine pleine', async () => {
@@ -98,11 +100,11 @@ describe('crédits d’utilisation', () => {
     expect(estCredits('plus-mois')).toBe(false);
     expect(forfaitDeLOffre('ultra-an')).toBe('ultra');
   });
-  it('prix sur le solde : coût réel majoré, une question Mercure coûte moins d’un centime', async () => {
+  it('prix sur le solde : coût réel majoré, une question Mercure coûte un peu plus d’un centime', async () => {
     const { prixCredits } = await import('@/lib/credits');
     const question = prixCredits(coutDemande('claude-haiku', 2000, 500));
     expect(question).toBeGreaterThan(0);
-    expect(question).toBeLessThan(10);
+    expect(question).toBeLessThan(15);
   });
   it('reçu des crédits : libellé et PDF sans période', () => {
     const p: Paiement = {
@@ -154,5 +156,26 @@ describe('coût prudent', () => {
     expect(coutDemande('claude-fable-5-1', 2000, 500)).toBeCloseTo(45);
     expect(coutDemande('claude-opus-5-5', 2000, 500)).toBeCloseTo(22.5);
     expect(coutDemande('claude-sonnet-5-5', 2000, 500)).toBeCloseTo(13.5);
+  });
+});
+
+describe('rentabilité dans le pire cas', () => {
+  it('chaque abonné nous laisse au moins le profit minimum, à tous les prix, même par Apple avec TVA', async () => {
+    const { FORFAITS, PROFIT_MINIMUM, profitPireCas } = await import('@/lib/forfaits');
+    for (const f of FORFAITS.filter((x) => x.id !== 'gratuit')) {
+      for (const periode of ['mois', 'an'] as const) {
+        const prix = [f.prix[periode], ...(f.lancement ? [f.lancement[periode]] : [])];
+        for (const p of prix)
+          expect(
+            profitPireCas(f.id, p, periode),
+            `${f.id} ${periode} ${p} $`,
+          ).toBeGreaterThanOrEqual(PROFIT_MINIMUM);
+      }
+    }
+  });
+  it('crédits : ce qu’Apple nous reverse couvre le coût réel avec une marge', async () => {
+    const { MARGE_CREDITS, PIRE_CAS } = await import('@/lib/forfaits');
+    const net = (1 / (1 + PIRE_CAS.tva)) * (1 - PIRE_CAS.commission);
+    expect(net - 1 / MARGE_CREDITS).toBeGreaterThan(0.1);
   });
 });

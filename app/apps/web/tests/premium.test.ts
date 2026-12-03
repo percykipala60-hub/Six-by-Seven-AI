@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { offres } from '@/lib/premium';
 import { depasse, viderQuotas } from '@/lib/quotas';
+import { COUT_ANALYSE, LIMITES } from '@/lib/forfaits';
 vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   utilisateurDeRequete: async (req: Request) =>
@@ -83,8 +84,8 @@ describe('route d’analyse', () => {
     const { consommer, viderUsage } = await import('@/lib/usage-forfait');
     viderUsage();
     expect((await demande()).status).toBe(200); // mode démonstration, sans clé d'IA
-    // Session gratuite presque pleine (85 millièmes de dollar) : l'analyse suivante la remplit.
-    await consommer('u:test-user', 81);
+    // Session gratuite presque pleine : l'analyse suivante la remplit.
+    await consommer('u:test-user', LIMITES.gratuit.session - COUT_ANALYSE - 1);
     expect((await demande()).status).toBe(200);
     const refus = await demande();
     expect(refus.status).toBe(402);

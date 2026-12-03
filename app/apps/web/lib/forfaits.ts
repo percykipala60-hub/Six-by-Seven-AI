@@ -17,22 +17,38 @@ export type Limites = { session: number; semaine: number };
  * toujours un peu plus que ces promesses : une marge de sécurité, vérifiée par les tests.
  */
 export const PROMESSES = {
-  plusSession: 9,
-  plusSemaine: 10,
+  plusSession: 4,
+  plusSemaine: 4,
   ultraSurPlus: 3,
-  ultraSemaine: 33,
+  ultraSemaine: 13,
 } as const;
 
 /**
- * Proportionnel au prix, comme les grands assistants : Plus (15 $) donne environ 15/20 de leur forfait à 20 $,
- * Ultra (49 $) environ 49/15 de Plus, avec lui aussi une limite de 5 heures. Supprimer la limite de 5 heures
- * reviendrait à un forfait plus cher (100 $ et plus), pas à Ultra.
+ * Ultra (49 $) est à Plus ce que le forfait à 100 $ des grands assistants est à leur forfait à 20 $, au prorata du
+ * prix : jamais plus de 49/15 de Plus, et une limite de 5 heures. Plus est fixé par la rentabilité (voir
+ * PIRE_CAS) : même un abonné qui épuise chaque semaine sa limite, payé au plus bas, nous laisse PROFIT_MINIMUM.
  */
 export const LIMITES: Record<ForfaitId, Limites> = {
-  gratuit: { session: 85, semaine: 250 },
-  plus: { session: 850, semaine: 2600 },
-  ultra: { session: 2775, semaine: 8490 },
+  gratuit: { session: 35, semaine: 105 },
+  plus: { session: 145, semaine: 440 },
+  ultra: { session: 470, semaine: 1435 },
 };
+
+/**
+ * Pire cas pour nous : Apple garde 30 % (pas le taux réduit), la TVA la plus haute (27 %) est comprise dans le
+ * prix, l'abonné épuise sa limite chaque semaine (5 semaines entamées dans un mois de 31 jours, 54 dans une année)
+ * et chaque demande est comptée au prix public arrondi vers le haut.
+ */
+export const PIRE_CAS = { commission: 0.3, tva: 0.27, semainesMois: 5, semainesAn: 54 } as const;
+/** Ce qu'il nous reste au minimum par abonné et par mois, en dollars, même dans le pire cas. */
+export const PROFIT_MINIMUM = 3.5;
+
+/** Ce qui nous reste par mois dans le pire cas, pour un prix et une période donnés (dollars). */
+export function profitPireCas(id: ForfaitId, prixParMois: number, periode: Periode): number {
+  const net = (prixParMois / (1 + PIRE_CAS.tva)) * (1 - PIRE_CAS.commission);
+  const semaines = periode === 'mois' ? PIRE_CAS.semainesMois : PIRE_CAS.semainesAn / 12;
+  return net - (LIMITES[id].semaine / 1000) * semaines;
+}
 
 /**
  * Plafond commun des comptes gratuits d'une même adresse réseau : l'usage de 3 comptes gratuits, pas plus.
@@ -81,7 +97,7 @@ export const FORFAITS: Forfait[] = [
     lancement: { mois: 12, an: 10 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
-      '9 fois plus d’usage toutes les 5 heures, 10 fois plus chaque semaine',
+      '4 fois plus d’usage toutes les 5 heures et chaque semaine',
       'Vénus et Pluton, nos modèles les plus capables',
       'Cosinus : l’agent qui navigue, remplit et travaille sur vos fichiers',
       'Tâches confiées et planifiées : Six avance pendant votre absence',
@@ -121,9 +137,9 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
     lignes: [
       {
         libelle: 'Toutes les 5 heures',
-        v: { gratuit: 'Limité', plus: '× 9', ultra: '× 27' },
+        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 13' },
       },
-      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 10', ultra: '× 33' } },
+      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 4', ultra: '× 13' } },
       {
         libelle: 'Crédits d’utilisation',
         detail: 'Continuer une fois la limite atteinte',
@@ -242,9 +258,10 @@ export function coutDemande(modele: string | undefined, entree: number, sortie: 
 
 /**
  * Crédits d'utilisation (argent versé d'avance) : servent quand la limite du forfait est atteinte. Chaque demande
- * est déduite à son coût réel majoré de 50 % (frais de l'App Store et serveurs compris), sans abonnement.
+ * est déduite à son coût réel multiplié par 2,5 : même après 30 % pour Apple et 27 % de TVA, il nous reste plus
+ * que le coût (environ 0,15 $ par dollar de crédit). Sans abonnement.
  */
-export const MARGE_CREDITS = 1.5;
+export const MARGE_CREDITS = 2.5;
 export const PACKS_CREDITS = [5, 10, 25, 50] as const;
 export type PackCredits = (typeof PACKS_CREDITS)[number];
 
