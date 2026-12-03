@@ -923,7 +923,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const sourceSaisie = useRef<SourceSaisie | null>(null);
   const transcrit = () =>
     (estBureau() ? 'transcription-bureau' : 'transcription-web') as SourceSaisie;
-  async function dictee(): Promise<string> {
+  async function dictee(
+    suivi: { surTexte?: (texte: string) => void; silenceMs?: number } = { silenceMs: 2200 },
+  ): Promise<string> {
     const controleur = new AbortController();
     operationMicro.current = controleur;
     const delai = setTimeout(() => controleur.abort(), 60000);
@@ -932,9 +934,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const { dicterSurTelephone } = await import('@/lib/dictee-native');
         try {
           // Le niveau du micro anime la sphère du mode vocal (VoixOrbe).
-          const dit = await dicterSurTelephone(controleur.signal, (niveau) =>
-            window.dispatchEvent(new CustomEvent('six-niveau-voix', { detail: niveau })),
-          );
+          const dit = await dicterSurTelephone(controleur.signal, {
+            ...suivi,
+            surNiveau: (niveau) =>
+              window.dispatchEvent(new CustomEvent('six-niveau-voix', { detail: niveau })),
+          });
           if (dit.trim()) sourceSaisie.current = 'dictee-telephone';
           return dit;
         } catch (e) {
@@ -2017,19 +2021,26 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if ((await plateforme()) !== 'web') {
       setMicOccupe(true);
       let texte = '';
+      // Les mots s'écrivent dans la barre pendant qu'on parle, à la suite de ce qui y était déjà.
+      const avant = saisie.trim() ? `${saisie.trimEnd()} ` : '';
       try {
-        texte = await dictee();
+        texte = await dictee({
+          surTexte: (t) => setSaisie(avant + t),
+          silenceMs: 3200,
+        });
       } catch (e) {
+        setSaisie((s) => (s.trim() ? s : avant.trimEnd()));
         setErreur(await messageErreurDictee(e));
       } finally {
         verrouMicro.current = false;
         setMicOccupe(false);
       }
-      // Le texte dicté arrive dans la barre : la personne le relit, puis l'envoie avec la flèche.
+      // Le texte dicté reste dans la barre : la personne le relit, puis l'envoie avec la flèche.
+      // Sur téléphone, le clavier ne remonte pas tout seul (03/12 : il montait et descendait à chaque dictée).
       if (texte.trim()) {
         const dit = texte.trim();
-        setSaisie((avant) => (avant.trim() ? `${avant.trimEnd()} ${dit}` : dit));
-        champ.current?.focus();
+        setSaisie(avant + dit);
+        if (window.matchMedia('(pointer: fine)').matches) champ.current?.focus();
         corrigerALaFin(dit);
       }
       return;

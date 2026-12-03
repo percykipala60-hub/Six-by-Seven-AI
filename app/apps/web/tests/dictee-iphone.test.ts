@@ -34,17 +34,29 @@ afterEach(() => vi.useRealTimers());
 
 it('iPhone : suit le texte au fil de l’eau et termine seul après un silence', async () => {
   const niveaux: number[] = [];
-  const promesse = dicterSurTelephone(new AbortController().signal, (n) => niveaux.push(n));
+  const vus: string[] = [];
+  const promesse = dicterSurTelephone(new AbortController().signal, {
+    surNiveau: (n) => niveaux.push(n),
+    surTexte: (t) => vus.push(t),
+  });
   await vi.advanceTimersByTimeAsync(10);
   expect(speech.start).toHaveBeenCalledWith(
-    expect.objectContaining({ partialResults: true, useOnDeviceRecognition: true }),
+    expect.objectContaining({
+      partialResults: true,
+      useOnDeviceRecognition: true,
+      language: 'fr-FR',
+      iosTranscriber: 'dictation',
+    }),
   );
   ecoutes.get('audioLevel')?.({ level: 0.6 });
   ecoutes.get('partialResults')?.({ matches: ['Ouvre'] });
   await vi.advanceTimersByTimeAsync(500);
   ecoutes.get('partialResults')?.({ matches: ['Ouvre Excel'] });
   await vi.advanceTimersByTimeAsync(2500);
+  expect(speech.stop).not.toHaveBeenCalled(); // une courte pause ne coupe plus la parole
+  await vi.advanceTimersByTimeAsync(1500);
   expect(await promesse).toBe('Ouvre Excel');
+  expect(vus).toEqual(['Ouvre', 'Ouvre Excel']); // les mots arrivent dans la barre au fil de l'eau
   expect(speech.stop).toHaveBeenCalled();
   expect(niveaux).toContain(0.6);
 });
@@ -62,7 +74,22 @@ it('iPhone : toucher le micro termine et garde ce qui a été dit', async () => 
 it('iPhone : sans aucun mot, la dictée finit vide (pas de micro bloqué)', async () => {
   const promesse = dicterSurTelephone(new AbortController().signal);
   const attendu = expect(promesse).rejects.toThrow('dictée vide');
-  await vi.advanceTimersByTimeAsync(10_000);
+  await vi.advanceTimersByTimeAsync(11_000);
   await attendu;
   expect(speech.forceStop).toHaveBeenCalled();
+});
+
+it('iPhone : si le moteur récent reste muet malgré la voix, Six repasse à l’ancien', async () => {
+  speech.start.mockImplementation(async (o: { preferLegacyRecognizer: boolean }) => {
+    if (o.preferLegacyRecognizer)
+      setTimeout(() => ecoutes.get('partialResults')?.({ matches: ['Salut'] }), 100);
+    else ecoutes.get('audioLevel')?.({ level: 0.5 });
+  });
+  const promesse = dicterSurTelephone(new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(11_000);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(await promesse).toBe('Salut');
+  expect(speech.start).toHaveBeenLastCalledWith(
+    expect.objectContaining({ preferLegacyRecognizer: true }),
+  );
 });
