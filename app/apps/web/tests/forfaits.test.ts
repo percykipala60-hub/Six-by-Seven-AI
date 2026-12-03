@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  FORFAITS,
+  LIMITES,
+  SESSION_MS,
+  coutDemande,
+  economieAnnuelle,
+  prixForfait,
+  semaineEnCours,
+} from '@/lib/forfaits';
+import { consommer, etatUsage, limiteAtteinte, viderUsage } from '@/lib/usage-forfait';
+import { emailRecu, numeroRecu, recuPdf } from '@/lib/recu';
+import type { Paiement } from '@/lib/supabase-serveur';
+
+afterEach(() => viderUsage());
+
+describe('forfaits', () => {
+  it('prix : lancement puis prix normal, annuel moins cher', () => {
+    const pro = FORFAITS[1];
+    expect(prixForfait(pro, 'mois', true)).toBe(12);
+    expect(prixForfait(pro, 'an', true)).toBe(10);
+    expect(prixForfait(pro, 'mois', false)).toBe(15);
+    expect(prixForfait(pro, 'an', false)).toBe(12);
+    expect(economieAnnuelle(pro, false)).toBe(20);
+  });
+
+  it('coût réel : moteur local gratuit, petit moteur peu cher, grand moteur cher', () => {
+    expect(coutDemande('qwen3.5:9b', 5000, 1000)).toBe(0);
+    expect(coutDemande('claude-haiku-4-5', 2000, 500)).toBeCloseTo(4.5);
+    expect(coutDemande('claude-opus-4-6', 2000, 500)).toBeCloseTo(22.5);
+  });
+
+  it('Pro offre au moins 5 fois l’usage gratuit par session', () => {
+    expect(LIMITES.pro.session / LIMITES.gratuit.session).toBeGreaterThanOrEqual(5);
+    expect(LIMITES.max.semaine).toBe(LIMITES.pro.semaine * 3);
+  });
+
+  it('semaine : fin dans le futur, au plus 7 jours', () => {
+    const t = Date.UTC(2026, 11, 3, 12);
+    const { fin } = semaineEnCours(5 * 3_600_000, t);
+    expect(fin).toBeGreaterThan(t);
+    expect(fin - t).toBeLessThanOrEqual(7 * 86_400_000);
+  });
+});
+
+describe('limites de session et de semaine', () => {
+  it('bloque une fois la session pleine, puis la renouvelle 5 h après le premier message', async () => {
+    const t = Date.UTC(2026, 11, 3, 10);
+    expect(await limiteAtteinte('u:a', 'gratuit', t)).toBeNull();
+    await consommer('u:a', LIMITES.gratuit.session, t);
+    expect(await limiteAtteinte('u:a', 'gratuit', t + 60_000)).toMatch(/limite de cette session/);
+    expect(await limiteAtteinte('u:a', 'pro', t + 60_000)).toBeNull();
+    expect(await limiteAtteinte('u:a', 'gratuit', t + SESSION_MS + 1)).toBeNull();
+    const e = await etatUsage('u:a', 'gratuit', false, t + 60_000);
+    expect(e.session.part).toBe(100);
+    expect(e.session.fin).toBe(t + SESSION_MS);
+    expect(e.semaine.part).toBe(34);
+  });
+
+  it('bloque une fois la semaine pleine', async () => {
+    const t = Date.UTC(2026, 11, 3, 10);
+    for (let i = 0; i < 3; i++) await consommer('u:b', 84, t + i * SESSION_MS);
+    expect(await limiteAtteinte('u:b', 'gratuit', t + 3 * SESSION_MS)).toMatch(
+      /limite de la semaine/,
+    );
+  });
+});
+
+describe('reçu', () => {
+  const p: Paiement = {
+    reference: 'apple:2000000123456789',
+    user_id: 'u1',
+    offre: 'pro-mois',
+    jours: 31,
+    montant: 12,
+    devise: 'USD',
+    canal: 'apple',
+    operateur: 'Production',
+    statut: 'REUSSI',
+    cree: '2026-12-03T10:00:00Z',
+  };
+  it('numéro, e-mail et PDF', () => {
+    expect(numeroRecu(p)).toBe('SIX-2026-23456789');
+    const m = emailRecu(p, 'Ana');
+    expect(m.objet).toContain('SIX-2026-23456789');
+    expect(m.html).toContain('Six Pro');
+    const pdf = recuPdf(p, 'a@exemple.com');
+    expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe('%PDF-');
+  });
+});

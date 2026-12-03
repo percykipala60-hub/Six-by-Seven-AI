@@ -72,13 +72,17 @@ describe('route d’analyse', () => {
     for (let i = 0; i < 3; i++) expect((await demande()).status).toBe(200);
   });
 
-  it('paiement ouvert : refuse au-delà des analyses gratuites du jour (402)', async () => {
-    vi.stubEnv('GRATUIT_ANALYSES_JOUR', '1');
+  it('paiement ouvert : refuse une fois la limite de session atteinte (402)', async () => {
     vi.stubEnv('APPLE_ACHATS', 'oui');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service');
+    const { consommer, viderUsage } = await import('@/lib/usage-forfait');
+    viderUsage();
     expect((await demande()).status).toBe(200); // mode démonstration, sans clé d'IA
+    // Session gratuite presque pleine (85 millièmes de dollar) : l'analyse suivante la remplit.
+    await consommer('u:test-user', 81);
+    expect((await demande()).status).toBe(200);
     const refus = await demande();
     expect(refus.status).toBe(402);
-    expect(((await refus.json()) as { error: string }).error).toContain('Six Premium');
+    expect(((await refus.json()) as { error: string }).error).toContain('limite de cette session');
   });
 });

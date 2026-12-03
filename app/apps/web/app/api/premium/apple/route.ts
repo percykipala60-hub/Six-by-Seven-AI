@@ -10,6 +10,7 @@ import {
 } from '@/lib/achat-apple';
 import { appelant, appleOuvert, offre } from '@/lib/premium';
 import { activerPaiement, creerPaiement, finPremium, lirePaiement } from '@/lib/supabase-serveur';
+import { envoyerRecu } from '@/lib/recu';
 
 /**
  * Achat intégré Apple (app iPhone) : l'app envoie la transaction signée par l'App Store, le serveur en vérifie
@@ -63,6 +64,12 @@ export async function POST(req: Request) {
       });
     }
     await activerPaiement(reference);
+    // Premier enregistrement de cet achat : reçu par e-mail, PDF joint (une seule fois par transaction).
+    if (!existant) {
+      const enregistre = await lirePaiement(reference).catch(() => null);
+      if (enregistre?.statut === 'REUSSI')
+        void envoyerRecu(enregistre, a.utilisateur.email, a.utilisateur.prenom);
+    }
     const fin = await finPremium(a.utilisateur.id);
     return NextResponse.json({
       premium: Boolean(fin && fin.getTime() > Date.now()),

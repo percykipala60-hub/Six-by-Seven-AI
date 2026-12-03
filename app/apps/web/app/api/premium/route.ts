@@ -2,22 +2,29 @@ import { NextResponse } from 'next/server';
 import { fail, foreignOrigin } from '@/lib/http';
 import { utilise } from '@/lib/quotas';
 import {
+  abonnements,
   appelant,
+  lancementOuvert,
   limitesGratuites,
   offres,
   appleOuvert,
   paiementDisponible,
   premiumEnVeille,
 } from '@/lib/premium';
+import { etatUsage } from '@/lib/usage-forfait';
+import { listerPaiements } from '@/lib/supabase-serveur';
+import { libelleOffre, numeroRecu } from '@/lib/recu';
 
-/** État du premium du compte qui appelle, offres et limites gratuites. */
+/** État du forfait du compte qui appelle : forfait, offres, limites de session et de semaine, factures. */
 export async function GET(req: Request) {
   if (foreignOrigin(req)) return fail(403, 'Requête non autorisée.');
   const a = await appelant(req);
-  // Utilisations du jour (écran Utilisation) ; remises à zéro chaque jour à minuit UTC.
-  const [analyses, messages] = await Promise.all([
+  const veille = premiumEnVeille();
+  const [analyses, messages, usage, paiements] = await Promise.all([
     utilise('analyses', a.cle),
     utilise('messages', a.cle),
+    etatUsage(a.cle, a.forfait, veille),
+    a.utilisateur ? listerPaiements(a.utilisateur.id).catch(() => []) : Promise.resolve([]),
   ]);
   const demain = new Date();
   demain.setUTCHours(24, 0, 0, 0);
@@ -25,12 +32,26 @@ export async function GET(req: Request) {
     {
       connecte: Boolean(a.utilisateur),
       premium: a.premium,
+      forfait: a.forfait,
       jusquA: a.jusquA?.toISOString() ?? null,
       offres: offres(),
+      abonnements: abonnements(),
+      lancement: lancementOuvert(),
       limites: limitesGratuites(),
       paiementDisponible: paiementDisponible(),
       apple: appleOuvert(),
-      veille: premiumEnVeille(),
+      veille,
+      usage,
+      factures: paiements
+        .filter((p) => p.statut === 'REUSSI')
+        .map((p) => ({
+          reference: p.reference,
+          numero: numeroRecu(p),
+          libelle: libelleOffre(p.offre),
+          montant: p.montant,
+          devise: p.devise,
+          date: p.cree,
+        })),
       utilise: { analyses, messages },
       remiseAZero: demain.toISOString(),
     },

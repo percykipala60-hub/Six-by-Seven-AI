@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { Groupe, Ligne, LigneInfo, LigneInterrupteur, LigneLien } from './Liste';
-import { PremiumVue } from './Premium';
-import { dateFin, lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
+import { FacturationSix } from './Facturation';
+import styles from './Facturation.module.css';
+import { lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
+import { FORFAITS, dans, jourEtHeure } from '@/lib/forfaits';
 import { etatNotifications } from '@/lib/autorisations';
 import {
   INSTRUCTIONS_MAX,
@@ -27,71 +29,28 @@ type Ouvrir = (vue: string) => void;
 
 // ---------- Facturation ----------
 export function FacturationVue() {
-  const [etat, setEtat] = useState<EtatPremium | null | undefined>(undefined);
-  useEffect(() => {
-    void lireEtatPremium().then(setEtat);
-  }, []);
-  if (etat === undefined) return <p className="lg-pied">Chargement…</p>;
-  if (etat === null) return <p className="lg-pied">Pas de réseau. Réessayez dans un instant.</p>;
-  return (
-    <>
-      <Groupe titre="Votre forfait">
-        <LigneInfo
-          icon="sparkles"
-          label={etat.premium ? 'Six Premium' : 'Six gratuit'}
-          sous={
-            etat.premium
-              ? `Actif jusqu’au ${dateFin(etat.jusquA)}. Pas de renouvellement automatique.`
-              : etat.veille
-                ? 'Pendant le lancement, Six est gratuit et sans limite.'
-                : `${etat.limites.messages} messages et ${etat.limites.analyses} analyses par jour.`
-          }
-        />
-      </Groupe>
-      {etat.veille ? (
-        <p className="lg-pied">
-          Le paiement n’est pas encore ouvert. Aucun moyen de paiement n’est enregistré et rien
-          n’est prélevé.
-        </p>
-      ) : (
-        <PremiumVue />
-      )}
-    </>
-  );
+  return <FacturationSix />;
 }
 
-// ---------- Utilisation ----------
-function Barre({
-  label,
-  sous,
-  utilise,
-  limite,
-}: {
-  label: string;
-  sous: string;
-  utilise: number;
-  limite: number;
-}) {
-  const part = limite > 0 ? Math.min(100, Math.round((utilise / limite) * 100)) : 0;
+// ---------- Utilisation : session de 5 h et semaine, comme chez les grands assistants ----------
+function Jauge({ label, part, bas }: { label: string; part: number; bas: string }) {
   return (
-    <div className="lg-ligne lg-statique usage-ligne">
-      <span className="lg-txt">
-        <span className="lg-label">{label}</span>
-        <span className="lg-sous">{sous}</span>
+    <div className={styles.jauge}>
+      <div className={styles.jaugeHaut}>
+        <b>{label}</b>
+        <span>{part} % utilisés</span>
+      </div>
+      <span
+        className="usage-barre"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={part}
+      >
+        <span style={{ width: `${part}%` }} data-plein={part >= 100 || undefined} />
       </span>
-      <span className="usage-mesure">
-        <span
-          className="usage-barre"
-          role="progressbar"
-          aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={part}
-        >
-          <span style={{ width: `${part}%` }} data-plein={part >= 100 || undefined} />
-        </span>
-        <span className="usage-chiffre">{limite > 0 ? `${part} % utilisés` : 'Sans limite'}</span>
-      </span>
+      <span className={styles.jaugeBas}>{bas}</span>
     </div>
   );
 }
@@ -102,44 +61,45 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
   const lire = () => void lireEtatPremium().then((e) => (setEtat(e), setMaj(Date.now())));
   useEffect(lire, []);
   if (etat === undefined) return <p className="lg-pied">Chargement…</p>;
-  if (etat === null) return <p className="lg-pied">Pas de réseau. Réessayez dans un instant.</p>;
-  const sansLimite = etat.premium || etat.veille;
-  const remise = etat.remiseAZero
-    ? new Date(etat.remiseAZero).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-    : '';
-  const u = etat.utilise ?? { analyses: 0, messages: 0 };
-  const sous = (n: number, limite: number) =>
-    sansLimite
-      ? `${n} aujourd’hui`
-      : `${n} sur ${limite} aujourd’hui${remise ? ` · réinitialisation à ${remise}` : ''}`;
+  if (etat === null || !etat.usage)
+    return <p className="lg-pied">Pas de réseau. Réessayez dans un instant.</p>;
+  const u = etat.usage;
+  const nom = FORFAITS.find((f) => f.id === u.forfait)?.nom ?? 'Gratuit';
   return (
     <>
       <Groupe
-        titre="Limites d’utilisation"
+        titre={`Limites d’utilisation · ${nom}`}
         pied={
-          sansLimite
-            ? etat.premium
-              ? 'Avec Six Premium, vous utilisez Six sans limite.'
-              : 'Pendant le lancement, Six est gratuit et sans limite.'
-            : 'Les compteurs repartent de zéro chaque jour.'
+          u.sansLimite
+            ? 'Pendant le lancement, Six est gratuit et sans limite : les jauges montrent ce que vous auriez utilisé.'
+            : 'Chaque demande compte selon sa lourdeur réelle : une question courte compte très peu, une longue tâche avec Pluton beaucoup plus. Le Chat, Responsive et Cosinus partagent les mêmes limites.'
         }
       >
-        <Barre
-          label="Messages avec Six"
-          sous={sous(u.messages, etat.limites.messages)}
-          utilise={u.messages}
-          limite={sansLimite ? 0 : etat.limites.messages}
+        <Jauge
+          label="Session en cours"
+          part={u.session.part}
+          bas={
+            u.session.fin
+              ? `Se renouvelle ${dans(u.session.fin)}`
+              : 'Commence à votre prochain message, pour 5 heures'
+          }
         />
-        <Barre
-          label="Analyses dans Responsive"
-          sous={sous(u.analyses, etat.limites.analyses)}
-          utilise={u.analyses}
-          limite={sansLimite ? 0 : etat.limites.analyses}
+        <Jauge
+          label="Cette semaine"
+          part={u.semaine.part}
+          bas={`Se renouvelle ${jourEtHeure(u.semaine.fin)}`}
         />
       </Groupe>
-      {!sansLimite && etat.paiementDisponible && (
+      {u.forfait !== 'max' && !u.sansLimite && (
         <Groupe>
-          <Ligne icon="haut" label="Passer à Six Premium" onClick={() => onOuvrir('facturation')} />
+          <Ligne
+            icon="haut"
+            label={u.forfait === 'gratuit' ? 'Passer à Pro' : 'Passer à Max'}
+            sous={
+              u.forfait === 'gratuit' ? 'Environ 7 fois plus par session' : '3 fois l’usage de Pro'
+            }
+            onClick={() => onOuvrir('facturation')}
+          />
         </Groupe>
       )}
       <Groupe>

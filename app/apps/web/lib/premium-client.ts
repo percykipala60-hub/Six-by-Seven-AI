@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { identifiantAppareil } from './securite';
+import type { EtatUsage, ForfaitId } from './forfaits';
 
 /**
  * Côté app : prouver au serveur qui appelle (jeton de session Supabase), et lire l'état du premium.
@@ -20,13 +21,36 @@ export async function entetesCompte(): Promise<Record<string, string>> {
   }
 }
 
-export type OffrePremium = { id: '7j' | '30j'; jours: number; montant: number; devise: string };
+export type OffrePremium = {
+  id: '7j' | '30j' | 'pro-mois' | 'pro-an' | 'max-mois' | 'max-an';
+  jours: number;
+  montant: number;
+  devise: string;
+};
+
+export type Facture = {
+  reference: string;
+  numero: string;
+  libelle: string;
+  montant: number;
+  devise: string;
+  date: string;
+};
 
 export type EtatPremium = {
   connecte: boolean;
   premium: boolean;
+  /** Forfait en cours (Gratuit, Pro ou Max). */
+  forfait?: ForfaitId;
   jusquA: string | null;
   offres: OffrePremium[];
+  /** Abonnements Pro et Max, mensuels et annuels. */
+  abonnements?: OffrePremium[];
+  /** Offre de lancement ouverte. */
+  lancement?: boolean;
+  /** Limites de session et de semaine. */
+  usage?: EtatUsage;
+  factures?: Facture[];
   limites: { analyses: number; messages: number };
   paiementDisponible: boolean;
   /** Achats intégrés Apple ouverts (app iPhone). */

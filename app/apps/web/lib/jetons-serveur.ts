@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { UsageJetons } from './types';
 
-type Mesure = { usage?: UsageJetons; modele?: string; surJetons?: (n: number) => void };
+type SurCout = (entree: number, sortie: number, modele: string | undefined) => void;
+type Mesure = {
+  usage?: UsageJetons;
+  modele?: string;
+  surJetons?: (n: number) => void;
+  surCout?: SurCout;
+};
 const mesure = new AsyncLocalStorage<Mesure>();
 
 export function mesurerJetons<T>(
@@ -15,6 +21,12 @@ export function mesurerJetons<T>(
       () => demande.modele,
     ),
   );
+}
+
+/** Coût réel de chaque appel au modèle, pour les limites de session et de semaine du forfait. */
+export function surCoutDemande(fn: SurCout) {
+  const demande = mesure.getStore();
+  if (demande) demande.surCout = fn;
 }
 
 export function noterModele(modele: string) {
@@ -38,6 +50,11 @@ export function compterJetons(entree?: number, sortie?: number) {
     entree: (demande.usage?.entree ?? 0) + entree,
     sortie: (demande.usage?.sortie ?? 0) + sortie,
   };
+  try {
+    demande.surCout?.(entree, sortie, demande.modele);
+  } catch {
+    /* idem pour les limites du forfait */
+  }
   try {
     demande.surJetons?.(entree + sortie);
   } catch {

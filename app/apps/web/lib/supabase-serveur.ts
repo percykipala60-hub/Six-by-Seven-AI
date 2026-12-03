@@ -151,6 +151,14 @@ export async function lirePaiement(reference: string): Promise<Paiement | null> 
   return Array.isArray(lignes) && lignes[0] ? (lignes[0] as Paiement) : null;
 }
 
+/** Paiements du compte, du plus récent au plus ancien (Réglages → Facturation → Factures). */
+export async function listerPaiements(userId: string): Promise<Paiement[]> {
+  const lignes = await rest(
+    `paiements?select=*&user_id=eq.${encodeURIComponent(userId)}&order=cree.desc&limit=36`,
+  );
+  return Array.isArray(lignes) ? (lignes as Paiement[]) : [];
+}
+
 /** Passe le paiement à REUSSI et prolonge le premium, une seule fois (fonction SQL activer_paiement). */
 export async function activerPaiement(reference: string): Promise<void> {
   await rest('rpc/activer_paiement', {

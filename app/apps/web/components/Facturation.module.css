@@ -1,0 +1,226 @@
+/* Réglages → Facturation et Utilisation (components/Facturation.tsx). Sur téléphone : cartes l'une sous l'autre. */
+.offre {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-b) 12%, transparent);
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.offre svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-b);
+}
+
+.bascule {
+  display: flex;
+  width: fit-content;
+  margin: 6px auto 16px;
+  padding: 4px;
+  border-radius: 99px;
+  background: var(--panel2);
+}
+.bascule button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.bascule .choisi {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--sh-1);
+}
+.economie {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cartes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+@media (max-width: 720px) {
+  .cartes {
+    grid-template-columns: 1fr;
+  }
+}
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.vedette {
+  border-color: var(--accent-b);
+  box-shadow: 0 0 0 1px var(--accent-b);
+}
+.carte header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.carte h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.badge {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent-b) 14%, transparent);
+  color: var(--accent-b);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.accroche {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.prix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.prix b {
+  color: var(--ink);
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+.prix s {
+  font-size: 1rem;
+}
+.bouton {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bouton:disabled {
+  cursor: default;
+  color: var(--muted);
+  background: var(--panel2);
+  border-color: transparent;
+}
+.principal {
+  border-color: transparent;
+  background: var(--accent-a);
+  color: var(--on-accent);
+}
+.carte ul {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+}
+.carte li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.carte li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ok);
+}
+
+.factures {
+  display: grid;
+}
+.facture {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.facture:last-child {
+  border-bottom: 0;
+}
+.factureTxt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.factureTxt > span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.payee {
+  color: var(--ok);
+}
+.recu {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* Utilisation : deux jauges, comme chez les grands assistants. */
+.jauge {
+  display: grid;
+  gap: 8px;
+  padding: 14px 4px;
+}
+.jaugeHaut {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+.jaugeHaut span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: right;
+}
+.jaugeBas {
+  color: var(--muted);
+  font-size: 0.82rem;
+}

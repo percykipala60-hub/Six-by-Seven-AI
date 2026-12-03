@@ -40,8 +40,9 @@ import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
 import { chat } from '@/lib/providers';
-import { appelant, limitesGratuites, MESSAGE_LIMITE } from '@/lib/premium';
-import { depasse } from '@/lib/quotas';
+import { appelant, premiumEnVeille } from '@/lib/premium';
+import { consommer, limiteAtteinte } from '@/lib/usage-forfait';
+import { coutDemande } from '@/lib/forfaits';
 
 import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/lib/ai';
 import { executerAgent } from '@/lib/agent/boucle';
@@ -66,7 +67,7 @@ import { brouillonSite, QUESTION_PROJET_SITE, styleSiteSansProjet } from '@/lib/
 import { transcriptionLocaleDisponible } from '@/lib/transcription-locale';
 import { modifierTravail } from '@/lib/travail-serveur';
 import { contexteDuProjet } from '@/lib/travail';
-import { mesurerJetons } from '@/lib/jetons-serveur';
+import { mesurerJetons, surCoutDemande } from '@/lib/jetons-serveur';
 import type { UsageJetons } from '@/lib/types';
 
 // Calculé à chaque demande : sinon Next fige la réponse au moment de la construction de l'app,
@@ -199,8 +200,14 @@ ${dernier.content}`;
       return fail(503, 'Le contexte du projet est temporairement indisponible.');
     }
   }
-  if (!a.illimite && (await depasse('messages', a.cle, limitesGratuites().messages)))
-    return fail(402, MESSAGE_LIMITE.messages);
+  // Limites du forfait (session de 5 h et semaine), sur le coût réel de chaque appel au modèle.
+  if (!premiumEnVeille()) {
+    const limite = await limiteAtteinte(a.cle, a.forfait);
+    if (limite) return fail(402, limite);
+  }
+  surCoutDemande((entree, sortie, modele) => {
+    void consommer(a.cle, coutDemande(modele, entree, sortie));
+  });
   // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
   if (specialiteCourante() === 'calcul' && dernierMessage) {
     const calcul = await calculerParCode(questionBrute, lireEnv);
