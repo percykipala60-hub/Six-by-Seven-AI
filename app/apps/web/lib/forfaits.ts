@@ -29,9 +29,9 @@ export const PROMESSES = {
  * PIRE_CAS) : même un abonné qui épuise chaque semaine sa limite, payé au plus bas, nous laisse PROFIT_MINIMUM.
  */
 export const LIMITES: Record<ForfaitId, Limites> = {
-  gratuit: { session: 35, semaine: 105 },
-  plus: { session: 145, semaine: 440 },
-  ultra: { session: 470, semaine: 1435 },
+  gratuit: { session: 38, semaine: 115 },
+  plus: { session: 160, semaine: 480 },
+  ultra: { session: 520, semaine: 1565 },
 };
 
 /**
@@ -41,7 +41,7 @@ export const LIMITES: Record<ForfaitId, Limites> = {
  */
 export const PIRE_CAS = { commission: 0.3, tva: 0.27, semainesMois: 5, semainesAn: 54 } as const;
 /** Ce qu'il nous reste au minimum par abonné et par mois, en dollars, même dans le pire cas. */
-export const PROFIT_MINIMUM = 3.5;
+export const PROFIT_MINIMUM = 3.25;
 
 /** Ce qui nous reste par mois dans le pire cas, pour un prix et une période donnés (dollars). */
 export function profitPireCas(id: ForfaitId, prixParMois: number, periode: Periode): number {
