@@ -253,7 +253,7 @@ export function Caisse({ article, onFermer }: { article: ArticleCaisse; onFermer
                       <dt>{article.forfait ? 'Renouvellement :' : 'Utilisation :'}</dt>
                       <dd>
                         {article.forfait
-                          ? 'Automatique, résiliable à tout moment dans Réglages → Facturation.'
+                          ? 'Automatique. Résiliable à tout moment dans Réglages → Facturation : pas de remboursement, votre forfait reste actif jusqu’à la fin de la période payée.'
                           : 'Les crédits servent une fois la limite atteinte. Ils n’expirent pas.'}
                       </dd>
                     </div>

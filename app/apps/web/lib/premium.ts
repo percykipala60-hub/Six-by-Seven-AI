@@ -121,6 +121,8 @@ export type Appelant = {
   cle: string;
   /** Forfait en cours : Gratuit, ou Plus / Ultra selon le dernier paiement encore actif. */
   forfait: ForfaitId;
+  /** Adresse réseau de la demande ('direct' si inconnue) : les comptes gratuits d'une adresse partagent un plafond. */
+  adresse: string;
 };
 
 /** Qui appelle, et a-t-il le premium ? Une panne de Supabase compte comme « pas de premium ». */
@@ -154,5 +156,6 @@ export async function appelant(req: Request): Promise<Appelant> {
     premium,
     illimite: premium || premiumEnVeille(),
     cle: utilisateur ? `u:${utilisateur.id}` : `ip:${clientKey(req)}`,
+    adresse: clientKey(req),
   };
 }

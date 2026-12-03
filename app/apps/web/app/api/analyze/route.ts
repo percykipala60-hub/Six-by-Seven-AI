@@ -5,8 +5,7 @@ import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { analyze } from '@/lib/providers';
 import { AnalyseBodySchema } from '@/lib/api-schemas';
 import { appelant } from '@/lib/premium';
-import { consommer } from '@/lib/usage-forfait';
-import { autoriserDemande, depenserCredits } from '@/lib/credits';
+import { autoriserDemande, depenserCredits, noterUsage } from '@/lib/credits';
 import { COUT_ANALYSE } from '@/lib/forfaits';
 
 async function traiter(req: Request) {
@@ -21,7 +20,7 @@ async function traiter(req: Request) {
   try {
     const r = await analyze(parsed.data.conversation);
     if (acces.credits && a.utilisateur) await depenserCredits(a.utilisateur.id, COUT_ANALYSE);
-    else await consommer(a.cle, COUT_ANALYSE);
+    else await noterUsage(a, COUT_ANALYSE);
     return NextResponse.json(r);
   } catch (e) {
     return providerFail(e);

@@ -159,8 +159,12 @@ export async function limiteAtteinte(
   cleAppelant: string,
   forfait: ForfaitId,
   maintenant = Date.now(),
+  facteur = 1,
 ): Promise<string | null> {
-  const l = LIMITES[forfait];
+  const l = {
+    session: LIMITES[forfait].session * facteur,
+    semaine: LIMITES[forfait].semaine * facteur,
+  };
   let lecture: Lecture;
   try {
     lecture = await lire(cleAppelant, maintenant);

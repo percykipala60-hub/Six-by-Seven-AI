@@ -41,8 +41,7 @@ import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
 import { chat } from '@/lib/providers';
 import { appelant } from '@/lib/premium';
-import { consommer } from '@/lib/usage-forfait';
-import { autoriserDemande, depenserCredits } from '@/lib/credits';
+import { autoriserDemande, depenserCredits, noterUsage } from '@/lib/credits';
 import { coutDemande } from '@/lib/forfaits';
 
 import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/lib/ai';
@@ -208,7 +207,7 @@ ${dernier.content}`;
   const payeur = acces.credits ? a.utilisateur : null;
   surCoutDemande((entree, sortie, modele) => {
     const cout = coutDemande(modele, entree, sortie);
-    void (payeur ? depenserCredits(payeur.id, cout) : consommer(a.cle, cout));
+    void (payeur ? depenserCredits(payeur.id, cout) : noterUsage(a, cout));
   });
   // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
   if (specialiteCourante() === 'calcul' && dernierMessage) {

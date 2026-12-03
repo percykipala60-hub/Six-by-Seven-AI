@@ -1,7 +1,7 @@
 import { adminDisponible, lireCreditsCompte, depenserCreditsCompte } from './supabase-serveur';
 import { premiumEnVeille, type Appelant } from './premium';
-import { limiteAtteinte } from './usage-forfait';
-import { MARGE_CREDITS } from './forfaits';
+import { consommer, limiteAtteinte } from './usage-forfait';
+import { COMPTES_GRATUITS_PAR_ADRESSE, MARGE_CREDITS } from './forfaits';
 
 /**
  * Crédits d'utilisation : de l'argent versé d'avance, en dollars. Quand la limite du forfait (session ou semaine)
@@ -30,9 +30,23 @@ export type Acces = { ok: true; credits: boolean } | { ok: false; message: strin
  * La demande peut-elle commencer ? D'abord le forfait ; une fois sa limite atteinte, les crédits du compte
  * (s'il en a et les laisse servir). Paiement pas encore ouvert : tout passe.
  */
+/** Compteur commun des comptes gratuits connectés depuis une même adresse (null si rien à partager). */
+const cleAdresse = (a: Appelant) =>
+  a.forfait === 'gratuit' && a.utilisateur && a.adresse && a.adresse !== 'direct'
+    ? `adresse:${a.adresse}`
+    : null;
+
+export const MESSAGE_ADRESSE =
+  'Les comptes gratuits utilisés depuis ce réseau ont atteint leur limite commune. Passez à Plus ou ajoutez des crédits d’utilisation pour continuer.';
+
 export async function autoriserDemande(a: Appelant, maintenant = Date.now()): Promise<Acces> {
   if (premiumEnVeille()) return { ok: true, credits: false };
-  const limite = await limiteAtteinte(a.cle, a.forfait, maintenant);
+  const commune = cleAdresse(a);
+  const limite =
+    (await limiteAtteinte(a.cle, a.forfait, maintenant)) ??
+    (commune && (await limiteAtteinte(commune, 'gratuit', maintenant, COMPTES_GRATUITS_PAR_ADRESSE))
+      ? MESSAGE_ADRESSE
+      : null);
   if (!limite) return { ok: true, credits: false };
   if (a.utilisateur) {
     const c = await lireCredits(a.utilisateur.id);
@@ -47,6 +61,12 @@ export async function autoriserDemande(a: Appelant, maintenant = Date.now()): Pr
     ok: false,
     message: `${limite} Ou ajoutez des crédits d’utilisation pour continuer tout de suite.`,
   };
+}
+
+/** Note le coût d'une demande sur le compteur du compte et, pour un compte gratuit, sur celui de son adresse. */
+export async function noterUsage(a: Appelant, coutReel: number): Promise<void> {
+  const commune = cleAdresse(a);
+  await Promise.all([consommer(a.cle, coutReel), commune ? consommer(commune, coutReel) : null]);
 }
 
 /** Déduit une demande du solde. Ne lève jamais : un solde mal noté ne bloque pas la réponse en cours. */

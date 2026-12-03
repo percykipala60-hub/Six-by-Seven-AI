@@ -346,7 +346,10 @@ export function FacturationPage({ onChoisir }: { onChoisir: () => void }) {
           <div className={styles.moyen}>
             <div className={styles.ligneTxt}>
               <b className={styles.normal}>Résilier le forfait</b>
-              <span>Il reste actif jusqu’à la fin de la période payée.</span>
+              <span>
+                Pas de remboursement : votre forfait reste actif jusqu’à la fin de la période déjà
+                payée, puis repasse en Gratuit.
+              </span>
             </div>
             <a
               className={`${styles.btn} ${styles.btnDanger}`}

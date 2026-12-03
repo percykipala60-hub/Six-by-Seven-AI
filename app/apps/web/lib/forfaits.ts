@@ -19,6 +19,13 @@ export const LIMITES: Record<ForfaitId, Limites> = {
   ultra: { session: 6600, semaine: 6600 },
 };
 
+/**
+ * Plafond commun des comptes gratuits d'une même adresse réseau : l'usage de 3 comptes gratuits, pas plus.
+ * On ne bloque pas l'adresse (au Congo, des milliers d'abonnés mobiles partagent souvent la même), mais créer
+ * plusieurs comptes gratuits ne rapporte plus rien.
+ */
+export const COMPTES_GRATUITS_PAR_ADRESSE = 3;
+
 export const SESSION_MS = 5 * 3_600_000;
 export const SEMAINE_MS = 7 * 86_400_000;
 
