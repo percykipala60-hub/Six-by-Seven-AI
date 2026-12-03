@@ -399,3 +399,28 @@ form.saisie .envoyer {
   grid-column: 3;
   grid-row: 2;
 }
+/* Symétrie (03/12) : autant d'espace en haut qu'en bas ; plus de rangée vide au-dessus (pièces jointes cachées),
+   boutons et texte centrés sur la même ligne, barre plus basse. */
+form.saisie {
+  row-gap: 0;
+  padding: 5px;
+}
+form.saisie .pieces {
+  margin-bottom: 6px;
+}
+form.saisie .pieces[hidden] {
+  display: none;
+}
+form.saisie .plus,
+form.saisie .envoyer {
+  width: 32px;
+  height: 32px;
+  align-self: center;
+}
+form.saisie textarea {
+  align-self: center;
+  min-height: 20px;
+  margin: 0 4px;
+  padding: 0;
+  line-height: 20px;
+}

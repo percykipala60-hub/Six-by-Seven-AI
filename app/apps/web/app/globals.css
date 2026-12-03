@@ -16058,3 +16058,19 @@ textarea[data-correction] {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
   transform: translateX(-50%);
 }
+
+/* Responsive : barre symétrique (03/12), autant d'espace en haut qu'en bas, et plus basse. */
+.saisie.carte {
+  align-items: center;
+  padding: 5px;
+}
+.saisie.carte .saisie-btn,
+.saisie.carte .send {
+  width: 32px;
+  height: 32px;
+}
+.saisie.carte textarea {
+  min-height: 32px;
+  padding: 6px 4px;
+  line-height: 20px;
+}
