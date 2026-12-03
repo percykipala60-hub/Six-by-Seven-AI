@@ -10,13 +10,7 @@ import { cleHistorique, compteHistorique } from '@/lib/historique-compte';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
-import {
-  autoriserNotifications,
-  ecrirePrefsNotifications,
-  lireInstructions,
-  lirePrefsNotifications,
-  notifierFinReponse,
-} from '@/lib/preferences';
+import { lireInstructions, notifierFinReponse } from '@/lib/preferences';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { UtilisationSix } from './UtilisationSix';
@@ -29,6 +23,12 @@ import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
 import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import { TexteMis } from './TexteMis';
+import {
+  EVT_COMMANDE_SIX,
+  ajouterActionSix,
+  brancherTerminalSix,
+  ligneAction,
+} from '@/lib/terminal-six';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
 import { demanderFichier, publierEspace, SEPARATEUR } from '@/lib/remote-espace';
@@ -82,8 +82,10 @@ import { lireCapacites, normaliserCapacites } from '@/lib/capacites';
 import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
 import { extrairePdf } from '@/lib/lire-document';
 import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
-import { ChoixModele } from './ChoixModele';
+import { ChoixConduite, ChoixModele } from './ChoixModele';
+import { lireReglagesModele } from '@/lib/reglages-modele';
 import { ecouterPhrase } from '@/lib/ecoute';
+import type { SourceSaisie } from '@/lib/api-schemas';
 import { estLangueVoix, type LangueVoix } from '@/lib/langues-voix';
 import { lireAvecElevenLabs } from '@/lib/lecture-elevenlabs';
 import {
@@ -137,10 +139,18 @@ import {
   CLE_BROUILLON_PROJET,
   ecouterChats,
   garderChat,
+  garderResume,
   lireChat,
   nouvelId,
   type ModeChat,
 } from '@/lib/seven-chats';
+import {
+  aCompacter,
+  couverts,
+  extraitAResumer,
+  repere,
+  type ResumeDiscussion,
+} from '@/lib/memoire-discussion';
 
 // Les discussions sont gardées sur l'appareil (lib/seven-chats), tant que la mémoire de Six est active.
 // Un document importé (texte ou PDF) est envoyé dans le message : on le borne pour
@@ -435,6 +445,18 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setVolet(null);
     setEmpile(false);
   }, [setVolet]);
+  // Six lance une commande (app de bureau, Cosinus) : le terminal interne s'ouvre sur son onglet « Six », empilé sous
+  // le navigateur ou les fichiers s'ils sont ouverts.
+  useEffect(() => {
+    if (!sixtouch) return;
+    brancherTerminalSix();
+    const ouvrir = () => {
+      if (!volet) setVolet('terminal');
+      else if (volet !== 'terminal') setEmpile(true);
+    };
+    window.addEventListener(EVT_COMMANDE_SIX, ouvrir);
+    return () => window.removeEventListener(EVT_COMMANDE_SIX, ouvrir);
+  }, [sixtouch, volet, setVolet]);
   // App de bureau : les boutons Navigateur, Fichiers et Terminal de la barre du haut ouvrent ou ferment le volet de Cosinus,
   // et la barre montre lequel est ouvert.
   useEffect(() => {
@@ -686,20 +708,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     `${espaceNav}:${avecMessages && chatId.current ? chatId.current : 'nouvelle'}`;
   const cleAgent = () => `six-navigateur-agent:${contexteNav(nbMessages.current > 0)}`;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  // Nouvelle discussion : Six propose de prévenir quand il a fini (tant que ce n'est pas déjà activé).
-  const [proposerNotif, setProposerNotif] = useState(false);
-  const premierEnvoi = useRef('');
-  useEffect(() => {
-    if (messages.length !== 1 || messages[0].role !== 'user') return;
-    if (premierEnvoi.current === chatId.current) return;
-    premierEnvoi.current = chatId.current;
-    const dejaActif =
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'granted' &&
-      lirePrefsNotifications().finReponse;
-    const impossible = typeof Notification === 'undefined' || Notification.permission === 'denied';
-    setProposerNotif(!dejaActif && !impossible);
-  }, [messages]);
+  // 03/12 : plus de « Être prévenu quand Six a fini ? » à chaque discussion — les notifications sont autorisées
+  // une fois pour toute l'app (PremierLancement, Réglages → Notifications).
   // Derniers messages pour la conversation affichée dans la couche par-dessus le site (app de bureau).
   useEffect(() => {
     publierFil(messages);
@@ -818,6 +828,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             url?: string;
             taches?: { texte: string; faite: boolean }[];
             plan?: { texte: string; faite: boolean }[];
+            nonRecus?: string[];
           };
           if (o.type === 'plan' && Array.isArray(o.taches)) {
             setPlanEnCours(o.taches);
@@ -861,6 +872,19 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             const a = o.action;
             setActionsEnCours((l) => [...l, a]);
             remoteRef.current?.publier('action', { action: a });
+            // Cosinus dans l'app de bureau : tout ce que Six fait dans l'environnement s'inscrit dans l'onglet « Six »
+            // du terminal interne (les commandes y arrivent déjà en direct de l'app de bureau).
+            if (sixtouch && a.code && a.genre !== 'note' && a.genre !== 'commande') {
+              const ligne = ligneAction(a.code);
+              if (ligne) ajouterActionSix(ligne, dossier || '.', a.sortie ?? '', Boolean(a.echec));
+            }
+          }
+          // Messages arrivés trop tard pour la tâche (elle finissait) : ils partent juste après, comme la file.
+          if ((o.type === 'fin' || o.type === 'erreur') && o.nonRecus?.length) {
+            const tard = o.nonRecus;
+            ajoutsRef.current = ajoutsRef.current.filter((t) => !tard.includes(t));
+            setAjouts(ajoutsRef.current);
+            setFile((f) => tard.reduce((acc, t) => mettreEnFile(acc, t, []), f));
           }
           if (o.type === 'etape' && o.texte) {
             const t = o.texte;
@@ -895,6 +919,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     }
   }
 
+  /** Comment le texte de la barre a été saisi (voix du navigateur, du téléphone, transcription) : nul = clavier. */
+  const sourceSaisie = useRef<SourceSaisie | null>(null);
+  const transcrit = () =>
+    (estBureau() ? 'transcription-bureau' : 'transcription-web') as SourceSaisie;
   async function dictee(): Promise<string> {
     const controleur = new AbortController();
     operationMicro.current = controleur;
@@ -903,7 +931,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       if ((await plateforme()) !== 'web') {
         const { dicterSurTelephone } = await import('@/lib/dictee-native');
         try {
-          return await dicterSurTelephone(controleur.signal);
+          const dit = await dicterSurTelephone(controleur.signal);
+          if (dit.trim()) sourceSaisie.current = 'dictee-telephone';
+          return dit;
         } catch (e) {
           if (
             e instanceof Error &&
@@ -913,7 +943,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           throw e;
         }
       }
-      return await dicterTexte(controleur.signal);
+      const dit = await dicterTexte(controleur.signal);
+      if (dit.trim()) sourceSaisie.current = 'dictee-navigateur';
+      return dit;
     } finally {
       clearTimeout(delai);
       if (operationMicro.current === controleur) operationMicro.current = null;
@@ -922,6 +954,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const verrouMicro = useRef(false);
   const [memOn, setMemOn] = useState(false); // mémoire de Six active (gate de conservation de l'historique)
   const [enregistre, setEnregistre] = useState(false); // micro en cours d'enregistrement
+  const [correctionDictee, setCorrectionDictee] = useState(false); // la dictée se réécrit proprement
   const [appel, setAppel] = useState(false);
   const [phaseAppel, setPhaseAppel] = useState<PhaseVoix>('ecoute');
   const appelActif = useRef(false);
@@ -967,6 +1000,46 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [saisie]);
   const docInput = useRef<HTMLInputElement>(null);
+  const resumes = useRef(new Map<string, ResumeDiscussion>());
+  // Tâche d'agent en cours, et messages envoyés pendant qu'elle tourne (reçus par Six sans l'arrêter).
+  const tacheRef = useRef<string | null>(null);
+  const ajoutsRef = useRef<string[]>([]);
+  const [ajouts, setAjouts] = useState<string[]>([]);
+  /**
+   * « Envoyer maintenant » pendant une tâche : le message est donné à Six, qui le reprend entre deux étapes. Il s'affiche
+   * dans la discussion. Si la tâche se terminait déjà, il revient dans la file et part juste après.
+   */
+  function donnerALaTache(tache: string, texte: string) {
+    ajoutsRef.current = [...ajoutsRef.current, texte];
+    setAjouts(ajoutsRef.current);
+    void (async () => {
+      const recu = await fetch('/api/chat/ajout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+        body: JSON.stringify({ tache, texte }),
+      })
+        .then((r) => r.json() as Promise<{ recu?: boolean }>)
+        .then((j) => j.recu === true)
+        .catch(() => false);
+      if (recu) return;
+      ajoutsRef.current = ajoutsRef.current.filter((t) => t !== texte);
+      setAjouts(ajoutsRef.current);
+      setFile((f) => mettreEnFile(f, texte, []));
+    })();
+  }
+
+  /** Les messages envoyés pendant le travail, à garder dans la discussion ; la liste repart à vide. */
+  function ajoutsRecus(): ChatMessage[] {
+    const liste = ajoutsRef.current.map((t) => ({
+      role: 'user' as const,
+      content: t,
+      date: Date.now(),
+    }));
+    ajoutsRef.current = [];
+    setAjouts([]);
+    return liste;
+  }
+  const compactage = useRef(false);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const chunksAudio = useRef<Blob[]>([]);
 
@@ -1118,6 +1191,45 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     messagesRef.current = fil;
     setMessages(fil);
     garderChat(chatId.current, fil, mode, projetId || undefined, dossier, env?.id);
+    if (fil.at(-1)?.role === 'assistant') compacterSiBesoin(chatId.current, fil);
+  }
+
+  /** Résumé des messages anciens de cette discussion (gardé avec elle, ou pour cette visite si la mémoire est coupée). */
+  function resumeDe(id: string): ResumeDiscussion | undefined {
+    return resumes.current.get(id) ?? lireChat(id)?.resume;
+  }
+
+  /**
+   * Mémoire compactée, en arrière-plan : quand la discussion s'allonge, la partie ancienne est résumée (en reprenant
+   * le résumé précédent). Six relit ce résumé au lieu de toute la discussion ; les messages récents partent en entier.
+   */
+  function compacterSiBesoin(id: string, fil: ChatMessage[]) {
+    if (compactage.current) return;
+    const avant = resumeDe(id);
+    const morceau = aCompacter(fil, avant);
+    if (!morceau) return;
+    compactage.current = true;
+    void (async () => {
+      try {
+        const res = await fetch('/api/chat/resume', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+          body: JSON.stringify({
+            ...(avant ? { resume: avant.texte } : {}),
+            extrait: extraitAResumer(fil.slice(morceau.de, morceau.a)).slice(-40_000),
+          }),
+        });
+        const j = (await res.json().catch(() => ({}))) as { resume?: string };
+        if (!res.ok || !j.resume) return;
+        const nouveau: ResumeDiscussion = { texte: j.resume, jusqua: repere(fil[morceau.a - 1]) };
+        resumes.current.set(id, nouveau);
+        garderResume(id, nouveau);
+      } catch {
+        /* hors ligne ou IA indisponible : on réessaiera après la prochaine réponse */
+      } finally {
+        compactage.current = false;
+      }
+    })();
   }
 
   /** Cosinus : l'environnement est choisi (ou changé avant le premier message). */
@@ -1201,7 +1313,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     const images = visuels.flatMap((p) => p.images);
     const question = texte.trim();
     if (!question && !jointes.length) return;
-    // Six répond encore : le message attend son tour, et la barre se libère tout de suite pour la suite.
+    // Six répond encore : le message attend son tour (une petite sécurité : rien ne part sans que la personne le voie),
+    // et la barre se libère tout de suite pour la suite. « Envoyer maintenant » le donne à la tâche en cours.
     if (occupe && !affichage) {
       setFile((f) => mettreEnFile(f, texte, jointes));
       setSaisie('');
@@ -1297,8 +1410,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     try {
       // Un document déjà importé plus tôt dans la discussion sert de référence aux questions suivantes.
       const contexteDoc = affichage || docs.length ? '' : documentActif.current;
+      // Discussion longue : les messages déjà résumés ne repartent pas, le résumé les remplace.
+      const resume = resumeDe(chatId.current);
       const texteSeul = preparerRequete(
-        messages,
+        messages.slice(couverts(messages, resume)),
         contexteDoc ? pourIA + '\n\nDocument de référence :\n' + contexteDoc : pourIA,
       );
       // Cosinus : le serveur donne à Six ses consignes d'agent de travail.
@@ -1309,7 +1424,28 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       // App de bureau : Six peut aussi piloter l'ordinateur (accords demandés par l'app, application par application).
       const ordinateurDispo = estBureau() && Boolean(pontOrdinateur()) && !appelActif.current;
       const preferences = lireInstructions();
+      // La source de la saisie ne vaut que pour cette demande : la suivante repart du clavier.
+      const source = sourceSaisie.current;
+      sourceSaisie.current = null;
+      // Sous la barre : Mercure / Vénus / Pluton, l'effort et (Cosinus) la façon de faire.
+      const { gamme, effort, conduite } = lireReglagesModele();
+      // Tâche d'agent : un identifiant pour que les messages envoyés pendant le travail lui parviennent.
+      const tacheId =
+        sixtouch || navigateurChat
+          ? `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+          : null;
+      tacheRef.current = tacheId;
+      ajoutsRef.current = [];
+      setAjouts([]);
+      const reglagesModele = {
+        ...(gamme !== 'venus' ? { gamme } : {}),
+        ...(effort !== 'moyen' ? { effort } : {}),
+        ...(sixtouch && conduite !== 'auto' ? { conduite } : {}),
+      };
       const corps =
+        Object.keys(reglagesModele).length ||
+        resume ||
+        source ||
         images.length ||
         sixtouch ||
         projetId ||
@@ -1319,6 +1455,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         fournisseurExplicite
           ? JSON.stringify({
               ...(JSON.parse(texteSeul) as object),
+              ...(resume ? { resume: resume.texte } : {}),
+              ...(tacheId ? { tache: tacheId } : {}),
+              ...(source ? { saisie: source } : {}),
+              ...reglagesModele,
               ...(fournisseurExplicite ? { fournisseur: fournisseurExplicite } : {}),
               ...(preferences ? { preferences } : {}),
               ...(ordinateurDispo ? { ordinateur: true } : {}),
@@ -1413,7 +1553,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       };
       // Un fichier vient d'être enregistré par l'agent : l'onglet Fichiers se met à jour.
       if (data.fichiers?.length) window.dispatchEvent(new Event('six-espace-maj'));
-      const suite = [...fil, reponseSix].slice(-MAX_MSG);
+      // Les messages envoyés pendant le travail restent dans la discussion, à leur place, avant la réponse.
+      const suite = [...fil, ...ajoutsRecus(), reponseSix].slice(-MAX_MSG);
       setAnimee(suite.length - 1); // seule la réponse qui arrive s'écrit progressivement
       pousser(suite);
       // Fichiers créés : copiés aussi pour les téléphones du compte (Remote), où ils se téléchargent.
@@ -1444,14 +1585,34 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         documentActif.current = docEnvoye;
         setDocumentAReimporter(false);
       }
-      notifierFinReponse(data.reponse);
+      notifierFinReponse(data.reponse, titreDe(suite), `six-fin-${chatId.current}`);
       remoteRef.current?.publier('fin', { texte: data.reponse });
       return data.reponse;
     } catch (e) {
       remoteRef.current?.publier('erreur', {
         texte: e instanceof Error ? e.message : 'Erreur inattendue.',
       });
-      setDernierEchec({ texte, affichage, document, jointes, reprise });
+      // « Envoyer maintenant » : la demande interrompue reste dans la discussion (elle ne disparaît plus) ; Six voit
+      // qu'elle a été coupée et le nouveau message part juste après, avec elle en mémoire.
+      const interrompue = passerDevant.current && !version;
+      if (interrompue)
+        pousser(
+          [
+            ...fil,
+            ...ajoutsRecus(),
+            {
+              role: 'assistant' as const,
+              content: 'Interrompu : vous avez envoyé un nouveau message.',
+              date: Date.now(),
+            },
+          ].slice(-MAX_MSG),
+        );
+      else {
+        setDernierEchec({ texte, affichage, document, jointes, reprise });
+        // Messages donnés à une tâche qui a échoué : ils reviennent dans la barre, rien n'est perdu.
+        const perdus = ajoutsRecus().map((m) => m.content);
+        if (perdus.length) setSaisie((s) => [...perdus, s].filter(Boolean).join(' '));
+      }
       // Modification ou relance qui échoue : la discussion revient telle qu'elle était.
       if (version) {
         messagesRef.current = ancien;
@@ -1473,6 +1634,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             : 'Six ne répond pas pour le moment. Réessayez.',
       );
     } finally {
+      tacheRef.current = null;
       setEnAttente('');
       setAttentePieces([]);
       setPlanEnCours([]);
@@ -1647,6 +1809,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           const resultat = await ecouterPhrase(transcrireAudio, ecouteAppel.current.signal);
           phrase = resultat?.texte ?? '';
           langueDetectee = resultat?.langue;
+          if (phrase) sourceSaisie.current = transcrit();
           if (!appelActif.current) break;
           // Personne n'a parlé, ou Whisper a « entendu » une phrase fantôme sur un bruit : Six continue d'écouter.
           if (!phrase || estPhraseFantome(phrase)) continue;
@@ -1853,6 +2016,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const dit = texte.trim();
         setSaisie((avant) => (avant.trim() ? `${avant.trimEnd()} ${dit}` : dit));
         champ.current?.focus();
+        corrigerALaFin(dit);
       }
       return;
     }
@@ -1903,6 +2067,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const dit = texte.trim();
         setSaisie((avant) => (avant.trim() ? `${avant.trimEnd()} ${dit}` : dit));
         champ.current?.focus();
+        corrigerALaFin(dit);
       }
       return;
     }
@@ -2025,6 +2190,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       const data = (await res.json().catch(() => ({}))) as { texte?: string; error?: string };
       if (!res.ok || !data.texte) throw new Error(data.error ?? 'Transcription impossible.');
       texte = data.texte.trim();
+      sourceSaisie.current = transcrit();
     } catch (e) {
       // Pas de moteur vocal sur le serveur : on retombe sur la dictée du navigateur (Web Speech API).
       const msg = e instanceof Error ? e.message : '';
@@ -2058,6 +2224,35 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Micro réappuyé : le texte reste dans la barre, à relire ou corriger avant d'envoyer.
     setSaisie(complet);
     champ.current?.focus();
+    corrigerALaFin(texte);
+  }
+
+  /**
+   * Correction de fin de dictée : le texte dicté s'affiche tel quel, puis se réécrit proprement dans la barre
+   * (orthographe, ponctuation, mots mal entendus, hésitations), sans changer ce que la personne a dit
+   * (lib/correction-dictee.ts). Si elle a déjà modifié la barre entre-temps, on n'y touche pas.
+   */
+  function corrigerALaFin(dit: string) {
+    const source = sourceSaisie.current;
+    if (dit.split(/\s+/).length < 3) return;
+    setCorrectionDictee(true);
+    void (async () => {
+      try {
+        const res = await fetch('/api/chat/corriger-dictee', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+          body: JSON.stringify({ texte: dit, ...(source ? { saisie: source } : {}) }),
+        });
+        const j = (await res.json().catch(() => ({}))) as { texte?: string; corrige?: boolean };
+        const propre = j.texte;
+        if (res.ok && j.corrige && propre)
+          setSaisie((s) => (s.includes(dit) ? s.replace(dit, propre) : s));
+      } catch {
+        /* hors ligne : la dictée reste telle quelle */
+      } finally {
+        setCorrectionDictee(false);
+      }
+    })();
   }
 
   // Export PDF d'une réponse : le PDF est construit sur l'appareil (jsPDF, chargé à la demande).
@@ -2656,6 +2851,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             <div className="seven-bulle">{enAttente}</div>
           </div>
         )}
+        {/* Envoyés pendant le travail : Six les a reçus et les prend en compte sans s'arrêter. */}
+        {ajouts.map((t, i) => (
+          <div key={`ajout-${i}`} className="seven-msg user">
+            <div className="seven-bulle">{t}</div>
+          </div>
+        ))}
         {occupeVue && (
           <div className="seven-msg assistant">
             <span className="six-msg-logo" aria-hidden="true">
@@ -2782,32 +2983,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           void importerFichiers(e.dataTransfer.files);
         }}
       >
-        {proposerNotif && (
-          <div className="seven-notif" role="dialog" aria-label="Notification de fin">
-            <Icon name="bell" size={15} stroke={1.9} />
-            <span>Être prévenu quand Six a fini ?</span>
-            <button
-              type="button"
-              className="seven-notif-oui"
-              onClick={() =>
-                void autoriserNotifications().then((ok) => {
-                  if (ok)
-                    ecrirePrefsNotifications({ ...lirePrefsNotifications(), finReponse: true });
-                  setProposerNotif(false);
-                })
-              }
-            >
-              Oui
-            </button>
-            <button
-              type="button"
-              className="seven-notif-non"
-              onClick={() => setProposerNotif(false)}
-            >
-              Non
-            </button>
-          </div>
-        )}
         {projetId && (
           <p className="seven-projet">
             Contexte du projet actif · <a href="/projets">Mes projets</a>
@@ -2831,9 +3006,24 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   <button
                     type="button"
                     className="seven-file-maintenant"
-                    aria-label="Envoyer maintenant : arrêter la réponse en cours et envoyer ce message"
-                    title="Envoyer maintenant (arrête la réponse en cours)"
+                    aria-label={
+                      tacheRef.current && !m.pieces.length
+                        ? 'Envoyer maintenant : Six reçoit ce message sans arrêter son travail'
+                        : 'Envoyer maintenant : arrêter la réponse en cours et envoyer ce message'
+                    }
+                    title={
+                      tacheRef.current && !m.pieces.length
+                        ? 'Envoyer maintenant (Six le prend en compte sans s’arrêter)'
+                        : 'Envoyer maintenant (arrête la réponse en cours)'
+                    }
                     onClick={() => {
+                      // Six travaille sur une tâche : il reçoit le message entre deux étapes (complète, corrige ou
+                      // ajoute une étape) sans s'arrêter. Sinon (simple réponse) : la réponse en cours s'arrête.
+                      if (tacheRef.current && !m.pieces.length) {
+                        setFile((f) => retirerDeFile(f, m.id));
+                        donnerALaTache(tacheRef.current, m.texte);
+                        return;
+                      }
                       passerDevant.current = true;
                       arretVolontaire.current = true;
                       operation.current?.abort();
@@ -2884,7 +3074,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             ref={champ}
             rows={1}
             value={saisie}
-            onChange={(e) => setSaisie(e.target.value)}
+            onChange={(e) => {
+              // Barre vidée à la main : ce qui sera écrit ensuite est tapé au clavier.
+              if (!e.target.value.trim()) sourceSaisie.current = null;
+              setSaisie(e.target.value);
+            }}
             onKeyDown={(e) => {
               // Entrée envoie, Maj+Entrée passe à la ligne.
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -2897,6 +3091,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               enregistre ? 'Je t’écoute… (micro : écrire ici, flèche : envoyer)' : 'Demander à Six'
             }
             aria-label="Demander à Six"
+            aria-busy={correctionDictee || undefined}
+            data-correction={correctionDictee ? '' : undefined}
+            title={correctionDictee ? 'Six remet la dictée au propre…' : undefined}
             enterKeyHint="send"
             onPaste={(e) => {
               // Coller une capture, un fichier ou un long texte : il rejoint les pièces jointes (lib/collage).
@@ -2914,11 +3111,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             onSkill={setSkill}
             avecSkills={sixtouch}
             desactive={enregistre || appel}
-            modeleActif={modeleActif}
             fournisseur={fournisseur}
             fournisseurs={fournisseurs}
             onFournisseur={setFournisseur}
           />
+          {sixtouch && <ChoixConduite desactive={enregistre || appel} />}
           <span className="seven-carte-espace" aria-hidden="true" />
           {/* Pendant la réponse : « Arrêter », et l'envoi reste possible (le message attend son tour). Sinon, micro
               tant que le champ est vide ; dès qu'on écrit, il laisse la place au bouton d'envoi. */}

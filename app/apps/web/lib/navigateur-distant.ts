@@ -453,6 +453,13 @@ async function observerAgent(page: Page, session: string) {
   };
 }
 
+/**
+ * Clics engageants (définitifs, payants, publics, ou qui déconnectent la personne) : laissés à la personne, en français
+ * comme en anglais (GitHub, Google et la plupart des sites sont en anglais).
+ */
+export const CLIC_ENGAGEANT =
+  /acheter|payer|supprimer|effacer|publier|envoyer|confirmer|commander|s'abonner|se d[ée]connecter|d[ée]connexion|\b(delete|remove|buy|purchase|pay|checkout|publish|send|confirm|order|subscribe|transfer|visibility|sign out|log ?out)\b/i;
+
 /** Le même navigateur que le volet, piloté par l'agent, sans JavaScript fourni par le modèle. */
 export async function agirAgent(session: string | undefined, args: Record<string, unknown>) {
   const action = String(args.action || 'observer');
@@ -484,7 +491,7 @@ export async function agirAgent(session: string | undefined, args: Record<string
         throw new Error('Seuls les champs de texte non sensibles sont accessibles.');
       await repere.element.fill(String(args.texte || '').slice(0, 500), { timeout: 5000 });
     } else {
-      if (/acheter|payer|supprimer|publier|envoyer|confirmer|commander|s'abonner/i.test(repere.nom))
+      if (CLIC_ENGAGEANT.test(repere.nom))
         throw new Error('Action engageante : laisse la personne effectuer ce clic dans le volet.');
       await repere.element.click({ timeout: 5000 });
     }

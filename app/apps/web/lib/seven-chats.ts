@@ -2,6 +2,7 @@ import { cleHistorique } from './historique-compte';
 import { sans } from './objet';
 import { memoireActive } from './memoire';
 import type { ChatMessage } from './types';
+import type { ResumeDiscussion } from './memoire-discussion';
 
 export const CLE_BROUILLON_PROJET = 'six-brouillon-projet';
 
@@ -18,6 +19,8 @@ export type ChatSeven = {
   titre: string;
   maj: number;
   messages: ChatMessage[];
+  /** Résumé des messages anciens, relu par Six au lieu de toute la discussion (lib/memoire-discussion.ts). */
+  resume?: ResumeDiscussion;
   /** Absent pour les discussions d'avant Cosinus : ce sont des discussions du Chat. */
   mode?: ModeChat;
   projetId?: string;
@@ -148,6 +151,7 @@ export function garderChat(
     titre: titreDe(messages),
     maj: Date.now(),
     messages: messages.slice(-MAX_MSG),
+    ...(ancien?.resume ? { resume: ancien.resume } : {}),
     ...(mode === 'sixtouch' ? { mode } : {}),
     ...(projet ? { projetId: projet } : {}),
     ...(mode === 'sixtouch' && dossier ? { dossier } : {}),
@@ -290,4 +294,12 @@ export function ecouterChats(fn: () => void): () => void {
 
 export function nouvelId(): string {
   return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** Range le résumé d'une discussion (fait en arrière-plan quand elle s'allonge). */
+export function garderResume(id: string, resume: ResumeDiscussion): void {
+  if (!memoireActive()) return;
+  const chats = lireChats();
+  if (!chats.some((c) => c.id === id)) return;
+  ecrire(chats.map((c) => (c.id === id ? { ...c, resume } : c)));
 }

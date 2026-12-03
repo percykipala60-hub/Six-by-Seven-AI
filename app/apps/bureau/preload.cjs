@@ -83,6 +83,12 @@ contextBridge.exposeInMainWorld('sixBureau', {
       ipcRenderer.on('six:terminal', f);
       return () => ipcRenderer.removeListener('six:terminal', f);
     },
+    /** Commandes lancées par Six (outil executer_commande) : début, sortie, fin — affichées en lecture seule. */
+    surSix: (rappel) => {
+      const f = (_e, evenement) => rappel(evenement);
+      ipcRenderer.on('six:terminal-six', f);
+      return () => ipcRenderer.removeListener('six:terminal-six', f);
+    },
   },
   /** Contrôle de l'ordinateur par l'agent (accords demandés à la personne par l'app de bureau). */
   ordinateur: {

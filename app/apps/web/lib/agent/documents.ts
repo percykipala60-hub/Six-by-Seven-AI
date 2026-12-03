@@ -114,6 +114,128 @@ export function morceaux(texte: string): { texte: string; gras: boolean }[] {
  */
 export type Structure = { titre: string; blocs: Bloc[] };
 
+const plat = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Phrases adressées à la personne, qui n'ont rien à faire dans le document (« Prochaine étape : … »). */
+const BAVARDAGE =
+  /^(\*\*|_)?\s*(prochaines? etapes?|n hesite|souhaites? tu|souhaitez vous|veux tu|voulez vous|si tu (veux|souhaites)|si vous (voulez|souhaitez)|dis moi|dites moi|je peux aussi|j espere que|voici (le|ton|votre) rapport)\b/;
+
+/**
+ * La demande porte sur un rapport COMPLET (03/12 : « on n'est pas là que pour les rapports… je peux demander
+ * seulement une introduction ; le rapport, c'est le boss final »). Faux pour une partie (« fais l'introduction de mon
+ * rapport », « juste la conclusion »), un résumé, un plan, ou tout autre document (devis, lettre…) : ceux-là gardent
+ * la longueur et la forme demandées, sans page de garde ni développement imposés.
+ */
+export function demandeRapportComplet(demande: string): boolean {
+  const d = demande.toLowerCase();
+  if (!/rapport|m[ée]moire|expos[ée]|\btfc\b|travail de fin/.test(d)) return false;
+  if (/\b(seulement|juste|uniquement|rien que)\b/.test(d)) return false;
+  // L'objet demandé est une partie ou un résumé du rapport.
+  return !/(introduction|conclusion|plan|r[ée]sum[ée]|sommaire|partie|chapitre|paragraphe|bibliographie|abstract)(?![\wÀ-ÿ])[^.?!]{0,40}(?<![\wÀ-ÿ])(du|de mon|de ma|de ce|de cet|de cette|d['’]un|d['’]une|pour (mon|ma|un|une|le|la))\s+(rapport|m[ée]moire|expos[ée]|tfc)/.test(
+    d,
+  );
+}
+
+/** Retire les paragraphes recopiés (un petit modèle boucle parfois : même paragraphe deux ou trois fois). */
+export function sansRepetitions(md: string): string {
+  const vus = new Set<string>();
+  return md
+    .split(/\n{2,}/)
+    .filter((p) => {
+      const cle = plat(p);
+      if (cle.length < 60 || /^#/.test(p.trim())) return true;
+      if (vus.has(cle)) return false;
+      vus.add(cle);
+      return true;
+    })
+    .join('\n\n');
+}
+
+/**
+ * Titre d'un rapport tiré de la demande quand il n'en a pas : « fais un rapport sur la 5G » → « Rapport sur la 5G ».
+ */
+export function titreDepuisDemande(demande: string): string {
+  const t = demande
+    .replace(/\.[a-z0-9]{2,4}$/i, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(
+      /^(?:peux[- ]tu\s+|pouvez[- ]vous\s+|stp\s+|s'il te pla[iî]t\s+)?(?:fais|fait|faire|r[ée]dige[rz]?|[ée]cri[st]|[ée]crire|g[ée]n[èe]re[rz]?|produi[st]|pr[ée]pare[rz]?|cr[ée]e[rz]?)(?:[- ]moi)?\s+(?:un|une|le|la|mon|ma)?\s*/i,
+      '',
+    )
+    .replace(/\s+(stp|s'il te pla[iî]t|merci)$/i, '');
+  return t ? t[0].toUpperCase() + t.slice(1) : demande;
+}
+
+/**
+ * Remet d'aplomb le Markdown d'un rapport avant le contrôle qualité et la mise en page (03/12 : un rapport produit avec
+ * « **Introduction** » en gras au lieu de titres, son titre pris dans la demande et « Prochaine étape : » à la fin) :
+ * - une ligne seule en gras devient un titre : la première est le titre du document, Introduction / Conclusion /
+ *   Références / Annexes deviennent des parties (##) ;
+ * - « Développement » n'est pas une partie : son intitulé disparaît et ses sous-parties deviennent les chapitres ;
+ * - les phrases adressées à la personne en fin de document sont retirées ;
+ * - sans titre, le titre vient de la demande (« Rapport sur la 5G »).
+ */
+export function normaliserRapport(md: string, demande = ''): string {
+  const lignes = md.replace(/\r\n?/g, '\n').split('\n');
+  // Fin : bavardage et lignes vides retirés.
+  for (;;) {
+    const i = lignes.length - 1;
+    if (i < 0) break;
+    const l = lignes[i].trim();
+    if (!l || BAVARDAGE.test(plat(l)) || /^[-*_]{3,}$/.test(l)) lignes.pop();
+    else break;
+  }
+  const aUnTitre = lignes.some((l) => /^#\s+\S/.test(l));
+  let titreFait = aUnTitre;
+  let dansDeveloppement = false;
+  const sortie: string[] = [];
+  for (const brute of lignes) {
+    let l = brute;
+    const gras = /^\s*(\*\*|__)([^*_\n].{0,88}?)\1\s*:?\s*$/.exec(l);
+    if (gras) {
+      const texte = gras[2].trim().replace(/:$/, '');
+      const cle = plat(texte);
+      if (!titreFait && !sortie.some((x) => x.trim())) {
+        titreFait = true;
+        sortie.push(`# ${texte}`);
+        continue;
+      }
+      l = `## ${texte}`;
+      if (
+        !/^(introduction|conclusions?|references?|bibliographie|webographie|sources?|annexes?|developpement|corps du)/.test(
+          cle,
+        )
+      )
+        l = `### ${texte}`;
+    }
+    const titre = /^(#{2,3})\s+(.+)$/.exec(l);
+    if (titre) {
+      const cle = plat(titre[2]);
+      if (titre[1] === '##') {
+        // « Développement » : un contenant, pas une partie.
+        if (/^(developpement|corps du (rapport|travail|document))$/.test(cle)) {
+          dansDeveloppement = true;
+          continue;
+        }
+        dansDeveloppement = false;
+      } else if (dansDeveloppement) l = `## ${titre[2]}`;
+    }
+    sortie.push(l);
+  }
+  let res = sansRepetitions(sortie.join('\n')).trim();
+  if (!titreFait && demande.trim()) res = `# ${titreDepuisDemande(demande)}\n\n${res}`;
+  return `${res}\n`;
+}
+
 /** Parties qui ne se numérotent pas (normes de présentation et meilleurs rapports de la personne). */
 const SANS_NUMERO =
   /^(introduction|conclusions?|references?|bibliographie|webographie|sources?|annexes?|resume|abstract|remerciements?|dedicace|epigraphe|avant propos|sommaire|table des matieres|liste des|sigles|abreviations|glossaire|declaration)\b/;
@@ -183,7 +305,7 @@ export function structurer(md: string, nomFichier: string, numerotation = false)
       : b,
   );
   if (numerotation) blocs = numeroter(blocs);
-  return { titre: titre || nomFichier.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), blocs };
+  return { titre: titre || titreDepuisDemande(nomFichier), blocs };
 }
 
 /** Titre d'un rapport : son premier titre « # », sinon le nom du fichier. */

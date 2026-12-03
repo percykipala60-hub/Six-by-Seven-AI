@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { autoriserNotifications } from '@/lib/preferences';
+import {
+  autorisationsProposees,
+  demanderMicro as demanderMicroAppareil,
+  demanderNotifications,
+  etatMicro,
+  etatNotifications,
+  noterAutorisationsProposees,
+  type EtatAutorisation,
+} from '@/lib/autorisations';
 import { appliquerMode } from '@/lib/theme-ids';
 import { applyThemeIcon } from '@/lib/theme-icon';
 
@@ -10,11 +18,13 @@ import { applyThemeIcon } from '@/lib/theme-icon';
  * Premier lancement (une fois, après la connexion) : 1) les autorisations dont Six a besoin (notifications, micro),
  * chacune demandée au clic de la personne ; 2) l'apparence : thème et police, appliqués tout de suite pour qu'elle
  * voie le résultat avant de valider. Tout se change ensuite dans Réglages → Apparence et Notifications.
+ * 03/12 : si l'accueil est déjà fait mais que le micro ou les notifications n'ont jamais été proposés, la carte
+ * s'ouvre une fois avec les autorisations seules — c'est la seule demande, pour toute l'app (plus à chaque discussion).
  */
 
 const CLE = 'six-bienvenue';
 
-type Etat = 'inconnu' | 'oui' | 'non' | 'absent';
+type Etat = EtatAutorisation;
 
 const THEMES: {
   id: string;
@@ -79,33 +89,41 @@ function ecrire(cle: string, v: string | null) {
   }
 }
 
-function etatNotifications(): Etat {
-  if (typeof Notification === 'undefined') return 'absent';
-  return Notification.permission === 'granted'
-    ? 'oui'
-    : Notification.permission === 'denied'
-      ? 'non'
-      : 'inconnu';
-}
-
 export function PremierLancement() {
   const [ouvert, setOuvert] = useState(false);
   const [etape, setEtape] = useState<1 | 2>(1);
+  // Accueil déjà fait : seulement les autorisations (une fois).
+  const [seules, setSeules] = useState(false);
   const [notifs, setNotifs] = useState<Etat>('inconnu');
   const [micro, setMicro] = useState<Etat>('inconnu');
   const [theme, setTheme] = useState('');
   const [police, setPolice] = useState('systeme');
 
   useEffect(() => {
+    let accueilFait: boolean;
     try {
-      if (localStorage.getItem(CLE) === '1') return;
+      accueilFait = localStorage.getItem(CLE) === '1';
     } catch {
       return;
     }
-    setNotifs(etatNotifications());
-    if (!navigator.mediaDevices?.getUserMedia) setMicro('absent');
-    setPolice(document.documentElement.dataset.font ?? 'systeme');
-    setOuvert(true);
+    let actif = true;
+    void (async () => {
+      const n = await etatNotifications();
+      const m = await etatMicro();
+      if (!actif) return;
+      setNotifs(n);
+      setMicro(m);
+      if (!accueilFait) {
+        setPolice(document.documentElement.dataset.font ?? 'systeme');
+        setOuvert(true);
+      } else if (!autorisationsProposees() && (n === 'inconnu' || m === 'inconnu')) {
+        setSeules(true);
+        setOuvert(true);
+      }
+    })();
+    return () => {
+      actif = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -120,19 +138,8 @@ export function PremierLancement() {
 
   if (!ouvert) return null;
 
-  const demanderNotifs = async () =>
-    setNotifs(
-      (await autoriserNotifications()) ? 'oui' : etatNotifications() === 'non' ? 'non' : 'inconnu',
-    );
-  const demanderMicro = async () => {
-    try {
-      const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
-      flux.getTracks().forEach((t) => t.stop());
-      setMicro('oui');
-    } catch {
-      setMicro('non');
-    }
-  };
+  const demanderNotifs = async () => setNotifs(await demanderNotifications());
+  const demanderMicro = async () => setMicro(await demanderMicroAppareil());
   const toutAutoriser = async () => {
     if (notifs === 'inconnu') await demanderNotifs();
     if (micro === 'inconnu') await demanderMicro();
@@ -159,7 +166,13 @@ export function PremierLancement() {
   };
   const terminer = () => {
     ecrire(CLE, '1');
+    noterAutorisationsProposees();
     setOuvert(false);
+  };
+  const apresAutorisations = () => {
+    noterAutorisationsProposees();
+    if (seules) setOuvert(false);
+    else setEtape(2);
   };
 
   const ligne = (
@@ -200,13 +213,14 @@ export function PremierLancement() {
         aria-modal="true"
         aria-labelledby="bienvenue-titre"
       >
-        <p className="bienvenue-etape">Étape {etape} sur 2</p>
+        {!seules && <p className="bienvenue-etape">Étape {etape} sur 2</p>}
         {etape === 1 ? (
           <>
-            <h2 id="bienvenue-titre">Bienvenue dans Six</h2>
+            <h2 id="bienvenue-titre">{seules ? 'Autorisations de Six' : 'Bienvenue dans Six'}</h2>
             <p>
-              Pour bien fonctionner, Six a besoin de ces autorisations. Vous pourrez les changer à
-              tout moment.
+              {seules
+                ? 'Accordées une fois pour toute l’app : Six ne vous les redemandera plus à chaque discussion. Vous pourrez les changer à tout moment.'
+                : 'Pour bien fonctionner, Six a besoin de ces autorisations. Vous pourrez les changer à tout moment.'}
             </p>
             <div className="bienvenue-liste">
               {ligne(
@@ -222,8 +236,8 @@ export function PremierLancement() {
               <button type="button" className="btn ghost" onClick={() => void toutAutoriser()}>
                 Tout autoriser
               </button>
-              <button type="button" className="btn primary" onClick={() => setEtape(2)}>
-                Continuer
+              <button type="button" className="btn primary" onClick={apresAutorisations}>
+                {seules ? 'Terminé' : 'Continuer'}
               </button>
             </div>
           </>

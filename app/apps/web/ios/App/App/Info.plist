@@ -34,13 +34,13 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Six utilise le micro seulement quand tu dictes un message dans le Chat.</string>
+	<string>Six utilise le micro pour vos messages vocaux et la conversation vocale, seulement quand vous parlez.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Six transforme ta voix en texte seulement quand tu dictes un message dans le Chat.</string>
+	<string>Six transforme votre voix en texte, sur l’appareil, seulement quand vous dictez un message.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Six utilise l’appareil photo seulement si tu prends en photo une conversation à analyser, ou pour scanner le code QR de connexion d’un autre appareil.</string>
+	<string>Six utilise l’appareil photo seulement si vous prenez en photo une conversation à analyser, ou pour scanner le code QR de connexion d’un autre appareil.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Six ouvre tes photos seulement pour importer les captures d’écran que tu choisis.</string>
+	<string>Six ouvre vos photos seulement pour importer les captures d’écran que vous choisissez.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

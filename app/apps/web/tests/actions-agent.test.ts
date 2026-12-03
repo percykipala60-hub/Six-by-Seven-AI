@@ -62,7 +62,8 @@ describe('tour de travail', () => {
     expect(noteDe('   ')).toBeNull();
   });
 
-  it('rend les titres discrets sans toucher aux blocs de code', async () => {
+  // Charge toute la boucle de l'agent (≈ 1,6 s seule, bien plus quand la machine entraîne un modèle en parallèle).
+  it('rend les titres discrets sans toucher aux blocs de code', { timeout: 30_000 }, async () => {
     const { titresDiscrets } = await import('@/lib/agent/boucle');
     expect(titresDiscrets('# Bilan\n- **a**\n```md\n# garder\n```')).toBe(
       '**Bilan**\n- **a**\n```md\n# garder\n```',

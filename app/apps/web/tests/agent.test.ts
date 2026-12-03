@@ -209,12 +209,27 @@ describe('mémoire des documents de la personne', () => {
 });
 
 describe('vigilance de la boucle', () => {
-  it('relit automatiquement les documents avant une tâche de rédaction', async () => {
+  it('ne touche pas aux documents pour un rapport sans le demander', async () => {
+    appelAgent.mockResolvedValueOnce({ texte: 'Voici le rapport…', appels: [] });
+    const etapes: string[] = [];
+    await executerAgent({
+      historique: [],
+      question: 'Fais le comme tu le peux et fais ce rapport sur le feu de circulation',
+      premium: true,
+      ctx: { espace, corpus: true },
+      surEtape: (e) => etapes.push(e),
+    });
+    expect(etapes).not.toContain('Six consulte vos documents');
+    const outils = appelAgent.mock.calls[0][2] as { nom: string }[];
+    expect(outils.map((o) => o.nom)).not.toContain('chercher_mes_documents');
+  });
+
+  it('relit les documents quand la personne demande son style', async () => {
     appelAgent.mockResolvedValueOnce({ texte: 'Voici le plan…', appels: [] });
     const etapes: string[] = [];
     await executerAgent({
       historique: [],
-      question: 'Fais le plan détaillé de mon rapport PBL',
+      question: 'Fais le plan détaillé de mon rapport PBL, dans mon style',
       premium: true,
       ctx: { espace, corpus: true },
       surEtape: (e) => etapes.push(e),
@@ -224,6 +239,28 @@ describe('vigilance de la boucle', () => {
     const messages = appelAgent.mock.calls[0][1] as { role: string; nom?: string }[];
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool']);
     expect(messages[2].nom).toBe('chercher_mes_documents');
+  });
+
+  it('reçoit un message envoyé pendant le travail et le prend en compte sans s’arrêter', async () => {
+    appelAgent
+      .mockResolvedValueOnce({ texte: 'Le rapport est prêt.', appels: [] })
+      .mockResolvedValueOnce({ texte: 'Rapport prêt, avec la conclusion ajoutée.', appels: [] });
+    const arrives = [[], ['ajoute aussi une conclusion'], []]; // pris du dernier au premier
+    const etapes: string[] = [];
+    const r = await executerAgent({
+      historique: [],
+      question: 'Rédige un rapport sur la 5G',
+      premium: true,
+      ctx: { espace },
+      surEtape: (e) => etapes.push(e),
+      arrivees: () => arrives.pop() ?? [],
+    });
+    // Arrivé juste quand Six allait finir : il ne finit pas sans lui.
+    expect(etapes).toContain('Message reçu : « ajoute aussi une conclusion »');
+    const messages = appelAgent.mock.calls[1][1] as { role: string; content: string }[];
+    expect(messages.at(-1)?.content).toContain('« ajoute aussi une conclusion »');
+    expect(messages.at(-1)?.content).toContain('ajoute-la comme nouvelle étape');
+    expect(r.reponse).toContain('conclusion');
   });
 
   it('ne relit pas les documents pour une simple question', async () => {

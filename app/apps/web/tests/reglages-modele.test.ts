@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { ChatBodySchema } from '@/lib/api-schemas';
+import { REGLAGES_DEFAUT } from '@/lib/reglages-modele';
+import {
+  OUTILS_HORS_PLAN,
+  consignesReglages,
+  jetonsSelonEffort,
+  modeleLocalGamme,
+  premiumSelonGamme,
+  reflexionLocale,
+} from '@/lib/reglages-modele-serveur';
+
+const r = (m: Partial<typeof REGLAGES_DEFAUT>) => ({ ...REGLAGES_DEFAUT, ...m });
+
+describe('Mercure, Vénus, Pluton, effort et façon de faire', () => {
+  it('Vénus + Moyen : rien ne change par rapport à avant', () => {
+    expect(jetonsSelonEffort(1000, REGLAGES_DEFAUT)).toBe(1000);
+    expect(consignesReglages(REGLAGES_DEFAUT)).toBe('');
+    expect(reflexionLocale(REGLAGES_DEFAUT)).toBe(false);
+    expect(premiumSelonGamme(true, REGLAGES_DEFAUT)).toBe(true);
+    expect(modeleLocalGamme(() => 'gros', REGLAGES_DEFAUT)).toBe('');
+  });
+
+  it('l’effort règle la longueur et la réflexion ; Mercure est court et léger, Pluton réfléchit', () => {
+    expect(jetonsSelonEffort(1000, r({ effort: 'bas' }))).toBe(500);
+    expect(jetonsSelonEffort(1000, r({ effort: 'max' }))).toBe(2000);
+    expect(jetonsSelonEffort(1000, r({ gamme: 'mercure' }))).toBe(750);
+    expect(premiumSelonGamme(true, r({ gamme: 'mercure' }))).toBe(false);
+    expect(reflexionLocale(r({ gamme: 'pluton' }))).toBe(true);
+    expect(reflexionLocale(r({ effort: 'extra' }))).toBe(true);
+    const env = (n: string) => ({ IA_LOCALE_MODELE_PLUTON: 'six-9b' })[n];
+    expect(modeleLocalGamme(env, r({ gamme: 'pluton' }))).toBe('six-9b');
+    expect(modeleLocalGamme(env, r({ gamme: 'mercure' }))).toBe(''); // pas de modèle à lui : le spécialiste
+  });
+
+  it('Plan ne modifie rien ; Manuel demande avant d’écrire', () => {
+    expect(consignesReglages(r({ conduite: 'plan' }))).toContain('Mode Plan');
+    expect(OUTILS_HORS_PLAN).toEqual(
+      expect.arrayContaining(['ecrire_resultat', 'executer_commande', 'ordinateur']),
+    );
+    expect(OUTILS_HORS_PLAN).not.toContain('lire_fichier');
+    expect(consignesReglages(r({ conduite: 'manuel' }))).toContain('demande l’accord');
+  });
+
+  it('le chat accepte les réglages connus et refuse le reste', () => {
+    const base = { messages: [{ role: 'user', content: 'bonjour' }] };
+    const ok = { ...base, gamme: 'pluton', effort: 'max', conduite: 'plan' };
+    expect(ChatBodySchema.safeParse(ok).success).toBe(true);
+    expect(ChatBodySchema.safeParse({ ...base, gamme: 'jupiter' }).success).toBe(false);
+    expect(ChatBodySchema.safeParse({ ...base, conduite: 'tout-permis' }).success).toBe(false);
+  });
+});

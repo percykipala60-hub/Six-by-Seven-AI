@@ -10364,6 +10364,42 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   color: var(--muted);
   font-size: 0.76rem;
 }
+.seven-composer .conduite-choix {
+  margin-left: 0;
+}
+.seven-composer .modele-bouton.conduite-libre .modele-actif {
+  color: var(--danger, #e5484d);
+}
+.modele-titre {
+  margin: 4px 10px 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.modele-menu kbd {
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+}
+.modele-ligne-effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.modele-pastille {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.modele-pastille.alerte {
+  background: color-mix(in srgb, #f5a524 16%, transparent);
+  color: #f5a524;
+}
+.seven-composer .modele-menu button.conduite-confirmer {
+  background: color-mix(in srgb, var(--danger, #e5484d) 14%, transparent);
+}
 .modele-sous-menu {
   display: flex;
   flex-direction: column;
@@ -13278,18 +13314,18 @@ select option {
   font-size: 0.78rem;
 }
 
-/* Menus déroulants : verre dépoli, pas trop transparent, au premier plan (même style partout). */
+/* Menus déroulants : presque opaques, au premier plan (même style partout). 03/12 : « plus opaque » — sous la barre
+   de saisie (elle-même floutée), le flou ne s'applique pas et le texte derrière se lisait à travers. */
 .env-menu,
 .recent-menu,
 .explorateur-menu,
 .modele-menu,
-.modele-sous-menu,
 .drawer-plus-menu,
 .app-plugins .catalogue-menu,
 .session-panneau:not(.session-ancre),
 .menu-compte {
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-  background: color-mix(in srgb, var(--card) 82%, transparent);
+  background: color-mix(in srgb, var(--card) 97%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
   backdrop-filter: blur(22px) saturate(150%);
   box-shadow:
@@ -15842,4 +15878,42 @@ body > .explorateur-menu {
 .env-depot:hover {
   border-color: var(--accent-b, #4d8dff);
   background: color-mix(in srgb, var(--accent-b, #4d8dff) 14%, transparent);
+}
+
+/* Onglet « Six » du terminal interne (lib/terminal-six.ts) : commandes lancées par Six, en lecture seule. */
+.terminal-onglet-six button {
+  color: var(--accent-b, #4d7cfe);
+}
+.terminal-six-actif {
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: six-tour-pulse 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-six-actif {
+    animation: none;
+  }
+}
+
+/* Correction de fin de dictée : le texte dicté se remet au propre (léger voile pendant la réécriture). */
+textarea[data-correction] {
+  animation: dictee-correction 1.2s ease-in-out infinite;
+}
+@keyframes dictee-correction {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  textarea[data-correction] {
+    animation: none;
+    opacity: 0.7;
+  }
 }

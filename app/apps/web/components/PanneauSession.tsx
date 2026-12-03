@@ -163,17 +163,21 @@ export function PanneauSession({
               )}
               {cosinus && (
                 <>
-                  {/* Sur mes téléphones : interrupteur — bleu seulement quand la discussion est vraiment visible sur les téléphones. */}
+                  {/* Pilotage à distance (ex-« Sur mes téléphones », 03/12) : interrupteur — bleu seulement quand la discussion est vraiment visible sur les téléphones. */}
                   <div className="session-remote">
                     <Icon name="phone" size={16} stroke={1.8} />
-                    <span>Sur mes téléphones</span>
+                    <span title="Suivre et piloter cette discussion depuis votre téléphone">
+                      Pilotage à distance
+                    </span>
                     <button
                       type="button"
                       role="switch"
                       className="session-interrupteur"
                       aria-checked={remote.visible}
                       aria-label={
-                        remote.visible ? 'Cacher sur mes téléphones' : 'Montrer sur mes téléphones'
+                        remote.visible
+                          ? 'Arrêter le pilotage à distance'
+                          : 'Activer le pilotage à distance'
                       }
                       disabled={remote.occupe || !remote.possible}
                       onClick={() => void remote.montrer(!remote.visible)}

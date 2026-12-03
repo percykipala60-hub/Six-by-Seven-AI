@@ -2,6 +2,7 @@
 
 import { urlEspace } from './recuperer';
 import { entetesCompte } from './premium-client';
+import { lireReglagesModele } from './reglages-modele';
 
 /**
  * Outil « ordinateur » côté page : l'agent de Six (sur le serveur) demande une action ; l'app de bureau l'exécute
@@ -41,7 +42,11 @@ export async function executerOrdinateur(id: string, args: unknown): Promise<voi
   else if (!args || typeof args !== 'object') resultat = 'Demande illisible.';
   else {
     try {
-      const r = await pont.piloter(args as Record<string, unknown>);
+      // Commandes : la façon de faire choisie (Manuel, Sans restrictions…) règle les accords de l'app de bureau.
+      const a = args as Record<string, unknown>;
+      const r = await pont.piloter(
+        a.action === 'commande' ? { ...a, conduite: lireReglagesModele().conduite } : a,
+      );
       resultat = r.ok ? texteDuResultat(r.resultat) : `Action non accomplie : ${r.erreur}`;
     } catch (e) {
       resultat = `Action non accomplie : ${e instanceof Error ? e.message : 'échec'}`;

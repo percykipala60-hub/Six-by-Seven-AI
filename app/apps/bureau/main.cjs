@@ -18,7 +18,7 @@
  */
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { existsSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const {
   app,
@@ -55,8 +55,36 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 let espaceLocal = null;
+// Windows : nom de l'app sur ses notifications (en développement, Windows exige le chemin de l'exécutable).
+if (process.platform === 'win32')
+  app.setAppUserModelId(app.isPackaged ? 'com.six.app' : process.execPath);
 const instancePrincipale = app.requestSingleInstanceLock();
 const profils = instancePrincipale ? require('./profils.cjs').preparerProfils(ORIGINE_APP) : null;
+// ---------- Accord du micro ----------
+// Donné une fois pour toute l'app (03/12 : il était redemandé à chaque discussion / relance) : « Toujours » est
+// gardé sur l'ordinateur, « Une fois » vaut jusqu'à la fermeture de l'app (fichier six-micro.json).
+const fichierMicro = () => path.join(app.getPath('userData'), 'six-micro.json');
+let microSession = false;
+function microAutorise() {
+  if (microSession) return true;
+  try {
+    return JSON.parse(readFileSync(fichierMicro(), 'utf8')).micro === 'toujours';
+  } catch {
+    return false;
+  }
+}
+function retenirMicro(choix) {
+  if (choix !== 'toujours' && choix !== 'une-fois') return;
+  microSession = true;
+  if (choix === 'toujours') {
+    try {
+      writeFileSync(fichierMicro(), JSON.stringify({ micro: 'toujours' }));
+    } catch {
+      /* dossier de l'app en lecture seule : l'accord vaut jusqu'à la fermeture */
+    }
+  }
+}
+
 let moteurVocal = null;
 const URL_VOIX = 'http://127.0.0.1:8765';
 const LANGUES_VOIX = new Set(['fr', 'en', 'es', 'de', 'zh', 'ln', 'sw', 'auto']);
@@ -171,6 +199,8 @@ const ordinateur = creerOrdinateur({
   fenetre: () => fenetre,
   demander: demanderAccord,
   stockage: path.join(app.getPath('userData'), 'six-autorisations.json'),
+  // Commandes de Six (début, sortie au fil de l'eau, fin) vers l'onglet « Six » du terminal interne de l'app.
+  diffuserCommande: (e) => appli?.webContents.send('six:terminal-six', e),
 });
 
 // ---------- Demande d'accord (accord.html) ----------
@@ -548,7 +578,6 @@ function creerFenetre() {
     if (origine && origine !== ORIGINE_APP) return new Response('Refusé', { status: 403 });
     return espaceLocal.repondre(req);
   });
-  let microAutorise = false;
   const origineApp = (url) => {
     try {
       return new URL(url).origin === ORIGINE_APP;
@@ -556,11 +585,19 @@ function creerFenetre() {
       return false;
     }
   };
+  // Notifications de Six (fin d'une réponse quand la fenêtre est derrière) : permises pour la page de Six seulement ;
+  // la personne les coupe dans Réglages → Notifications.
   wc.session.setPermissionCheckHandler(
     (demandeur, permission, origine) =>
-      demandeur === wc && origineApp(origine) && permission === 'media' && microAutorise,
+      demandeur === wc &&
+      origineApp(origine) &&
+      ((permission === 'media' && microAutorise()) || permission === 'notifications'),
   );
   wc.session.setPermissionRequestHandler(async (demandeur, permission, repondre, details) => {
+    if (demandeur === wc && origineApp(details.requestingUrl) && permission === 'notifications') {
+      repondre(true);
+      return;
+    }
     if (
       demandeur !== wc ||
       !origineApp(details.requestingUrl) ||
@@ -572,18 +609,18 @@ function creerFenetre() {
       return;
     }
     try {
-      if (!microAutorise) {
+      if (!microAutorise()) {
         // Même carte d'autorisation que les autres demandes (dans la conversation, ou sa fenêtre aux couleurs de
-        // Six), au lieu de la boîte de dialogue de Windows.
+        // Six), au lieu de la boîte de dialogue de Windows. Une seule fois pour toute l'app (03/12).
         const choix = await demanderAccord({
           titre: 'Autoriser Six à utiliser le microphone ?',
           texte:
-            'Pour vos messages vocaux et la conversation vocale. Rien n’est enregistré sans votre action.',
+            'Pour vos messages vocaux et la conversation vocale, dans toutes vos discussions. Rien n’est enregistré sans votre action.',
           element: { nom: 'Microphone' },
         });
-        microAutorise = choix === 'toujours' || choix === 'une-fois';
+        retenirMicro(choix);
       }
-      repondre(microAutorise);
+      repondre(microAutorise());
     } catch {
       repondre(false);
     }

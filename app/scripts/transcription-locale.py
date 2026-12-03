@@ -6,9 +6,39 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 from faster_whisper import WhisperModel
 
-# Modèle Whisper (licence MIT) : « base » par défaut ; « small » comprend mieux mais pèse ~460 Mo de plus.
-model = WhisperModel(os.environ.get('SIX_WHISPER_MODELE', 'base'), device='cpu', compute_type='int8')
+# Modèle Whisper (licence MIT). 03/12 : « base » (le plus petit) écrivait souvent du français en une autre
+# langue ; « large-v3-turbo », déjà téléchargé, comprend bien mieux (accents compris). « base » en secours.
+def charger():
+    for nom in [os.environ.get('SIX_WHISPER_MODELE'), 'large-v3-turbo', 'base']:
+        if not nom:
+            continue
+        try:
+            return WhisperModel(nom, device='cpu', compute_type='int8')
+        except Exception:
+            continue
+    raise RuntimeError('Aucun modèle Whisper disponible.')
+
+
+model = charger()
 LANGUES = {'fr', 'en', 'es', 'de', 'zh', 'ln', 'sw'}
+# Langue retenue quand la détection hésite : celle de la personne (le français de Six).
+LANGUE_PAR_DEFAUT = os.environ.get('SIX_LANGUE_VOIX', 'fr')
+# Amorce dans la langue parlée : Whisper continue dans la langue de l'amorce et écrit « Six » (pas « 6 »).
+AMORCES = {
+    'fr': 'Bonjour Six, voici ma demande.',
+    'en': 'Hello Six, here is my request.',
+    'es': 'Hola Six, esta es mi petición.',
+    'de': 'Hallo Six, hier ist meine Bitte.',
+}
+
+
+def choisir_langue(probas):
+    """Langue parmi celles de Six seulement ; sous 60 % de certitude, la langue par défaut."""
+    permises = [(l, p) for l, p in (probas or []) if l in LANGUES]
+    if not permises:
+        return LANGUE_PAR_DEFAUT
+    langue, proba = max(permises, key=lambda x: x[1])
+    return langue if proba >= 0.6 else LANGUE_PAR_DEFAUT
 
 
 class Transcription(BaseHTTPRequestHandler):
@@ -39,17 +69,21 @@ class Transcription(BaseHTTPRequestHandler):
             self.connection.settimeout(30)
             audio = self.rfile.read(size)
             demandee = parse_qs(adresse.query).get('langue', ['fr'])[0]
-            langue = demandee if demandee in LANGUES else None  # « auto » : Whisper reconnaît la langue
-            segments, info = model.transcribe(
+            langue = demandee if demandee in LANGUES else None
+            if langue is None:
+                # « auto » : la détection (faite tout de suite, le texte n'est pas encore décodé) ne choisit
+                # qu'entre les langues de Six ; si elle hésite, c'est la langue par défaut.
+                _, info = model.transcribe(io.BytesIO(audio), vad_filter=True)
+                langue = choisir_langue(info.all_language_probs)
+            segments, _ = model.transcribe(
                 io.BytesIO(audio),
                 language=langue,
                 vad_filter=True,
                 beam_size=5,
-                # Le nom de l'assistant, pour qu'il soit écrit « Six » et non « 6 ».
-                initial_prompt="Six",
+                initial_prompt=AMORCES.get(langue, 'Six'),
             )
             self.repondre(200, {'texte': ' '.join(s.text.strip() for s in segments).strip(),
-                               'langue': info.language})
+                               'langue': langue})
         except Exception:
             self.repondre(422, {'error': 'Audio illisible.'})
 

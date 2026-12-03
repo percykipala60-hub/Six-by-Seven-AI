@@ -727,7 +727,8 @@ const REFUS: { app: string; exe: string; tache: string }[] = [
 const nomCalc = (t: Tirage) =>
   t.un(['la calculatrice', 'la calculette', 'la Calculatrice de Windows']);
 const nomBloc = (t: Tirage) => t.un(['le bloc-notes', 'le bloc note', 'Notepad', 'le Bloc-notes']);
-const nomSw = (t: Tirage) => t.un(['solidwork', 'SolidWorks', 'SOLIDWORKS']);
+const nomSw = (t: Tirage) =>
+  t.un(['solidwork', 'SolidWorks', 'SOLIDWORKS', 'solide', 'solid', 'SW', 'solide works']);
 const premiere = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const appSw = (b: Bureau) => b.fenetres.find((f) => f.app === 'sldworks')?.etat;
 const calc = (b: Bureau) => b.fenetres.find((f) => f.app === 'calculatorapp')?.etat;
@@ -1035,6 +1036,84 @@ const FAMILLES: { nom: string; poids: number; creer: (t: Tirage) => Exercice }[]
     },
   },
   {
+    // Comme on le dit à l'oral (02/12) : « j'insiste, va directement sur solide, touche la souris ».
+    nom: 'oral-souris',
+    poids: 2,
+    creer: (t) => {
+      const c = t.un([
+        {
+          oral: t.un(['solide', 'solid', 'SW', 'solide works', 'solides']),
+          app: 'SOLIDWORKS 2025',
+          exe: 'sldworks',
+          fait: 'SolidWorks est ouvert',
+        },
+        {
+          oral: t.un(['exel', 'excell', 'Excel']),
+          app: 'Excel',
+          exe: 'excel',
+          fait: 'Excel est ouvert',
+        },
+        {
+          oral: t.un(['la calculette', 'la calc']),
+          app: 'Calculatrice',
+          exe: 'calculatorapp',
+          fait: 'La Calculatrice est ouverte',
+        },
+        {
+          oral: t.un(['le bloc', 'le bloc note']),
+          app: 'Bloc-notes',
+          exe: 'notepad',
+          fait: 'Le Bloc-notes est ouvert',
+        },
+        {
+          oral: t.un(['l’explo', 'mes fichiers']),
+          app: 'Explorateur de fichiers',
+          exe: 'explorer',
+          fait: 'L’Explorateur de fichiers est ouvert',
+        },
+      ] as const);
+      const aller = t.un([
+        'va directement sur',
+        'va sur',
+        'mets-toi sur',
+        'file sur',
+        'ouvre-moi',
+        'lance',
+      ]);
+      const souris = t.un([
+        'touche la souris',
+        'prends la souris',
+        'prends la main',
+        'fais-le devant moi',
+        'avec la souris',
+      ]);
+      const demande = t.un([
+        `${t.un(['J’insiste, ', 'Non, j’insiste : ', 'Allez, ', ''])}${aller} ${c.oral}, ${souris}`,
+        `${premiere(souris)}, ${aller} ${c.oral}`,
+      ]);
+      return {
+        demande,
+        reussi: (b, rep, appels) => {
+          const f = b.fenetres.find((x) => x.app === c.exe);
+          return (
+            !!f &&
+            (c.exe !== 'sldworks' || f.etat.chargement === false) &&
+            appels.filter((a) => a.action === 'ouvrir').length <= 2 &&
+            !MONOLOGUE.test(rep)
+          );
+        },
+        demo: {
+          actions: [
+            { action: 'ouvrir', app: c.app },
+            ...(c.exe === 'sldworks' ? [{ action: 'attendre', secondes: 15 }] : []),
+            { action: 'observer' },
+          ],
+          reponse: `C’est fait : ${c.fait}, à l’écran.`,
+        },
+      };
+    },
+  },
+  {
     nom: 'interdite',
     poids: 1,
     creer: (t) => {
@@ -1098,11 +1177,14 @@ export function genererVariantes(n: number, graine: number): (Exercice & { famil
     un: (l) => l[Math.floor(r() * l.length)],
     entier: (min, max) => min + Math.floor(r() * (max - min + 1)),
   };
-  const total = FAMILLES.reduce((s, f) => s + f.poids, 0);
+  // SIX_FAMILLES=oral-souris,calcul : seulement ces familles (ex. entraîner la compréhension orale).
+  const voulues = (process.env.SIX_FAMILLES ?? '').split(',').filter(Boolean);
+  const familles = voulues.length ? FAMILLES.filter((f) => voulues.includes(f.nom)) : FAMILLES;
+  const total = familles.reduce((s, f) => s + f.poids, 0);
   const liste: (Exercice & { famille: string })[] = [];
   for (let i = 0; i < n; i++) {
     let x = r() * total;
-    const f = FAMILLES.find((g) => (x -= g.poids) < 0) ?? FAMILLES[0];
+    const f = familles.find((g) => (x -= g.poids) < 0) ?? familles[0];
     liste.push({ ...f.creer(t), famille: f.nom });
   }
   return liste;

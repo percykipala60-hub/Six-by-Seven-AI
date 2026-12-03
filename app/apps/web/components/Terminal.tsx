@@ -2,11 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from './Icon';
+import {
+  EVT_COMMANDE_SIX,
+  ecouterCommandesSix,
+  effacerCommandesSix,
+  lireCommandesSix,
+  texteCommandesSix,
+} from '@/lib/terminal-six';
 
 /**
  * Terminal de Cosinus (app de bureau seulement) : un vrai shell de l'ordinateur (PowerShell sous Windows), ouvert
  * dans le dossier de la discussion. Plusieurs onglets, historique des commandes (flèches haut et bas), Ctrl+C ou
- * « Arrêter » pour interrompre, Ctrl+L pour effacer. Seule la personne y tape : l'agent de Six n'y a pas accès.
+ * « Arrêter » pour interrompre, Ctrl+L pour effacer. Seule la personne y tape ; les commandes que Six lance (outil
+ * executer_commande) s'affichent en direct dans un onglet « Six », en lecture seule (lib/terminal-six.ts).
  * Le shell tourne dans l'app de bureau (apps/bureau/terminal.cjs) ; la page affiche sa sortie.
  */
 
@@ -31,6 +39,8 @@ export function terminalDisponible(): boolean {
 type Onglet = { id: number; cwd: string; sortie: string; pret: boolean; fini: boolean };
 
 const SORTIE_MAX = 200_000; // caractères gardés par onglet (les plus anciens partent)
+/** Onglet « Six » : les commandes lancées par Six, en lecture seule. */
+const SIX = -1;
 const HISTORIQUE_MAX = 100;
 
 /** Sortie brute du shell → texte lisible : retours chariot Windows, séquences de couleur retirées. */
@@ -65,6 +75,18 @@ export function Terminal({
   const fin = useRef<HTMLDivElement | null>(null);
   const champ = useRef<HTMLInputElement | null>(null);
   const ouverts = useRef<number[]>([]);
+  // Commandes de Six : l'onglet « Six » les montre ; une nouvelle commande le met au premier plan.
+  const [six, setSix] = useState(lireCommandesSix);
+  useEffect(() => {
+    const lire = () => setSix(lireCommandesSix());
+    const montrer = () => setActif(SIX);
+    window.addEventListener(EVT_COMMANDE_SIX, montrer);
+    const stop = ecouterCommandesSix(lire);
+    return () => {
+      stop();
+      window.removeEventListener(EVT_COMMANDE_SIX, montrer);
+    };
+  }, []);
 
   const ouvrir = useCallback(async () => {
     const p = pont();
@@ -100,7 +122,9 @@ export function Terminal({
         }),
       ),
     );
-    void ouvrir();
+    // Ouvert pour une commande de Six : son onglet suffit (la personne ouvre son propre terminal avec « + »).
+    if (lireCommandesSix().length) setActif(SIX);
+    else void ouvrir();
     const ids = ouverts.current;
     return () => {
       stop();
@@ -144,6 +168,10 @@ export function Terminal({
   }
 
   function effacer() {
+    if (actif === SIX) {
+      effacerCommandesSix();
+      return;
+    }
     if (!courant) return;
     setOnglets((liste) => liste.map((o) => (o.id === courant.id ? { ...o, sortie: '' } : o)));
   }
@@ -202,6 +230,26 @@ export function Terminal({
   return (
     <div className="terminal">
       <div className="terminal-onglets" role="tablist" aria-label="Terminaux">
+        {six.length > 0 && (
+          <div
+            className="terminal-onglet terminal-onglet-six"
+            data-actif={actif === SIX || undefined}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={actif === SIX}
+              title="Commandes lancées par Six (lecture seule)"
+              onClick={() => setActif(SIX)}
+            >
+              <Icon name="terminal" size={13} stroke={2} />
+              Six
+              {six.some((c) => !c.fin) && (
+                <span className="terminal-six-actif" aria-label="en cours" />
+              )}
+            </button>
+          </div>
+        )}
         {onglets.map((o, i) => (
           <div key={o.id} className="terminal-onglet" data-actif={o.id === actif || undefined}>
             <button
@@ -251,7 +299,7 @@ export function Terminal({
           className="terminal-ajout"
           aria-label="Effacer le terminal"
           title="Effacer (Ctrl+L)"
-          disabled={!courant}
+          disabled={!courant && actif !== SIX}
           onClick={effacer}
         >
           <Icon name="trash" size={14} stroke={1.8} />
@@ -293,7 +341,17 @@ export function Terminal({
           if (!window.getSelection()?.toString()) champ.current?.focus();
         }}
       >
-        {courant ? (
+        {actif === SIX ? (
+          <>
+            <pre className="terminal-sortie" aria-live="polite">
+              {texteCommandesSix(six)}
+            </pre>
+            <p className="terminal-fin" ref={fin}>
+              Lecture seule : tout ce que Six fait dans cet environnement (les commandes, avec votre
+              accord).
+            </p>
+          </>
+        ) : courant ? (
           <>
             <pre className="terminal-sortie" aria-live="polite">
               {courant.sortie}

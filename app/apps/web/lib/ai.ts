@@ -1,4 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
+import {
+  consignesReglages,
+  jetonsSelonEffort,
+  modeleLocalGamme,
+  premiumSelonGamme,
+  reflexionLocale,
+} from './reglages-modele-serveur';
 import { modeleLocalSpecialiste } from './routeur';
 import type { MessageAgent, OutilSchema, ReponseAgent } from './agent/types';
 import { compterJetons, noterModele } from './jetons-serveur';
@@ -206,6 +213,7 @@ const local: Provider = {
   // Le routeur (lib/routeur.ts) confie chaque demande à son spécialiste local, s'il en a un.
   model: (role) =>
     (role === 'analyse' && env('IA_LOCALE_MODELE_ANALYSE')) ||
+    (role !== 'analyse' && modeleLocalGamme(env)) ||
     modeleLocalSpecialiste(env) ||
     env('IA_LOCALE_MODELE'),
   async call(model, system, user, maxTokens, signal, history, images, surModele) {
@@ -219,10 +227,16 @@ const local: Provider = {
         body: JSON.stringify({
           model,
           stream: false,
-          think: false,
+          think: reflexionLocale(),
           // Garde le modèle chargé sur la carte graphique entre deux messages (sinon ~15 s de rechargement).
           keep_alive: env('IA_LOCALE_GARDER') || '30m',
-          options: { num_predict: maxTokens, num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192 },
+          options: {
+            num_predict: maxTokens + (reflexionLocale() ? 2048 : 0),
+            num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192,
+            // Évite les boucles d’un petit modèle (essai réel 03/12 : un paragraphe recopié trois fois dans un rapport).
+            repeat_penalty: 1.12,
+            repeat_last_n: 256,
+          },
           messages: [
             { role: 'system', content: system },
             ...(history ?? []),
@@ -372,6 +386,10 @@ export async function callChat(
   images?: ImageJointe[],
   fournisseur?: 'claude' | 'openrouter',
 ): Promise<string> {
+  // Réglages choisis sous la barre de saisie : Mercure / Vénus / Pluton, effort, façon de faire.
+  maxTokens = jetonsSelonEffort(maxTokens);
+  premium = premiumSelonGamme(premium);
+  system += consignesReglages();
   const providers = chain('redaction').filter((p) => !fournisseur || p.id === fournisseur);
   if (!providers.length) throw new ProviderError("Aucun service d'IA n'est configuré.");
   // Une réponse longue (rapport de Cosinus) prend plus de temps à écrire : le délai suit la longueur demandée
@@ -556,9 +574,12 @@ const localOutils: AppelAvecOutils = async (
       body: JSON.stringify({
         model,
         stream: false,
-        think: false,
+        think: reflexionLocale(),
         keep_alive: env('IA_LOCALE_GARDER') || '30m',
-        options: { num_predict: maxTokens, num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192 },
+        options: {
+          num_predict: maxTokens + (reflexionLocale() ? 2048 : 0),
+          num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192,
+        },
         messages: msgs,
         ...(outils.length
           ? {
@@ -620,6 +641,8 @@ export async function appelAgent(
   premium = true,
   annulation?: AbortSignal,
 ): Promise<ReponseAgent> {
+  maxTokens = jetonsSelonEffort(maxTokens); // les consignes des réglages sont déjà dans le système (boucle.ts)
+  premium = premiumSelonGamme(premium);
   const providers = chain('redaction').filter((p) => p.id in AVEC_OUTILS);
   if (!providers.length) throw new ProviderError("Aucune IA capable d'agir n'est configurée.");
   const timeout = Math.max(

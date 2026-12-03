@@ -1,6 +1,7 @@
 import { demandeEnPlusieursEtapes } from '@/lib/routeur-regles';
+import { fixerReglagesModele } from '@/lib/reglages-modele-serveur';
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
-import { classerAvecChef, fixerSpecialite, specialiteCourante } from '@/lib/routeur';
+import { fixerSpecialite, interpreterEtClasser, specialiteCourante } from '@/lib/routeur';
 import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
 import {
   actionSolidWorks,
@@ -48,6 +49,8 @@ import { espacePourDemande } from '@/lib/agent/outils';
 import { demandeLocale, dossierChoisi, espaceAutorise } from '@/lib/espace-travail';
 import { utilisateurDeRequete, lireLienGithub, lireLienSupabase } from '@/lib/supabase-serveur';
 import { surJetonsAppareil } from '@/lib/appareils-serveur';
+import { messagesMemoire } from '@/lib/memoire-discussion';
+import { fermerTache, ouvrirTache, prendreMessages } from '@/lib/agent/messages-arrives';
 import { executerSql, ouvrir as ouvrirSecret } from '@/lib/supabase-lien';
 import {
   ErreurCloud,
@@ -129,7 +132,38 @@ async function traiterChat(
   // Le chef (lib/routeur.ts) choisit le spécialiste de cette demande ; tout ce qui suit l'utilise.
   // Règles d'abord ; si elles ne reconnaissent rien, le modèle chef local (s'il est configuré) tranche.
   const lireEnv = (n: string) => process.env[n];
-  fixerSpecialite(await classerAvecChef(dernierMessage?.content ?? questionBrute, lireEnv));
+  // Six Interprète traduit la façon de parler (oral, dictée, fautes, « j'insiste » : avec la demande d'avant) ; le
+  // spécialiste reçoit cette traduction en plus des mots de la personne.
+  const avant = parsed.data.messages
+    .slice(0, -1)
+    .findLast((m) => m.role === 'user')
+    ?.content.slice(0, 400);
+  const { specialite, comprise, suite } = await interpreterEtClasser(
+    dernierMessage?.content ?? questionBrute,
+    lireEnv,
+    fetch,
+    questionBrute.length <= 300 ? avant : undefined,
+    parsed.data.saisie, // dictée du navigateur, du téléphone, voix transcrite par l'app de bureau, ou clavier
+  );
+  fixerSpecialite(specialite);
+  fixerReglagesModele({
+    gamme: parsed.data.gamme,
+    effort: parsed.data.effort,
+    conduite: parsed.data.conduite,
+  });
+  // Discussion longue : le résumé des messages anciens (fait en arrière-plan) passe en tête, avant les messages récents.
+  // Six le relit au lieu de toute la discussion (lib/memoire-discussion.ts).
+  if (parsed.data.resume) parsed.data.messages.unshift(...messagesMemoire(parsed.data.resume));
+  // Message qui continue le précédent (« va sur » puis « solide », « et en PDF ») : une seule demande, à traiter
+  // comme telle, au lieu de repartir comme si c'était une nouvelle phrase.
+  if (dernierMessage && suite)
+    dernierMessage.content = `${dernierMessage.content}
+
+(Ce message continue le précédent de la personne : les deux forment UNE seule demande.)`;
+  if (dernierMessage && traductionUtile(questionBrute, comprise))
+    dernierMessage.content = `${dernierMessage.content}
+
+(Six Interprète — ce que la personne veut dire : ${comprise})`;
   const fournisseur = parsed.data.fournisseur;
   if (fournisseur && parsed.data.mode === 'sixtouch')
     return fail(400, 'Cosinus utilise la sélection automatique du fournisseur.');
@@ -309,6 +343,8 @@ ${dernier.content}`;
   // Chat de l'app de bureau : une demande qui passe par le web (ouvrir un site, chercher, cliquer…) est confiée à
   // l'agent avec le navigateur interne, sans espace de travail ni fichiers.
   const derniereQuestion = parsed.data.messages.at(-1)?.content ?? '';
+  // Tâche de l'agent : les messages envoyés pendant le travail y sont déposés (lib/agent/messages-arrives.ts).
+  const tache = parsed.data.tache;
   // App de bureau, compte connecté : Six peut piloter l'ordinateur (le résultat de chaque action revient du même
   // compte, voir lib/agent/pont-ordinateur.ts).
   const compte = a.utilisateur?.id;
@@ -364,6 +400,7 @@ ${dernier.content}`;
     const encodeur = new TextEncoder();
     const flux = new ReadableStream<Uint8Array>({
       async start(c) {
+        if (tache) ouvrirTache(tache); // les messages envoyés pendant le travail arrivent ici
         const envoyer = (o: unknown) => c.enqueue(encodeur.encode(`${JSON.stringify(o)}\n`));
         try {
           const r = await executerAgent({
@@ -384,9 +421,12 @@ ${dernier.content}`;
             surEtape: (texte) => envoyer({ type: 'etape', texte }),
             surAction: (action) => envoyer({ type: 'action', action }),
             annulation: req.signal,
+            arrivees: () => (tache ? prendreMessages(tache) : []),
           });
           envoyer({
             type: 'fin',
+            // Messages arrivés trop tard pour cette tâche : l'app les envoie ensuite, rien n'est perdu.
+            nonRecus: tache ? fermerTache(tache) : [],
             reponse: corrigerIdentite(r.reponse),
             etapes: r.etapes,
             actions: r.actions,
@@ -397,6 +437,7 @@ ${dernier.content}`;
           envoyer({
             type: 'erreur',
             error: e instanceof ProviderError ? e.message : 'Erreur inattendue. Réessayez.',
+            nonRecus: tache ? fermerTache(tache) : [],
           });
         } finally {
           c.close();
@@ -462,6 +503,7 @@ ${dernier.content}`;
         : [];
     const flux = new ReadableStream<Uint8Array>({
       async start(c) {
+        if (tache) ouvrirTache(tache); // les messages envoyés pendant le travail arrivent ici
         const envoyer = (o: unknown) => c.enqueue(encodeur.encode(`${JSON.stringify(o)}\n`));
         try {
           if (cloud)
@@ -527,9 +569,12 @@ ${dernier.content}`;
             surPlan: (taches) => envoyer({ type: 'plan', taches }),
             surAction: (action) => envoyer({ type: 'action', action }),
             annulation: req.signal,
+            arrivees: () => (tache ? prendreMessages(tache) : []),
           });
           envoyer({
             type: 'fin',
+            // Messages arrivés trop tard pour cette tâche : l'app les envoie ensuite, rien n'est perdu.
+            nonRecus: tache ? fermerTache(tache) : [],
             reponse:
               corrigerIdentite(r.reponse) ||
               'Travail terminé, mais Six n’a pas écrit de résumé. Regardez vos fichiers.',
@@ -545,6 +590,7 @@ ${dernier.content}`;
           envoyer({
             type: 'erreur',
             error: e instanceof ProviderError ? e.message : 'Erreur inattendue. Réessayez.',
+            nonRecus: tache ? fermerTache(tache) : [],
           });
         }
         if (temporaire) await rm(temporaire, { recursive: true, force: true }).catch(() => {});
@@ -616,4 +662,16 @@ ${dernier.content}`;
   } catch (e) {
     return providerFail(e);
   }
+}
+
+/** La traduction n'est ajoutée que si elle dit autre chose que les mots de la personne. */
+function traductionUtile(question: string, comprise: string): boolean {
+  const n = (t: string) =>
+    t
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  return Boolean(comprise) && n(comprise) !== n(question);
 }

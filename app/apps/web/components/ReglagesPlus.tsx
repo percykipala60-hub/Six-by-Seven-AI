@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Groupe, Ligne, LigneInfo, LigneInterrupteur, LigneLien } from './Liste';
 import { PremiumVue } from './Premium';
 import { dateFin, lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
+import { etatNotifications } from '@/lib/autorisations';
 import {
   INSTRUCTIONS_MAX,
   autoriserNotifications,
@@ -228,11 +229,17 @@ export function ExporterDonnees({ titre = 'Vos données' }: { titre?: string }) 
 export function NotificationsSixVue({ android, onOuvrir }: { android: boolean; onOuvrir: Ouvrir }) {
   const [fin, setFin] = useState(false);
   const [refus, setRefus] = useState(false);
+  const [indisponible, setIndisponible] = useState(false);
+  // Téléphone (app native), ordinateur ou navigateur : lib/autorisations sait lire l'état de chacun.
+  const lireEtat = async () => {
+    const etat = await etatNotifications();
+    setRefus(etat === 'non');
+    setIndisponible(etat === 'absent');
+    return etat;
+  };
   useEffect(() => {
-    setFin(lirePrefsNotifications().finReponse);
-    setRefus(typeof Notification !== 'undefined' && Notification.permission === 'denied');
+    void lireEtat().then((etat) => setFin(etat === 'oui' && lirePrefsNotifications().finReponse));
   }, []);
-  const indisponible = typeof Notification === 'undefined';
   return (
     <>
       <Groupe
@@ -254,7 +261,7 @@ export function NotificationsSixVue({ android, onOuvrir }: { android: boolean; o
           disabled={indisponible || refus}
           onChange={async (on) => {
             const ok = on ? await autoriserNotifications() : true;
-            setRefus(typeof Notification !== 'undefined' && Notification.permission === 'denied');
+            await lireEtat();
             const valeur = on && ok;
             setFin(valeur);
             ecrirePrefsNotifications({ finReponse: valeur });

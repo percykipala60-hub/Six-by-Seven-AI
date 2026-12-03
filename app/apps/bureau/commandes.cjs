@@ -48,6 +48,7 @@ function interdite(commande) {
 }
 
 function creerCommandes(ctx) {
+  let numeroCommande = 0; // numéro de chaque commande diffusée vers le terminal interne
   const toujours = new Set();
   const uneFois = new Set();
   try {
@@ -66,13 +67,20 @@ function creerCommandes(ctx) {
     }
   };
 
-  async function exigerAccord(programme, commande) {
-    if (toujours.has(programme) || uneFois.has(programme)) return;
+  /**
+   * Façon de faire choisie dans l'app (sous la barre de saisie) : « manuel » demande à chaque commande, même un
+   * programme déjà autorisé ; « sans-restrictions » ne demande plus (les commandes dangereuses restent refusées).
+   */
+  async function exigerAccord(programme, commande, conduite) {
+    if (conduite === 'sans-restrictions') return;
+    const manuel = conduite === 'manuel';
+    if (!manuel && (toujours.has(programme) || uneFois.has(programme))) return;
     const r = await ctx.demander({
       titre: `Autoriser Six à lancer « ${programme} » ?`,
       texte: 'Six veut exécuter cette commande sur votre ordinateur.',
       element: { nom: programme, detail: commande.slice(0, 600), badge: 'Commande' },
     });
+    if (manuel && r !== 'non') return; // Manuel : l'accord vaut pour cette commande seulement
     if (r === 'toujours') {
       toujours.add(programme);
       garder();
@@ -99,6 +107,16 @@ function creerCommandes(ctx) {
         args = ['-c', commande];
       }
       const debut = Date.now();
+      // Onglet « Six » du terminal interne : la commande, puis sa sortie au fil de l'eau, puis son code de fin.
+      const idDiffusion = ++numeroCommande;
+      const diffuser = (e) => {
+        try {
+          ctx.diffuser?.({ id: idDiffusion, ...e });
+        } catch {
+          /* page fermée : la commande continue */
+        }
+      };
+      diffuser({ type: 'debut', commande, langage, dossier: dossier || os.homedir() });
       let sortie = '';
       let erreurs = '';
       let fini = false;
@@ -112,6 +130,7 @@ function creerCommandes(ctx) {
         fini = true;
         clearTimeout(minuterie);
         if (fichier) fs.rm(fichier, { force: true }, () => {});
+        diffuser({ type: 'fin', code, duree_ms: Date.now() - debut });
         const couper = (t) => (t.length > SORTIE_MAX ? t.slice(0, SORTIE_MAX) + '\n… (coupé)' : t);
         resoudre({
           code,
@@ -126,10 +145,14 @@ function creerCommandes(ctx) {
         terminer(null);
       }, DELAI_MS);
       enfant.stdout.on('data', (b) => {
-        if (sortie.length <= SORTIE_MAX) sortie += b.toString('utf8');
+        const t = b.toString('utf8');
+        if (sortie.length <= SORTIE_MAX) sortie += t;
+        diffuser({ type: 'sortie', texte: t });
       });
       enfant.stderr.on('data', (b) => {
-        if (erreurs.length <= SORTIE_MAX) erreurs += b.toString('utf8');
+        const t = b.toString('utf8');
+        if (erreurs.length <= SORTIE_MAX) erreurs += t;
+        diffuser({ type: 'sortie', texte: t, erreur: true });
       });
       enfant.on('error', (e) => {
         erreurs += e.message;
@@ -149,7 +172,7 @@ function creerCommandes(ctx) {
         'Commande refusée : elle pourrait abîmer l’ordinateur (formatage, suppression de disque, registre, arrêt…). Demande à la personne de la lancer elle-même si elle y tient.',
       );
     const programme = programmeDe(commande, langage);
-    await exigerAccord(programme, commande);
+    await exigerAccord(programme, commande, c.conduite);
     return lancer(commande, langage, typeof c.dossier === 'string' ? c.dossier : '');
   }
 

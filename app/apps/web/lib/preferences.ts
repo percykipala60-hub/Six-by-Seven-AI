@@ -6,6 +6,11 @@
  */
 import { lireMemoire } from './memoire';
 import { loadStyle } from './style';
+import {
+  demanderNotificationsNatives,
+  notificationsNatives,
+  notifierNatif,
+} from './notifications-natives';
 
 export const INSTRUCTIONS_MAX = 1500;
 const CLE_INSTRUCTIONS = 'six-instructions';
@@ -16,7 +21,8 @@ export type PrefsNotifications = {
   finReponse: boolean;
 };
 
-const NOTIFS_DEFAUT: PrefsNotifications = { finReponse: false };
+// 03/12 : les notifications sont un réglage général (autorisé une fois pour toute l'app), actif par défaut.
+const NOTIFS_DEFAUT: PrefsNotifications = { finReponse: true };
 
 function lire(cle: string): string | null {
   try {
@@ -58,29 +64,60 @@ export function ecrirePrefsNotifications(p: PrefsNotifications): void {
 
 /** Autorisation des notifications du navigateur ou de l'app (demandée seulement après un choix de la personne). */
 export async function autoriserNotifications(): Promise<boolean> {
+  if (notificationsNatives()) return demanderNotificationsNatives();
   if (typeof Notification === 'undefined') return false;
   if (Notification.permission === 'granted') return true;
   if (Notification.permission === 'denied') return false;
   return (await Notification.requestPermission()) === 'granted';
 }
 
-/** Prévient que Six a répondu, seulement si l'app est en arrière-plan et que la personne l'a demandé. */
-export function notifierFinReponse(reponse: string): void {
-  if (typeof document === 'undefined' || !document.hidden) return;
-  if (!lirePrefsNotifications().finReponse) return;
+/**
+ * Contenu d'une notification de fin : le titre de la discussion, puis le début de la réponse (sa première
+ * phrase). Sobre, comme une notification de messagerie : pas de « Six a fini son travail ».
+ */
+export function contenuNotificationFin(
+  titre: string | undefined,
+  reponse: string,
+): { titre: string; texte: string } {
+  const plat = reponse
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^#{1,6} .*$/gm, ' ')
+    .replace(/[#*_`>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const phrase = plat.match(/^.{20,}?[.!?…](?=\s|$)/)?.[0] ?? plat;
+  const texte = phrase.length > 110 ? `${phrase.slice(0, 109).trimEnd()}…` : phrase;
+  return {
+    titre: titre?.trim() || 'Six',
+    texte: texte || 'Réponse prête.',
+  };
+}
+
+/**
+ * Affiche une notification : celle du téléphone dans l'app native (Android, iPhone), sinon celle du navigateur ou de
+ * l'ordinateur. Ne fait rien si elle n'est pas autorisée.
+ */
+export function envoyerNotification(titre: string, texte: string, tag?: string): void {
+  if (notificationsNatives()) {
+    void notifierNatif(titre, texte);
+    return;
+  }
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const extrait = reponse.replace(/\s+/g, ' ').trim();
   try {
-    new Notification('Six a répondu', {
-      body: extrait.length > 120 ? `${extrait.slice(0, 119)}…` : extrait,
-      icon: '/icon.png',
-    });
+    new Notification(titre, { body: texte, icon: '/icon.png', ...(tag ? { tag } : {}) });
   } catch {
     /* notifications refusées par l'appareil */
   }
 }
 
-/** Tout ce que Six garde sur cet appareil, en un fichier Markdown lisible. */
+/** Prévient que Six a répondu, seulement si l'app est en arrière-plan et que la personne l'a demandé. */
+export function notifierFinReponse(reponse: string, titre?: string, tag?: string): void {
+  if (typeof document === 'undefined' || !document.hidden) return;
+  if (!lirePrefsNotifications().finReponse) return;
+  const contenu = contenuNotificationFin(titre, reponse);
+  envoyerNotification(contenu.titre, contenu.texte, tag);
+}
+
 export function exporterDonneesLocales(): { nom: string; contenu: string } {
   const m = lireMemoire();
   const style = loadStyle();

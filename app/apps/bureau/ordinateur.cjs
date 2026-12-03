@@ -101,8 +101,42 @@ const ALIAS = new Map([
   ['chrome', 'google chrome'],
   ['edge', 'microsoft edge'],
   ['paint 3d', 'paint'],
+  // Comme on le dit à l'oral (« va directement sur solide », « mets-toi sur exel », « la calculette »).
+  ['solide', 'solidworks'],
+  ['solides', 'solidworks'],
+  ['solid', 'solidworks'],
+  ['solide works', 'solidworks'],
+  ['solid works', 'solidworks'],
+  ['solidwork', 'solidworks'],
+  ['sw', 'solidworks'],
+  ['exel', 'excel'],
+  ['excell', 'excel'],
+  ['calculette', 'calculatrice'],
+  ['calculatrice windows', 'calculatrice'],
+  ['bloc', 'bloc notes'],
+  ['mes fichiers', 'explorateur de fichiers'],
+  ['fichiers', 'explorateur de fichiers'],
+  ['explo', 'explorateur de fichiers'],
+  ['power pointe', 'powerpoint'],
 ]);
 const echapperRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** « le bloc », « la calculette », « l'explorateur », « sur solide » : on garde le nom seul. */
+const sansArticle = (t) =>
+  t.replace(/^(?:(?:va |vas )?(?:sur|dans) )?(?:le |la |les |l'|l’|un |une |mon |ma )?/, '').trim();
+
+/** Distance d'édition (fautes de frappe : « exel », « powerpont », « calculatrise »). */
+function distance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(
+        d[i - 1][j] + 1,
+        d[i][j - 1] + 1,
+        d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+  return d[a.length][b.length];
+}
 
 /**
  * Choisit l'application demandée dans le menu Démarrer : nom exact, puis début du nom, puis mot entier. Plusieurs
@@ -110,7 +144,8 @@ const echapperRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @param {{ nom: string, id: string }[]} liste
  */
 function trouverApplication(liste, demandeBrute) {
-  const d0 = sansAccents(String(demandeBrute || ''));
+  const d1 = sansAccents(String(demandeBrute || ''));
+  const d0 = ALIAS.has(d1) ? d1 : sansArticle(d1);
   const d = ALIAS.get(d0) ?? d0;
   if (!d) throw new Error('Nom d’application manquant.');
   const motEntier = new RegExp(`(^| )${echapperRegex(d)}( |$)`);
@@ -135,6 +170,16 @@ function trouverApplication(liste, demandeBrute) {
       /^s?( (19|20)\d\d)?$/.test(sansAccents(x.a.nom).slice(d.length)),
     );
     if (principales.length === 1) return principales[0].a;
+  }
+  if (!choix.length && d.length >= 4 && !d.includes(' ')) {
+    // Une faute de frappe proche d'UN SEUL nom (1 lettre, 2 pour les noms longs) : c'est lui. Sinon on ne devine pas.
+    const seuil = d.length >= 7 ? 2 : 1;
+    const proches = liste.filter((a) =>
+      sansAccents(a.nom)
+        .split(' ')
+        .some((mot) => mot.length >= 4 && distance(mot, d) <= seuil),
+    );
+    if (proches.length === 1) return proches[0];
   }
   if (!choix.length) {
     const debut = d.split(' ')[0];
@@ -196,7 +241,11 @@ function creerOrdinateur(ctx) {
   };
   // Terminal de Six (outil « executer_commande ») : mêmes fenêtres d'accord, accords gardés à part.
   const commandes = creerCommandes({
-    demander: ({ titre, texte }) => demander(titre, texte),
+    // Le cadre de la demande (programme, commande, badge « Commande ») passe aussi.
+    demander: ({ titre, texte, element }) =>
+      demander(titre, texte, false, element ? { element } : {}),
+    // Chaque commande de Six s'affiche en direct dans l'onglet « Six » du terminal interne de l'app.
+    diffuser: ctx.diffuserCommande,
     stockage: ctx.stockage ? ctx.stockage.replace(/\.json$/, '-commandes.json') : '',
   });
   let raccourcis = null;

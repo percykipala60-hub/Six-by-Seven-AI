@@ -11,6 +11,8 @@
  * - web : navigation et recherche en ligne ;
  * - culture : questions de connaissance générale.
  */
+import { demandeNavigateurInterne } from './agent/demande-navigation';
+import { demandeApplication, demandeSouris } from './agent/langage-oral';
 import { styleSiteDemande } from './styles-site';
 
 export type Specialite =
@@ -62,7 +64,8 @@ const CULTURE =
 
 // Créer quelque chose DANS un logiciel de CAO (« va sur SolidWorks et fais-moi… ») : construit par code, en
 // arrière-plan, plutôt qu'en cliquant (le premier plan reste pour « clique », « tape »… dans ces logiciels).
-const LOGICIEL_CAO = /(?<![\wÀ-ÿ])(solidworks|cao|catia|inventor|fusion 360|freecad)(?![\wÀ-ÿ])/i;
+const LOGICIEL_CAO =
+  /(?<![\wÀ-ÿ])(solid ?works?|solides?|solid|sw|cao|catia|inventor|fusion 360|freecad)(?![\wÀ-ÿ])/i;
 const CREER =
   /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|dessine[rz]?|mod[ée]lise[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir)(?![\wÀ-ÿ])/i;
 const PREMIER_PLAN =
@@ -74,14 +77,17 @@ const GESTE_ECRAN =
 export function classer(question: string): Specialite {
   const q = question.trim();
   if (styleSiteDemande(q)) return 'web';
+  // « Touche la souris », « prends la main », « fais-le toi-même devant moi » : le premier plan, demandé explicitement.
+  if (demandeSouris(q)) return 'ordinateur';
   if (LOGICIEL_CAO.test(q) && CREER.test(q) && !GESTE_ECRAN.test(q)) return 'arriere_plan';
   if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
   // Réflexe n° 1 : une action se fait en arrière-plan (par code). Le premier plan (souris, clavier à l'écran) est
   // pour un geste à l'écran demandé (« clique », « tape »…) ou le premier plan demandé explicitement.
-  if (ORDINATEUR.test(q))
+  if (ORDINATEUR.test(q) || demandeApplication(q))
     return GESTE_ECRAN.test(q) || PREMIER_PLAN.test(q) ? 'ordinateur' : 'arriere_plan';
   if (RAPPORT.test(q)) return 'rapport';
-  if (WEB.test(q)) return 'web';
+  // « Entre sur GitHub et va dans les paramètres », « c'est quoi ce bouton ? » : le navigateur interne (web).
+  if (WEB.test(q) || demandeNavigateurInterne(q)) return 'web';
   if (CALCUL.test(q)) return 'calcul';
   if (CULTURE.test(q) && q.length > 12) return 'culture';
   return 'conversation';
