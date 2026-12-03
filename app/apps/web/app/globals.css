@@ -11597,24 +11597,6 @@ button.drawer-profile .grow .small {
   min-height: auto;
   overflow: visible;
 }
-.drawer {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
-}
-.drawer::-webkit-scrollbar {
-  width: 6px;
-}
-.drawer::-webkit-scrollbar-button {
-  display: none;
-  height: 0;
-}
-.drawer::-webkit-scrollbar-track {
-  background: transparent;
-}
-.drawer::-webkit-scrollbar-thumb {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ink) 22%, transparent);
-}
 .drawer-profile-ancre {
   position: sticky;
   bottom: 0;
@@ -16205,4 +16187,36 @@ textarea[data-correction] {
 }
 .lg-note a {
   color: var(--accent-b);
+}
+
+/*
+ * Barres de défilement fines partout (web, bureau, téléphone) : 6 px, sans flèches, fond transparent.
+ * Chromium (Electron, Chrome, Edge, Safari) suit ::-webkit-scrollbar ; Firefox suit scrollbar-width.
+ * Les zones qui cachent leur barre (scrollbar-width: none) la gardent cachée.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
 }

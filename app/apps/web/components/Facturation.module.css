@@ -313,6 +313,7 @@
   font-weight: 650;
   line-height: 1;
   letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 .prix s {
   color: var(--muted);
