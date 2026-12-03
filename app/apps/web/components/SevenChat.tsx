@@ -43,6 +43,7 @@ import {
 import { lirePptx } from '@/lib/lire-pptx';
 import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
+import { lirePartage, mettreAJourPartage, partageDeDiscussion, retenirPartage } from '@/lib/cloud';
 import {
   estBureau,
   ouvrirVSCodeBureau,
@@ -958,6 +959,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       if (operationMicro.current === controleur) operationMicro.current = null;
     }
   }
+  // Partage en direct : une discussion déjà partagée met son lien à jour après chaque réponse.
+  useEffect(() => {
+    if (occupe || !messages.length) return;
+    const id = partageDeDiscussion(chatId.current);
+    if (!id) return;
+    const discussion = chatId.current;
+    const minuteur = setTimeout(() => {
+      void mettreAJourPartage(id, titreDe(messages), messages).then(async (existe) => {
+        // Oublié seulement si le lien n'existe vraiment plus (supprimé ou expiré).
+        if (!existe && !(await lirePartage(id))) retenirPartage(discussion, null);
+      });
+    }, 1500);
+    return () => clearTimeout(minuteur);
+  }, [messages, occupe]);
   const verrouMicro = useRef(false);
   const [memOn, setMemOn] = useState(false); // mémoire de Six active (gate de conservation de l'historique)
   const [enregistre, setEnregistre] = useState(false); // micro en cours d'enregistrement
@@ -2349,7 +2364,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     }
   }
 
-  // Partager la discussion par le Cloud (Six Premium).
+  // Partager la discussion : lien gratuit, en lecture seule, qui suit la discussion en direct.
   const usageDiscussion = messages.reduce<UsageJetons | undefined>((total, message) => {
     if (!message.usage) return total;
     return {
@@ -2359,7 +2374,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   }, undefined);
   const modeleActif = messages.findLast((message) => message.role === 'assistant')?.modele;
   const partage = (
-    <BoutonPartager titre={titreDe(messages)} messages={messages} onErreur={setErreur} />
+    <BoutonPartager
+      titre={titreDe(messages)}
+      messages={messages}
+      discussion={chatId.current}
+      onErreur={setErreur}
+    />
   );
 
   const remote = useRemote({

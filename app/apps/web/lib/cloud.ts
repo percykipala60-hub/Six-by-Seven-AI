@@ -28,6 +28,8 @@ export type PartageLu = {
   contenu: { messages?: MessagePartage[] };
   cree_le: string;
   expire_le: string;
+  /** Dernière mise à jour du lien (partage en direct). */
+  maj_le?: string;
 };
 
 /** Les liens de partage pointent toujours vers l'app en ligne (lisible par tout le monde). */
@@ -40,7 +42,7 @@ export const lienPartage = (id: string) => `${SITE_PARTAGE}/partage/${id}`;
 function messageErreur(e: { message?: string; code?: string } | null): string {
   const m = (e?.message ?? '').toLowerCase();
   if (e?.code === '42501' || m.includes('row-level security'))
-    return 'Le partage fait partie du Cloud, réservé à Six Premium.';
+    return 'Le partage n’est pas encore ouvert à tous sur le serveur.';
   if (e?.code === '42P01' || e?.code === 'PGRST205' || m.includes('does not exist'))
     return 'Le partage n’est pas encore activé sur le serveur.';
   if (m.includes('fetch') || m.includes('network')) return 'Pas de connexion. Réessayez.';
@@ -93,6 +95,7 @@ export function messagesAPartager(messages: ChatMessage[], avecPieces = false): 
 export async function partagerDiscussion(
   titre: string,
   messages: ChatMessage[],
+  discussion?: string,
 ): Promise<{ lien: string } | { erreur: string }> {
   const sb = await supabase();
   if (!sb) return { erreur: 'Le Cloud n’est pas disponible pour le moment.' };
@@ -101,13 +104,68 @@ export async function partagerDiscussion(
   if (!id) return { erreur: 'Connectez-vous pour partager une discussion.' };
   const contenu = { messages: messagesAPartager(messages) };
   if (!contenu.messages.length) return { erreur: 'Cette discussion est vide.' };
+  // Discussion déjà partagée : même lien, mis à jour (le lien reste celui donné aux gens).
+  if (discussion) {
+    const existant = partageDeDiscussion(discussion);
+    if (existant && (await mettreAJourPartage(existant, titre, messages)))
+      return { lien: lienPartage(existant) };
+  }
   const { data, error } = await sb
     .from('partages')
     .insert({ user_id: id, titre: titre.trim().slice(0, 200) || 'Discussion', contenu })
     .select('id')
     .single();
   if (error || !data) return { erreur: messageErreur(error) };
-  return { lien: lienPartage((data as { id: string }).id) };
+  const nouveau = (data as { id: string }).id;
+  retenirPartage(discussion ?? '', nouveau);
+  return { lien: lienPartage(nouveau) };
+}
+
+/**
+ * Partage en direct (03/12) : le lien d'une discussion suit ses nouvelles réponses. L'appareil retient quel lien
+ * appartient à quelle discussion ; le lien est mis à jour après chaque réponse.
+ */
+const CLE_DIRECT = 'six-partages-direct';
+function liensDirects(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(CLE_DIRECT) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+export function partageDeDiscussion(discussion: string): string | null {
+  return (discussion && liensDirects()[discussion]) || null;
+}
+export function retenirPartage(discussion: string, id: string | null): void {
+  if (!discussion) return;
+  const tous = Object.fromEntries(
+    Object.entries(liensDirects()).filter(([cle]) => cle !== discussion),
+  );
+  if (id) tous[discussion] = id;
+  try {
+    localStorage.setItem(CLE_DIRECT, JSON.stringify(tous));
+  } catch {
+    /* stockage bloqué */
+  }
+}
+
+/** Met à jour le lien d'une discussion déjà partagée. Faux si le lien n'existe plus (supprimé, expiré). */
+export async function mettreAJourPartage(
+  id: string,
+  titre: string,
+  messages: ChatMessage[],
+): Promise<boolean> {
+  const sb = await supabase();
+  if (!sb) return true; // hors ligne : on réessaiera à la prochaine réponse
+  const contenu = { messages: messagesAPartager(messages) };
+  if (!contenu.messages.length) return true;
+  const { data, error } = await sb
+    .from('partages')
+    .update({ titre: titre.trim().slice(0, 200) || 'Discussion', contenu })
+    .eq('id', id)
+    .select('id');
+  if (error) return true;
+  return Array.isArray(data) && data.length > 0;
 }
 
 export async function mesPartages(): Promise<Partage[] | null> {

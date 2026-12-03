@@ -15974,3 +15974,35 @@ textarea[data-correction] {
     min-height: 44px;
   }
 }
+
+/* Page d'un lien de partage : pastille « En direct » quand la discussion vient d'avancer. */
+.partage-direct {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #2fbf71 16%, transparent);
+  color: #2fbf71;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.partage-direct::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: partage-pouls 1.6s ease-in-out infinite;
+}
+@keyframes partage-pouls {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .partage-direct::before {
+    animation: none;
+  }
+}
