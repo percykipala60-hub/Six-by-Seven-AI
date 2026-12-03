@@ -20,8 +20,8 @@ export function numeroRecu(p: Pick<Paiement, 'reference' | 'cree'>): string {
 
 export function libelleOffre(offre: string): string {
   const f = forfait(forfaitDeLOffre(offre));
-  if (offre === '7j') return `${PRODUIT} Pro — pass 7 jours`;
-  if (offre === '30j') return `${PRODUIT} Pro — pass 30 jours`;
+  if (offre === '7j') return `${PRODUIT} Plus — pass 7 jours`;
+  if (offre === '30j') return `${PRODUIT} Plus — pass 30 jours`;
   return `${PRODUIT} ${f.nom} — ${offre.endsWith('-an') ? 'annuel' : 'mensuel'}`;
 }
 

@@ -169,9 +169,9 @@ export async function limiteAtteinte(
   }
   const suite =
     forfait === 'gratuit'
-      ? ' Passez à Pro pour continuer (Réglages → Facturation).'
-      : forfait === 'pro'
-        ? ' Passez à Max pour aller plus loin (Réglages → Facturation).'
+      ? ' Passez à Plus pour continuer (Réglages → Facturation).'
+      : forfait === 'plus'
+        ? ' Passez à Ultra pour aller plus loin (Réglages → Facturation).'
         : '';
   if (lecture.semaine >= l.semaine)
     return `Vous avez atteint la limite de la semaine. Elle se renouvelle ${jourEtHeure(lecture.finSemaine)}.${suite}`;

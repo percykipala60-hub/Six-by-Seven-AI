@@ -1,12 +1,12 @@
 /**
- * Forfaits de Six (Gratuit, Pro, Max) et leurs limites. Même principe que les grands assistants :
+ * Forfaits de Six (Gratuit, Plus, Ultra) et leurs limites. Même principe que les grands assistants :
  * rien d'illimité, aucun compteur de messages, mais deux limites mesurées sur le coût réel de chaque demande :
  * une limite de session (renouvelée 5 heures après le premier message) et une limite par semaine (jour fixe).
  * Une question courte compte très peu, une longue tâche avec Pluton compte beaucoup.
  * Partagé par l'app et le serveur : aucune lecture d'environnement ici.
  */
 
-export type ForfaitId = 'gratuit' | 'pro' | 'max';
+export type ForfaitId = 'gratuit' | 'plus' | 'ultra';
 export type Periode = 'mois' | 'an';
 
 /** Limites en millièmes de dollar de coût réel (1000 = 1 $). */
@@ -14,8 +14,8 @@ export type Limites = { session: number; semaine: number };
 
 export const LIMITES: Record<ForfaitId, Limites> = {
   gratuit: { session: 85, semaine: 250 },
-  pro: { session: 550, semaine: 2200 },
-  max: { session: 1650, semaine: 6600 },
+  plus: { session: 550, semaine: 2200 },
+  ultra: { session: 1650, semaine: 6600 },
 };
 
 export const SESSION_MS = 5 * 3_600_000;
@@ -45,8 +45,8 @@ export const FORFAITS: Forfait[] = [
     ],
   },
   {
-    id: 'pro',
-    nom: 'Pro',
+    id: 'plus',
+    nom: 'Plus',
     accroche: 'Pour le travail de tous les jours',
     prix: { mois: 15, an: 12 },
     lancement: { mois: 12, an: 10 },
@@ -60,13 +60,13 @@ export const FORFAITS: Forfait[] = [
     ],
   },
   {
-    id: 'max',
-    nom: 'Max',
+    id: 'ultra',
+    nom: 'Ultra',
     accroche: 'Pour aller beaucoup plus loin',
     prix: { mois: 49, an: 40 },
     avantages: [
-      'Tout ce que contient Pro',
-      '3 fois l’usage de Pro',
+      'Tout ce que contient Plus',
+      '3 fois l’usage de Plus',
       'Priorité aux heures chargées',
       'Fichiers et tâches plus longs',
     ],

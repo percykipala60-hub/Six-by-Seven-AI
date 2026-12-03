@@ -30,9 +30,9 @@ describe('forfaits', () => {
     expect(coutDemande('claude-opus-4-6', 2000, 500)).toBeCloseTo(22.5);
   });
 
-  it('Pro offre au moins 5 fois l’usage gratuit par session', () => {
-    expect(LIMITES.pro.session / LIMITES.gratuit.session).toBeGreaterThanOrEqual(5);
-    expect(LIMITES.max.semaine).toBe(LIMITES.pro.semaine * 3);
+  it('Plus offre au moins 5 fois l’usage gratuit par session', () => {
+    expect(LIMITES.plus.session / LIMITES.gratuit.session).toBeGreaterThanOrEqual(5);
+    expect(LIMITES.ultra.semaine).toBe(LIMITES.plus.semaine * 3);
   });
 
   it('semaine : fin dans le futur, au plus 7 jours', () => {
@@ -49,7 +49,7 @@ describe('limites de session et de semaine', () => {
     expect(await limiteAtteinte('u:a', 'gratuit', t)).toBeNull();
     await consommer('u:a', LIMITES.gratuit.session, t);
     expect(await limiteAtteinte('u:a', 'gratuit', t + 60_000)).toMatch(/limite de cette session/);
-    expect(await limiteAtteinte('u:a', 'pro', t + 60_000)).toBeNull();
+    expect(await limiteAtteinte('u:a', 'plus', t + 60_000)).toBeNull();
     expect(await limiteAtteinte('u:a', 'gratuit', t + SESSION_MS + 1)).toBeNull();
     const e = await etatUsage('u:a', 'gratuit', false, t + 60_000);
     expect(e.session.part).toBe(100);
@@ -70,7 +70,7 @@ describe('reçu', () => {
   const p: Paiement = {
     reference: 'apple:2000000123456789',
     user_id: 'u1',
-    offre: 'pro-mois',
+    offre: 'plus-mois',
     jours: 31,
     montant: 12,
     devise: 'USD',
@@ -83,7 +83,7 @@ describe('reçu', () => {
     expect(numeroRecu(p)).toBe('SIX-2026-23456789');
     const m = emailRecu(p, 'Ana');
     expect(m.objet).toContain('SIX-2026-23456789');
-    expect(m.html).toContain('Six Pro');
+    expect(m.html).toContain('Six Plus');
     const pdf = recuPdf(p, 'a@exemple.com');
     expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe('%PDF-');
   });

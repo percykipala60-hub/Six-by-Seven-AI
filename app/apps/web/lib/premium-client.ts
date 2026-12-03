@@ -22,7 +22,7 @@ export async function entetesCompte(): Promise<Record<string, string>> {
 }
 
 export type OffrePremium = {
-  id: '7j' | '30j' | 'pro-mois' | 'pro-an' | 'max-mois' | 'max-an';
+  id: '7j' | '30j' | 'plus-mois' | 'plus-an' | 'ultra-mois' | 'ultra-an';
   jours: number;
   montant: number;
   devise: string;
@@ -40,11 +40,11 @@ export type Facture = {
 export type EtatPremium = {
   connecte: boolean;
   premium: boolean;
-  /** Forfait en cours (Gratuit, Pro ou Max). */
+  /** Forfait en cours (Gratuit, Plus ou Ultra). */
   forfait?: ForfaitId;
   jusquA: string | null;
   offres: OffrePremium[];
-  /** Abonnements Pro et Max, mensuels et annuels. */
+  /** Abonnements Plus et Ultra, mensuels et annuels. */
   abonnements?: OffrePremium[];
   /** Offre de lancement ouverte. */
   lancement?: boolean;

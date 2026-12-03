@@ -135,7 +135,7 @@ export function FacturationSix() {
   if (etat === undefined) return <p className="lg-pied">Chargement…</p>;
   if (etat === null) return <p className="lg-pied">Pas de réseau. Réessayez dans un instant.</p>;
 
-  const actuel: ForfaitId = etat.forfait ?? (etat.premium ? 'pro' : 'gratuit');
+  const actuel: ForfaitId = etat.forfait ?? (etat.premium ? 'plus' : 'gratuit');
   const lancement = Boolean(etat.lancement);
   const achatIci = natif && appleIci && Boolean(etat.apple) && etat.connecte;
   const factures = etat.factures ?? [];
@@ -160,7 +160,7 @@ export function FacturationSix() {
         <div className={styles.offre} role="note">
           <Icon name="sparkles" size={18} />
           <span>
-            <b>Offre de lancement</b> : Pro à {dollars(12)} par mois, ou {dollars(10)} par mois en
+            <b>Offre de lancement</b> : Plus à {dollars(12)} par mois, ou {dollars(10)} par mois en
             annuel. Votre prix reste le même tant que vous restez abonné.
           </span>
         </div>
@@ -206,11 +206,11 @@ export function FacturationSix() {
           return (
             <article
               key={f.id}
-              className={`${styles.carte}${f.id === 'pro' ? ` ${styles.vedette}` : ''}`}
+              className={`${styles.carte}${f.id === 'plus' ? ` ${styles.vedette}` : ''}`}
             >
               <header>
                 <h3>{f.nom}</h3>
-                {f.id === 'pro' && <span className={styles.badge}>Le plus choisi</span>}
+                {f.id === 'plus' && <span className={styles.badge}>Le plus choisi</span>}
               </header>
               <p className={styles.accroche}>{f.accroche}</p>
               <p className={styles.prix}>
@@ -237,7 +237,7 @@ export function FacturationSix() {
                   type="button"
                   className={`${styles.bouton} ${styles.principal}`}
                   disabled={Boolean(busy)}
-                  onClick={() => void choisir(f.id as 'pro' | 'max')}
+                  onClick={() => void choisir(f.id as 'plus' | 'ultra')}
                 >
                   {busy === f.id ? 'Achat en cours…' : `Passer à ${f.nom}`}
                 </button>

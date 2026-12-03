@@ -20,7 +20,7 @@ const nombre = (nom: string, defaut: number): number => {
   return env(nom) && Number.isFinite(n) && n >= 0 ? n : defaut;
 };
 
-export type OffreId = '7j' | '30j' | 'pro-mois' | 'pro-an' | 'max-mois' | 'max-an';
+export type OffreId = '7j' | '30j' | 'plus-mois' | 'plus-an' | 'ultra-mois' | 'ultra-an';
 export type Offre = { id: OffreId; jours: number; montant: number; devise: string };
 
 /** Prix réglables dans l'environnement du serveur (PREMIUM_PRIX_7J, PREMIUM_PRIX_30J, PREMIUM_DEVISE). */
@@ -38,10 +38,10 @@ export function lancementOuvert(maintenant = Date.now()): boolean {
   return Number.isFinite(fin) && maintenant < fin;
 }
 
-/** Abonnements Pro et Max, mensuels ou annuels (montant payé à chaque échéance, en dollars). */
+/** Abonnements Plus et Ultra, mensuels ou annuels (montant payé à chaque échéance, en dollars). */
 export function abonnements(lancement = lancementOuvert()): Offre[] {
   const liste: Offre[] = [];
-  for (const id of ['pro', 'max'] as const) {
+  for (const id of ['plus', 'ultra'] as const) {
     const f = infosForfait(id);
     liste.push(
       { id: `${id}-mois`, jours: 31, montant: prixForfait(f, 'mois', lancement), devise: 'USD' },
@@ -55,9 +55,9 @@ export function offre(id: unknown): Offre | null {
   return [...offres(), ...abonnements()].find((o) => o.id === id) ?? null;
 }
 
-/** Forfait qu'active une offre : les anciens pass de 7 et 30 jours valent Pro. */
+/** Forfait qu'active une offre : les anciens pass de 7 et 30 jours valent Plus. */
 export function forfaitDeLOffre(id: string): ForfaitId {
-  return id.startsWith('max') ? 'max' : 'pro';
+  return id.startsWith('ultra') ? 'ultra' : 'plus';
 }
 
 /** Limites gratuites par jour (0 = pas de limite). */
@@ -102,7 +102,7 @@ export type Appelant = {
   illimite: boolean;
   /** Clé des compteurs du jour : le compte s'il est connecté, sinon l'adresse. */
   cle: string;
-  /** Forfait en cours : Gratuit, ou Pro / Max selon le dernier paiement encore actif. */
+  /** Forfait en cours : Gratuit, ou Plus / Ultra selon le dernier paiement encore actif. */
   forfait: ForfaitId;
 };
 
@@ -120,12 +120,12 @@ export async function appelant(req: Request): Promise<Appelant> {
   const premium = Boolean(jusquA && jusquA.getTime() > Date.now());
   let forfait: ForfaitId = 'gratuit';
   if (premium && utilisateur) {
-    forfait = 'pro';
+    forfait = 'plus';
     try {
       const dernier = (await listerPaiements(utilisateur.id)).find((p) => p.statut === 'REUSSI');
       if (dernier) forfait = forfaitDeLOffre(dernier.offre);
     } catch {
-      /* Pro par défaut */
+      /* Plus par défaut */
     }
   }
   return {

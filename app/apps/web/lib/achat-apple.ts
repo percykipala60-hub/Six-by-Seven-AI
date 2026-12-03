@@ -31,10 +31,10 @@ export const PRODUITS_APPLE: Record<string, OffreId> = {
   'com.sevenai.six.premium.7j': '7j',
   'com.sevenai.six.premium.30j': '30j',
   // Abonnements à renouvellement automatique (à créer dans App Store Connect, même groupe d'abonnements).
-  'com.sevenai.six.pro.mensuel': 'pro-mois',
-  'com.sevenai.six.pro.annuel': 'pro-an',
-  'com.sevenai.six.max.mensuel': 'max-mois',
-  'com.sevenai.six.max.annuel': 'max-an',
+  'com.sevenai.six.plus.mensuel': 'plus-mois',
+  'com.sevenai.six.plus.annuel': 'plus-an',
+  'com.sevenai.six.ultra.mensuel': 'ultra-mois',
+  'com.sevenai.six.ultra.annuel': 'ultra-an',
 };
 
 /** Extension que porte le certificat de signature des achats (1.2.840.113635.100.6.11.1), encodée en DER. */

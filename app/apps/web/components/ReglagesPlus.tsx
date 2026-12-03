@@ -90,13 +90,13 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           bas={`Se renouvelle ${jourEtHeure(u.semaine.fin)}`}
         />
       </Groupe>
-      {u.forfait !== 'max' && !u.sansLimite && (
+      {u.forfait !== 'ultra' && !u.sansLimite && (
         <Groupe>
           <Ligne
             icon="haut"
-            label={u.forfait === 'gratuit' ? 'Passer à Pro' : 'Passer à Max'}
+            label={u.forfait === 'gratuit' ? 'Passer à Plus' : 'Passer à Ultra'}
             sous={
-              u.forfait === 'gratuit' ? 'Environ 7 fois plus par session' : '3 fois l’usage de Pro'
+              u.forfait === 'gratuit' ? 'Environ 7 fois plus par session' : '3 fois l’usage de Plus'
             }
             onClick={() => onOuvrir('facturation')}
           />

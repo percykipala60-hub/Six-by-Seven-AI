@@ -11,10 +11,10 @@ import { entetesCompte, type OffrePremium } from './premium-client';
 export const PRODUIT_APPLE: Record<OffrePremium['id'], string> = {
   '7j': 'com.sevenai.six.premium.7j',
   '30j': 'com.sevenai.six.premium.30j',
-  'pro-mois': 'com.sevenai.six.pro.mensuel',
-  'pro-an': 'com.sevenai.six.pro.annuel',
-  'max-mois': 'com.sevenai.six.max.mensuel',
-  'max-an': 'com.sevenai.six.max.annuel',
+  'plus-mois': 'com.sevenai.six.plus.mensuel',
+  'plus-an': 'com.sevenai.six.plus.annuel',
+  'ultra-mois': 'com.sevenai.six.ultra.mensuel',
+  'ultra-an': 'com.sevenai.six.ultra.annuel',
 };
 
 type Transaction = { jws: string; transactionId: string };
