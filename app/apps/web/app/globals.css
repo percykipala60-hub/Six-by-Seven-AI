@@ -16079,13 +16079,22 @@ textarea[data-correction] {
 .gg-carte {
   margin: 10px 0;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--card);
-  padding: 12px 14px;
+  padding: 9px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 640px;
+  gap: 6px;
+  max-width: 600px;
+  font-size: 14px;
+}
+/* Boutons de la carte : plus petits que les boutons de page. */
+.gg-carte .btn {
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .gg-tete {
   display: flex;
@@ -16179,10 +16188,12 @@ textarea[data-correction] {
 }
 .gg-relier {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-  font-size: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--muted);
 }
 .gg-relier p {
   margin: 0;
