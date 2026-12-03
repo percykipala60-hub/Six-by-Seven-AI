@@ -7774,7 +7774,7 @@ html.volet-glisse .volet-cadre {
 }
 .reglages-contenu > * {
   width: 100%;
-  max-width: 720px;
+  max-width: 980px;
 }
 /* Chaque groupe : titre lisible, liste dans une carte, texte d'aide à part. */
 .reglages-contenu .lg-titre {
