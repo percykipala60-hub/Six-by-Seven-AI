@@ -12,11 +12,22 @@ export type Periode = 'mois' | 'an';
 /** Limites en millièmes de dollar de coût réel (1000 = 1 $). */
 export type Limites = { session: number; semaine: number };
 
+/**
+ * Promesses affichées (multiples de Gratuit, ou de Plus pour Ultra). Les limites réelles ci-dessous donnent
+ * toujours un peu plus que ces promesses : une marge de sécurité, vérifiée par les tests.
+ */
+export const PROMESSES = {
+  plusSession: 7,
+  plusSemaine: 8,
+  ultraSurPlus: 3,
+  ultraSemaine: 27,
+} as const;
+
 export const LIMITES: Record<ForfaitId, Limites> = {
   gratuit: { session: 85, semaine: 250 },
-  plus: { session: 550, semaine: 2200 },
+  plus: { session: 650, semaine: 2200 },
   // Ultra : pas de limite de 5 heures, seulement la semaine.
-  ultra: { session: 6600, semaine: 6600 },
+  ultra: { session: 6900, semaine: 6900 },
 };
 
 /**
@@ -66,7 +77,7 @@ export const FORFAITS: Forfait[] = [
     lancement: { mois: 12, an: 10 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
-      'Environ 7 fois plus d’usage, toutes les 5 heures et chaque semaine',
+      '7 fois plus d’usage toutes les 5 heures, 8 fois plus chaque semaine',
       'Vénus et Pluton, nos modèles les plus capables',
       'Cosinus : l’agent qui navigue, remplit et travaille sur vos fichiers',
       'Tâches confiées et planifiées : Six avance pendant votre absence',
@@ -83,7 +94,7 @@ export const FORFAITS: Forfait[] = [
     inclusTitre: 'Tout Plus, plus :',
     avantages: [
       'Aucune limite de 5 heures',
-      'Environ 3 fois l’usage de Plus chaque semaine',
+      '3 fois l’usage de Plus chaque semaine',
       'Tâches confiées beaucoup plus longues',
       'Vos connecteurs au travail en arrière-plan',
       'Priorité aux heures chargées',
@@ -109,7 +120,7 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
         libelle: 'Toutes les 5 heures',
         v: { gratuit: 'Limité', plus: '× 7', ultra: 'Sans limite' },
       },
-      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 9', ultra: '× 26' } },
+      { libelle: 'Chaque semaine', v: { gratuit: 'Limité', plus: '× 8', ultra: '× 27' } },
       {
         libelle: 'Crédits d’utilisation',
         detail: 'Continuer une fois la limite atteinte',
@@ -206,7 +217,9 @@ export function economieAnnuelle(f: Forfait, lancementOuvert: boolean): number {
 
 /**
  * Coût réel d'une demande, en millièmes de dollar, d'après le modèle et les jetons réellement utilisés.
- * Moteur local : rien. Petits moteurs (Mercure) : presque rien. Grands moteurs (Pluton) : le plus cher.
+ * Prix publics par million de jetons (entrée / sortie), arrondis vers le haut : on ne sous-estime jamais un coût.
+ * Moteur local : rien. Petits : 1 / 5 $. Moyens : 3 / 15 $. Opus : 5 / 25 $. Fable et tout modèle non reconnu :
+ * 10 / 50 $. Les jetons relus depuis le cache sont comptés au prix plein (le vrai prix est 10 à 40 fois moindre).
  */
 export function coutDemande(modele: string | undefined, entree: number, sortie: number): number {
   const m = (modele ?? '').toLowerCase();
@@ -214,9 +227,12 @@ export function coutDemande(modele: string | undefined, entree: number, sortie: 
     ? [0, 0]
     : /haiku|mini|nano|flash|lite|small|8b|7b|9b/.test(m)
       ? [1, 5]
-      : /opus|fable|ultra|-pro\b|gpt-5(?!-mini)|o3|o1/.test(m)
-        ? [5, 25]
-        : [3, 15];
+      : /sonnet|venus|vénus|gpt-4o|medium/.test(m)
+        ? [3, 15] // Sonnet 5.5 : 2 / 10 $ en vrai, compté 3 / 15 par prudence
+        : /opus/.test(m)
+          ? [5, 25] // Opus 5.5 : 4 / 20 $, Opus 5 : 5 / 25 $
+          : // Fable (10 / 50 $) et tout modèle non reconnu : le tarif le plus cher connu.
+            [10, 50];
   // $ par million de jetons → millièmes de dollar.
   return (entree * pe + sortie * ps) / 1000;
 }

@@ -99,7 +99,7 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
             label={u.forfait === 'gratuit' ? 'Passer à Plus' : 'Passer à Ultra'}
             sous={
               u.forfait === 'gratuit'
-                ? 'Environ 7 fois plus d’usage, Vénus, Pluton et Cosinus'
+                ? '7 fois plus d’usage, Vénus, Pluton et Cosinus'
                 : 'Aucune limite de 5 heures, 3 fois l’usage de Plus'
             }
             onClick={() => onOuvrir('forfaits')}

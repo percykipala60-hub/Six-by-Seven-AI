@@ -32,7 +32,7 @@ describe('forfaits', () => {
 
   it('Plus offre au moins 5 fois l’usage gratuit par session', () => {
     expect(LIMITES.plus.session / LIMITES.gratuit.session).toBeGreaterThanOrEqual(5);
-    expect(LIMITES.ultra.semaine).toBe(LIMITES.plus.semaine * 3);
+    expect(LIMITES.ultra.semaine).toBeGreaterThan(LIMITES.plus.semaine * 3);
   });
 
   it('semaine : fin dans le futur, au plus 7 jours', () => {
@@ -119,5 +119,30 @@ describe('crédits d’utilisation', () => {
     };
     expect(emailRecu(p, '').html).toContain('crédits d’utilisation (10 $)');
     expect(Buffer.from(recuPdf(p, 'a@exemple.com').slice(0, 5)).toString()).toBe('%PDF-');
+  });
+});
+
+describe('promesses des forfaits', () => {
+  it('les limites réelles donnent toujours un peu plus que ce qui est annoncé', async () => {
+    const { LIMITES, PROMESSES } = await import('@/lib/forfaits');
+    const g = LIMITES.gratuit;
+    const marge = 1.02;
+    expect(LIMITES.plus.session).toBeGreaterThanOrEqual(g.session * PROMESSES.plusSession * marge);
+    expect(LIMITES.plus.semaine).toBeGreaterThanOrEqual(g.semaine * PROMESSES.plusSemaine * marge);
+    expect(LIMITES.ultra.semaine).toBeGreaterThanOrEqual(
+      LIMITES.plus.semaine * PROMESSES.ultraSurPlus * marge,
+    );
+    expect(LIMITES.ultra.semaine).toBeGreaterThanOrEqual(
+      g.semaine * PROMESSES.ultraSemaine * marge,
+    );
+  });
+});
+
+describe('coût prudent', () => {
+  it('un modèle inconnu est compté au tarif le plus cher', () => {
+    expect(coutDemande('modele-inconnu', 2000, 500)).toBeCloseTo(45);
+    expect(coutDemande('claude-fable-5-1', 2000, 500)).toBeCloseTo(45);
+    expect(coutDemande('claude-opus-5-5', 2000, 500)).toBeCloseTo(22.5);
+    expect(coutDemande('claude-sonnet-5-5', 2000, 500)).toBeCloseTo(13.5);
   });
 });
