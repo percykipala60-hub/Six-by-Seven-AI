@@ -10460,11 +10460,15 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   );
   opacity: 0.88;
   mix-blend-mode: screen;
-  box-shadow: 0 0 calc(10px + var(--niveau) * 28px)
-    color-mix(in srgb, var(--brand) 70%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--brand) 60%, transparent);
   transform: rotate(calc(var(--i) * 60deg)) translateY(calc(-34% - var(--niveau) * 30%));
   transform-origin: 50% 50%;
-  transition: transform 0.09s linear;
+  transition: transform 0.12s ease-out;
+}
+.voix-fleur {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
 }
 .voix-centre {
   position: absolute;
@@ -10486,16 +10490,21 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   height: 100%;
   border-radius: 50%;
 }
-/* Réflexion : la fleur tourne. Réponse : les pétales s'allument l'un après l'autre. */
-.voix-orbe.reflechit {
-  animation: voix-tourne 2.6s linear infinite;
+/* Réflexion : seule la fleur tourne, lentement et sans à-coups (calculée par la carte graphique), et ses pétales
+   s'allument tour à tour ; le logo du centre reste immobile. Réponse : les pétales s'allument l'un après l'autre. */
+.voix-orbe.reflechit .voix-fleur {
+  animation: voix-tourne 4.5s linear infinite;
 }
-.voix-orbe.reflechit .voix-centre {
-  animation: voix-tourne 2.6s linear infinite reverse;
+.voix-orbe.reflechit .voix-petale {
+  animation: voix-relais 1.5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.25s);
 }
 @keyframes voix-tourne {
+  from {
+    transform: rotate(0deg);
+  }
   to {
-    rotate: 360deg;
+    transform: rotate(360deg);
   }
 }
 .voix-orbe.parle .voix-petale {
@@ -10518,6 +10527,7 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
 }
 @media (prefers-reduced-motion: reduce) {
   .voix-orbe,
+  .voix-fleur,
   .voix-orbe .voix-centre,
   .voix-petale {
     animation: none;

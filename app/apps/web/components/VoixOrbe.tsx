@@ -59,10 +59,13 @@ export function VoixOrbe({
       } else if (phaseRef.current === 'ecoute') {
         niveau = 0.15 + 0.1 * Math.sin(t * 3);
       } else {
-        niveau = 0.08 + 0.06 * Math.sin(t * 1.6);
+        // Attente et réflexion : niveau fixe ; l'animation CSS fait le reste, sans redessiner à chaque image.
+        niveau = 0.1;
       }
+      const avant = lisse;
       lisse += (niveau - lisse) * 0.2;
-      orbe.current?.style.setProperty('--niveau', lisse.toFixed(3));
+      if (Math.abs(lisse - avant) > 0.002)
+        orbe.current?.style.setProperty('--niveau', lisse.toFixed(3));
       image = requestAnimationFrame(() => dessiner(analyseur, donnees));
     };
 
@@ -116,9 +119,12 @@ export function VoixOrbe({
       >
         <span className="voix-halo" />
         {/* Six pétales, en hexagone : le chiffre de Six. Ils s'écartent avec la voix. */}
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className="voix-petale" style={{ '--i': i } as CSSProperties} />
-        ))}
+        {/* Seule la fleur tourne pendant la réflexion ; le logo du centre ne bouge pas (03/12 : ça tremblait). */}
+        <span className="voix-fleur">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className="voix-petale" style={{ '--i': i } as CSSProperties} />
+          ))}
+        </span>
         <span className="voix-centre">
           <Logo label="" />
         </span>
