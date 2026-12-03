@@ -3278,7 +3278,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           </select>
           <UtilisationSix usage={usageDiscussion} emplacement="saisie" />
         </div>
-        <p className="seven-mention">Six peut se tromper : vérifie les informations importantes.</p>
+        <p className="seven-mention">
+          Six peut se tromper : vérifiez les informations importantes.
+        </p>
       </form>
     </main>
   );

@@ -15,12 +15,6 @@ import {
   type ReglagesModele,
 } from '@/lib/reglages-modele';
 
-const MODELES = [
-  { id: 'auto', nom: 'Automatique' },
-  { id: 'claude', nom: 'Claude' },
-  { id: 'openrouter', nom: 'OpenRouter' },
-] as const;
-
 /** Réglages du modèle (gamme, effort, façon de faire), gardés sur l'appareil et partagés entre les menus. */
 function useReglagesModele(): [ReglagesModele, (r: Partial<ReglagesModele>) => void] {
   const [r, setR] = useState<ReglagesModele>(REGLAGES_DEFAUT);
@@ -60,7 +54,6 @@ export function ChoixModele({
   avecSkills,
   desactive,
   fournisseur,
-  fournisseurs,
   onFournisseur,
 }: {
   skill: ChoixSkill;
@@ -75,7 +68,6 @@ export function ChoixModele({
   const [sousMenu, setSousMenu] = useState<SousMenu>(null);
   const [reglages, changer] = useReglagesModele();
   const zone = useRef<HTMLDivElement>(null);
-  const fournisseurChoisi = MODELES.find((m) => m.id === fournisseur) ?? MODELES[0];
   const gamme = GAMMES.find((g) => g.id === reglages.gamme) ?? GAMMES[1];
   const effort = EFFORTS.find((e) => e.id === reglages.effort) ?? EFFORTS[1];
   const fermer = () => {
@@ -83,6 +75,10 @@ export function ChoixModele({
     setSousMenu(null);
   };
   useFermeture(ouvert, zone, fermer);
+  // Le fournisseur reste en coulisses : toujours automatique, jamais montré (ancien choix remis à zéro).
+  useEffect(() => {
+    if (fournisseur !== 'auto') onFournisseur('auto');
+  }, [fournisseur, onFournisseur]);
   const basculer = (s: SousMenu) => setSousMenu((v) => (v === s ? null : s));
 
   return (
@@ -106,7 +102,8 @@ export function ChoixModele({
         <Icon name="chevron" size={14} stroke={2} />
       </button>
       {ouvert && (
-        <div className="modele-menu" role="menu" aria-label="Modèle">
+        <div className="modele-menu" role="menu" aria-label="Modèles">
+          <p className="modele-titre">Modèles</p>
           {GAMMES.map((g) => (
             <button
               key={g.id}
@@ -216,48 +213,6 @@ export function ChoixModele({
                   {skill === id && <Icon name="check" size={16} stroke={2} />}
                 </button>
               ))}
-            </div>
-          )}
-          {!avecSkills && fournisseurs.length > 0 && (
-            <button
-              type="button"
-              role="menuitem"
-              aria-haspopup="menu"
-              aria-expanded={sousMenu === 'fournisseur'}
-              onClick={() => basculer('fournisseur')}
-            >
-              <span>Fournisseur</span>
-              <span className="modele-valeur">
-                {fournisseurChoisi.nom}
-                <Icon name="suivant" size={14} stroke={2} />
-              </span>
-            </button>
-          )}
-          {!avecSkills && sousMenu === 'fournisseur' && (
-            <div className="modele-sous-menu" role="menu" aria-label="Fournisseur">
-              {MODELES.map((m) => {
-                const disponible = m.id === 'auto' || fournisseurs.includes(m.id);
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={m.id === fournisseurChoisi.id}
-                    disabled={!disponible}
-                    onClick={() => {
-                      onFournisseur(m.id);
-                      fermer();
-                    }}
-                  >
-                    <span className="modele-ligne">
-                      <span>{m.nom}</span>
-                      {m.id === 'auto' && <small>Six choisit le fournisseur</small>}
-                      {!disponible && <small>Indisponible sur ce serveur</small>}
-                    </span>
-                    {m.id === fournisseurChoisi.id && <Icon name="check" size={16} stroke={2} />}
-                  </button>
-                );
-              })}
             </div>
           )}
         </div>
