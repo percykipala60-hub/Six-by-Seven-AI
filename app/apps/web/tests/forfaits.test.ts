@@ -135,6 +135,16 @@ describe('promesses des forfaits', () => {
     expect(LIMITES.ultra.semaine).toBeGreaterThanOrEqual(
       g.semaine * PROMESSES.ultraSemaine * marge,
     );
+    expect(LIMITES.ultra.session).toBeGreaterThanOrEqual(
+      LIMITES.plus.session * PROMESSES.ultraSurPlus * marge,
+    );
+  });
+
+  it('proportionnel au prix : Ultra ne donne pas plus que son prix ne le permet par rapport à Plus', () => {
+    const rapportPrix = 49 / 15;
+    expect(LIMITES.ultra.semaine / LIMITES.plus.semaine).toBeLessThanOrEqual(rapportPrix);
+    expect(LIMITES.ultra.session / LIMITES.plus.session).toBeLessThanOrEqual(rapportPrix);
+    expect(LIMITES.ultra.session).toBeLessThan(LIMITES.ultra.semaine);
   });
 });
 

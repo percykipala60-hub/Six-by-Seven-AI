@@ -75,17 +75,15 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           'Chaque demande compte selon sa lourdeur réelle : une question courte compte très peu, une longue tâche avec Pluton beaucoup plus. Le Chat, Responsive et Cosinus partagent les mêmes limites.'
         }
       >
-        {u.forfait !== 'ultra' && (
-          <Jauge
-            label="Session en cours"
-            part={u.session.part}
-            bas={
-              u.session.fin
-                ? `Se renouvelle ${dans(u.session.fin)}`
-                : 'Commence à votre prochain message, pour 5 heures'
-            }
-          />
-        )}
+        <Jauge
+          label="Session en cours"
+          part={u.session.part}
+          bas={
+            u.session.fin
+              ? `Se renouvelle ${dans(u.session.fin)}`
+              : 'Commence à votre prochain message, pour 5 heures'
+          }
+        />
         <Jauge
           label="Cette semaine"
           part={u.semaine.part}
@@ -99,8 +97,8 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
             label={u.forfait === 'gratuit' ? 'Passer à Plus' : 'Passer à Ultra'}
             sous={
               u.forfait === 'gratuit'
-                ? '7 fois plus d’usage, Vénus, Pluton et Cosinus'
-                : 'Aucune limite de 5 heures, 3 fois l’usage de Plus'
+                ? '9 fois plus d’usage, Vénus, Pluton et Cosinus'
+                : '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine'
             }
             onClick={() => onOuvrir('forfaits')}
           />
