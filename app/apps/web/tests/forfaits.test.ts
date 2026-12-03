@@ -88,3 +88,36 @@ describe('reçu', () => {
     expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe('%PDF-');
   });
 });
+
+describe('crédits d’utilisation', () => {
+  it('packs sans durée, reconnus comme offres', async () => {
+    const { offre, packsCredits, estCredits, forfaitDeLOffre } = await import('@/lib/premium');
+    expect(packsCredits().map((o) => o.montant)).toEqual([5, 10, 25, 50]);
+    expect(offre('credits-10')).toMatchObject({ jours: 0, montant: 10, devise: 'USD' });
+    expect(estCredits('credits-25')).toBe(true);
+    expect(estCredits('plus-mois')).toBe(false);
+    expect(forfaitDeLOffre('ultra-an')).toBe('ultra');
+  });
+  it('prix sur le solde : coût réel majoré, une question Mercure coûte moins d’un centime', async () => {
+    const { prixCredits } = await import('@/lib/credits');
+    const question = prixCredits(coutDemande('claude-haiku', 2000, 500));
+    expect(question).toBeGreaterThan(0);
+    expect(question).toBeLessThan(10);
+  });
+  it('reçu des crédits : libellé et PDF sans période', () => {
+    const p: Paiement = {
+      reference: 'apple:2000000999999999',
+      user_id: 'u1',
+      offre: 'credits-10',
+      jours: 0,
+      montant: 10,
+      devise: 'USD',
+      canal: 'apple',
+      operateur: 'Production',
+      statut: 'REUSSI',
+      cree: '2026-12-03T10:00:00Z',
+    };
+    expect(emailRecu(p, '').html).toContain('crédits d’utilisation (10 $)');
+    expect(Buffer.from(recuPdf(p, 'a@exemple.com').slice(0, 5)).toString()).toBe('%PDF-');
+  });
+});

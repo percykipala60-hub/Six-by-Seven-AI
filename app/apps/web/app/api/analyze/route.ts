@@ -4,8 +4,9 @@ import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { analyze } from '@/lib/providers';
 import { AnalyseBodySchema } from '@/lib/api-schemas';
-import { appelant, premiumEnVeille } from '@/lib/premium';
-import { consommer, limiteAtteinte } from '@/lib/usage-forfait';
+import { appelant } from '@/lib/premium';
+import { consommer } from '@/lib/usage-forfait';
+import { autoriserDemande, depenserCredits } from '@/lib/credits';
 import { COUT_ANALYSE } from '@/lib/forfaits';
 
 async function traiter(req: Request) {
@@ -15,13 +16,12 @@ async function traiter(req: Request) {
   const parsed = AnalyseBodySchema.safeParse(body);
   if (!parsed.success) return fail(400, 'Collez une conversation valide de 1 à 2000 caractères.');
   const a = await appelant(req);
-  if (!premiumEnVeille()) {
-    const limite = await limiteAtteinte(a.cle, a.forfait);
-    if (limite) return fail(402, limite);
-  }
+  const acces = await autoriserDemande(a);
+  if (!acces.ok) return fail(402, acces.message);
   try {
     const r = await analyze(parsed.data.conversation);
-    await consommer(a.cle, COUT_ANALYSE);
+    if (acces.credits && a.utilisateur) await depenserCredits(a.utilisateur.id, COUT_ANALYSE);
+    else await consommer(a.cle, COUT_ANALYSE);
     return NextResponse.json(r);
   } catch (e) {
     return providerFail(e);

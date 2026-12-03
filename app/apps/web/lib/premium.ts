@@ -7,7 +7,7 @@ import {
   utilisateurDeRequete,
   type Utilisateur,
 } from './supabase-serveur';
-import { forfait as infosForfait, prixForfait, type ForfaitId } from './forfaits';
+import { PACKS_CREDITS, forfait as infosForfait, prixForfait, type ForfaitId } from './forfaits';
 
 /**
  * Six Premium : un pass de 7 ou 30 jours, acheté par achat intégré Apple dans l'app iPhone (lib/achat-apple.ts).
@@ -20,7 +20,17 @@ const nombre = (nom: string, defaut: number): number => {
   return env(nom) && Number.isFinite(n) && n >= 0 ? n : defaut;
 };
 
-export type OffreId = '7j' | '30j' | 'plus-mois' | 'plus-an' | 'ultra-mois' | 'ultra-an';
+export type OffreId =
+  | '7j'
+  | '30j'
+  | 'plus-mois'
+  | 'plus-an'
+  | 'ultra-mois'
+  | 'ultra-an'
+  | 'credits-5'
+  | 'credits-10'
+  | 'credits-25'
+  | 'credits-50';
 export type Offre = { id: OffreId; jours: number; montant: number; devise: string };
 
 /** Prix réglables dans l'environnement du serveur (PREMIUM_PRIX_7J, PREMIUM_PRIX_30J, PREMIUM_DEVISE). */
@@ -51,8 +61,15 @@ export function abonnements(lancement = lancementOuvert()): Offre[] {
   return liste;
 }
 
+/** Crédits d'utilisation : un montant en dollars ajouté au solde, sans durée (aucun jour de forfait). */
+export function packsCredits(): Offre[] {
+  return PACKS_CREDITS.map((n) => ({ id: `credits-${n}`, jours: 0, montant: n, devise: 'USD' }));
+}
+
+export const estCredits = (id: string) => id.startsWith('credits-');
+
 export function offre(id: unknown): Offre | null {
-  return [...offres(), ...abonnements()].find((o) => o.id === id) ?? null;
+  return [...offres(), ...abonnements(), ...packsCredits()].find((o) => o.id === id) ?? null;
 }
 
 /** Forfait qu'active une offre : les anciens pass de 7 et 30 jours valent Plus. */
@@ -122,7 +139,9 @@ export async function appelant(req: Request): Promise<Appelant> {
   if (premium && utilisateur) {
     forfait = 'plus';
     try {
-      const dernier = (await listerPaiements(utilisateur.id)).find((p) => p.statut === 'REUSSI');
+      const dernier = (await listerPaiements(utilisateur.id)).find(
+        (p) => p.statut === 'REUSSI' && !estCredits(p.offre),
+      );
       if (dernier) forfait = forfaitDeLOffre(dernier.offre);
     } catch {
       /* Plus par défaut */

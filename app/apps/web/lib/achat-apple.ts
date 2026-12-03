@@ -35,6 +35,11 @@ export const PRODUITS_APPLE: Record<string, OffreId> = {
   'com.sevenai.six.plus.annuel': 'plus-an',
   'com.sevenai.six.ultra.mensuel': 'ultra-mois',
   'com.sevenai.six.ultra.annuel': 'ultra-an',
+  // Crédits d'utilisation (achats consommables).
+  'com.sevenai.six.credits.5': 'credits-5',
+  'com.sevenai.six.credits.10': 'credits-10',
+  'com.sevenai.six.credits.25': 'credits-25',
+  'com.sevenai.six.credits.50': 'credits-50',
 };
 
 /** Extension que porte le certificat de signature des achats (1.2.840.113635.100.6.11.1), encodée en DER. */

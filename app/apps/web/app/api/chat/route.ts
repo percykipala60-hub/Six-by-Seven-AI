@@ -40,8 +40,9 @@ import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
 import { chat } from '@/lib/providers';
-import { appelant, premiumEnVeille } from '@/lib/premium';
-import { consommer, limiteAtteinte } from '@/lib/usage-forfait';
+import { appelant } from '@/lib/premium';
+import { consommer } from '@/lib/usage-forfait';
+import { autoriserDemande, depenserCredits } from '@/lib/credits';
 import { coutDemande } from '@/lib/forfaits';
 
 import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/lib/ai';
@@ -200,13 +201,14 @@ ${dernier.content}`;
       return fail(503, 'Le contexte du projet est temporairement indisponible.');
     }
   }
-  // Limites du forfait (session de 5 h et semaine), sur le coût réel de chaque appel au modèle.
-  if (!premiumEnVeille()) {
-    const limite = await limiteAtteinte(a.cle, a.forfait);
-    if (limite) return fail(402, limite);
-  }
+  // Limites du forfait (session de 5 h et semaine), sur le coût réel de chaque appel au modèle ; une fois la
+  // limite atteinte, les crédits d'utilisation du compte prennent le relais.
+  const acces = await autoriserDemande(a);
+  if (!acces.ok) return fail(402, acces.message);
+  const payeur = acces.credits ? a.utilisateur : null;
   surCoutDemande((entree, sortie, modele) => {
-    void consommer(a.cle, coutDemande(modele, entree, sortie));
+    const cout = coutDemande(modele, entree, sortie);
+    void (payeur ? depenserCredits(payeur.id, cout) : consommer(a.cle, cout));
   });
   // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
   if (specialiteCourante() === 'calcul' && dernierMessage) {

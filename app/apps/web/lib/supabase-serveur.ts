@@ -167,6 +167,34 @@ export async function activerPaiement(reference: string): Promise<void> {
   });
 }
 
+/** Solde des crédits d'utilisation (millièmes de dollar) et choix de les utiliser (setup_credits_supabase.sql). */
+export async function lireCreditsCompte(
+  userId: string,
+): Promise<{ solde: number; actif: boolean }> {
+  const lignes = await rest(
+    `credits?select=solde,actif&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+  );
+  const l = Array.isArray(lignes) ? (lignes[0] as { solde?: unknown; actif?: unknown }) : undefined;
+  return { solde: Math.max(0, Number(l?.solde) || 0), actif: l ? l.actif !== false : true };
+}
+
+/** Déduit un montant du solde, sans jamais passer sous zéro (fonction SQL depenser_credits). */
+export async function depenserCreditsCompte(userId: string, montant: number): Promise<void> {
+  await rest('rpc/depenser_credits', {
+    method: 'POST',
+    body: JSON.stringify({ p_user: userId, p_montant: montant }),
+  });
+}
+
+/** Le compte laisse ses crédits servir une fois la limite atteinte, ou non. */
+export async function reglerCreditsCompte(userId: string, actif: boolean): Promise<void> {
+  await rest('credits?on_conflict=user_id', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, actif, maj: new Date().toISOString() }),
+  });
+}
+
 // ---------- Sécurité des connexions (voir app/setup_securite_connexion_supabase.sql) ----------
 
 const sha256 = async (texte: string): Promise<string> =>

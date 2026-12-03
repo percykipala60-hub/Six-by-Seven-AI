@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { Groupe, LigneInfo } from './Liste';
+import { Groupe, LigneInfo, LigneInterrupteur } from './Liste';
 import { EVT_PREMIUM } from './Premium';
 import styles from './Facturation.module.css';
 import {
@@ -17,8 +17,10 @@ import {
   dateFin,
   entetesCompte,
   lireEtatPremium,
+  reglerCredits,
   type EtatPremium,
   type Facture,
+  type OffrePremium,
 } from '@/lib/premium-client';
 import {
   acheterApple,
@@ -110,13 +112,17 @@ export function FacturationSix() {
     });
   }, [recharger]);
 
-  function issue(r: ResultatAchat | null, restauration = false) {
+  function issue(r: ResultatAchat | null, restauration = false, credits = false) {
     if (!r) {
       if (restauration) setInfo('Aucun achat à restaurer sur cet identifiant Apple.');
       return;
     }
     if (r.etat === 'actif') {
-      setInfo('Merci ! Votre forfait est actif. Le reçu arrive par e-mail.');
+      setInfo(
+        credits
+          ? 'Merci ! Vos crédits sont ajoutés à votre solde. Le reçu arrive par e-mail.'
+          : 'Merci ! Votre forfait est actif. Le reçu arrive par e-mail.',
+      );
       window.dispatchEvent(new Event(EVT_PREMIUM));
       void recharger();
     } else if (r.etat === 'attente')
@@ -132,6 +138,25 @@ export function FacturationSix() {
     setBusy('');
   }
 
+  async function ajouterCredits(id: OffrePremium['id']) {
+    setErreur('');
+    setInfo('');
+    setBusy(id);
+    issue(await acheterApple(id), false, true);
+    setBusy('');
+  }
+
+  async function basculerCredits(actif: boolean) {
+    if (!etat?.credits) return;
+    setErreur('');
+    const avant = etat;
+    setEtat({ ...etat, credits: { ...etat.credits, actif } });
+    if (!(await reglerCredits(actif))) {
+      setEtat(avant);
+      setErreur('Réglage impossible pour le moment. Réessayez.');
+    }
+  }
+
   if (etat === undefined) return <p className="lg-pied">Chargement…</p>;
   if (etat === null) return <p className="lg-pied">Pas de réseau. Réessayez dans un instant.</p>;
 
@@ -139,6 +164,7 @@ export function FacturationSix() {
   const lancement = Boolean(etat.lancement);
   const achatIci = natif && appleIci && Boolean(etat.apple) && etat.connecte;
   const factures = etat.factures ?? [];
+  const credits = etat.credits ?? { solde: 0, actif: true, packs: [] };
 
   return (
     <>
@@ -251,6 +277,52 @@ export function FacturationSix() {
         {achatIci &&
           ' Abonnement renouvelé automatiquement, résiliable à tout moment dans les réglages de votre identifiant Apple.'}
       </p>
+
+      <Groupe
+        titre="Crédits d’utilisation"
+        pied="Quand vous atteignez la limite de votre forfait, Six continue en déduisant chaque demande de votre solde, selon sa lourdeur réelle : quelques centimes pour une question, davantage pour une longue tâche avec Pluton. Sans crédits, rien n’est jamais prélevé. Les crédits n’expirent pas."
+      >
+        <LigneInfo
+          icon="billet"
+          label="Solde"
+          sous={etat.connecte ? undefined : 'Connectez-vous pour ajouter des crédits.'}
+          valeur={`${credits.solde.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`}
+        />
+        <LigneInterrupteur
+          id="credits-actifs"
+          icon="sparkles"
+          label="Continuer avec mes crédits"
+          sous="Une fois la limite de session ou de semaine atteinte"
+          checked={credits.actif}
+          disabled={!etat.connecte || etat.veille}
+          onChange={(on) => void basculerCredits(on)}
+        />
+      </Groupe>
+      <div className={styles.packs}>
+        {credits.packs.map((p) => {
+          const achetable = achatIci && Boolean(prixA[p.id]);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`${styles.pack}${achetable ? ` ${styles.principal}` : ''}`}
+              disabled={!achetable || Boolean(busy)}
+              onClick={() => void ajouterCredits(p.id)}
+            >
+              <b>+ {dollars(p.montant)}</b>
+              <span>
+                {busy === p.id
+                  ? 'Achat en cours…'
+                  : achetable
+                    ? 'Ajouter'
+                    : etat.veille
+                      ? 'Bientôt'
+                      : 'Dans l’app iPhone'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       <Groupe
         titre="Factures"

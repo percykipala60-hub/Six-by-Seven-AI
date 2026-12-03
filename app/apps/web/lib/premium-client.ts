@@ -22,7 +22,17 @@ export async function entetesCompte(): Promise<Record<string, string>> {
 }
 
 export type OffrePremium = {
-  id: '7j' | '30j' | 'plus-mois' | 'plus-an' | 'ultra-mois' | 'ultra-an';
+  id:
+    | '7j'
+    | '30j'
+    | 'plus-mois'
+    | 'plus-an'
+    | 'ultra-mois'
+    | 'ultra-an'
+    | 'credits-5'
+    | 'credits-10'
+    | 'credits-25'
+    | 'credits-50';
   jours: number;
   montant: number;
   devise: string;
@@ -51,6 +61,8 @@ export type EtatPremium = {
   /** Limites de session et de semaine. */
   usage?: EtatUsage;
   factures?: Facture[];
+  /** Crédits d'utilisation : solde en dollars, s'ils servent après la limite, montants à ajouter. */
+  credits?: { solde: number; actif: boolean; packs: OffrePremium[] };
   limites: { analyses: number; messages: number };
   paiementDisponible: boolean;
   /** Achats intégrés Apple ouverts (app iPhone). */
@@ -101,4 +113,18 @@ export function dateFin(iso: string | null): string {
     month: 'long',
     year: 'numeric',
   });
+}
+
+/** Laisse (ou non) les crédits d'utilisation servir une fois la limite du forfait atteinte. */
+export async function reglerCredits(actif: boolean): Promise<boolean> {
+  try {
+    const res = await fetch('/api/premium/credits', {
+      method: 'POST',
+      headers: { ...(await entetesCompte()), 'content-type': 'application/json' },
+      body: JSON.stringify({ actif }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

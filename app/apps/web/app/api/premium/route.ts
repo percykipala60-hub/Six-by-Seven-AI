@@ -7,6 +7,7 @@ import {
   lancementOuvert,
   limitesGratuites,
   offres,
+  packsCredits,
   appleOuvert,
   paiementDisponible,
   premiumEnVeille,
@@ -14,17 +15,19 @@ import {
 import { etatUsage } from '@/lib/usage-forfait';
 import { listerPaiements } from '@/lib/supabase-serveur';
 import { libelleOffre, numeroRecu } from '@/lib/recu';
+import { lireCredits } from '@/lib/credits';
 
 /** État du forfait du compte qui appelle : forfait, offres, limites de session et de semaine, factures. */
 export async function GET(req: Request) {
   if (foreignOrigin(req)) return fail(403, 'Requête non autorisée.');
   const a = await appelant(req);
   const veille = premiumEnVeille();
-  const [analyses, messages, usage, paiements] = await Promise.all([
+  const [analyses, messages, usage, paiements, credits] = await Promise.all([
     utilise('analyses', a.cle),
     utilise('messages', a.cle),
     etatUsage(a.cle, a.forfait, veille),
     a.utilisateur ? listerPaiements(a.utilisateur.id).catch(() => []) : Promise.resolve([]),
+    a.utilisateur ? lireCredits(a.utilisateur.id) : Promise.resolve({ solde: 0, actif: true }),
   ]);
   const demain = new Date();
   demain.setUTCHours(24, 0, 0, 0);
@@ -52,6 +55,11 @@ export async function GET(req: Request) {
           devise: p.devise,
           date: p.cree,
         })),
+      credits: {
+        solde: Math.floor(credits.solde / 10) / 100,
+        actif: credits.actif,
+        packs: packsCredits(),
+      },
       utilise: { analyses, messages },
       remiseAZero: demain.toISOString(),
     },

@@ -19,6 +19,8 @@ export function numeroRecu(p: Pick<Paiement, 'reference' | 'cree'>): string {
 }
 
 export function libelleOffre(offre: string): string {
+  if (offre.startsWith('credits-'))
+    return `${PRODUIT} — crédits d’utilisation (${offre.slice(8)} $)`;
   const f = forfait(forfaitDeLOffre(offre));
   if (offre === '7j') return `${PRODUIT} Plus — pass 7 jours`;
   if (offre === '30j') return `${PRODUIT} Plus — pass 30 jours`;
@@ -111,7 +113,13 @@ export function recuPdf(p: Paiement, email: string): Uint8Array {
   doc.setFontSize(9);
   doc.setTextColor(110);
   const fin = new Date(new Date(p.cree || Date.now()).getTime() + p.jours * 86_400_000);
-  doc.text(`Du ${dateLongue(p.cree)} au ${dateLongue(fin.toISOString())}`, L, y);
+  doc.text(
+    p.jours > 0
+      ? `Du ${dateLongue(p.cree)} au ${dateLongue(fin.toISOString())}`
+      : 'Ajoutés à votre solde, utilisables une fois la limite de votre forfait atteinte',
+    L,
+    y,
+  );
   y += 20;
   doc.setDrawColor(220);
   doc.line(L, y, R, y);

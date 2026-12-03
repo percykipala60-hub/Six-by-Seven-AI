@@ -105,6 +105,14 @@ export function coutDemande(modele: string | undefined, entree: number, sortie: 
   return (entree * pe + sortie * ps) / 1000;
 }
 
+/**
+ * Crédits d'utilisation (argent versé d'avance) : servent quand la limite du forfait est atteinte. Chaque demande
+ * est déduite à son coût réel majoré de 50 % (frais de l'App Store et serveurs compris), sans abonnement.
+ */
+export const MARGE_CREDITS = 1.5;
+export const PACKS_CREDITS = [5, 10, 25, 50] as const;
+export type PackCredits = (typeof PACKS_CREDITS)[number];
+
 /** Une analyse Responsive : petite demande Mercure, coût forfaitaire. */
 export const COUT_ANALYSE = 2;
 
