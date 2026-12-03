@@ -19,7 +19,7 @@ const LIBELLES: Record<PhaseVoix, string> = {
  * qui réagissent à la voix.
  * - Pendant l'écoute, elle suit le volume du micro (Web Audio, rien n'est enregistré ni envoyé) ;
  * - pendant la réflexion, elle respire lentement ; pendant la réponse de Six, elle ondule.
- * Sur iPhone et Android, la dictée native garde le micro pour elle : la sphère s'anime alors sans mesure.
+ * Sur iPhone et Android, la dictée native garde le micro pour elle : elle transmet son niveau à la sphère.
  */
 export function VoixOrbe({
   phase,
@@ -40,6 +40,8 @@ export function VoixOrbe({
     let contexte: AudioContext | null = null;
     let image = 0;
     let lisse = 0;
+    let niveauNatif: number | null = null;
+    let retirer: (() => void) | null = null;
 
     const dessiner = (analyseur: AnalyserNode | null, donnees: Uint8Array | null) => {
       if (arret) return;
@@ -52,6 +54,8 @@ export function VoixOrbe({
         niveau = Math.min(1, Math.sqrt(somme / donnees.length) * 4.5);
       } else if (phaseRef.current === 'parle') {
         niveau = 0.35 + 0.25 * Math.sin(t * 7) * Math.sin(t * 2.3);
+      } else if (phaseRef.current === 'ecoute' && niveauNatif !== null) {
+        niveau = Math.max(0.1, niveauNatif);
       } else if (phaseRef.current === 'ecoute') {
         niveau = 0.15 + 0.1 * Math.sin(t * 3);
       } else {
@@ -64,7 +68,17 @@ export function VoixOrbe({
 
     void (async () => {
       const p = await plateforme();
-      if (p === 'ios' || p === 'android' || !navigator.mediaDevices?.getUserMedia) {
+      if (p === 'ios' || p === 'android') {
+        // La dictée du téléphone garde le micro : elle envoie son niveau (événement « six-niveau-voix »).
+        const surNiveau = (e: Event) => {
+          niveauNatif = Math.min(1, Math.max(0, Number((e as CustomEvent<number>).detail) || 0));
+        };
+        window.addEventListener('six-niveau-voix', surNiveau);
+        retirer = () => window.removeEventListener('six-niveau-voix', surNiveau);
+        dessiner(null, null);
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
         dessiner(null, null);
         return;
       }
@@ -83,6 +97,7 @@ export function VoixOrbe({
 
     return () => {
       arret = true;
+      retirer?.();
       cancelAnimationFrame(image);
       flux?.getTracks().forEach((piste) => piste.stop());
       void contexte?.close();

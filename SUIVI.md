@@ -6,6 +6,8 @@ _Dernière mise à jour : 01/12/2026, 16:55_
 
 ## En cours
 
+- **03/12 : micro gris sur iPhone** : la dictée d'Apple ne rend le texte final qu'à l'arrêt ; Six attendait sans arrêter → micro bloqué (gris, impossible à toucher) et mode vocal muet. Maintenant (lib/dictee-native.ts, iPhone seulement) : texte suivi au fil de l'eau, fin après 1,6 s de silence (9 s sans aucun mot), toucher le micro termine en gardant le texte ; le niveau du micro anime la sphère du mode vocal ; en mode vocal, un silence ne raccroche plus. Android inchangé. Tests simulés ; à essayer sur l'iPhone.
+
 - **03/12 : demandes du SYSTÈME** : app native (Android, iPhone) → au premier lancement, les fenêtres du téléphone s'ouvrent directement (micro + reconnaissance vocale iPhone, puis notifications avec sons et pastilles), sans carte avant. Navigateur et ordinateur : la carte n'a plus qu'un bouton « Autoriser » qui ouvre les demandes du navigateur / de l'app (un clic est exigé par les navigateurs), et « Plus tard ». Nécessite la nouvelle version de l'app téléphone pour le natif.
 
 - **03/12 : barre de saisie, version téléphone** (≤ 600 px) : Modèle et Façon de faire sur une seule ligne, largeur fixe (le nom Mercure / Vénus / Pluton ne fait plus bouger les boutons), effort caché sur le bouton ; menus ouverts sur toute la largeur de la barre, au-dessus, jamais hors de l'écran. Ordinateur inchangé. Vérifié à 375 et 320 px sur une page d'essai avec les vrais styles (app connectée non vue : pas de connexion dans l'aperçu).

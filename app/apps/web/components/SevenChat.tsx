@@ -931,7 +931,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       if ((await plateforme()) !== 'web') {
         const { dicterSurTelephone } = await import('@/lib/dictee-native');
         try {
-          const dit = await dicterSurTelephone(controleur.signal);
+          // Le niveau du micro anime la sphère du mode vocal (VoixOrbe).
+          const dit = await dicterSurTelephone(controleur.signal, (niveau) =>
+            window.dispatchEvent(new CustomEvent('six-niveau-voix', { detail: niveau })),
+          );
           if (dit.trim()) sourceSaisie.current = 'dictee-telephone';
           return dit;
         } catch (e) {
@@ -1814,7 +1817,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           // Personne n'a parlé, ou Whisper a « entendu » une phrase fantôme sur un bruit : Six continue d'écouter.
           if (!phrase || estPhraseFantome(phrase)) continue;
         } else {
-          phrase = (await dictee()).trim();
+          try {
+            phrase = (await dictee()).trim();
+          } catch (e) {
+            // Téléphone : personne n'a parlé pendant un moment, Six continue d'écouter (il ne raccroche pas).
+            if (appelActif.current && e instanceof Error && e.message === 'dictée vide') continue;
+            throw e;
+          }
           if (!appelActif.current) break;
           if (!phrase) throw new Error('Je n’ai rien entendu. Réessayez.');
         }
@@ -1995,6 +2004,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (appelActif.current) return;
     if (enregistre) {
       mediaRecorder.current?.stop(); // la fin déclenche la transcription dans onstop (texte dans la barre)
+      return;
+    }
+    // Dictée en cours (téléphone, navigateur) : toucher le micro la termine, le texte déjà dit est gardé.
+    if (micOccupe && operationMicro.current) {
+      operationMicro.current.abort();
       return;
     }
     if (micOccupe || verrouMicro.current) return;
@@ -3139,10 +3153,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               {/* Du texte est déjà écrit : on peut encore dicter, la suite s'ajoute (comme avant l'envoi). */}
               <button
                 type="button"
-                className="seven-mic"
-                aria-label="Dicter la suite"
-                title="Dicter : le texte s’ajoute à la suite"
-                disabled={micOccupe || appel}
+                className={`seven-mic${micOccupe ? ' rec' : ''}`}
+                aria-pressed={micOccupe}
+                aria-label={micOccupe ? 'Terminer la dictée' : 'Dicter la suite'}
+                title={micOccupe ? 'Terminer la dictée' : 'Dicter : le texte s’ajoute à la suite'}
+                disabled={appel}
                 onClick={() => void basculerMicro()}
               >
                 <Icon name="mic" size={20} stroke={1.9} />
@@ -3173,13 +3188,16 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               )}
               <button
                 type="button"
-                className={`seven-mic${enregistre ? ' rec' : ''}`}
-                aria-pressed={enregistre}
+                className={`seven-mic${enregistre || micOccupe ? ' rec' : ''}`}
+                aria-pressed={enregistre || micOccupe}
                 aria-label={
-                  enregistre ? 'Arrêter et écrire le texte dans la barre' : 'Dicter un message'
+                  enregistre || micOccupe
+                    ? 'Arrêter et écrire le texte dans la barre'
+                    : 'Dicter un message'
                 }
-                title={enregistre ? 'Arrêter : le texte s’écrit dans la barre' : 'Dicter'}
-                disabled={micOccupe && !enregistre}
+                title={
+                  enregistre || micOccupe ? 'Arrêter : le texte s’écrit dans la barre' : 'Dicter'
+                }
                 onClick={() => void basculerMicro()}
               >
                 <Icon name="mic" size={20} stroke={1.9} />
