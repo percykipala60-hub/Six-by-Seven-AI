@@ -16074,3 +16074,116 @@ textarea[data-correction] {
   padding: 6px 4px;
   line-height: 20px;
 }
+
+/* Cartes Google dans une réponse (components/CarteGoogle.tsx) : brouillon Gmail, Google Docs, Google Slides. */
+.gg-carte {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+}
+.gg-tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted, #6b7280);
+}
+.gg-tete span {
+  flex: 1;
+}
+.gg-icone {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.gg-icone:hover {
+  background: color-mix(in srgb, var(--ink, #111) 8%, transparent);
+}
+.gg-apercu p,
+.gg-carte > p {
+  margin: 0;
+}
+.gg-ligne {
+  font-size: 14px;
+}
+.gg-ligne span,
+.gg-champs label span {
+  color: var(--muted, #6b7280);
+  min-width: 44px;
+  display: inline-block;
+}
+.gg-objet {
+  font-weight: 600;
+  margin-top: 4px !important;
+}
+.gg-corps {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.gg-court {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted, #6b7280);
+}
+.gg-champs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gg-champs label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.gg-champs input,
+.gg-champs textarea {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+  padding: 4px 0;
+}
+.gg-champs textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.gg-pied {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+.gg-fait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok, #16a34a);
+  font-size: 14px;
+}
+.gg-relier {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.gg-relier p {
+  margin: 0;
+}

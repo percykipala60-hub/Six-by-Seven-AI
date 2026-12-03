@@ -1,4 +1,5 @@
 import { BlocCode } from './BlocCode';
+import { CarteGoogle, LANGUES_GOOGLE } from './CarteGoogle';
 import { Fragment, type ReactNode } from 'react';
 
 /**
@@ -71,7 +72,13 @@ function blocs(texte: string): ReactNode[] {
       i++;
       while (i < lignes.length && !CLOTURE.test(lignes[i])) corps.push(lignes[i++]);
       i++;
-      out.push(<BlocCode key={cle} langue={langue} code={corps.join('\n')} />);
+      out.push(
+        LANGUES_GOOGLE.test(langue) ? (
+          <CarteGoogle key={cle} langue={langue} code={corps.join('\n')} />
+        ) : (
+          <BlocCode key={cle} langue={langue} code={corps.join('\n')} />
+        ),
+      );
       continue;
     }
     if (TABLE.test(l) && i + 1 < lignes.length && SEPARATEUR.test(lignes[i + 1])) {

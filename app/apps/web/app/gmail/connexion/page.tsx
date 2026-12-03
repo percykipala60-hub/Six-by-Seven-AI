@@ -24,7 +24,7 @@ export default function Page() {
       <h1>Connecter Gmail</h1>
       <p>
         Associer Gmail au compte Six {c.statut === 'connecte' ? c.identifiant : ''}. Google vous
-        demandera l’accès aux libellés.
+        demandera l’envoi d’e-mails et la création de documents.
       </p>
       <button disabled={attente} onClick={() => void connecter()}>
         Continuer avec Google

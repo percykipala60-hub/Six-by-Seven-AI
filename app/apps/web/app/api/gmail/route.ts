@@ -6,9 +6,11 @@ import {
   debutGmail,
   ouvrir,
   jetonsGmail,
-  libellesGmail,
+  accesGmail,
+  cheminRetour,
   gmailRetour,
 } from '@/lib/gmail-serveur';
+import { adresseGoogle } from '@/lib/google-serveur';
 
 async function connexion(req: Request, demarrer: boolean) {
   const bloque = await guard(req);
@@ -18,7 +20,8 @@ async function connexion(req: Request, demarrer: boolean) {
   if (!gmailConfigure) return fail(503, 'La connexion Gmail doit être configurée sur le serveur.');
   try {
     if (demarrer) {
-      const { adresse, cookie } = debutGmail(u.id);
+      const corps = (await req.json().catch(() => ({}))) as { retour?: unknown };
+      const { adresse, cookie } = debutGmail(u.id, 'gmail', cheminRetour(corps.retour));
       const res = NextResponse.json({ adresse });
       res.cookies.set('six-gmail-oauth', cookie, {
         httpOnly: true,
@@ -33,9 +36,11 @@ async function connexion(req: Request, demarrer: boolean) {
     const token =
       valeur &&
       (await jetonsGmail({ grant_type: 'refresh_token', refresh_token: ouvrir(valeur, u.id) }));
-    const ressources = token ? await libellesGmail(token.access_token) : null;
+    const email = token && accesGmail(token.scope) ? await adresseGoogle(token.access_token) : null;
     return NextResponse.json(
-      ressources ? { relie: true, ressources } : { relie: false, expire: Boolean(valeur) },
+      email !== null
+        ? { relie: true, compte: email, ressources: email ? [{ id: 'compte', nom: email }] : [] }
+        : { relie: false, expire: Boolean(valeur) },
       { headers: { 'cache-control': 'no-store' } },
     );
   } catch {

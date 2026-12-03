@@ -20,7 +20,11 @@ export const connecteursExternes = [
     jetons: 'https://vercel.com/account/tokens',
   },
   { service: 'drive', nom: 'Google Drive', aide: 'Voir le nom de vos fichiers Drive' },
-  { service: 'gmail', nom: 'Gmail', aide: 'Autoriser l’accès aux libellés Gmail' },
+  {
+    service: 'gmail',
+    nom: 'Gmail, Docs et Slides',
+    aide: 'Envoyer vos e-mails depuis votre adresse et créer vos documents, toujours après votre clic',
+  },
 ] as const;
 
 type Connecteur = (typeof connecteursExternes)[number];
