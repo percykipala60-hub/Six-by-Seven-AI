@@ -105,10 +105,10 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
             }
             sous={
               u.forfait === 'gratuit'
-                ? '4 fois plus d’usage, Vénus, Pluton et Cosinus'
+                ? '8 fois plus d’usage, Vénus, Pluton et Cosinus'
                 : u.forfait === 'plus'
                   ? '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine'
-                  : 'Aucune limite de 5 heures, 2,5 fois l’usage d’Ultra'
+                  : 'Aucune limite de 5 heures, 2 fois l’usage d’Ultra'
             }
             onClick={() => onOuvrir('forfaits')}
           />

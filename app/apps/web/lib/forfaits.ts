@@ -17,25 +17,27 @@ export type Limites = { session: number; semaine: number };
  * toujours un peu plus que ces promesses : une marge de sécurité, vérifiée par les tests.
  */
 export const PROMESSES = {
-  plusSession: 4,
-  plusSemaine: 4,
+  plusSession: 8,
+  plusSemaine: 8,
   ultraSurPlus: 3,
-  ultraSemaine: 12,
-  ultraplusSurUltra: 2.5,
-  ultraplusSemaine: 32,
+  ultraSemaine: 25,
+  ultraplusSurUltra: 2,
+  ultraplusSemaine: 50,
 } as const;
 
 /**
  * Ultra (49,99 $) est à Plus ce que le forfait à 100 $ des grands assistants est à leur forfait à 20 $, au prorata du
  * prix : jamais plus que le rapport de leurs prix, et une limite de 5 heures. Plus est fixé par la rentabilité (voir
- * PIRE_CAS) : même un abonné qui épuise chaque semaine sa limite, payé au plus bas, nous laisse PROFIT_MINIMUM.
+ * PIRE_CAS) : même un abonné qui épuise chaque semaine sa limite, payé au plus bas, ne nous fait jamais perdre
+ * d'argent ; toutes les 5 heures, Plus donne autant que les grands assistants au prorata du prix (environ 33 messages
+ * Vénus). Un abonné moyen (environ 28 % de sa limite) nous laisse environ 7 $ par Apple et 13 $ par carte.
  */
 export const LIMITES: Record<ForfaitId, Limites> = {
-  gratuit: { session: 55, semaine: 165 },
-  plus: { session: 225, semaine: 675 },
-  ultra: { session: 700, semaine: 2110 },
-  // Ultra+ (99,99 $) : 2,5 fois Ultra chaque semaine, et pas de limite de 5 heures.
-  ultraplus: { session: 5400, semaine: 5400 },
+  gratuit: { session: 55, semaine: 164 },
+  plus: { session: 450, semaine: 1340 },
+  ultra: { session: 1405, semaine: 4185 },
+  // Ultra+ (99,99 $, 2 fois le prix d'Ultra) : 2 fois Ultra chaque semaine, et pas de limite de 5 heures.
+  ultraplus: { session: 8540, semaine: 8540 },
 };
 
 /**
@@ -44,8 +46,8 @@ export const LIMITES: Record<ForfaitId, Limites> = {
  * et chaque demande est comptée au prix public arrondi vers le haut.
  */
 export const PIRE_CAS = { commission: 0.3, tva: 0.27, semainesMois: 5, semainesAn: 54 } as const;
-/** Ce qu'il nous reste au minimum par abonné et par mois, en dollars, même dans le pire cas. */
-export const PROFIT_MINIMUM = 3;
+/** Ce qu'il nous reste au minimum par abonné et par mois, en dollars, même dans le pire cas : jamais de perte. */
+export const PROFIT_MINIMUM = 0;
 
 /** Ce qui nous reste par mois dans le pire cas, pour un prix et une période donnés (dollars). */
 export function profitPireCas(id: ForfaitId, prixParMois: number, periode: Periode): number {
@@ -97,11 +99,11 @@ export const FORFAITS: Forfait[] = [
     id: 'plus',
     nom: 'Plus',
     accroche: 'Pour travailler avec Six tous les jours',
-    prix: { mois: 15.99, an: 12.99 },
+    prix: { mois: 15.99, an: 13.59 },
     lancement: { mois: 12.99, an: 10.99 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
-      '4 fois plus d’usage toutes les 5 heures et chaque semaine',
+      '8 fois plus d’usage toutes les 5 heures et chaque semaine',
       'Vénus et Pluton, nos modèles les plus capables',
       'Cosinus : l’agent qui navigue, remplit et travaille sur vos fichiers',
       'Tâches confiées et planifiées : Six avance pendant votre absence',
@@ -114,7 +116,7 @@ export const FORFAITS: Forfait[] = [
     id: 'ultra',
     nom: 'Ultra',
     accroche: 'Pour confier à Six vos plus longues journées',
-    prix: { mois: 49.99, an: 39.99 },
+    prix: { mois: 49.99, an: 42.49 },
     inclusTitre: 'Tout Plus, plus :',
     avantages: [
       '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine',
@@ -128,11 +130,11 @@ export const FORFAITS: Forfait[] = [
     id: 'ultraplus',
     nom: 'Ultra+',
     accroche: 'Pour ceux qui ne veulent jamais attendre',
-    prix: { mois: 99.99, an: 79.99 },
+    prix: { mois: 99.99, an: 84.99 },
     inclusTitre: 'Tout Ultra, plus :',
     avantages: [
       'Aucune limite de 5 heures',
-      '2,5 fois l’usage d’Ultra chaque semaine',
+      '2 fois l’usage d’Ultra chaque semaine',
       'La plus haute priorité aux heures chargées',
     ],
   },
@@ -153,11 +155,11 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
     lignes: [
       {
         libelle: 'Toutes les 5 heures',
-        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12', ultraplus: 'Sans limite' },
+        v: { gratuit: 'Limité', plus: '× 8', ultra: '× 25', ultraplus: 'Sans limite' },
       },
       {
         libelle: 'Chaque semaine',
-        v: { gratuit: 'Limité', plus: '× 4', ultra: '× 12', ultraplus: '× 32' },
+        v: { gratuit: 'Limité', plus: '× 8', ultra: '× 25', ultraplus: '× 50' },
       },
       {
         libelle: 'Crédits d’utilisation',
@@ -294,7 +296,7 @@ export function economieAnnuelle(f: Forfait, lancementOuvert: boolean): number {
  * Coût réel d'une demande, en millièmes de dollar, d'après le modèle et les jetons réellement utilisés.
  * Prix publics par million de jetons (entrée / sortie), arrondis vers le haut : on ne sous-estime jamais un coût.
  * Moteur local : rien. Petits : 1 / 5 $. Moyens : 3 / 15 $. Opus : 5 / 25 $. Fable et tout modèle non reconnu :
- * 10 / 50 $. Les jetons relus depuis le cache sont comptés au prix plein (le vrai prix est 10 à 40 fois moindre).
+ * 10 / 50 $. Le cache est compté à son vrai prix en amont (lib/ai.ts) : relu à 0,1 fois, écrit à 2 fois au plus.
  */
 export function coutDemande(modele: string | undefined, entree: number, sortie: number): number {
   const m = (modele ?? '').toLowerCase();

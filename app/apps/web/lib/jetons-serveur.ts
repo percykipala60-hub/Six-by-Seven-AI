@@ -34,7 +34,11 @@ export function noterModele(modele: string) {
   if (demande && modele) demande.modele = modele;
 }
 
-export function compterJetons(entree?: number, sortie?: number) {
+/**
+ * Compte les jetons d'un appel. `entreeCoutee` : l'entrée au prix réel, quand une partie vient du cache (relue à
+ * 0,1 fois le prix, écrite à 2 fois au plus) ; sans elle, toute l'entrée est comptée plein tarif.
+ */
+export function compterJetons(entree?: number, sortie?: number, entreeCoutee?: number) {
   const demande = mesure.getStore();
   if (
     !demande ||
@@ -51,7 +55,11 @@ export function compterJetons(entree?: number, sortie?: number) {
     sortie: (demande.usage?.sortie ?? 0) + sortie,
   };
   try {
-    demande.surCout?.(entree, sortie, demande.modele);
+    const coutee =
+      typeof entreeCoutee === 'number' && Number.isFinite(entreeCoutee) && entreeCoutee >= 0
+        ? Math.ceil(entreeCoutee)
+        : entree;
+    demande.surCout?.(coutee, sortie, demande.modele);
   } catch {
     /* idem pour les limites du forfait */
   }

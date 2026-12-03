@@ -20,8 +20,8 @@ describe('forfaits', () => {
     expect(prixForfait(pro, 'mois', true)).toBe(12.99);
     expect(prixForfait(pro, 'an', true)).toBe(10.99);
     expect(prixForfait(pro, 'mois', false)).toBe(15.99);
-    expect(prixForfait(pro, 'an', false)).toBe(12.99);
-    expect(economieAnnuelle(pro, false)).toBe(19);
+    expect(prixForfait(pro, 'an', false)).toBe(13.59);
+    expect(economieAnnuelle(pro, false)).toBe(15);
   });
 
   it('coût réel : moteur local gratuit, petit moteur peu cher, grand moteur cher', () => {
@@ -186,5 +186,19 @@ describe('rentabilité dans le pire cas', () => {
     const { MARGE_CREDITS, PIRE_CAS } = await import('@/lib/forfaits');
     const net = (1 / (1 + PIRE_CAS.tva)) * (1 - PIRE_CAS.commission);
     expect(net - 1 / MARGE_CREDITS).toBeGreaterThan(0.1);
+  });
+});
+
+describe('cache compté à son vrai prix', () => {
+  it('le contexte relu coûte 10 fois moins à l’utilisateur, l’écriture du cache est comptée au prix fort', async () => {
+    const { mesurerJetons, surCoutDemande, compterJetons } = await import('@/lib/jetons-serveur');
+    const vus: number[] = [];
+    mesurerJetons(() => {
+      surCoutDemande((entree) => vus.push(entree));
+      compterJetons(10_000, 500, 1000 + 9000 * 0.1);
+      compterJetons(2000, 500, 2000 * 2);
+      compterJetons(2000, 500);
+    });
+    expect(vus).toEqual([1900, 4000, 2000]);
   });
 });
