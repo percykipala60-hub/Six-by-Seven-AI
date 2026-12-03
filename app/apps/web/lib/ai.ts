@@ -8,6 +8,7 @@ import {
   effortEnLigne,
   jetonsReflexionEnLigne,
   accepteEffort,
+  estPluton,
 } from './reglages-modele-serveur';
 import { modeleLocalSpecialiste } from './routeur';
 import type { MessageAgent, OutilSchema, ReponseAgent } from './agent/types';
@@ -77,12 +78,15 @@ const claude: Provider = {
   configured: () => Boolean(env('ANTHROPIC_API_KEY')),
   // Analyse et retouches : petit modèle, rapide et économe. Rédaction : modèle principal.
   // Rédaction : modèle principal pour le premium, modèle plus léger (CLAUDE_MODEL_REDACTION_GRATUIT) sinon.
+  // Pluton (forfaits payants) : vraiment un modèle plus puissant (CLAUDE_MODEL_PLUTON, classe Opus par défaut).
   model: (role, premium = true) =>
     role === 'analyse'
       ? env('CLAUDE_MODEL_ANALYSE') || 'claude-haiku-4-5-20251001'
-      : premium
-        ? env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5'
-        : env('CLAUDE_MODEL_REDACTION_GRATUIT') || 'claude-haiku-4-5-20251001',
+      : premium && estPluton()
+        ? env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5'
+        : premium
+          ? env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5'
+          : env('CLAUDE_MODEL_REDACTION_GRATUIT') || 'claude-haiku-4-5-20251001',
   async call(model, system, user, maxTokens, signal, history, images, surModele) {
     const client = new Anthropic({
       apiKey: env('ANTHROPIC_API_KEY'),
@@ -141,7 +145,8 @@ function fournisseurCompatible(id: 'openai' | 'openrouter', label: string, url: 
   const modele = (role: Role, premium = true) =>
     (role === 'analyse'
       ? env(`${prefixe}_MODEL_ANALYSE`)
-      : (!premium && env(`${prefixe}_MODEL_REDACTION_GRATUIT`)) ||
+      : (premium && estPluton() && env(`${prefixe}_MODEL_PLUTON`)) ||
+        (!premium && env(`${prefixe}_MODEL_REDACTION_GRATUIT`)) ||
         env(`${prefixe}_MODEL_REDACTION`)) || env(`${prefixe}_MODEL`);
   return {
     id,

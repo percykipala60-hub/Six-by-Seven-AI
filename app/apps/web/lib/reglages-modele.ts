@@ -21,10 +21,15 @@ export type Gamme = z.infer<typeof GammeSchema>;
 export type Effort = z.infer<typeof EffortSchema>;
 export type Conduite = z.infer<typeof ConduiteSchema>;
 
-export const GAMMES: { id: Gamme; nom: string; description: string }[] = [
+export const GAMMES: { id: Gamme; nom: string; description: string; avertissement?: string }[] = [
   { id: 'mercure', nom: 'Mercure', description: 'Le plus rapide, pour les demandes simples' },
   { id: 'venus', nom: 'Vénus', description: 'Équilibré : chaque demande va à son spécialiste' },
-  { id: 'pluton', nom: 'Pluton', description: 'Le plus approfondi : réfléchit avant de répondre' },
+  {
+    id: 'pluton',
+    nom: 'Pluton',
+    description: 'Notre modèle le plus puissant : réfléchit longuement avant de répondre',
+    avertissement: 'Consomme vite votre forfait : un message vaut environ 7 messages Vénus',
+  },
 ];
 
 export const EFFORTS: { id: Effort; nom: string; note?: string }[] = [

@@ -121,6 +121,11 @@ export function ChoixModele({
               <span className="modele-ligne">
                 <span>{g.nom}</span>
                 <small>{g.description}</small>
+                {g.avertissement && (
+                  <small className="modele-alerte">
+                    <Icon name="alert" size={12} stroke={2} /> {g.avertissement}
+                  </small>
+                )}
               </span>
               {g.id === gamme.id && <Icon name="check" size={16} stroke={2} />}
             </button>

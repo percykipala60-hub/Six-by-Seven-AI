@@ -63,3 +63,17 @@ describe('Mercure, Vénus, Pluton, effort et façon de faire', () => {
     expect(accepteEffort('claude-haiku-4-5-20251001')).toBe(false);
   });
 });
+
+describe('Pluton : un vrai modèle plus puissant', () => {
+  it('reconnu, et l’avertissement « environ 7 messages Vénus » reste vrai', async () => {
+    const { estPluton } = await import('@/lib/reglages-modele-serveur');
+    const { coutDemande } = await import('@/lib/forfaits');
+    expect(estPluton(r({ gamme: 'pluton' }))).toBe(true);
+    expect(estPluton(r({ gamme: 'venus' }))).toBe(false);
+    // Pluton : classe Opus, environ 3 000 jetons de réflexion en plus de la réponse.
+    const rapport =
+      coutDemande('claude-opus-5-5', 2000, 3500) / coutDemande('claude-sonnet-5-5', 2000, 500);
+    expect(rapport).toBeGreaterThan(6);
+    expect(rapport).toBeLessThan(8);
+  });
+});

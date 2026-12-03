@@ -17,6 +17,11 @@ export function reglagesCourants(): ReglagesModele {
   return stockage.getStore() ?? REGLAGES_DEFAUT;
 }
 
+/** Pluton choisi : en ligne, il passe au modèle le plus puissant (classe Opus), pas au modèle de Vénus. */
+export function estPluton(r: ReglagesModele = reglagesCourants()): boolean {
+  return r.gamme === 'pluton';
+}
+
 const FACTEUR = { bas: 0.5, moyen: 1, eleve: 1.3, extra: 1.6, max: 2 } as const;
 
 /** Longueur de réponse permise selon l'effort (Mercure reste court). */

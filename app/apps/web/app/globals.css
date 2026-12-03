@@ -10349,6 +10349,18 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Avertissement de consommation (Pluton) : en couleur d'alerte, sur plusieurs lignes si besoin. */
+.modele-ligne small.modele-alerte {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  color: var(--warn);
+  white-space: normal;
+}
+.modele-alerte svg {
+  flex: none;
+  margin-top: 2px;
+}
 .modele-valeur {
   display: inline-flex;
   align-items: center;
