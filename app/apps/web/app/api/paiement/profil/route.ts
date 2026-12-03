@@ -1,59 +1,87 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { fail, foreignOrigin, readJson } from '@/lib/http';
-import { lireJetonPaiement } from '@/lib/lien-paiement';
+import { fail, guard, readJson } from '@/lib/http';
 import {
   adminDisponible,
   enregistrerProfilFacturation,
   lireProfilFacturation,
+  utilisateurDeRequete,
+  type ProfilFacturation,
 } from '@/lib/supabase-serveur';
 
-const champ = (max: number) => z.string().trim().max(max).default('');
-const Profil = z.object({
-  t: z.string().max(2_000),
-  profil: z.object({
-    nom: champ(120).pipe(z.string().min(2, 'Indiquez le nom du titulaire.')),
-    ligne1: champ(160).pipe(z.string().min(3, 'Indiquez votre adresse.')),
+const champ = (max: number) => z.string().trim().max(max).optional();
+/** Partiel : la fenêtre « Numéro fiscal » n'envoie que le numéro, celle du moyen de paiement l'adresse. */
+const Profil = z
+  .object({
+    nom: champ(120),
+    ligne1: champ(160),
     ligne2: champ(160),
-    ville: champ(80).pipe(z.string().min(2, 'Indiquez la ville.')),
+    ville: champ(80),
     region: champ(80),
     code_postal: champ(20),
-    pays: champ(2).pipe(z.string().regex(/^[A-Z]{2}$/, 'Choisissez le pays.')),
+    pays: z
+      .string()
+      .regex(/^[A-Z]{2}$/, 'Choisissez le pays.')
+      .optional(),
     telephone: champ(24),
     numero_fiscal: champ(40),
-  }),
-});
+  })
+  .refine(
+    (p) =>
+      p.ligne1 === undefined ||
+      ((p.nom ?? '').length >= 2 &&
+        p.ligne1.length >= 3 &&
+        (p.ville ?? '').length >= 2 &&
+        Boolean(p.pays)),
+    { message: 'Indiquez le nom, l’adresse, la ville et le pays.' },
+  );
+
+const VIDE: ProfilFacturation = {
+  nom: '',
+  ligne1: '',
+  ligne2: '',
+  ville: '',
+  region: '',
+  code_postal: '',
+  pays: '',
+  telephone: '',
+  numero_fiscal: '',
+};
 
 /** Prestataire de paiement par carte et Mobile Money : pas encore relié (voir SUIVI.md). */
 const prestataire = () => (process.env.PAIEMENT_PRESTATAIRE ?? '').trim() || null;
 
-/** Page /paiement : lire le profil de facturation du compte (jeton signé du lien). */
+/** Réglages → Facturation : profil de facturation du compte (adresse, numéro fiscal). */
 export async function GET(req: Request) {
-  if (foreignOrigin(req)) return fail(403, 'Requête non autorisée.');
-  const userId = lireJetonPaiement(new URL(req.url).searchParams.get('t'));
-  if (!userId)
-    return fail(401, 'Ce lien a expiré. Rouvrez-le depuis Six (Réglages → Facturation).');
+  const blocked = await guard(req, true, 'leger');
+  if (blocked) return blocked;
+  const u = await utilisateurDeRequete(req);
+  if (!u) return fail(401, 'Connectez-vous pour gérer la facturation.');
   let profil = null;
-  if (adminDisponible()) profil = await lireProfilFacturation(userId).catch(() => null);
+  if (adminDisponible()) profil = await lireProfilFacturation(u.id).catch(() => null);
   return NextResponse.json(
     { profil, prestataire: prestataire() },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }
 
-/** Page /paiement : enregistrer l'adresse de facturation et le numéro fiscal. */
+/** Enregistre l'adresse de facturation ou le numéro fiscal (le reste du profil est gardé). */
 export async function POST(req: Request) {
-  if (foreignOrigin(req)) return fail(403, 'Requête non autorisée.');
+  const blocked = await guard(req, true, 'leger');
+  if (blocked) return blocked;
+  const u = await utilisateurDeRequete(req);
+  if (!u) return fail(401, 'Connectez-vous pour gérer la facturation.');
   const parsed = Profil.safeParse(await readJson(req, 6_000));
   if (!parsed.success)
     return fail(400, parsed.error.issues[0]?.message ?? 'Vérifiez les informations saisies.');
-  const userId = lireJetonPaiement(parsed.data.t);
-  if (!userId)
-    return fail(401, 'Ce lien a expiré. Rouvrez-le depuis Six (Réglages → Facturation).');
   if (!adminDisponible()) return fail(503, 'L’enregistrement n’est pas encore ouvert.');
   try {
-    await enregistrerProfilFacturation(userId, parsed.data.profil);
-    return NextResponse.json({ ok: true, prestataire: prestataire() });
+    const avant = (await lireProfilFacturation(u.id).catch(() => null)) ?? VIDE;
+    const champs = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+    );
+    await enregistrerProfilFacturation(u.id, { ...VIDE, ...avant, ...champs });
+    return NextResponse.json({ ok: true });
   } catch {
     return fail(503, 'Enregistrement impossible pour le moment. Réessayez.');
   }

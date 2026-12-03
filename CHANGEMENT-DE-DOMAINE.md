@@ -143,7 +143,7 @@ Commande pour tout retrouver : `git grep -n "sixbysevenai"` (à la racine du dé
 4. Code + nouvelles versions des apps (iOS, Android, bureau).
 5. Redirection 301 de l'ancien domaine ; retirer les anciennes adresses des consoles seulement après quelques semaines.
 
-## Page de paiement (ajoutée le 03/12/2026)
+## Paiement (mis à jour le 03/12/2026)
 
-- [ ] `https://app.NOUVEAU/paiement` : page ouverte depuis Réglages → Facturation (« Ajouter un moyen de paiement », « Numéro fiscal »). Le lien porte un jeton signé de 15 min (secret `PAIEMENT_LIEN_SECRET`, sinon `RATE_LIMIT_HASH_SECRET`) : rien à changer côté secret, seulement le domaine.
+- Plus de page `/paiement` ni de lien signé : « Ajouter un moyen de paiement » et « Numéro fiscal » sont des fenêtres dans Six (Réglages → Facturation). Rien à changer pour elles.
 - [ ] Le jour où un prestataire de carte / Mobile Money est relié (`PAIEMENT_PRESTATAIRE`) : y déclarer le nouveau domaine (URL de retour, webhooks).

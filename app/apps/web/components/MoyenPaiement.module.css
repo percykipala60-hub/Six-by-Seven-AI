@@ -1,0 +1,258 @@
+/* Fenêtres de Facturation, au premier plan : voile sombre, carte arrondie, pied Annuler / Ajouter. */
+.voile {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.55);
+  animation: fondu 0.16s ease both;
+}
+.fenetre {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 500px);
+  max-height: min(92dvh, 760px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.4);
+  animation: monte 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 6px 24px;
+}
+.tete h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+.croix {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.croix:hover {
+  background: var(--panel2);
+}
+.corps {
+  display: grid;
+  gap: 18px;
+  padding: 16px 24px 8px;
+  overflow-y: auto;
+}
+.pied {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 20px 20px;
+}
+
+.carte,
+.adresse {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.adresse legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-weight: 650;
+}
+.champ {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.champ > span:first-child {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.champ input,
+.champ select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+.champ input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+.champ input:focus,
+.champ select:focus {
+  border-color: var(--accent-b);
+  outline: none;
+}
+.carte:disabled input {
+  cursor: not-allowed;
+}
+.avecIcone {
+  position: relative;
+  display: block;
+}
+.avecIcone input {
+  padding-right: 128px;
+}
+.marques {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.marque {
+  width: 34px;
+  height: 22px;
+}
+.cvc {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 26px;
+  height: 18px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.avecIcone:has(.cvc) input {
+  padding-right: 48px;
+}
+.deux {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.bientot {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.bientot svg {
+  flex: none;
+  margin-top: 2px;
+}
+.case {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.case input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: #2f7cf6;
+}
+.case span {
+  display: grid;
+  gap: 3px;
+}
+.resume {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.note {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.erreur {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #d14343 16%, transparent);
+  font-size: 0.88rem;
+}
+.annuler,
+.ajouter {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.annuler {
+  background: var(--panel2);
+  color: var(--ink);
+}
+.ajouter {
+  background: var(--ink);
+  color: var(--bg);
+}
+.ajouter:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Téléphone : la fenêtre monte du bas, pleine largeur. */
+@media (max-width: 520px) {
+  .voile {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .fenetre {
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tete {
+    padding: 16px 12px 4px 20px;
+  }
+  .corps {
+    padding: 14px 20px 6px;
+  }
+  .deux {
+    gap: 12px;
+  }
+}
+
+@keyframes fondu {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes monte {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voile,
+  .fenetre {
+    animation: none;
+  }
+}

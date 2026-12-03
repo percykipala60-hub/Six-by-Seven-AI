@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { LigneInterrupteur } from './Liste';
+import { AjoutMoyenPaiement, FenetreNumeroFiscal } from './MoyenPaiement';
 import { EVT_PREMIUM } from './Premium';
 import styles from './Facturation.module.css';
 import {
@@ -162,6 +163,8 @@ function useFacturation() {
     erreur,
     setErreur,
     info,
+    setInfo,
+    recharger,
     acheter,
     restaurer,
     achatIci,
@@ -221,44 +224,33 @@ function Section({
 
 // ---------- Facturation : forfait, paiement, numéro fiscal, factures, annulation ----------
 
-/** Ouvre la page de paiement (/paiement) dans le navigateur, avec le lien personnel du compte. */
-async function ouvrirPagePaiement(section?: 'fiscal'): Promise<string | null> {
-  // Fenêtre ouverte tout de suite (dans le geste de la personne), puis dirigée vers le lien signé.
-  const fenetre = window.open('about:blank', '_blank');
-  try {
-    const r = await fetch(`/api/paiement/lien${section ? `?section=${section}` : ''}`, {
-      method: 'POST',
-      headers: await entetesCompte(),
-    });
-    const d = (await r.json().catch(() => ({}))) as { adresse?: string; error?: string };
-    if (!r.ok || !d.adresse) {
-      fenetre?.close();
-      return d.error ?? 'Page de paiement indisponible pour le moment.';
-    }
-    if (fenetre) fenetre.location.href = d.adresse;
-    else window.location.assign(d.adresse);
-    return null;
-  } catch {
-    fenetre?.close();
-    return 'Pas de réseau. Réessayez dans un instant.';
-  }
-}
-
 export function FacturationPage({ onChoisir }: { onChoisir: () => void }) {
   const f = useFacturation();
   const { etat } = f;
+  const [fenetre, setFenetre] = useState<'' | 'moyen' | 'fiscal'>('');
   if (!etat) return <Chargement etat={etat} />;
   const infos = infosForfait(f.actuel);
   const payant = f.actuel !== 'gratuit';
   const apple = etat.moyenPaiement === 'apple' || f.achatIci;
   const derniere = etat.factures?.[0];
   const periode = derniere?.libelle.endsWith('annuel') ? 'Annuel' : 'Mensuel';
-  const ouvrir = (section?: 'fiscal') =>
-    void ouvrirPagePaiement(section).then((m) => m && f.setErreur(m));
+  const fait = (message: string) => {
+    setFenetre('');
+    f.setInfo(message);
+    void f.recharger();
+  };
 
   return (
     <div className={styles.page}>
       <Messages info={f.info} erreur={f.erreur} />
+      {fenetre === 'moyen' && <AjoutMoyenPaiement onFermer={() => setFenetre('')} onFait={fait} />}
+      {fenetre === 'fiscal' && (
+        <FenetreNumeroFiscal
+          actuel={etat.numeroFiscal ?? ''}
+          onFermer={() => setFenetre('')}
+          onFait={fait}
+        />
+      )}
 
       <div className={styles.forfait}>
         <Embleme id={f.actuel} taille={52} />
@@ -280,7 +272,7 @@ export function FacturationPage({ onChoisir }: { onChoisir: () => void }) {
         titre="Paiement"
         texte="Vous pouvez ajouter un moyen de secours au cas où celui par défaut serait refusé."
         action={
-          <button type="button" className={styles.btn} onClick={() => ouvrir()}>
+          <button type="button" className={styles.btn} onClick={() => setFenetre('moyen')}>
             Ajouter un moyen de paiement
           </button>
         }
@@ -322,7 +314,7 @@ export function FacturationPage({ onChoisir }: { onChoisir: () => void }) {
                 : 'Ajoutez-en un pour l’afficher sur vos factures.'}
             </span>
           </div>
-          <button type="button" className={styles.btn} onClick={() => ouvrir('fiscal')}>
+          <button type="button" className={styles.btn} onClick={() => setFenetre('fiscal')}>
             {etat.numeroFiscal ? 'Modifier' : 'Ajouter'}
           </button>
         </div>

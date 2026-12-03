@@ -858,7 +858,6 @@ const PAGES_PUBLIQUES = [
   '/apercu-site',
   '/remote',
   // Page de paiement : ouverte dans le navigateur, reconnaît le compte par son lien signé.
-  '/paiement',
 ];
 
 /**
