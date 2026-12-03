@@ -72,8 +72,11 @@ export type Forfait = {
   accroche: string;
   /** Prix par mois en dollars ; en annuel, prix par mois payé en une fois sur 12 mois. */
   prix: Record<Periode, number>;
-  /** Prix de l'offre de lancement (gardé tant que l'abonnement continue). */
-  lancement?: Record<Periode, number>;
+  /**
+   * Prix de l'offre de lancement (une semaine après la sortie, gardé tant que l'abonnement continue). Échelle :
+   * tous les mensuels sont réduits ; en annuel, seul Plus l'est (l'annuel réduit est le cas le plus serré).
+   */
+  lancement?: Partial<Record<Periode, number>>;
   /** Titre de la liste : « Pour commencer », « Tout Gratuit, plus : »… */
   inclusTitre: string;
   avantages: string[];
@@ -117,6 +120,7 @@ export const FORFAITS: Forfait[] = [
     nom: 'Ultra',
     accroche: 'Pour confier à Six vos plus longues journées',
     prix: { mois: 49.99, an: 42.49 },
+    lancement: { mois: 44.99 },
     inclusTitre: 'Tout Plus, plus :',
     avantages: [
       '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine',
@@ -131,6 +135,7 @@ export const FORFAITS: Forfait[] = [
     nom: 'Ultra+',
     accroche: 'Pour ceux qui ne veulent jamais attendre',
     prix: { mois: 99.99, an: 84.99 },
+    lancement: { mois: 89.99 },
     inclusTitre: 'Tout Ultra, plus :',
     avantages: [
       'Aucune limite de 5 heures',
@@ -278,7 +283,7 @@ export function forfait(id: ForfaitId): Forfait {
 
 /** Prix affiché, selon que l'offre de lancement est ouverte. */
 export function prixForfait(f: Forfait, periode: Periode, lancementOuvert: boolean): number {
-  return lancementOuvert && f.lancement ? f.lancement[periode] : f.prix[periode];
+  return (lancementOuvert && f.lancement?.[periode]) || f.prix[periode];
 }
 
 /** Économie de l'annuel sur le mensuel, en pourcentage arrondi. */

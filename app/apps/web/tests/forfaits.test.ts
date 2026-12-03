@@ -173,7 +173,8 @@ describe('rentabilité dans le pire cas', () => {
     const { FORFAITS, PROFIT_MINIMUM, profitPireCas } = await import('@/lib/forfaits');
     for (const f of FORFAITS.filter((x) => x.id !== 'gratuit')) {
       for (const periode of ['mois', 'an'] as const) {
-        const prix = [f.prix[periode], ...(f.lancement ? [f.lancement[periode]] : [])];
+        const reduit = f.lancement?.[periode];
+        const prix = [f.prix[periode], ...(reduit ? [reduit] : [])];
         for (const p of prix)
           expect(
             profitPireCas(f.id, p, periode),

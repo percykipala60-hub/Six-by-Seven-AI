@@ -136,7 +136,7 @@ export async function chat(
       sevenAiSystem(mode) +
         (vocal
           ? CONSIGNE_VOCALE
-          : mode === 'sixtouch' || long
+          : mode === 'sixtouch' || long || (skill && skill !== 'auto')
             ? consignesSkill(skill, user, Boolean(images?.length))
             : ''),
       user,

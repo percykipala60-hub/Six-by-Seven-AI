@@ -21,9 +21,13 @@ it('refuse les identifiants non autorisés dans la requête', () => {
   for (const skill of SKILLS)
     expect(ChatBodySchema.safeParse({ ...demande, skill: skill.id }).success).toBe(true);
 });
-it('applique les consignes dans Cosinus, sans modifier le Chat ordinaire', async () => {
+it('applique les consignes dans Cosinus, et dans le Chat seulement quand une méthode est choisie (« / »)', async () => {
   await chat([{ role: 'user', content: 'Aide-moi' }], true, undefined, 'sixtouch', 'code');
   expect(ai.callChat.mock.calls.at(-1)?.[0]).toContain(consignesSkill('code'));
   await chat([{ role: 'user', content: 'Aide-moi' }], true, undefined, 'chat', 'code');
+  expect(ai.callChat.mock.calls.at(-1)?.[0]).toContain(consignesSkill('code'));
+  await chat([{ role: 'user', content: 'Aide-moi' }], true, undefined, 'chat', 'auto');
+  expect(ai.callChat.mock.calls.at(-1)?.[0]).not.toContain('Méthode spécialisée');
+  await chat([{ role: 'user', content: 'Aide-moi' }], true, undefined, 'chat');
   expect(ai.callChat.mock.calls.at(-1)?.[0]).not.toContain('Méthode spécialisée');
 });

@@ -84,7 +84,9 @@ import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
 import { extrairePdf } from '@/lib/lire-document';
 import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixConduite, ChoixModele } from './ChoixModele';
-import { lireReglagesModele } from '@/lib/reglages-modele';
+import { ecrireReglagesModele, lireReglagesModele } from '@/lib/reglages-modele';
+import { COMMANDES, commandesPour, type Commande } from '@/lib/commandes-slash';
+import { MenuSlash } from './MenuSlash';
 import { ecouterPhrase } from '@/lib/ecoute';
 import type { SourceSaisie } from '@/lib/api-schemas';
 import { estLangueVoix, type LangueVoix } from '@/lib/langues-voix';
@@ -1013,6 +1015,34 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     fil.scrollTo({ top: fil.scrollHeight, behavior: glisser ? 'smooth' : 'auto' });
   }, []);
   const champ = useRef<HTMLTextAreaElement>(null);
+  // Commandes « / » : un menu au-dessus de la barre tant qu'on tape le nom d'une commande (lib/commandes-slash).
+  // Dans le Chat, une méthode choisie ainsi vaut pour le prochain message ; dans Cosinus, elle règle le Focus.
+  const [methodeChat, setMethodeChat] = useState<ChoixSkill | null>(null);
+  const [slashActif, setSlashActif] = useState(0);
+  const [slashFerme, setSlashFerme] = useState(false);
+  const commandesSlash = slashFerme ? null : commandesPour(saisie, sixtouch);
+  const nomMethodeChat = methodeChat
+    ? COMMANDES.find((c) => c.effet.type === 'methode' && c.effet.skill === methodeChat)?.nom
+    : undefined;
+  const choisirCommande = (c: Commande) => {
+    const e = c.effet;
+    setSlashActif(0);
+    setSaisie(e.type === 'demande' ? e.texte : '');
+    if (e.type === 'methode') {
+      if (sixtouch) setSkill(e.skill);
+      else setMethodeChat(e.skill === 'auto' ? null : e.skill);
+    } else if (e.type === 'modele')
+      ecrireReglagesModele({ ...lireReglagesModele(), gamme: e.gamme });
+    else if (e.type === 'conduite')
+      ecrireReglagesModele({ ...lireReglagesModele(), conduite: e.conduite });
+    else if (e.type === 'ouvrir') router.push(e.cible);
+    requestAnimationFrame(() => {
+      const t = champ.current;
+      if (!t) return;
+      t.focus();
+      t.setSelectionRange(t.value.length, t.value.length);
+    });
+  };
   // La barre est une carte : le texte en haut, les boutons en bas. Le champ grandit ligne par ligne (8 lignes au
   // plus, puis il défile), mesuré avant l'affichage (pas de saut).
   useLayoutEffect(() => {
@@ -1468,7 +1498,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ...(gamme !== 'venus' ? { gamme } : {}),
         ...(effort !== 'moyen' ? { effort } : {}),
         ...(sixtouch && conduite !== 'auto' ? { conduite } : {}),
+        // Chat : méthode choisie avec une commande « / », pour ce message seulement.
+        ...(!sixtouch && methodeChat ? { skill: methodeChat } : {}),
       };
+      if (!sixtouch) setMethodeChat(null);
       const corps =
         Object.keys(reglagesModele).length ||
         resume ||
@@ -3084,6 +3117,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         {/* Outils du navigateur (repères) : petite barre posée sur la barre de saisie, placée ici par le volet. */}
         <div id="six-outils-volet" className="seven-outils-volet" />
         <div className="seven-capsule carte">
+          {commandesSlash && (
+            <MenuSlash
+              commandes={commandesSlash}
+              actif={Math.min(slashActif, Math.max(0, commandesSlash.length - 1))}
+              onChoisir={choisirCommande}
+              onSurvol={setSlashActif}
+            />
+          )}
           <button
             type="button"
             className="seven-doc"
@@ -3109,6 +3150,17 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             enLecture={lectures}
             onRetirer={(i) => setPieces((p) => p.filter((_, j) => j !== i))}
           />
+          {nomMethodeChat && (
+            <button
+              type="button"
+              className="slash-puce"
+              onClick={() => setMethodeChat(null)}
+              title="Retirer cette méthode"
+            >
+              /{nomMethodeChat}
+              <Icon name="x" size={12} stroke={2} />
+            </button>
+          )}
           <textarea
             ref={champ}
             rows={1}
@@ -3117,8 +3169,30 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               // Barre vidée à la main : ce qui sera écrit ensuite est tapé au clavier.
               if (!e.target.value.trim()) sourceSaisie.current = null;
               setSaisie(e.target.value);
+              setSlashActif(0);
+              setSlashFerme(false);
             }}
             onKeyDown={(e) => {
+              // Menu des commandes « / » : flèches, Entrée ou Tab pour choisir, Échap pour fermer.
+              if (commandesSlash && !e.nativeEvent.isComposing) {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setSlashFerme(true);
+                  return;
+                }
+                const n = commandesSlash.length;
+                if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                  e.preventDefault();
+                  setSlashActif((i) => (i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+                  return;
+                }
+                if (n && ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab')) {
+                  e.preventDefault();
+                  const c = commandesSlash[Math.min(slashActif, n - 1)];
+                  if (c) choisirCommande(c);
+                  return;
+                }
+              }
               // Entrée envoie, Maj+Entrée passe à la ligne.
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -3127,7 +3201,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             }}
             disabled={appel}
             placeholder={
-              enregistre ? 'Je t’écoute… (micro : écrire ici, flèche : envoyer)' : 'Demander à Six'
+              enregistre
+                ? 'Je vous écoute… (micro : écrire ici, flèche : envoyer)'
+                : 'Demander à Six, ou « / » pour les commandes'
             }
             aria-label="Demander à Six"
             aria-busy={correctionDictee || undefined}
