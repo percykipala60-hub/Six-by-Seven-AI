@@ -5,6 +5,11 @@ vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   utilisateurDeRequete: async (req: Request) =>
     req.headers.get('authorization') === 'Bearer test-token' ? { id: 'test-user' } : null,
+
+  // Aucun appel réseau dans les tests : premium et crédits lus comme absents.
+  finPremium: async () => null,
+  listerPaiements: async () => [],
+  lireCreditsCompte: async () => ({ solde: 0, actif: true }),
 }));
 
 const VARIABLES = [

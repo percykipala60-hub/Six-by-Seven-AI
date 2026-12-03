@@ -29,6 +29,8 @@ export type Forfait = {
   prix: Record<Periode, number>;
   /** Prix de l'offre de lancement (gardé tant que l'abonnement continue). */
   lancement?: Record<Periode, number>;
+  /** Titre de la liste : « Pour commencer », « Tout Gratuit, plus : »… */
+  inclusTitre: string;
   avantages: string[];
 };
 
@@ -36,42 +38,132 @@ export const FORFAITS: Forfait[] = [
   {
     id: 'gratuit',
     nom: 'Gratuit',
-    accroche: 'Pour découvrir Six',
+    accroche: 'Découvrir Six au quotidien',
     prix: { mois: 0, an: 0 },
+    inclusTitre: 'Pour commencer :',
     avantages: [
-      'Mercure : réponses rapides',
-      'Chat et Responsive',
+      'Responsive : réponses proposées à vos messages',
+      'Chat avec Mercure, le modèle rapide',
+      'Dictée et lecture à voix haute',
+      'Mémoire sur cet appareil',
       'Quelques tâches lourdes par semaine',
     ],
   },
   {
     id: 'plus',
     nom: 'Plus',
-    accroche: 'Pour le travail de tous les jours',
+    accroche: 'Travailler, écrire et automatiser',
     prix: { mois: 15, an: 12 },
     lancement: { mois: 12, an: 10 },
+    inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
-      'Tout ce que contient Gratuit',
-      'Environ 7 fois plus par session',
-      'Mercure, Vénus et Pluton',
-      'Cosinus : navigateur et fichiers',
-      'Rapports Word et présentations',
-      'Mémoire sur tous vos appareils',
+      'Environ 7 fois plus d’usage par session',
+      'Vénus et Pluton, les modèles les plus capables',
+      'Cosinus : l’agent qui navigue et travaille sur vos fichiers',
+      'Connecteurs : Gmail, Agenda, Drive, GitHub, Notion, Slack, Canva',
+      'Rapports Word et présentations prêts à envoyer',
+      'Tâches planifiées',
+      'Mémoire et projets sur tous vos appareils',
     ],
   },
   {
     id: 'ultra',
     nom: 'Ultra',
-    accroche: 'Pour aller beaucoup plus loin',
+    accroche: 'Pour ceux qui confient tout à Six',
     prix: { mois: 49, an: 40 },
+    inclusTitre: 'Tout Plus, plus :',
     avantages: [
-      'Tout ce que contient Plus',
-      '3 fois l’usage de Plus',
+      '3 fois l’usage de Plus, en session comme en semaine',
+      'Vos connecteurs au travail en arrière-plan',
+      'Tâches et fichiers beaucoup plus longs',
       'Priorité aux heures chargées',
-      'Fichiers et tâches plus longs',
+      'Nouveautés en avant-première',
     ],
   },
 ];
+
+/** Une valeur du tableau comparatif : inclus (true), absent (false) ou précisé (texte). */
+export type ValeurComparee = boolean | string;
+export type LigneComparee = {
+  libelle: string;
+  detail?: string;
+  v: Record<ForfaitId, ValeurComparee>;
+};
+
+/** Tableau « Comparer les forfaits », par morceaux. */
+export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
+  {
+    titre: 'Usage',
+    lignes: [
+      { libelle: 'Par session de 5 heures', v: { gratuit: 'Base', plus: '× 7', ultra: '× 20' } },
+      { libelle: 'Par semaine', v: { gratuit: 'Base', plus: '× 9', ultra: '× 26' } },
+      {
+        libelle: 'Crédits d’utilisation',
+        detail: 'Continuer une fois la limite atteinte',
+        v: { gratuit: true, plus: true, ultra: true },
+      },
+      { libelle: 'Priorité aux heures chargées', v: { gratuit: false, plus: false, ultra: true } },
+    ],
+  },
+  {
+    titre: 'Modèles',
+    lignes: [
+      { libelle: 'Mercure', detail: 'Rapide', v: { gratuit: true, plus: true, ultra: true } },
+      { libelle: 'Vénus', detail: 'Équilibré', v: { gratuit: false, plus: true, ultra: true } },
+      {
+        libelle: 'Pluton',
+        detail: 'Le plus capable',
+        v: { gratuit: false, plus: true, ultra: true },
+      },
+    ],
+  },
+  {
+    titre: 'Espaces',
+    lignes: [
+      { libelle: 'Responsive', v: { gratuit: true, plus: true, ultra: true } },
+      { libelle: 'Chat', v: { gratuit: true, plus: true, ultra: true } },
+      {
+        libelle: 'Cosinus',
+        detail: 'Navigateur, fichiers, ordinateur',
+        v: { gratuit: false, plus: true, ultra: true },
+      },
+      { libelle: 'Tâches planifiées', v: { gratuit: false, plus: true, ultra: 'Plus longues' } },
+    ],
+  },
+  {
+    titre: 'Connecteurs',
+    lignes: [
+      { libelle: 'Gmail, Agenda, Drive', v: { gratuit: false, plus: true, ultra: true } },
+      { libelle: 'GitHub', v: { gratuit: false, plus: true, ultra: true } },
+      { libelle: 'Notion, Slack, Canva', v: { gratuit: false, plus: true, ultra: true } },
+      {
+        libelle: 'En arrière-plan',
+        detail: 'Tâches qui utilisent vos connecteurs',
+        v: { gratuit: false, plus: false, ultra: true },
+      },
+    ],
+  },
+  {
+    titre: 'Documents',
+    lignes: [
+      { libelle: 'Rapports Word, présentations', v: { gratuit: false, plus: true, ultra: true } },
+      { libelle: 'Fichiers joints', v: { gratuit: 'Petits', plus: true, ultra: 'Très longs' } },
+      { libelle: 'Dictée et voix', v: { gratuit: true, plus: true, ultra: true } },
+    ],
+  },
+  {
+    titre: 'Mémoire et appareils',
+    lignes: [
+      { libelle: 'Mémoire sur l’appareil', v: { gratuit: true, plus: true, ultra: true } },
+      { libelle: 'Sur tous vos appareils', v: { gratuit: false, plus: true, ultra: true } },
+      { libelle: 'Cloud et partages', v: { gratuit: false, plus: true, ultra: true } },
+      { libelle: 'App de bureau, Remote', v: { gratuit: true, plus: true, ultra: true } },
+    ],
+  },
+];
+
+/** Les connecteurs (Gmail, GitHub…) : inclus dans Plus et Ultra. */
+export const connecteursInclus = (f: ForfaitId) => f !== 'gratuit';
 
 export function forfait(id: ForfaitId): Forfait {
   return FORFAITS.find((f) => f.id === id) ?? FORFAITS[0];

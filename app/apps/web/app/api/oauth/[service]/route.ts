@@ -12,6 +12,7 @@ import {
   prendreTicketService,
   serviceConfigure,
 } from '@/lib/services-oauth';
+import { refusConnecteurs } from '@/lib/droits';
 
 export const dynamic = 'force-dynamic';
 type Contexte = { params: Promise<{ service: string }> };
@@ -28,6 +29,11 @@ async function traiter(req: Request, { params }: Contexte) {
   if (bloque) return bloque;
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion à Six requise.');
+  // Se déconnecter reste toujours possible ; se connecter et utiliser demandent Plus ou Ultra.
+  if (req.method !== 'DELETE') {
+    const refus = await refusConnecteurs(req);
+    if (refus) return fail(402, refus);
+  }
   const nom = (await params).service;
   if (!(nom in SERVICES)) return fail(404, 'Service inconnu.');
   const service = nom as ServiceOAuth;

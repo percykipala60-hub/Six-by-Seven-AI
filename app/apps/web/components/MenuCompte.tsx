@@ -295,7 +295,7 @@ export function MenuCompte({
         </div>
         <hr />
         {mettreANiveau && (
-          <Element icon="haut" href="/reglages?v=facturation" onClick={onFermer}>
+          <Element icon="haut" href="/reglages?v=forfaits" onClick={onFermer}>
             Mettre le forfait à niveau
           </Element>
         )}

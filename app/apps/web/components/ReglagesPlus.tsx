@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Groupe, Ligne, LigneInfo, LigneInterrupteur, LigneLien } from './Liste';
-import { FacturationSix } from './Facturation';
+import { ForfaitSix, ForfaitsSix, MoyensPaiementSix } from './Facturation';
 import styles from './Facturation.module.css';
 import { lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
 import { FORFAITS, dans, jourEtHeure } from '@/lib/forfaits';
@@ -28,9 +28,14 @@ import { LIEN_CONDITIONS, LIEN_CONFIDENTIALITE, LIEN_MENTIONS } from '@/lib/lien
 type Ouvrir = (vue: string) => void;
 
 // ---------- Facturation ----------
-export function FacturationVue() {
-  return <FacturationSix />;
+/** Réglages → Forfait, Forfaits (choix) et Moyens de paiement. */
+export function FacturationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
+  return (
+    <ForfaitSix onChoisir={() => onOuvrir('forfaits')} onPaiement={() => onOuvrir('paiement')} />
+  );
 }
+export const ForfaitsVue = ForfaitsSix;
+export const PaiementVue = MoyensPaiementSix;
 
 // ---------- Utilisation : session de 5 h et semaine, comme chez les grands assistants ----------
 function Jauge({ label, part, bas }: { label: string; part: number; bas: string }) {
@@ -98,7 +103,7 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
             sous={
               u.forfait === 'gratuit' ? 'Environ 7 fois plus par session' : '3 fois l’usage de Plus'
             }
-            onClick={() => onOuvrir('facturation')}
+            onClick={() => onOuvrir('forfaits')}
           />
         </Groupe>
       )}

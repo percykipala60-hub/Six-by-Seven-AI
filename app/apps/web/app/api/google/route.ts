@@ -10,6 +10,7 @@ import {
   ErreurAcces,
   jetonGoogle,
 } from '@/lib/google-serveur';
+import { refusConnecteurs } from '@/lib/droits';
 
 /**
  * Actions Google faites APRÈS le clic de la personne sur une carte du chat : envoyer l'e-mail relu depuis son Gmail,
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
   if (bloque) return bloque;
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion à Six requise.');
+  const refus = await refusConnecteurs(req);
+  if (refus) return fail(402, refus);
   if (!gmailConfigure) return fail(503, 'La connexion Google doit être configurée sur le serveur.');
   const d = (await req.json().catch(() => ({}))) as Corps;
   try {

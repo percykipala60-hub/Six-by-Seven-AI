@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { guard, fail } from '@/lib/http';
+import { refusConnecteurs } from '@/lib/droits';
 import { utilisateurDeRequete, lireLienGmail, supprimerLienGmail } from '@/lib/supabase-serveur';
 import {
   gmailConfigure,
@@ -19,6 +20,8 @@ async function connexion(req: Request, demarrer: boolean) {
   if (bloque) return bloque;
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion à Six requise.');
+  const refus = await refusConnecteurs(req);
+  if (refus) return fail(402, refus);
   if (!gmailConfigure) return fail(503, 'La connexion Gmail doit être configurée sur le serveur.');
   try {
     if (demarrer) {

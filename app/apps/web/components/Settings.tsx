@@ -67,6 +67,8 @@ import {
   ConfidentialiteVue,
   ExporterDonnees,
   FacturationVue,
+  ForfaitsVue,
+  PaiementVue,
   InstructionsSix,
   NotificationsSixVue,
   UtilisationVue,
@@ -277,6 +279,8 @@ type Vue =
   | ''
   | 'compte'
   | 'facturation'
+  | 'forfaits'
+  | 'paiement'
   | 'utilisation'
   | 'apparence'
   | 'votre-six'
@@ -294,7 +298,9 @@ type Vue =
   | 'raccourcis';
 const TITRES: Record<Exclude<Vue, ''>, string> = {
   compte: 'Compte',
-  facturation: 'Facturation',
+  facturation: 'Forfait',
+  forfaits: 'Forfaits',
+  paiement: 'Moyens de paiement',
   utilisation: 'Utilisation',
   apparence: 'Apparence',
   'votre-six': 'Votre Six',
@@ -318,6 +324,8 @@ const ALIAS: Record<string, Exclude<Vue, ''>> = {
   style: 'votre-six',
   memoire: 'cloud',
   premium: 'facturation',
+  forfait: 'facturation',
+  paiements: 'paiement',
   sixtouch: 'cosinus',
   skills: 'focus',
 };
@@ -1146,7 +1154,9 @@ export function Settings() {
           <CloudSix onPremium={() => ouvrir('facturation')} />
         </>
       )}
-      {vue === 'facturation' && <FacturationVue />}
+      {vue === 'facturation' && <FacturationVue onOuvrir={(v) => ouvrir(v as Vue)} />}
+      {vue === 'forfaits' && <ForfaitsVue />}
+      {vue === 'paiement' && <PaiementVue />}
       {vue === 'utilisation' && <UtilisationVue onOuvrir={(v) => ouvrir(v as Vue)} />}
       {vue === 'compte' && <CompteVue />}
       {vue === 'notifications' && (
@@ -1195,9 +1205,18 @@ export function Settings() {
     {
       id: 'facturation',
       icon: 'billet',
-      label: 'Facturation',
-      sous: premium ? 'Six Premium' : 'Gratuit',
-      cles: 'facturation forfait premium abonnement payer paiement pass prix',
+      label: 'Forfait',
+      sous: premium ? 'Plus ou Ultra, crédits' : 'Gratuit, crédits d’utilisation',
+      cles: 'forfait facturation premium abonnement plus ultra gratuit prix crédits utilisation résilier',
+      groupe: 1,
+      mobile: 'compte',
+    },
+    {
+      id: 'paiement',
+      icon: 'carte',
+      label: 'Moyens de paiement',
+      sous: 'Carte, Mobile Money, App Store, factures',
+      cles: 'moyens paiement carte bancaire visa mastercard mobile money mpesa orange airtel app store factures reçus',
       groupe: 1,
       mobile: 'compte',
     },
@@ -1205,8 +1224,8 @@ export function Settings() {
       id: 'utilisation',
       icon: 'horloge',
       label: 'Utilisation',
-      sous: 'Messages et analyses du jour',
-      cles: 'utilisation limite quota messages analyses compteur jour',
+      sous: 'Session de 5 heures et semaine',
+      cles: 'utilisation limite quota session semaine jauge renouvellement',
       groupe: 1,
       mobile: 'compte',
     },

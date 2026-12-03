@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { fail, guard, readJson } from '@/lib/http';
+import { refusConnecteurs } from '@/lib/droits';
 import {
   ErreurGithub,
   adresseAutorisation,
@@ -45,6 +46,8 @@ export async function GET(req: Request) {
   if (!githubDisponible() || !adminDisponible()) return fail(503, INDISPONIBLE);
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion requise.');
+  const refus = await refusConnecteurs(req);
+  if (refus) return fail(402, refus);
   try {
     const lien = await lireLienGithub(u.id);
     if (!lien) {
@@ -85,6 +88,8 @@ export async function POST(req: Request) {
   if (!githubDisponible() || !adminDisponible()) return fail(503, INDISPONIBLE);
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion requise.');
+  const refus = await refusConnecteurs(req);
+  if (refus) return fail(402, refus);
   const corps = Retour.safeParse(await readJson(req, 2_000));
   if (!corps.success) return fail(400, 'Retour de GitHub invalide.');
   // Le retour doit venir d'une demande faite par ce compte il y a moins de 30 minutes (pas d'un lien piégé).
@@ -117,6 +122,8 @@ export async function DELETE(req: Request) {
   if (!adminDisponible()) return fail(503, INDISPONIBLE);
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion requise.');
+  const refus = await refusConnecteurs(req);
+  if (refus) return fail(402, refus);
   try {
     await supprimerLienGithub(u.id);
     return NextResponse.json({ relie: false }, { headers: SANS_CACHE });
