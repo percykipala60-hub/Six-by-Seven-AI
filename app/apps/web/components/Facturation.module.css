@@ -181,6 +181,49 @@
 .pack:not(:disabled):hover {
   border-color: var(--ink);
 }
+.pack[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+.autreMontant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+.autreMontant label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 180px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.autreChamp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.autreChamp input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+.autreMontant small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
 
 /* ---------- Forfaits : la page de choix ---------- */
 .titrePage {

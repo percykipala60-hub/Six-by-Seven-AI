@@ -333,8 +333,19 @@ export function coutDemande(modele: string | undefined, entree: number, sortie: 
  * que le coût (environ 0,15 $ par dollar de crédit). Sans abonnement.
  */
 export const MARGE_CREDITS = 2.5;
-export const PACKS_CREDITS = [5, 10, 25, 50] as const;
+/** Montants proposés (en dollars) ; « Autre » : la personne choisit le sien, à partir de CREDITS_MIN, sans plafond. */
+export const PACKS_CREDITS = [30, 50, 100] as const;
 export type PackCredits = (typeof PACKS_CREDITS)[number];
+export const CREDITS_MIN = 5;
+/** Garde-fou de saisie seulement (une faute de frappe), pas une limite voulue. */
+export const CREDITS_SAISIE_MAX = 1_000_000;
+
+/** Montant libre valide : un nombre entier de dollars, à partir de CREDITS_MIN. */
+export function montantCreditsValide(n: unknown): n is number {
+  return (
+    typeof n === 'number' && Number.isInteger(n) && n >= CREDITS_MIN && n <= CREDITS_SAISIE_MAX
+  );
+}
 
 /** Une analyse Responsive : petite demande Mercure, coût forfaitaire. */
 export const COUT_ANALYSE = 2;

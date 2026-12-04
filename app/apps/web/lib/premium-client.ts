@@ -31,10 +31,7 @@ export type OffrePremium = {
     | 'ultra-an'
     | 'ultraplus-mois'
     | 'ultraplus-an'
-    | 'credits-5'
-    | 'credits-10'
-    | 'credits-25'
-    | 'credits-50';
+    | `credits-${number}`;
   jours: number;
   montant: number;
   devise: string;

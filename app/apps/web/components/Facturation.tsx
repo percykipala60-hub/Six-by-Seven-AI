@@ -16,6 +16,8 @@ import {
   type ForfaitId,
   type Periode,
   type ValeurComparee,
+  CREDITS_MIN,
+  montantCreditsValide,
 } from '@/lib/forfaits';
 import {
   dansAppNative,
@@ -371,6 +373,8 @@ export function CreditsSix() {
   const f = useFacturation();
   const [caisse, setCaisse] = useState<ArticleCaisse | null>(null);
   const [packs, setPacks] = useState(false);
+  // « Autre » : la personne choisit son montant (à partir de CREDITS_MIN dollars, sans plafond).
+  const [autre, setAutre] = useState<string | null>(null);
   const { etat } = f;
   if (!etat) return null;
   const credits = etat.credits ?? { solde: 0, actif: true, packs: [] };
@@ -442,7 +446,63 @@ export function CreditsSix() {
               </button>
             );
           })}
+          {/* Montant libre : par carte seulement (Apple n'accepte que des prix fixes). */}
+          {!f.natif && (
+            <button
+              type="button"
+              className={styles.pack}
+              aria-expanded={autre !== null}
+              onClick={() => setAutre(autre === null ? '' : null)}
+            >
+              <b>Autre</b>
+              <span>Votre montant</span>
+            </button>
+          )}
         </div>
+      )}
+      {packs && autre !== null && !f.natif && (
+        <form
+          className={styles.autreMontant}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = Number(autre.replace(',', '.'));
+            if (!montantCreditsValide(n)) return;
+            setCaisse({
+              id: `credits-${n}`,
+              titre: 'Crédits d’utilisation Six',
+              detail: 'Ajoutés à votre solde, sans expiration',
+              montant: n,
+            });
+          }}
+        >
+          <label>
+            <span>Montant en dollars</span>
+            <span className={styles.autreChamp}>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={CREDITS_MIN}
+                step={1}
+                placeholder="Par exemple 900"
+                value={autre}
+                onChange={(e) => setAutre(e.target.value)}
+              />
+              <b>$</b>
+            </span>
+          </label>
+          <button
+            type="submit"
+            className={styles.btn}
+            disabled={!montantCreditsValide(Number(autre.replace(',', '.')))}
+          >
+            Ajouter
+          </button>
+          <small>
+            {autre && !montantCreditsValide(Number(autre.replace(',', '.')))
+              ? `Un nombre entier de dollars, à partir de ${CREDITS_MIN} $.`
+              : `À partir de ${CREDITS_MIN} $, sans plafond.`}
+          </small>
+        </form>
       )}
     </Section>
   );

@@ -17,10 +17,10 @@ export const PRODUIT_APPLE: Record<OffrePremium['id'], string> = {
   'ultra-an': 'com.sevenai.six.ultra.annuel',
   'ultraplus-mois': 'com.sevenai.six.ultraplus.mensuel',
   'ultraplus-an': 'com.sevenai.six.ultraplus.annuel',
-  'credits-5': 'com.sevenai.six.credits.5',
-  'credits-10': 'com.sevenai.six.credits.10',
-  'credits-25': 'com.sevenai.six.credits.25',
+  // Apple n'accepte que des prix fixes : pas de montant libre sur iPhone (seulement par carte).
+  'credits-30': 'com.sevenai.six.credits.30',
   'credits-50': 'com.sevenai.six.credits.50',
+  'credits-100': 'com.sevenai.six.credits.100',
 };
 
 type Transaction = { jws: string; transactionId: string };

@@ -96,8 +96,20 @@ describe('reçu', () => {
 describe('crédits d’utilisation', () => {
   it('packs sans durée, reconnus comme offres', async () => {
     const { offre, packsCredits, estCredits, forfaitDeLOffre } = await import('@/lib/premium');
-    expect(packsCredits().map((o) => o.montant)).toEqual([5, 10, 25, 50]);
-    expect(offre('credits-10')).toMatchObject({ jours: 0, montant: 10, devise: 'USD' });
+    expect(packsCredits().map((o) => o.montant)).toEqual([30, 50, 100]);
+    expect(offre('credits-50')).toMatchObject({ jours: 0, montant: 50, devise: 'USD' });
+    // « Autre » : montant libre, entier, à partir de 5 $, sans plafond voulu.
+    expect(offre('credits-900')).toMatchObject({ jours: 0, montant: 900 });
+    expect(offre('credits-5')).toMatchObject({ montant: 5 });
+    for (const refuse of [
+      'credits-4',
+      'credits-1',
+      'credits-0',
+      'credits-07',
+      'credits-5.5',
+      'credits--5',
+    ])
+      expect(offre(refuse)).toBeNull();
     expect(estCredits('credits-25')).toBe(true);
     expect(estCredits('plus-mois')).toBe(false);
     expect(forfaitDeLOffre('ultra-an')).toBe('ultra');

@@ -9,6 +9,7 @@ import {
 } from './supabase-serveur';
 import {
   PACKS_CREDITS,
+  montantCreditsValide,
   forfait as infosForfait,
   prixAnnuel,
   prixForfait,
@@ -35,10 +36,8 @@ export type OffreId =
   | 'ultra-an'
   | 'ultraplus-mois'
   | 'ultraplus-an'
-  | 'credits-5'
-  | 'credits-10'
-  | 'credits-25'
-  | 'credits-50';
+  /** Crédits : un montant en dollars (30, 50, 100 proposés, ou un montant libre à partir de 5). */
+  | `credits-${number}`;
 export type Offre = { id: OffreId; jours: number; montant: number; devise: string };
 
 /** Prix réglables dans l'environnement du serveur (PREMIUM_PRIX_7J, PREMIUM_PRIX_30J, PREMIUM_DEVISE). */
@@ -90,6 +89,10 @@ export function packsCredits(): Offre[] {
 export const estCredits = (id: string) => id.startsWith('credits-');
 
 export function offre(id: unknown): Offre | null {
+  // Montant libre (« Autre ») : credits-<dollars>, nombre entier à partir de CREDITS_MIN.
+  const libre = typeof id === 'string' ? /^credits-([1-9]\d{0,6})$/.exec(id) : null;
+  if (libre && montantCreditsValide(Number(libre[1])))
+    return { id: id as OffreId, jours: 0, montant: Number(libre[1]), devise: 'USD' };
   return [...offres(), ...abonnements(), ...packsCredits()].find((o) => o.id === id) ?? null;
 }
 
