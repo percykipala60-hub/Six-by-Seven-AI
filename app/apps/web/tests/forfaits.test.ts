@@ -177,8 +177,13 @@ describe('coût prudent', () => {
   it('un modèle inconnu est compté au tarif le plus cher', () => {
     expect(coutDemande('modele-inconnu', 2000, 500)).toBeCloseTo(45);
     expect(coutDemande('claude-fable-5-1', 2000, 500)).toBeCloseTo(45);
-    expect(coutDemande('claude-opus-5-5', 2000, 500)).toBeCloseTo(22.5);
-    expect(coutDemande('claude-sonnet-5-5', 2000, 500)).toBeCloseTo(13.5);
+    // Les autres au vrai prix d'Anthropic (les limites sont en dollars réels).
+    expect(coutDemande('claude-opus-5-5', 2000, 500)).toBeCloseTo(18);
+    expect(coutDemande('claude-sonnet-5-5', 2000, 500)).toBeCloseTo(9);
+    expect(coutDemande('claude-haiku-5-5', 2000, 500)).toBeCloseTo(0.45);
+    // Haiku 5.5 au-delà de 100 000 jetons d'entrée : 0,50 / 2,50 $.
+    expect(coutDemande('claude-haiku-5-5', 2000, 500, 150_000)).toBeCloseTo(2.25);
+    expect(coutDemande('claude-haiku-4-5-20251001', 2000, 500)).toBeCloseTo(4.5);
   });
 });
 

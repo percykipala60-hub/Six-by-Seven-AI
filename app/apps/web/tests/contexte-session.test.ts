@@ -40,7 +40,7 @@ describe('bloc Contexte du panneau de session', () => {
 describe('prix d’un appel selon le modèle réellement utilisé', () => {
   it('le modèle local ne coûte rien, Sonnet est compté au tarif Sonnet', () => {
     expect(coutDemande('qwen3.5:9b', 1_000_000, 0)).toBe(0);
-    expect(coutDemande('claude-sonnet-5-5', 1_000_000, 0)).toBe(3000);
+    expect(coutDemande('claude-sonnet-5-5', 1_000_000, 0)).toBe(2000);
     // Sans nom de modèle : le tarif le plus cher (on ne sous-estime jamais).
     expect(coutDemande(undefined, 1_000_000, 0)).toBe(10_000);
   });

@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { UsageJetons } from './types';
 
-type SurCout = (entree: number, sortie: number, modele: string | undefined) => void;
+type SurCout = (
+  entree: number,
+  sortie: number,
+  modele: string | undefined,
+  /** Taille réelle de l'entrée (sans pondération du cache). */
+  brut?: number,
+) => void;
 type Mesure = {
   usage?: UsageJetons;
   modele?: string;
@@ -67,7 +73,7 @@ export function compterJetons(
       typeof entreeCoutee === 'number' && Number.isFinite(entreeCoutee) && entreeCoutee >= 0
         ? Math.ceil(entreeCoutee)
         : entree;
-    demande.surCout?.(coutee, sortie, modeleAppel || demande.modele);
+    demande.surCout?.(coutee, sortie, modeleAppel || demande.modele, entree);
   } catch {
     /* idem pour les limites du forfait */
   }

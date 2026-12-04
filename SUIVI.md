@@ -6,6 +6,8 @@ _Dernière mise à jour : 03/12/2026, 21:30_
 
 ## En cours
 
+- **04/12 : quotas au vrai prix (la personne : « 2, 3 messages et c'est fini »)**. Le barème comptait trop cher : Haiku 5.5 10 fois (1 / 5 $ au lieu de 0,10 / 0,50 $), Sonnet 5.5 1,5 fois, Opus 5.5 1,25 fois, cache écrit 2 fois au lieu de 1,25 (5 min). Les limites étant en dollars réels, c'était pris sur le quota des gens. Corrigé (`coutDemande`, `coutAppel` avec le détail 5 min / 1 h du cache, palier Haiku 5.5 au-delà de 100 000 jetons). Comptes gratuits et petites analyses : **Haiku 5.5** (au lieu de Haiku 4.5), réflexion coupée (effort plafonné à high). Avertissement Pluton : « environ 9 fois plus que Vénus » (vrai prix). Limites inchangées → toujours aucune perte (tests de rentabilité OK). Ordre de grandeur gratuit : ~0,004 $ par tâche sur l'ordinateur (une douzaine par session), quelques dixièmes de centime par message de chat.
+
 - **04/12 (suite) : Six pilote l'ordinateur avec le moteur, pastille compacte, bloc Contexte juste**. Fait :
   - Mis en ligne (commits ab4cabc et avant) : site OK, relais du moteur prêt (`disponible: true`).
   - **Outil « ordinateur » dans le moteur** (`agent.cjs`, outil `mcp__six__ordinateur`, toujours chargé) : passe par `ordinateur.cjs` (mêmes accords par application, interdits, refus des mots de passe et des clics engageants, Ctrl+Alt+Échap). La capture d'écran arrive au modèle comme une image. Outils sans interface écartés (questions à choix, réveils…).

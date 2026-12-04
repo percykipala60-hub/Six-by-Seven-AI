@@ -5,7 +5,8 @@ import {
   modeleLocalGamme,
   premiumSelonGamme,
   reflexionLocale,
-  effortEnLigne,
+  effortPour,
+  sansReflexion,
   jetonsReflexionEnLigne,
   accepteEffort,
   estPluton,
@@ -61,11 +62,11 @@ const FALLBACK_MODELS = new Set([
 function logUsage(model: string, u: Anthropic.Beta.BetaUsage): void {
   const ecrit = u.cache_creation_input_tokens ?? 0;
   const lu = u.cache_read_input_tokens ?? 0;
-  // Le cache à son vrai prix : relu à 0,1 fois le prix de l'entrée, écrit à 2 fois au plus (durée longue).
+  // Le cache à son vrai prix : relu à 0,1 fois le prix de l'entrée, écrit à 1,25 fois (cache de 5 minutes).
   compterJetons(
     u.input_tokens + ecrit + lu,
     u.output_tokens,
-    u.input_tokens + ecrit * 2 + lu * 0.1,
+    u.input_tokens + ecrit * 1.25 + lu * 0.1,
     model,
   );
   console.info(
@@ -82,12 +83,12 @@ const claude: Provider = {
   // Pluton (forfaits payants) : vraiment un modèle plus puissant (CLAUDE_MODEL_PLUTON, classe Opus par défaut).
   model: (role, premium = true) =>
     role === 'analyse'
-      ? env('CLAUDE_MODEL_ANALYSE') || 'claude-haiku-4-5-20251001'
+      ? env('CLAUDE_MODEL_ANALYSE') || 'claude-haiku-5-5'
       : premium && estPluton()
         ? env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5'
         : premium
           ? env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5'
-          : env('CLAUDE_MODEL_REDACTION_GRATUIT') || 'claude-haiku-4-5-20251001',
+          : env('CLAUDE_MODEL_REDACTION_GRATUIT') || 'claude-haiku-5-5',
   async call(model, system, user, maxTokens, signal, history, images, surModele) {
     const client = new Anthropic({
       apiKey: env('ANTHROPIC_API_KEY'),
@@ -101,7 +102,8 @@ const claude: Provider = {
           model,
           max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
           // Pluton réfléchit plus longtemps que Vénus (lib/reglages-modele-serveur.ts).
-          ...(accepteEffort(model) ? { output_config: { effort: effortEnLigne() } } : {}),
+          ...(accepteEffort(model) ? { output_config: { effort: effortPour(model) } } : {}),
+          ...(sansReflexion(model) ? { thinking: { type: 'disabled' as const } } : {}),
           // Cache sur le prompt système, identique pour tous : relu à ~0,1x du prix pendant 5 min.
           // En dessous du minimum du modèle (512 tokens pour Sonnet 5.5, 4096 pour Haiku 4.5), l'API l'ignore sans frais.
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
@@ -538,7 +540,8 @@ const claudeOutils: AppelAvecOutils = async (
         {
           model,
           max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
-          ...(accepteEffort(model) ? { output_config: { effort: effortEnLigne() } } : {}),
+          ...(accepteEffort(model) ? { output_config: { effort: effortPour(model) } } : {}),
+          ...(sansReflexion(model) ? { thinking: { type: 'disabled' as const } } : {}),
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
           messages: msgs,
           tools: outils.map((o) => ({

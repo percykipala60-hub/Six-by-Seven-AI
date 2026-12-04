@@ -67,7 +67,7 @@ export const COMMANDES: Commande[] = [
   },
   {
     nom: 'pluton',
-    description: 'Le plus puissant · consomme environ 7 fois plus que Vénus',
+    description: 'Le plus puissant · consomme environ 9 fois plus que Vénus',
     groupe: 'Modèles',
     effet: { type: 'modele', gamme: 'pluton' },
   },

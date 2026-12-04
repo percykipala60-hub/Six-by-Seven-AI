@@ -224,8 +224,8 @@ ${dernier.content}`;
   // Dépense de cette demande (millièmes de dollar), pour le budget de la tâche et la jauge en direct.
   let depense = 0;
   let surDepense: ((total: number) => void) | null = null;
-  surCoutDemande((entree, sortie, modele) => {
-    const cout = coutDemande(modele, entree, sortie);
+  surCoutDemande((entree, sortie, modele, brut) => {
+    const cout = coutDemande(modele, entree, sortie, brut);
     depense += cout;
     surDepense?.(depense);
     void (payeur ? depenserCredits(payeur.id, cout) : noterUsage(a, cout));

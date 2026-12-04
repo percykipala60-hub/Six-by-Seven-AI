@@ -65,7 +65,7 @@ describe('Mercure, Vénus, Pluton, effort et façon de faire', () => {
 });
 
 describe('Pluton : un vrai modèle plus puissant', () => {
-  it('reconnu, et l’avertissement « environ 7 fois plus que Vénus » reste vrai', async () => {
+  it('reconnu, et l’avertissement « environ 9 fois plus que Vénus » reste vrai', async () => {
     const { estPluton } = await import('@/lib/reglages-modele-serveur');
     const { coutDemande } = await import('@/lib/forfaits');
     expect(estPluton(r({ gamme: 'pluton' }))).toBe(true);
@@ -73,7 +73,7 @@ describe('Pluton : un vrai modèle plus puissant', () => {
     // Pluton : classe Opus, environ 3 000 jetons de réflexion en plus de la réponse.
     const rapport =
       coutDemande('claude-opus-5-5', 2000, 3500) / coutDemande('claude-sonnet-5-5', 2000, 500);
-    expect(rapport).toBeGreaterThan(6);
-    expect(rapport).toBeLessThan(8);
+    expect(rapport).toBeGreaterThan(8);
+    expect(rapport).toBeLessThan(10);
   });
 });

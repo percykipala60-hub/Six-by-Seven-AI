@@ -307,22 +307,41 @@ export function economieAnnuelle(f: Forfait, lancementOuvert: boolean): number {
 
 /**
  * Coût réel d'une demande, en millièmes de dollar, d'après le modèle et les jetons réellement utilisés.
- * Prix publics par million de jetons (entrée / sortie), arrondis vers le haut : on ne sous-estime jamais un coût.
- * Moteur local : rien. Petits : 1 / 5 $. Moyens : 3 / 15 $. Opus : 5 / 25 $. Fable et tout modèle non reconnu :
- * 10 / 50 $. Le cache est compté à son vrai prix en amont (lib/ai.ts) : relu à 0,1 fois, écrit à 2 fois au plus.
+ * Prix publics d'Anthropic par million de jetons (entrée / sortie), au vrai prix : les limites sont en dollars réels,
+ * on ne compte donc ni plus (ce serait prendre sur le quota des gens) ni moins (on perdrait de l'argent).
+ * Moteur local : rien. Haiku 5.5 : 0,10 / 0,50 $ (0,50 / 2,50 $ au-delà de 100 000 jetons d'entrée). Sonnet 5 et
+ * 5.5 : 2 / 10 $. Opus 5.5 : 4 / 20 $. Opus 5 et plus anciens : 5 / 25 $. Fable 5.2 : 8 / 40 $. Tout modèle non
+ * reconnu : le tarif le plus cher connu (10 / 50 $). Le cache est compté en amont (lib/ai.ts, lib/relais-agent.ts) :
+ * relu à 0,1 fois, écrit à 1,25 fois (5 minutes) ou 2 fois (1 heure).
+ * `promptBrut` : taille réelle de l'entrée (sans pondération du cache), pour le palier de Haiku 5.5.
  */
-export function coutDemande(modele: string | undefined, entree: number, sortie: number): number {
+export function coutDemande(
+  modele: string | undefined,
+  entree: number,
+  sortie: number,
+  promptBrut = entree,
+): number {
   const m = (modele ?? '').toLowerCase();
   const [pe, ps] = /ollama|qwen|local|six-/.test(m)
     ? [0, 0]
-    : /haiku|mini|nano|flash|lite|small|8b|7b|9b/.test(m)
-      ? [1, 5]
-      : /sonnet|venus|vénus|gpt-4o|medium/.test(m)
-        ? [3, 15] // Sonnet 5.5 : 2 / 10 $ en vrai, compté 3 / 15 par prudence
-        : /opus/.test(m)
-          ? [5, 25] // Opus 5.5 : 4 / 20 $, Opus 5 : 5 / 25 $
-          : // Fable (10 / 50 $) et tout modèle non reconnu : le tarif le plus cher connu.
-            [10, 50];
+    : /claude-haiku-5/.test(m)
+      ? promptBrut > 100_000
+        ? [0.5, 2.5]
+        : [0.1, 0.5]
+      : /haiku|mini|nano|flash|lite|small|8b|7b|9b/.test(m)
+        ? [1, 5]
+        : /claude-sonnet-5/.test(m)
+          ? [2, 10]
+          : /sonnet|venus|vénus|gpt-4o|medium/.test(m)
+            ? [3, 15]
+            : /claude-opus-5-5/.test(m)
+              ? [4, 20]
+              : /opus/.test(m)
+                ? [5, 25]
+                : /claude-fable-5-2/.test(m)
+                  ? [8, 40]
+                  : // Autres Fable et tout modèle non reconnu : le tarif le plus cher connu.
+                    [10, 50];
   // $ par million de jetons → millièmes de dollar.
   return (entree * pe + sortie * ps) / 1000;
 }

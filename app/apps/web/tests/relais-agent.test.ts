@@ -27,14 +27,22 @@ describe('relais du moteur d’agent (app de bureau → Claude)', () => {
     });
   });
 
-  it('compte le cache à son vrai prix (relu 0,1 fois)', () => {
-    // Opus compté 5 / 25 $ : (1000 + 50 000 × 0,1) × 5 + 2000 × 25 = 80 000 → 80 millièmes de dollar.
+  it('compte le cache à son vrai prix (relu 0,1 fois, écrit 1,25 ou 2 fois)', () => {
+    // Opus 5.5 à 4 / 20 $ : (1000 + 50 000 × 0,1) × 4 + 2000 × 20 = 64 000 → 64 millièmes de dollar.
+    expect(
+      coutAppel('claude-sonnet-5-5', {
+        input_tokens: 0,
+        cache_creation_input_tokens: 10_000,
+        cache_creation: { ephemeral_5m_input_tokens: 6000, ephemeral_1h_input_tokens: 4000 },
+        output_tokens: 0,
+      }),
+    ).toBeCloseTo(((6000 * 1.25 + 4000 * 2) * 2) / 1000, 5);
     expect(
       coutAppel('claude-opus-5-5', {
         input_tokens: 1000,
         cache_read_input_tokens: 50000,
         output_tokens: 2000,
       }),
-    ).toBeCloseTo(80, 5);
+    ).toBeCloseTo(64, 5);
   });
 });

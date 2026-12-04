@@ -28,7 +28,7 @@ export const GAMMES: { id: Gamme; nom: string; description: string; avertissemen
     id: 'pluton',
     nom: 'Pluton',
     description: 'Notre modèle le plus puissant : réfléchit longuement avant de répondre',
-    avertissement: 'Consomme environ 7 fois plus que Vénus',
+    avertissement: 'Consomme environ 9 fois plus que Vénus',
   },
 ];
 

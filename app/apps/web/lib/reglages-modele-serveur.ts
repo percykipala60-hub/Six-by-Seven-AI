@@ -116,6 +116,20 @@ export function jetonsReflexionEnLigne(r: ReglagesModele = reglagesCourants()): 
   return r.gamme === 'pluton' ? 3000 : 0;
 }
 
+/**
+ * Haiku 5 : réflexion coupée (réponses courtes sans réponse vide, coût le plus bas). L'API ne l'accepte qu'avec un
+ * effort « high » au plus : voir effortPour.
+ */
+export function sansReflexion(modele: string): boolean {
+  return /claude-haiku-5/.test(modele);
+}
+
+/** Effort pour ce modèle : celui des réglages, plafonné à « high » quand la réflexion est coupée. */
+export function effortPour(modele: string, r: ReglagesModele = reglagesCourants()): EffortEnLigne {
+  const e = effortEnLigne(r);
+  return sansReflexion(modele) && (e === 'xhigh' || e === 'max') ? 'high' : e;
+}
+
 /** Modèles en ligne qui acceptent le paramètre « effort » (les plus anciens le refusent). */
 export function accepteEffort(modele: string): boolean {
   return /claude-(opus|sonnet|haiku)-5|claude-fable|claude-mythos/.test(modele);

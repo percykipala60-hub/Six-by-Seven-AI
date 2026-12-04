@@ -24,6 +24,8 @@ export type UsageFlux = {
   output_tokens?: number;
   cache_creation_input_tokens?: number;
   cache_read_input_tokens?: number;
+  /** Détail de l'écriture en cache : 5 minutes (1,25 fois le prix) ou 1 heure (2 fois). */
+  cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
 };
 
 /** Coût (millièmes de dollar) d'un appel, cache à son vrai prix. */
@@ -31,7 +33,14 @@ export function coutAppel(modele: string, u: UsageFlux): number {
   const entree = u.input_tokens ?? 0;
   const ecrit = u.cache_creation_input_tokens ?? 0;
   const lu = u.cache_read_input_tokens ?? 0;
-  return coutDemande(modele, entree + ecrit * 2 + lu * 0.1, u.output_tokens ?? 0);
+  const uneHeure = Math.min(ecrit, u.cache_creation?.ephemeral_1h_input_tokens ?? 0);
+  const ecritCoute = (ecrit - uneHeure) * 1.25 + uneHeure * 2;
+  return coutDemande(
+    modele,
+    entree + ecritCoute + lu * 0.1,
+    u.output_tokens ?? 0,
+    entree + ecrit + lu,
+  );
 }
 
 /**
