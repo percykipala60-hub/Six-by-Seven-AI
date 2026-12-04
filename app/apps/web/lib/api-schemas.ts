@@ -156,7 +156,15 @@ export const ResumeBodySchema = z.object({
 });
 
 /** Message envoyé pendant que Six travaille sur une tâche (lib/agent/messages-arrives.ts). */
-export const AjoutBodySchema = z.object({
-  tache: z.string().regex(TACHE_ID),
-  texte: z.string().trim().min(1).max(CHAT_MAX_CONTENT),
-});
+export const AjoutBodySchema = z
+  .object({
+    tache: z.string().regex(TACHE_ID),
+    texte: z.string().trim().max(CHAT_MAX_CONTENT),
+    /** Photos jointes au message envoyé pendant le travail : Six les voit aussitôt, comme le texte. */
+    images: z
+      .array(ImageJointeSchema)
+      .max(CHAT_IMAGES_MAX)
+      .refine((l) => l.reduce((n, i) => n + i.data.length, 0) <= CHAT_IMAGES_TOTAL_MAX)
+      .optional(),
+  })
+  .refine((b) => b.texte.length > 0 || Boolean(b.images?.length), 'Message vide.');

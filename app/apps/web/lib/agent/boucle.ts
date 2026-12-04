@@ -16,7 +16,7 @@ import { demandeCommande, demandeOrdinateur } from '@/lib/agent/pont-ordinateur'
 import { demandeNavigateurInterne } from '@/lib/agent/demande-navigation';
 import type { ChatMessage } from '@/lib/types';
 import { ficheStyle } from './memoire-documents';
-import { consigneArrivee } from './messages-arrives';
+import { consigneArrivee, type MessageArrive } from './messages-arrives';
 import {
   definitionsOutils,
   executerOutil,
@@ -314,7 +314,7 @@ export async function executerAgent({
   surAction?: (action: ActionAgent) => void;
   annulation?: AbortSignal;
   /** Messages envoyés par la personne pendant le travail (lib/agent/messages-arrives.ts), repris entre deux étapes. */
-  arrivees?: () => string[];
+  arrivees?: () => MessageArrive[];
   skill?: ChoixSkill;
   /** Réglages → Capacités : outils retirés et consignes ajoutées quand une capacité est coupée. */
   capacites?: Capacites;
@@ -557,29 +557,34 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
   }
 
   // Messages arrivés en plein travail : affichés comme reçus, puis donnés à Six, qui adapte son plan sans s'arrêter.
-  const recevoir = (): string | null => {
+  const recevoir = (): { role: 'user'; content: string; images?: ImageAgent[] } | null => {
     const arrives = arrivees?.() ?? [];
     if (!arrives.length) return null;
-    for (const m of arrives) {
-      const texte = `Message reçu : « ${m.length > 90 ? `${m.slice(0, 89)}…` : m} »`;
+    for (const { texte: m, images: im } of arrives) {
+      const vu = m || (im?.length ? 'photo' : '');
+      const texte = `Message reçu : « ${vu.length > 90 ? `${vu.slice(0, 89)}…` : vu} »${
+        m && im?.length ? ` + ${im.length} photo${im.length > 1 ? 's' : ''}` : ''
+      }`;
       etapes.push(texte);
       surEtape(texte);
     }
-    return consigneArrivee(arrives);
+    const photos = arrives.flatMap((a) => a.images ?? []).slice(0, 8);
+    return {
+      role: 'user',
+      content: consigneArrivee(arrives),
+      ...(photos.length ? { images: photos } : {}),
+    };
   };
   for (let tour = 0; tour < TOURS_MAX; tour++) {
     if (annulation?.aborted) break;
     const arrivee = recevoir();
-    if (arrivee) messages.push({ role: 'user', content: arrivee });
+    if (arrivee) messages.push(arrivee);
     const r = await appelAgent(system, messages, outils, jetonsParTour, premium, annulation);
     if (!r.appels.length) {
       // Six allait répondre, mais un message vient d'arriver : il en tient compte au lieu de finir sans lui.
       const tardif = tour < TOURS_MAX - 1 ? recevoir() : null;
       if (tardif) {
-        messages.push(
-          { role: 'assistant', content: r.texte || 'Je continue.' },
-          { role: 'user', content: tardif },
-        );
+        messages.push({ role: 'assistant', content: r.texte || 'Je continue.' }, tardif);
         continue;
       }
       // Six annonce un fichier enregistré sans l'avoir fait (fréquent avec un petit modèle) : on le relance une fois

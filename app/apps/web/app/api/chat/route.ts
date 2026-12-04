@@ -380,7 +380,14 @@ ${dernier.content}`;
   // Six en ligne : le serveur écrit la pièce (Claude) et l'app de bureau la construit dans le SolidWorks de la
   // personne (apps/bureau/cao.cjs) ; aucune clé ni aucun modèle sur l'ordinateur.
   // La photo jointe au message (l'objet à modéliser) va aussi au modélisateur : il voit ce que la personne montre.
-  const images = parsed.data.images ?? [];
+  const images = [...(parsed.data.images ?? [])];
+  /** Messages reçus en plein travail : leurs photos rejoignent celles que voit le modélisateur. */
+  const recevoirArrivees = (tache: string) => {
+    const m = prendreMessages(tache);
+    for (const a of m) if (a.images?.length) images.unshift(...a.images);
+    images.splice(8);
+    return m;
+  };
   const outilCao = (dossier?: string, envoyer?: (o: unknown) => void) => {
     if (demandeLocale(req) && process.platform === 'win32')
       return {
@@ -467,7 +474,7 @@ ${dernier.content}`;
             surEtape: (texte) => envoyer({ type: 'etape', texte }),
             surAction: (action) => envoyer({ type: 'action', action }),
             annulation: req.signal,
-            arrivees: () => (tache ? prendreMessages(tache) : []),
+            arrivees: () => (tache ? recevoirArrivees(tache) : []),
           });
           envoyer({
             type: 'fin',
@@ -615,7 +622,7 @@ ${dernier.content}`;
             surPlan: (taches) => envoyer({ type: 'plan', taches }),
             surAction: (action) => envoyer({ type: 'action', action }),
             annulation: req.signal,
-            arrivees: () => (tache ? prendreMessages(tache) : []),
+            arrivees: () => (tache ? recevoirArrivees(tache) : []),
           });
           envoyer({
             type: 'fin',

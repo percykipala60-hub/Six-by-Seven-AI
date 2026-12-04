@@ -47,7 +47,7 @@ Opérations :
 - {"op": "enlevement", "profondeur": P | "traversant": true, "depart": D, "inverser": true} : enlève de la matière à partir de la dernière esquisse.
 - {"op": "revolution", "angle": 360} : fait TOURNER la dernière esquisse autour de son « axe » (sphère, cône, axe épaulé, poulie…). L'esquisse contient un profil fermé + un élément « axe ».
 Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]} ; {"type": "arc", "centre": [x, y], "rayon": R, "debut": angle°, "fin": angle°} ; {"type": "ligne", "de": [x, y], "a": [x, y]} ; {"type": "axe", "de": [x, y], "a": [x, y]} (axe de révolution).
-RÉPÉTITION (motifs : crampons d'un pneu, dents d'un engrenage, rayons, trous sur un cercle, nervures) — n'écris JAMAIS les copies une par une :
+RÉPÉTITION (motifs répétés), au lieu d'écrire les copies une par une :
 {"type": "repetition", "nombre": N, "element": { un élément ci-dessus }, "centre": [x, y] (défaut [0, 0]), "angle_total": 360 (défaut), "decalage": angle° (facultatif)} : N copies de l'élément tournées autour du centre, réparties sur « angle_total ».
 {"type": "repetition", "nombre": N, "element": { ... }, "pas": [dx, dy]} : N copies en ligne droite, chacune décalée de « pas ».
 Les copies ne doivent pas se toucher. Une répétition peut contenir une autre répétition (deux rangées décalées : deux répétitions avec des « decalage » différents).
@@ -259,18 +259,7 @@ function modeleLocalCao(env: Env): string | undefined {
 }
 
 const CONSIGNE_OBJET = `
-Objet réel (grenade, bouteille, lampe, manette, pneu…) : si une image est jointe, regarde-la d'abord : quel objet, quelles proportions, quels motifs (combien de crampons, de dents, de rayons, leur forme et leur disposition). Puis décompose-le comme un mécanicien, avec des cotes réelles de ce type d'objet (un pneu VTT 29 pouces : Ø740 mm, largeur 57 mm) :
-- corps arrondi, ovale ou annulaire → « revolution » d'un profil fermé (polygone qui suit la section : calcule ses points, par exemple un arc échantillonné tous les 5 à 10°) autour d'un axe ;
-- bouchons, goupilles, anneaux, tiges → cylindres (cercle + extrusion), posés avec « depart » au bon niveau ;
-- pièces plates (levier, ailette, poignée) → polygone qui suit le contour, extrudé sur le bon plan ;
-- reliefs répétés (crampons, dents, nervures, trous) → UNE « repetition » par rangée, jamais des copies écrites à la main ; garde leur vrai nombre (un pneu VTT a 60 à 100 crampons par rangée).
-Méthode pour un objet de révolution à motifs (pneu, engrenage, jante, molette) :
-1) esquisse sur « face » : la section (polygone) d'un seul côté + un « axe » vertical en x = 0 ; « revolution » 360 → l'axe de l'objet est l'axe vertical (Y), son plan médian est le plan « dessus » ;
-2) esquisse sur « dessus » : une « repetition » circulaire du motif (polygone posé sur le rayon extérieur, qui mord de 1 à 2 mm dans le corps pour se souder) ; « extrusion » « symetrique » de la hauteur du motif ;
-3) rangées latérales (épaules) : autre esquisse sur « dessus », « repetition » avec un « decalage » d'un demi-pas, extrudée avec « depart » vers l'avant, puis la même esquisse extrudée avec « depart » et « inverser » pour l'autre côté.
-Exemple, pneu VTT 29 pouces (Ø740, largeur 57, 90 crampons au centre et 90 décalés sur chaque épaule) :
-{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[340, 28.5], [358, 22], [366, 10], [369, 0], [366, -10], [358, -22], [340, -28.5], [340, -25.5], [355, -19.5], [363, -9], [365.5, 0], [363, 9], [355, 19.5], [340, 25.5]]}, {"type": "axe", "de": [0, -50], "a": [0, 50]}]}, {"op": "revolution", "angle": 360}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "repetition", "nombre": 90, "element": {"type": "polygone", "points": [[367, -4.5], [374, -4.5], [374, 4.5], [367, 4.5]]}}]}, {"op": "extrusion", "profondeur": 14, "symetrique": true}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "repetition", "nombre": 90, "decalage": 2, "element": {"type": "polygone", "points": [[356, -4], [365, -4], [365, 4], [356, 4]]}}]}, {"op": "extrusion", "depart": 12, "profondeur": 12}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "repetition", "nombre": 90, "decalage": 2, "element": {"type": "polygone", "points": [[356, -4], [365, -4], [365, 4], [356, 4]]}}]}, {"op": "extrusion", "depart": 12, "profondeur": 12, "inverser": true}], "attendu": {"boite_mm": [748, 57, 748]}}
-Une révolution et une extrusion peuvent se suivre dans le même programme. « attendu.boite_mm » = l'encombrement de l'objet entier.`;
+Si une image est jointe, c'est l'objet à modéliser : regarde-la et reproduis-le fidèlement, à sa taille réelle (cotes plausibles si elles ne sont pas données). « attendu.boite_mm » = l'encombrement de l'objet entier.`;
 
 type Point = [number, number];
 type Element = Record<string, unknown> & { type?: unknown };
@@ -408,7 +397,7 @@ async function ecrireProgrammeClaude(
     import('../jetons-serveur'),
     import('../calcul-code'),
   ]);
-  // Toujours Opus pour les pièces (demandé le 04/12 : « utiliser Claude, l'Opus, pour Python »).
+  // Toujours Opus pour les pièces ; aucune méthode imposée : il raisonne seul sur l'objet (demandé le 04/12 : « utiliser Claude, l'Opus, pour Python »).
   const modele = env('CLAUDE_MODEL_CAO') || env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5';
   const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY'), maxRetries: 1 });
   type Tour = { role: 'user' | 'assistant'; content: string | Array<Record<string, unknown>> };

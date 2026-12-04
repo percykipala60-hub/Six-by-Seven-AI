@@ -13,7 +13,10 @@ describe('messages envoyés pendant que Six travaille', () => {
     ouvrirTache('tache-essai-1');
     expect(deposerMessage('tache-essai-1', 'et en PDF')).toBe(true);
     expect(deposerMessage('tache-essai-1', 'ajoute une conclusion')).toBe(true);
-    expect(prendreMessages('tache-essai-1')).toEqual(['et en PDF', 'ajoute une conclusion']);
+    expect(prendreMessages('tache-essai-1')).toEqual([
+      { texte: 'et en PDF' },
+      { texte: 'ajoute une conclusion' },
+    ]);
     expect(prendreMessages('tache-essai-1')).toEqual([]);
     expect(fermerTache('tache-essai-1')).toEqual([]);
   });
@@ -32,6 +35,17 @@ describe('messages envoyés pendant que Six travaille', () => {
     expect(c).toContain('n’oublie pas'.replace('’', "'"));
     expect(c).toContain('nouvelle étape');
     expect(consigneArrivee(['a', 'b'])).toContain('2 messages');
+  });
+
+  it('une photo envoyée en plein travail arrive aussi (Six la voit tout de suite)', () => {
+    ouvrirTache('tache-essai-3');
+    const photo = { type: 'image/jpeg' as const, data: 'A'.repeat(200) };
+    expect(deposerMessage('tache-essai-3', '', [photo])).toBe(true);
+    expect(deposerMessage('tache-essai-3', 'modélise ça', [photo])).toBe(true);
+    const m = prendreMessages('tache-essai-3');
+    expect(m[1]).toEqual({ texte: 'modélise ça', images: [photo] });
+    expect(consigneArrivee(m)).toContain('avec une photo jointe');
+    fermerTache('tache-essai-3');
   });
 
   it('identifiant de tâche vérifié', () => {

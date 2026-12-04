@@ -245,7 +245,7 @@ describe('vigilance de la boucle', () => {
     appelAgent
       .mockResolvedValueOnce({ texte: 'Le rapport est prêt.', appels: [] })
       .mockResolvedValueOnce({ texte: 'Rapport prêt, avec la conclusion ajoutée.', appels: [] });
-    const arrives = [[], ['ajoute aussi une conclusion'], []]; // pris du dernier au premier
+    const arrives = [[], [{ texte: 'ajoute aussi une conclusion' }], []]; // pris du dernier au premier
     const etapes: string[] = [];
     const r = await executerAgent({
       historique: [],

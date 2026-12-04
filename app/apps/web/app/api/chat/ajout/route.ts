@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { deposerMessage } from '@/lib/agent/messages-arrives';
-import { AjoutBodySchema } from '@/lib/api-schemas';
+import { AjoutBodySchema, CHAT_MAX_BYTES_AVEC_IMAGE } from '@/lib/api-schemas';
 import { fail, guard, readJson } from '@/lib/http';
 
 /**
@@ -12,7 +12,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   const blocked = await guard(req, true, 'leger');
   if (blocked) return blocked;
-  const parsed = AjoutBodySchema.safeParse(await readJson(req, 64_000));
+  const parsed = AjoutBodySchema.safeParse(await readJson(req, CHAT_MAX_BYTES_AVEC_IMAGE));
   if (!parsed.success) return fail(400, 'Message invalide.');
-  return NextResponse.json({ recu: deposerMessage(parsed.data.tache, parsed.data.texte) });
+  return NextResponse.json({
+    recu: deposerMessage(parsed.data.tache, parsed.data.texte, parsed.data.images),
+  });
 }

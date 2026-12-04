@@ -8,7 +8,11 @@
  * En mémoire du serveur : vaut pour l'app sur l'ordinateur (un seul serveur). Si la tâche n'est pas (ou plus) ouverte
  * ici, le dépôt est refusé et l'app garde le message en file, comme avant.
  */
-const ouvertes = new Map<string, { messages: string[]; depuis: number }>();
+export type ImageArrivee = { type: 'image/jpeg' | 'image/png'; data: string };
+/** Un message reçu en plein travail : son texte et, s'il y en a, ses photos. */
+export type MessageArrive = { texte: string; images?: ImageArrivee[] };
+
+const ouvertes = new Map<string, { messages: MessageArrive[]; depuis: number }>();
 const DUREE_MAX = 2 * 60 * 60 * 1000;
 
 function nettoyer(): void {
@@ -24,21 +28,22 @@ export function ouvrirTache(id: string): void {
 
 /** La tâche est finie : ce qui n'a pas été repris est rendu (l'app l'enverra ensuite). */
 export function fermerTache(id: string): string[] {
-  const reste = ouvertes.get(id)?.messages ?? [];
+  // Les photos d'un message non repris restent dans l'app (elle les garde jusqu'à l'accusé de réception).
+  const reste = (ouvertes.get(id)?.messages ?? []).map((m) => m.texte).filter(Boolean);
   ouvertes.delete(id);
   return reste;
 }
 
 /** Dépose un message pour la tâche en cours. Faux si elle n'est pas ouverte (l'app garde alors le message en file). */
-export function deposerMessage(id: string, texte: string): boolean {
+export function deposerMessage(id: string, texte: string, images: ImageArrivee[] = []): boolean {
   const t = ouvertes.get(id);
-  if (!t || !texte.trim()) return false;
-  t.messages.push(texte.trim());
+  if (!t || (!texte.trim() && !images.length)) return false;
+  t.messages.push({ texte: texte.trim(), ...(images.length ? { images } : {}) });
   return true;
 }
 
 /** Les messages arrivés depuis la dernière fois (et les retire). */
-export function prendreMessages(id: string): string[] {
+export function prendreMessages(id: string): MessageArrive[] {
   const t = ouvertes.get(id);
   if (!t?.messages.length) return [];
   const m = t.messages;
@@ -47,7 +52,15 @@ export function prendreMessages(id: string): string[] {
 }
 
 /** Ce que Six reçoit quand des messages arrivent en plein travail. */
-export function consigneArrivee(messages: string[]): string {
+export function consigneArrivee(arrives: (string | MessageArrive)[]): string {
+  const messages = arrives.map((m) => {
+    const a = typeof m === 'string' ? { texte: m } : m;
+    const n = a.images?.length ?? 0;
+    const photos = n
+      ? ` (avec ${n === 1 ? 'une photo jointe' : `${n} photos jointes`}, ci-dessous)`
+      : '';
+    return (a.texte || 'Regarde ceci') + photos;
+  });
   const liste =
     messages.length === 1
       ? `« ${messages[0]} »`

@@ -893,7 +893,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           // Messages arrivés trop tard pour la tâche (elle finissait) : ils partent juste après, comme la file.
           if ((o.type === 'fin' || o.type === 'erreur') && o.nonRecus?.length) {
             const tard = o.nonRecus;
-            ajoutsRef.current = ajoutsRef.current.filter((t) => !tard.includes(t));
+            ajoutsRef.current = ajoutsRef.current.filter((a) => !tard.includes(a.texte));
             setAjouts(ajoutsRef.current);
             setFile((f) => tard.reduce((acc, t) => mettreEnFile(acc, t, []), f));
           }
@@ -1059,37 +1059,54 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const resumes = useRef(new Map<string, ResumeDiscussion>());
   // Tâche d'agent en cours, et messages envoyés pendant qu'elle tourne (reçus par Six sans l'arrêter).
   const tacheRef = useRef<string | null>(null);
-  const ajoutsRef = useRef<string[]>([]);
-  const [ajouts, setAjouts] = useState<string[]>([]);
+  type Ajout = { texte: string; pieces: Piece[] };
+  const ajoutsRef = useRef<Ajout[]>([]);
+  const [ajouts, setAjouts] = useState<Ajout[]>([]);
   /**
    * « Envoyer maintenant » pendant une tâche : le message est donné à Six, qui le reprend entre deux étapes. Il s'affiche
    * dans la discussion. Si la tâche se terminait déjà, il revient dans la file et part juste après.
    */
-  function donnerALaTache(tache: string, texte: string) {
-    ajoutsRef.current = [...ajoutsRef.current, texte];
+  function donnerALaTache(tache: string, texte: string, jointes: Piece[] = []) {
+    // Comme Claude Code : un message (avec ses photos) envoyé pendant le travail part tout de suite ; Six le lit
+    // entre deux étapes, sans s'arrêter, et range tout dans l'ordre.
+    const ajout: Ajout = { texte, pieces: jointes };
+    ajoutsRef.current = [...ajoutsRef.current, ajout];
     setAjouts(ajoutsRef.current);
+    const images = jointes.flatMap((p) => p.images).slice(0, IMAGES_MAX);
     void (async () => {
       const recu = await fetch('/api/chat/ajout', {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
-        body: JSON.stringify({ tache, texte }),
+        body: JSON.stringify({
+          tache,
+          texte,
+          ...(images.length
+            ? {
+                images: images.map((d) => ({
+                  type: 'image/jpeg',
+                  data: d.slice(d.indexOf(',') + 1),
+                })),
+              }
+            : {}),
+        }),
       })
         .then((r) => r.json() as Promise<{ recu?: boolean }>)
         .then((j) => j.recu === true)
         .catch(() => false);
       if (recu) return;
-      ajoutsRef.current = ajoutsRef.current.filter((t) => t !== texte);
+      ajoutsRef.current = ajoutsRef.current.filter((a) => a !== ajout);
       setAjouts(ajoutsRef.current);
-      setFile((f) => mettreEnFile(f, texte, []));
+      setFile((f) => mettreEnFile(f, texte, jointes));
     })();
   }
 
   /** Les messages envoyés pendant le travail, à garder dans la discussion ; la liste repart à vide. */
   function ajoutsRecus(): ChatMessage[] {
-    const liste = ajoutsRef.current.map((t) => ({
+    const liste = ajoutsRef.current.map((a) => ({
       role: 'user' as const,
-      content: t,
+      content: a.texte,
       date: Date.now(),
+      ...(a.pieces.length ? { pieces: a.pieces.map(versAffichage) } : {}),
     }));
     ajoutsRef.current = [];
     setAjouts([]);
@@ -1425,9 +1442,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (occupe && !affichage) {
       // Un détail ajouté pendant le travail : Six le reçoit entre deux étapes, sans s'arrêter ni recommencer
       // (comme Claude Code). Avec des pièces jointes, ou si la réponse se termine déjà, il part juste après.
-      if (tacheRef.current && !jointes.length && question) {
-        donnerALaTache(tacheRef.current, question);
+      // Photos et captures aussi (seuls les documents à lire attendent la fin de la tâche).
+      const sansDocument = jointes.every((p) => p.genre !== 'document');
+      if (tacheRef.current && sansDocument && (question || jointes.length)) {
+        donnerALaTache(tacheRef.current, question, jointes);
         setSaisie('');
+        setPieces([]);
         return;
       }
       setFile((f) => mettreEnFile(f, texte, jointes));
@@ -3008,9 +3028,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           </div>
         )}
         {/* Envoyés pendant le travail : Six les a reçus et les prend en compte sans s'arrêter. */}
-        {ajouts.map((t, i) => (
+        {ajouts.map((a, i) => (
           <div key={`ajout-${i}`} className="seven-msg user">
-            <div className="seven-bulle">{t}</div>
+            {a.pieces.length > 0 && <PiecesJointes pieces={a.pieces.map(versAffichage)} petit />}
+            {a.texte && <div className="seven-bulle">{a.texte}</div>}
           </div>
         ))}
         {occupeVue && (
@@ -3158,7 +3179,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     </span>
                   )}
                 </span>
-                {occupe && tacheRef.current && !m.pieces.length && (
+                {occupe && tacheRef.current && m.pieces.every((p) => p.genre !== 'document') && (
                   <button
                     type="button"
                     className="seven-file-maintenant"
@@ -3169,7 +3190,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       // étape) ; si la réponse se termine déjà, il revient dans la file et part juste après.
                       if (!tacheRef.current) return;
                       setFile((f) => retirerDeFile(f, m.id));
-                      donnerALaTache(tacheRef.current, m.texte);
+                      donnerALaTache(tacheRef.current, m.texte, m.pieces);
                     }}
                   >
                     Envoyer maintenant
