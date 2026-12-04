@@ -59,7 +59,6 @@ const FALLBACK_MODELS = new Set([
 
 /** Journal technique des jetons (nombres seulement, jamais de contenu) pour vérifier que le cache est relu. */
 function logUsage(model: string, u: Anthropic.Beta.BetaUsage): void {
-  noterModele(model);
   const ecrit = u.cache_creation_input_tokens ?? 0;
   const lu = u.cache_read_input_tokens ?? 0;
   // Le cache à son vrai prix : relu à 0,1 fois le prix de l'entrée, écrit à 2 fois au plus (durée longue).
@@ -67,6 +66,7 @@ function logUsage(model: string, u: Anthropic.Beta.BetaUsage): void {
     u.input_tokens + ecrit + lu,
     u.output_tokens,
     u.input_tokens + ecrit * 2 + lu * 0.1,
+    model,
   );
   console.info(
     `[ia] ${model} : entrée ${u.input_tokens}, cache écrit ${u.cache_creation_input_tokens ?? 0}, cache lu ${u.cache_read_input_tokens ?? 0}, sortie ${u.output_tokens}`,
@@ -193,8 +193,12 @@ function fournisseurCompatible(id: 'openai' | 'openrouter', label: string, url: 
         usage?: { prompt_tokens?: number; completion_tokens?: number };
         model?: string;
       };
-      if (data.model) noterModele(data.model);
-      compterJetons(data.usage?.prompt_tokens, data.usage?.completion_tokens);
+      compterJetons(
+        data.usage?.prompt_tokens,
+        data.usage?.completion_tokens,
+        undefined,
+        data.model || model,
+      );
       const text = data.choices?.[0]?.message?.content;
       if (typeof text !== 'string') throw new HttpFailure(502);
       surModele?.(typeof data.model === 'string' ? data.model : model);
@@ -278,8 +282,7 @@ const local: Provider = {
       eval_count?: number;
       model?: string;
     };
-    noterModele(data.model || 'ollama-local');
-    compterJetons(data.prompt_eval_count, data.eval_count);
+    compterJetons(data.prompt_eval_count, data.eval_count, undefined, 'ollama-local');
     const text = data.message?.content;
     if (typeof text !== 'string') throw new HttpFailure(502);
     surModele?.(typeof data.model === 'string' ? data.model : model);
@@ -659,8 +662,7 @@ const localOutils: AppelAvecOutils = async (
       tool_calls?: { function?: { name?: string; arguments?: Record<string, unknown> | string } }[];
     };
   };
-  noterModele(data.model || 'ollama-local');
-  compterJetons(data.prompt_eval_count, data.eval_count);
+  compterJetons(data.prompt_eval_count, data.eval_count, undefined, 'ollama-local');
   const appels = (data.message?.tool_calls ?? []).flatMap((t) => {
     const nom = t.function?.name;
     if (!nom) return [];

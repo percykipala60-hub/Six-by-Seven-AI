@@ -38,7 +38,13 @@ export function noterModele(modele: string) {
  * Compte les jetons d'un appel. `entreeCoutee` : l'entrée au prix réel, quand une partie vient du cache (relue à
  * 0,1 fois le prix, écrite à 2 fois au plus) ; sans elle, toute l'entrée est comptée plein tarif.
  */
-export function compterJetons(entree?: number, sortie?: number, entreeCoutee?: number) {
+export function compterJetons(
+  entree?: number,
+  sortie?: number,
+  entreeCoutee?: number,
+  /** Modèle de CET appel (relecture comprise) : pour son prix. Le modèle affiché reste celui de la réponse. */
+  modeleAppel?: string,
+) {
   const demande = mesure.getStore();
   if (
     !demande ||
@@ -61,7 +67,7 @@ export function compterJetons(entree?: number, sortie?: number, entreeCoutee?: n
       typeof entreeCoutee === 'number' && Number.isFinite(entreeCoutee) && entreeCoutee >= 0
         ? Math.ceil(entreeCoutee)
         : entree;
-    demande.surCout?.(coutee, sortie, demande.modele);
+    demande.surCout?.(coutee, sortie, modeleAppel || demande.modele);
   } catch {
     /* idem pour les limites du forfait */
   }

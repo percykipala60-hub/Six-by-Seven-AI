@@ -45,3 +45,19 @@ describe('prix d’un appel selon le modèle réellement utilisé', () => {
     expect(coutDemande(undefined, 1_000_000, 0)).toBe(10_000);
   });
 });
+
+describe('chaque appel est payé au prix de son propre modèle', () => {
+  it('le premier appel n’est plus compté au tarif le plus cher, la relecture garde son prix', async () => {
+    const { mesurerJetons, surCoutDemande, compterJetons, noterModele } =
+      await import('@/lib/jetons-serveur');
+    const prix: (string | undefined)[] = [];
+    await mesurerJetons(async (_lire, lireModele) => {
+      surCoutDemande((_e, _s, modele) => prix.push(modele));
+      compterJetons(100, 10, undefined, 'claude-sonnet-5-5'); // réponse, avant que le modèle soit noté
+      noterModele('claude-sonnet-5-5');
+      compterJetons(50, 5, undefined, 'claude-haiku-5-5'); // relecture par un petit modèle
+      expect(lireModele()).toBe('claude-sonnet-5-5');
+    });
+    expect(prix).toEqual(['claude-sonnet-5-5', 'claude-haiku-5-5']);
+  });
+});
