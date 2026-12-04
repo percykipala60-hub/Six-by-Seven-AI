@@ -26,6 +26,8 @@ export type ResultatCao = {
   corps: number;
   erreur: string | null;
   etape: number | null;
+  /** Dossier où la pièce a été enregistrée (renvoyé par l'app de bureau). */
+  dossier?: string;
 };
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
@@ -230,7 +232,16 @@ export async function executerCao(
  */
 export function modelisateurClaude(question: string, env: Env, pluton = estPluton()): boolean {
   if (!env('ANTHROPIC_API_KEY') || env('IA_LOCALE_CAO_CLAUDE') === '0') return false;
-  return pluton || !FORME_SIMPLE.test(question);
+  // Six en ligne : pas de modèle local sur le serveur, c'est toujours Claude qui écrit la pièce.
+  return pluton || !FORME_SIMPLE.test(question) || !modeleLocalCao(env);
+}
+
+function modeleLocalCao(env: Env): string | undefined {
+  return (
+    env('IA_LOCALE_MODELE_CAO') ||
+    env('IA_LOCALE_MODELE_ARRIERE_PLAN') ||
+    env('IA_LOCALE_MODELE_AGENT')
+  );
 }
 
 const CONSIGNE_OBJET = `
@@ -240,20 +251,44 @@ Objet réel (grenade, bouteille, lampe, manette…) : décompose-le en volumes s
 - pièces plates (levier, ailette, poignée) → polygone qui suit le contour, extrudé sur le bon plan.
 Une révolution et une extrusion peuvent se suivre dans le même programme. « attendu.boite_mm » = l'encombrement de l'objet entier.`;
 
-async function ecrireProgrammeClaude(question: string, retour: string): Promise<Programme | null> {
-  const { callChat } = await import('../ai');
-  const texte = await callChat(
-    `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.
+/**
+ * Claude écrit le programme : appel direct en flux (une pièce complexe prend du temps à écrire ; par le chat, l'appel
+ * dépassait son délai et la tâche traînait jusqu'à 5 minutes). Pluton : Opus ; sinon Sonnet. Sans réflexion
+ * prolongée : le langage et les exemples suffisent, et la pièce est vérifiée puis corrigée par les mesures réelles.
+ */
+async function ecrireProgrammeClaude(
+  question: string,
+  retour: string,
+  env: Env,
+): Promise<Programme | null> {
+  const [{ default: Anthropic }, { compterJetons, noterModele }] = await Promise.all([
+    import('@anthropic-ai/sdk'),
+    import('../jetons-serveur'),
+  ]);
+  const modele = estPluton()
+    ? env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5'
+    : env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5';
+  const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY'), maxRetries: 1 });
+  const message = await client.messages
+    .stream(
+      {
+        model: modele,
+        max_tokens: 6000,
+        system: `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.
 
 ${LANGAGE}
 ${CONSIGNE_OBJET}`,
-    question.slice(0, 3000) + retour,
-    [],
-    4000,
-    true,
-    undefined,
-    'claude',
-  );
+        messages: [{ role: 'user', content: question.slice(0, 3000) + retour }],
+      },
+      { signal: AbortSignal.timeout(150_000) },
+    )
+    .finalMessage();
+  noterModele(message.model);
+  compterJetons(message.usage.input_tokens, message.usage.output_tokens);
+  const texte = message.content
+    .map((b) => (b.type === 'text' ? b.text : ''))
+    .join('')
+    .trim();
   return extraireProgramme(texte);
 }
 
@@ -264,15 +299,15 @@ async function ecrireProgramme(
   appeler: typeof fetch,
 ): Promise<Programme | null> {
   if (modelisateurClaude(question, env)) {
-    const p = await ecrireProgrammeClaude(question, retour).catch(() => null);
+    const p = await ecrireProgrammeClaude(question, retour, env).catch((e: unknown) => {
+      console.error('[cao] Claude n’a pas écrit la pièce :', e instanceof Error ? e.message : e);
+      return null;
+    });
     if (p) return p;
     // Claude indisponible (crédit, réseau) : le modèle local prend le relais.
   }
   // Modélisateur entraîné (IA_LOCALE_MODELE_CAO), sinon le spécialiste d'arrière-plan.
-  const modele =
-    env('IA_LOCALE_MODELE_CAO') ||
-    env('IA_LOCALE_MODELE_ARRIERE_PLAN') ||
-    env('IA_LOCALE_MODELE_AGENT');
+  const modele = modeleLocalCao(env);
   if (!modele) return null;
   const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const r = await appeler(`${base}/api/chat`, {
@@ -356,14 +391,25 @@ export async function modeliser(
   appeler: typeof fetch = fetch,
   /** Demandé explicitement (outil de l'agent) : pas besoin d'un mot-clé de pièce reconnu. */
   force = false,
+  /**
+   * Six en ligne : la pièce est construite par l'app de bureau, sur l'ordinateur de la personne (apps/bureau/cao.cjs).
+   * Sans lui : SolidWorks sur la même machine que ce serveur (Six local).
+   */
+  executeur?: (programme: Programme) => Promise<ResultatCao | null>,
 ): Promise<PieceConstruite | null> {
   const question = normaliserCotes(questionBrute);
-  if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
-  if ((!force && !DEMANDE_CAO.test(question)) || !cheminExecuteur(env)) return null;
-  const dossier = dossierEspace
-    ? path.join(dossierEspace, 'pieces')
-    : path.join(homedir(), 'Documents', 'Six', 'pieces');
-  await mkdir(dossier, { recursive: true }).catch(() => {});
+  if (!force && !DEMANDE_CAO.test(question)) return null;
+  if (!executeur) {
+    if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
+    if (!cheminExecuteur(env)) return null;
+  }
+  const dossier = executeur
+    ? (dossierEspace ?? '')
+    : dossierEspace
+      ? path.join(dossierEspace, 'pieces')
+      : path.join(homedir(), 'Documents', 'Six', 'pieces');
+  if (!executeur) await mkdir(dossier, { recursive: true }).catch(() => {});
+  const executer = (p: Programme) => (executeur ? executeur(p) : executerCao(p, env, dossier));
   // Volume attendu calculé par le spécialiste des calculs : désactivé par défaut (IA_LOCALE_CAO_VOLUME=1 pour
   // l'activer). Le petit modèle de calcul invente des trous ou se trompe d'unité : plus de fausses alertes que
   // d'erreurs évitées depuis que le modélisateur est entraîné (100 % à l'examen).
@@ -372,14 +418,14 @@ export async function modeliser(
   // Formes connues (demi-sphère…) : programme exact, sans laisser le modèle deviner la géométrie.
   const connu = programmeConnu(question);
   if (connu) {
-    const resultat = await executerCao(connu, env, dossier);
+    const resultat = await executer(connu);
     if (resultat?.ok)
       return {
         programme: connu,
         resultat,
         essais: 1,
         conforme: memesDimensions(connu.attendu?.boite_mm ?? [], resultat.boite_mm),
-        dossier,
+        dossier: resultat.dossier ?? dossier,
         volumeCible: null,
       };
   }
@@ -392,7 +438,7 @@ export async function modeliser(
         '\n\n(Ta réponse précédente n’était pas un JSON SixCAO valide. Réponds seulement par le JSON.)';
       continue;
     }
-    const resultat = await executerCao(programme, env, dossier);
+    const resultat = await executer(programme);
     if (!resultat) return dernier;
     // Deux contrôles : les cotes de la demande, et les dimensions que le modélisateur disait viser.
     const selonDemande = resultat.ok ? dimensionsConformes(question, resultat.boite_mm) : false;
@@ -412,7 +458,14 @@ export async function modeliser(
         : selonVolume === false
           ? null
           : (selonVolume ?? selonDemande ?? selonVise);
-    dernier = { programme, resultat, conforme, essais: essai, dossier, volumeCible };
+    dernier = {
+      programme,
+      resultat,
+      conforme,
+      essais: essai,
+      dossier: resultat.dossier ?? dossier,
+      volumeCible,
+    };
     if (resultat.ok && conforme !== false) return dernier;
     // On apprend en faisant : le modèle reçoit ce qui s'est vraiment passé et corrige.
     retour =

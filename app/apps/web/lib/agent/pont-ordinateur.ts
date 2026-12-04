@@ -26,6 +26,8 @@ export function demanderAuClient(
   annulation?: AbortSignal,
   /** « accord » : la page demande l'accord de la personne (pas l'app de bureau) et répond « oui » ou « non ». */
   type: 'ordinateur' | 'accord' | 'espace' = 'ordinateur',
+  /** Délai d'attente (une pièce dans SolidWorks peut demander plus de 2 minutes au premier lancement). */
+  delai = DELAI_MS,
 ): Promise<string> {
   const id = randomUUID();
   return new Promise<string>((resoudre) => {
@@ -44,7 +46,7 @@ export function demanderAuClient(
           finir(
             'Pas de réponse de l’ordinateur (délai dépassé) : la personne a pu refuser ou fermer l’app.',
           ),
-        DELAI_MS,
+        delai,
       ),
     });
     annulation?.addEventListener('abort', () => finir('Tâche annulée.'), { once: true });

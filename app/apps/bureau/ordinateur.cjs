@@ -51,6 +51,7 @@ const INTERDITES = new Set(
 const ENGAGEANT =
   /acheter|payer|paiement|commander|supprimer|effacer d[ée]finitivement|envoyer|publier|confirmer|valider le paiement|s['’]abonner|transf[ée]rer|virement|install(er|ation)|d[ée]sinstaller|formater/i;
 const { creerCommandes } = require('./commandes.cjs');
+const { creerCao } = require('./cao.cjs');
 const ACTIONS = new Set([
   'fenetres',
   'observer',
@@ -238,6 +239,7 @@ function creerOrdinateur(ctx) {
     permanentes.apps.clear();
     garderPermanentes();
     commandes.oublier();
+    cao.oublier();
   };
   // Terminal de Six (outil « executer_commande ») : mêmes fenêtres d'accord, accords gardés à part.
   const commandes = creerCommandes({
@@ -247,6 +249,12 @@ function creerOrdinateur(ctx) {
     // Chaque commande de Six s'affiche en direct dans l'onglet « Six » du terminal interne de l'app.
     diffuser: ctx.diffuserCommande,
     stockage: ctx.stockage ? ctx.stockage.replace(/\.json$/, '-commandes.json') : '',
+  });
+  // SolidWorks depuis Six en ligne : le serveur écrit la pièce, l'app la construit ici (cao.cjs).
+  const cao = creerCao({
+    demander: ({ titre, texte, element }) =>
+      demander(titre, texte, false, element ? { element } : {}),
+    stockage: ctx.stockage ? ctx.stockage.replace(/\.json$/, '-cao.json') : '',
   });
   let raccourcis = null;
 
@@ -491,6 +499,11 @@ function creerOrdinateur(ctx) {
       if (arrete)
         throw new Error('Six a été arrêté : la personne doit d’abord lui redonner son accord.');
       return commandes.executer(c);
+    }
+    if (c && typeof c === 'object' && c.action === 'cao') {
+      if (arrete)
+        throw new Error('Six a été arrêté : la personne doit d’abord lui redonner son accord.');
+      return cao.construire(c);
     }
     if (!c || typeof c !== 'object' || !ACTIONS.has(c.action)) throw new Error('Action inconnue.');
     if (c.action === 'etat')

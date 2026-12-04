@@ -17,6 +17,7 @@ import {
   objetEnCours,
   reponseSansConstruction,
   modeliser,
+  type ResultatCao,
 } from '@/lib/agent/cao';
 import {
   construirePlan,
@@ -369,22 +370,49 @@ ${dernier.content}`;
     ((!ordinateurPermis &&
       (specialiteCourante() === 'ordinateur' ||
         (specialiteCourante() === 'arriere_plan' && parsed.data.mode !== 'sixtouch'))) ||
-      concernePiece(questionBrute));
+      (concernePiece(questionBrute) && !ordinateurPermis));
   if (sansMoyenDAgir && dernierMessage)
     dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
     console.info(`[ordinateur] demandé par l'app de bureau ; compte connecté : ${Boolean(compte)}`);
   // SolidWorks sur cet ordinateur : l'agent peut construire une pièce lui-même (outil modeliser_piece), au lieu
   // de répondre qu'il ne peut pas ouvrir SolidWorks quand la phrase n'a pas été reconnue comme une demande de pièce.
-  const outilCao = (dossier?: string) =>
-    demandeLocale(req) && process.platform === 'win32'
-      ? {
-          modeliser: async (d: string) => {
-            const p = await modeliser(d, lireEnv, dossier, fetch, true);
-            return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
-          },
-        }
-      : undefined;
+  // Six en ligne : le serveur écrit la pièce (Claude) et l'app de bureau la construit dans le SolidWorks de la
+  // personne (apps/bureau/cao.cjs) ; aucune clé ni aucun modèle sur l'ordinateur.
+  const outilCao = (dossier?: string, envoyer?: (o: unknown) => void) => {
+    if (demandeLocale(req) && process.platform === 'win32')
+      return {
+        modeliser: async (d: string) => {
+          const p = await modeliser(d, lireEnv, dossier, fetch, true);
+          return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
+        },
+      };
+    if (!envoyer || !ordinateurPermis || !compte || !lireEnv('ANTHROPIC_API_KEY')) return undefined;
+    return {
+      modeliser: async (d: string) => {
+        let raison = '';
+        const p = await modeliser(d, lireEnv, dossier, fetch, true, async (programme) => {
+          const texte = await demanderAuClient(
+            compte,
+            envoyer,
+            { action: 'cao', programme, ...(dossier ? { dossier } : {}) },
+            req.signal,
+            'ordinateur',
+            240_000,
+          );
+          try {
+            return JSON.parse(texte) as ResultatCao;
+          } catch {
+            raison = texte; // refus, SolidWorks absent, délai dépassé : on s'arrête là
+            return null;
+          }
+        });
+        return p
+          ? resumeCao(p, d)
+          : `SolidWorks n’a pas pu construire cette pièce${raison ? ` : ${raison}` : '.'}`;
+      },
+    };
+  };
   const ordinateurPour = (envoyer: (o: unknown) => void) =>
     ordinateurPermis && compte
       ? {
@@ -402,7 +430,7 @@ ${dernier.content}`;
     (demandeNavigation(questionBrute) ||
       specialiteCourante() === 'recherche' ||
       plusieursEtapes ||
-      (ordinateurPermis && demandeOrdinateur(questionBrute)))
+      (ordinateurPermis && (demandeOrdinateur(questionBrute) || concernePiece(questionBrute))))
   ) {
     const messages = parsed.data.messages;
     const encodeur = new TextEncoder();
@@ -419,7 +447,7 @@ ${dernier.content}`;
             ctx: {
               espace: '', // le Chat n'a pas d'espace de travail
               ordinateur: ordinateurPour(envoyer),
-              cao: outilCao(),
+              cao: outilCao(undefined, envoyer),
               navigateur: {
                 session: parsed.data.navigateurSession,
                 surEtat: (etat: { session: string; url: string }) =>
@@ -532,7 +560,7 @@ ${dernier.content}`;
                 ? { pont: creerPontEspace(compte, envoyer, temporaire, req.signal) }
                 : {}),
               ordinateur: cloud ? undefined : ordinateurPour(envoyer),
-              cao: cloud ? undefined : outilCao(espace || undefined),
+              cao: cloud ? undefined : outilCao(espace || undefined, envoyer),
               // Environnement relié à un projet Supabase : Six y applique du SQL, après l'accord de la personne.
               ...(cloud?.env.supabase_projet && compte
                 ? {
