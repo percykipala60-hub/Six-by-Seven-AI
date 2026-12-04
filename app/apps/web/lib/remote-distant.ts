@@ -163,6 +163,8 @@ export function useDiscussionDistante(id: string) {
           : {}),
         ...(m.document ? { document: m.document } : {}),
         ...(m.fichiersDistants?.length ? { fichiersDistants: m.fichiersDistants } : {}),
+        ...(m.usage ? { usage: m.usage } : {}),
+        ...(m.modele ? { modele: m.modele } : {}),
       })),
       ...envois.map((e): ChatMessage => ({
         role: 'user',

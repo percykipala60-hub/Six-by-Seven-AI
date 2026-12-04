@@ -2687,8 +2687,17 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       dossier={dossier}
       cloud={enCloud}
       usage={usageDiscussion}
-      messages={messages}
-      modele={modeleActif}
+      // Téléphone (Remote) : la discussion de l'ordinateur, avec sa mesure.
+      messages={remoteId ? distante.messages : messages}
+      modele={
+        remoteId ? distante.messages.findLast((m) => m.role === 'assistant')?.modele : modeleActif
+      }
+      // « Résumer maintenant » : ici, ou à l'ordinateur depuis le téléphone (commande /compacter).
+      onResumer={() =>
+        remoteId
+          ? void distante.envoyer('/compacter')
+          : compacterSiBesoin(chatId.current, messagesRef.current, true)
+      }
       depot={enCloud ? env?.depot : undefined}
       sorties={[...versions.values()].map((liste) => liste[liste.length - 1])}
       occupe={occupe}

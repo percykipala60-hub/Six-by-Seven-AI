@@ -12333,6 +12333,18 @@ button.drawer-profile .grow .small {
     animation: none;
   }
 }
+/* « Résumer maintenant » sous le bloc Contexte (ordinateur et téléphone). */
+.session-resumer {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
 .remote-liste {
   margin: 0;
   padding: 6px 10px;

@@ -21,6 +21,9 @@ export type MessagePartage = {
   document?: 'docx' | 'pdf';
   /** Fichiers créés par Six, copiés dans le stockage du compte (Remote). */
   fichiersDistants?: { nom: string; stockage: string }[];
+  /** Remote : mesure du dernier appel et modèle, pour le bloc Contexte du téléphone (jamais dans un lien public). */
+  usage?: { entree: number; sortie: number; contexte?: number };
+  modele?: string;
 };
 export type PartageLu = {
   titre: string;
@@ -89,6 +92,8 @@ export function messagesAPartager(messages: ChatMessage[], avecPieces = false): 
       : {}),
     ...(m.document ? { document: m.document } : {}),
     ...(m.fichiersDistants?.length ? { fichiersDistants: m.fichiersDistants.slice(0, 20) } : {}),
+    ...(m.role === 'assistant' && m.usage ? { usage: m.usage } : {}),
+    ...(m.role === 'assistant' && m.modele ? { modele: m.modele.slice(0, 80) } : {}),
   }));
 }
 
