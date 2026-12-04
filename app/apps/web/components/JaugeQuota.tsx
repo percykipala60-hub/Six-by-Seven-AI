@@ -54,9 +54,7 @@ export function JaugeQuota({
   if (!usage) return null;
   const avecSession = usage.forfait !== 'ultraplus';
   const part = Math.max(avecSession ? usage.session.part : 0, usage.semaine.part);
-  const niveau = part >= 90 ? 'haut' : part >= 70 ? 'moyen' : 'bas';
-  const r = 8;
-  const tour = 2 * Math.PI * r;
+  const niveau = (p: number) => (p >= 90 ? 'haut' : p >= 70 ? 'moyen' : 'bas');
   const resume = `${avecSession ? `Session : ${usage.session.part} %` : ''}${avecSession ? ' · ' : ''}Semaine : ${usage.semaine.part} %`;
 
   return (
@@ -64,24 +62,24 @@ export function JaugeQuota({
       <button
         type="button"
         className="jauge-quota"
-        data-niveau={niveau}
+        data-niveau={niveau(part)}
         aria-label={`Utilisation du forfait. ${resume}`}
         aria-expanded={ouvert}
         title={resume}
         onClick={() => setOuvert((o) => !o)}
       >
-        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-          <circle cx="11" cy="11" r={r} className="jauge-quota-fond" />
-          <circle
-            cx="11"
-            cy="11"
-            r={r}
-            className="jauge-quota-plein"
-            strokeDasharray={tour}
-            strokeDashoffset={tour * (1 - Math.min(100, part) / 100)}
-            transform="rotate(-90 11 11)"
-          />
-        </svg>
+        {/* Deux barres empilées (la marque de Six, pas un anneau) : la session en haut, la semaine en bas. */}
+        <span className="jauge-quota-barres" aria-hidden="true">
+          {avecSession && (
+            <span data-niveau={niveau(usage.session.part)}>
+              <span style={{ width: `${Math.min(100, usage.session.part)}%` }} />
+            </span>
+          )}
+          <span data-niveau={niveau(usage.semaine.part)}>
+            <span style={{ width: `${Math.min(100, usage.semaine.part)}%` }} />
+          </span>
+        </span>
+        <span className="jauge-quota-chiffre">{part} %</span>
       </button>
       {ouvert && (
         <span className="jauge-quota-detail" role="dialog" aria-label="Utilisation du forfait">

@@ -21,7 +21,6 @@ import { mouvementReduit } from '@/lib/accessibilite';
 import { lireInstructions, notifierFinReponse } from '@/lib/preferences';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
-import { UtilisationSix } from './UtilisationSix';
 import { Icon } from './Icon';
 import { publierFil, publierPieces } from '@/lib/fil-flottant';
 import { useRemote } from './RemoteDiscussion';
@@ -2667,7 +2666,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     <main className="screen seven-screen">
       {demandeAccordSql}
       <AppBar
-        outilPanneau={<UtilisationSix usage={usageDiscussion} emplacement="panneau" />}
         page={sixtouch ? 'sixtouch' : 'seven-ai'}
         titre={sixtouch ? 'Cosinus' : 'Chat'}
         chatActif={messages.length ? chatId.current : undefined}
@@ -3442,7 +3440,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               ))}
             </optgroup>
           </select>
-          <UtilisationSix usage={usageDiscussion} emplacement="saisie" />
         </div>
         <p className="seven-mention">
           Six peut se tromper : vérifiez les informations importantes.

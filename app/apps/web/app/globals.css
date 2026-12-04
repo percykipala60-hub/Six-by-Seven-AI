@@ -2760,67 +2760,6 @@ button.avatar::after {
 .seven-jetons p {
   margin: 4px 0 0;
 }
-.six-utilisation {
-  position: relative;
-  flex: none;
-  color: var(--muted);
-}
-.six-utilisation summary {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 32px;
-  border-radius: 10px;
-  list-style: none;
-  cursor: pointer;
-}
-.six-utilisation summary::-webkit-details-marker {
-  display: none;
-}
-.six-utilisation summary:hover,
-.six-utilisation[open] summary {
-  background: var(--panel2);
-  color: var(--ink);
-}
-.six-utilisation-details {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  z-index: 45;
-  width: min(250px, calc(100vw - 32px));
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: var(--sh-2);
-  font-size: 0.83rem;
-}
-.six-utilisation-details dl {
-  margin: 8px 0 0;
-}
-.six-utilisation-details dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 5px;
-}
-.six-utilisation-details dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-.six-utilisation-details small,
-.six-utilisation-details p {
-  color: var(--muted);
-}
-.six-utilisation-details p {
-  margin: 8px 0 0;
-}
-.six-utilisation-saisie {
-  margin-left: auto;
-}
 .seven-sous-barre > .modele-choix {
   margin-left: 0;
   min-width: 0;
@@ -2847,30 +2786,9 @@ button.avatar::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rail .six-utilisation-details {
-  bottom: 0;
-  right: auto;
-  left: calc(100% + 8px);
-}
-.drawer > .six-utilisation-panneau {
-  margin-top: auto;
-}
-.drawer > .six-utilisation-panneau + .drawer-profile-ancre {
-  margin-top: 0;
-}
-.drawer .six-utilisation-details {
-  right: auto;
-  left: 0;
-  width: min(250px, 100%);
-}
 @media (max-width: 640px) {
   .seven-sous-barre {
     flex-wrap: wrap;
-  }
-  .six-utilisation-saisie .six-utilisation-details {
-    position: fixed;
-    right: 12px;
-    bottom: calc(100px + env(safe-area-inset-bottom, 0px));
   }
 }
 .seven-note-demo {
@@ -16384,37 +16302,60 @@ textarea[data-correction] {
 }
 .seven-composer .seven-capsule button.jauge-quota,
 button.jauge-quota {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
   height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
+  padding: 0 9px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 9px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
 }
-button.jauge-quota:hover {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+.seven-composer .seven-capsule button.jauge-quota:hover,
+button.jauge-quota:hover,
+button.jauge-quota[aria-expanded='true'] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
-.jauge-quota-fond {
-  fill: none;
-  stroke: color-mix(in srgb, var(--ink) 14%, transparent);
-  stroke-width: 2.6;
+.jauge-quota-barres {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 22px;
 }
-.jauge-quota-plein {
-  fill: none;
-  stroke: var(--accent-b, #3a67b8);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.4s ease;
+.jauge-quota-barres > span {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  overflow: hidden;
 }
-.jauge-quota[data-niveau='moyen'] .jauge-quota-plein {
-  stroke: #d9a21b;
+.jauge-quota-barres > span > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--accent-b, #3a67b8);
+  transition: width 0.4s ease;
 }
-.jauge-quota[data-niveau='haut'] .jauge-quota-plein {
-  stroke: var(--bad);
+.jauge-quota-barres > span[data-niveau='moyen'] > span {
+  background: #d9a21b;
+}
+.jauge-quota-barres > span[data-niveau='haut'] > span {
+  background: var(--bad);
+}
+.jauge-quota-chiffre {
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
+  color: var(--bad);
 }
 .jauge-quota-detail {
   position: absolute;
