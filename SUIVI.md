@@ -6,6 +6,18 @@ _Dernière mise à jour : 03/12/2026, 21:30_
 
 ## En cours
 
+- **04/12 (suite) : Six pilote l'ordinateur avec le moteur, pastille compacte, bloc Contexte juste**. Fait :
+  - Mis en ligne (commits ab4cabc et avant) : site OK, relais du moteur prêt (`disponible: true`).
+  - **Outil « ordinateur » dans le moteur** (`agent.cjs`, outil `mcp__six__ordinateur`, toujours chargé) : passe par `ordinateur.cjs` (mêmes accords par application, interdits, refus des mots de passe et des clics engageants, Ctrl+Alt+Échap). La capture d'écran arrive au modèle comme une image. Outils sans interface écartés (questions à choix, réveils…).
+  - **Pastille « Six utilise votre ordinateur · Arrêter »** (`compact.html/css/js`, `compact-preload.cjs`) : en haut au centre, toujours au-dessus, sans prendre le focus ; s'ouvre au premier geste, montre l'étape, se ferme à la fin ; Arrêter coupe la tâche et le contrôle (nouvel accord exigé).
+  - **Bloc Contexte corrigé** : il prend la conversation au dernier appel (`usage.contexte`), plus la somme des étapes ; vraie mémoire des modèles (Claude 5 : 1 M). Le moteur de l'ordinateur renvoie aussi modèle et usage.
+  - **Prix des appels** : le nom du modèle n'était jamais noté, donc tout était compté au tarif le plus cher (10 / 50 $), même le modèle local. Corrigé (`noterModele` dans `lib/ai.ts`).
+  - **Messages d'erreur** : un refus d'Anthropic qui vient de nous (crédit API épuisé, clé) devient « Six est momentanément indisponible de notre côté… » (serveur et moteur), jamais le message brut en anglais.
+  - Essayé dans l'app de bureau (faux serveur, aucun coût) : accord Bloc-notes, pastille, Bloc-notes ouvert et phrase tapée, « Fait 3 actions sur l'ordinateur ».
+  - **Bloquant** : le compte API Anthropic du serveur n'a plus de crédit (« Credit balance is too low ») → à recharger par la personne dans la console Anthropic (Billing).
+
+  **À faire** : mettre en ligne ces corrections (accord) ; essai avec le vrai modèle une fois le crédit rechargé ; bouton Arrêter de la pastille à essayer en vrai.
+
 - **04/12 : moteur d'agent branché dans l'app de bureau (demandé : « le corps sur l'ordinateur, le cerveau en ligne »)**. Fait :
   - `apps/bureau/agent.cjs` lance le moteur officiel d'agent d'Anthropic dans le dossier de l'environnement. Le moteur parle à un **relais local** (127.0.0.1, port au hasard) qui n'accepte que lui (secret tiré à chaque lancement). Le relais ajoute le **jeton à jour du compte Six**, relu dans la page à chaque appel, et envoie tout au serveur de Six (`/api/relais-agent`). Aucune clé sur l'ordinateur ; les clés et réglages d'IA de l'ordinateur ne passent pas au moteur ; dossier de configuration à part (jamais la connexion d'un autre outil installé).
   - Lecture, recherche et modifications dans le dossier : sans demander. Commandes et fichiers hors du dossier : accord de la personne (une fois ou toujours).

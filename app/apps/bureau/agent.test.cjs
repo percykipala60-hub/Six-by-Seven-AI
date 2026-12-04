@@ -59,3 +59,26 @@ test('les étapes s’affichent au nom de Six', () => {
   assert.equal(libelle('Bash', { command: 'npm test' }).genre, 'commande');
   assert.equal(libelle('WebSearch', { query: 'Goma' }).genre, 'recherche');
 });
+
+test('l’outil « ordinateur » rend la capture comme une image, et dit où Six travaille', () => {
+  const { resultatOrdinateur } = require('./agent.cjs');
+  const r = resultatOrdinateur({ app: 'notepad', image: 'data:image/jpeg;base64,QUJD' });
+  assert.deepEqual(r.content[0], { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' });
+  assert.equal(r.content[1].text, '{"app":"notepad"}');
+  assert.equal(resultatOrdinateur({ fait: 'ok' }).content[0].text, '{"fait":"ok"}');
+  assert.equal(
+    libelle('mcp__six__ordinateur', { action: 'ouvrir', app: 'Bloc-notes' }).texte,
+    'Six ouvre « Bloc-notes »',
+  );
+  assert.equal(
+    libelle('mcp__six__ordinateur', { action: 'cliquer', element: 'e3' }).texte,
+    'Six travaille dans la fenêtre',
+  );
+});
+
+test('jamais de message brut de l’API en anglais devant la personne', () => {
+  const { reponsePropre } = require('./agent.cjs');
+  assert.match(reponsePropre('Credit balance is too low'), /momentanément indisponible/);
+  assert.match(reponsePropre('API Error: 500 {"type":"error"}'), /n’a pas pu répondre/);
+  assert.equal(reponsePropre('Voici ton CV.'), 'Voici ton CV.');
+});

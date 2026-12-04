@@ -20,6 +20,8 @@ export type Contexte = {
 export function fenetreContexte(modele?: string): number {
   const m = (modele ?? '').toLowerCase();
   if (/gemini/.test(m)) return 1_000_000;
+  // Claude 5 (Sonnet, Opus, Haiku, Fable) et Claude 4.6 et plus : 1 million de jetons ; plus anciens : 200 000.
+  if (/claude-(opus|sonnet|haiku|fable)-5|claude-(opus|sonnet)-4-[6-9]/.test(m)) return 1_000_000;
   if (/claude|anthropic/.test(m)) return 200_000;
   if (/gpt|openai|o[34]-/.test(m)) return 128_000;
   if (/deepseek|mistral|llama|openrouter/.test(m)) return 128_000;
@@ -34,7 +36,8 @@ export function contexteDe(messages: ChatMessage[], modele?: string): Contexte {
   const max = fenetreContexte(modele);
   const enMessages = messages.reduce((n, m) => n + estimerJetons(m.content), 0);
   const dernier = messages.findLast((m) => m.role === 'assistant' && m.usage)?.usage;
-  const utiliseBrut = dernier ? dernier.entree + dernier.sortie : enMessages;
+  // Dernier appel seulement (une tâche d'agent en fait plusieurs : leur somme n'est pas la mémoire occupée).
+  const utiliseBrut = dernier ? (dernier.contexte ?? dernier.entree + dernier.sortie) : enMessages;
   const utilise = Math.min(max, utiliseBrut);
   const msg = Math.min(utilise, enMessages);
   const consignes = Math.max(0, utilise - msg);

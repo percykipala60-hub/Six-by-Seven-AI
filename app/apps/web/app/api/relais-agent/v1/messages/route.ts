@@ -1,7 +1,13 @@
 import { appelant } from '@/lib/premium';
 import { autoriserDemande, depenserCredits, noterUsage } from '@/lib/credits';
 import { fail, rateLimited } from '@/lib/http';
-import { ANTHROPIC, LecteurUsage, coutAppel, modelePermis } from '@/lib/relais-agent';
+import {
+  ANTHROPIC,
+  LecteurUsage,
+  coutAppel,
+  erreurDeNotreCote,
+  modelePermis,
+} from '@/lib/relais-agent';
 
 /**
  * Relais du moteur d'agent de l'app de bureau vers Claude (voir lib/relais-agent.ts). Jeton du compte Six en
@@ -82,8 +88,20 @@ export async function POST(req: Request) {
     const v = r.headers.get(n);
     if (v) rendus.set(n, v);
   }
-  // Erreur d'Anthropic : rendue telle quelle (le moteur reconnaît ses messages pour réessayer).
-  if (!r.ok || !r.body) return new Response(await r.text(), { status: r.status, headers: rendus });
+  // Erreur d'Anthropic : rendue telle quelle (le moteur reconnaît ses messages pour réessayer), sauf un refus qui vient
+  // de notre côté (crédit du compte API, clé) : une phrase claire, et une trace pour nous.
+  if (!r.ok || !r.body) {
+    const texte = await r.text();
+    const notreCote = erreurDeNotreCote(r.status, texte);
+    if (!notreCote) return new Response(texte, { status: r.status, headers: rendus });
+    console.error(
+      `[relais-agent] refus d'Anthropic (${r.status}) : crédit ou clé du compte API à vérifier`,
+    );
+    return Response.json(
+      { type: 'error', error: { type: 'invalid_request_error', message: notreCote } },
+      { status: 400 },
+    );
+  }
 
   const compter = (u: Parameters<typeof coutAppel>[1]) => {
     const cout = coutAppel(modele, u);

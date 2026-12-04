@@ -1,0 +1,97 @@
+/* Pastille « Six utilise votre ordinateur » : sombre, arrondie, un point qui respire, bouton Arrêter bien visible. */
+:root {
+  --fond: #11141c;
+  --texte: #e8ecf5;
+  --doux: #9aa3b5;
+  --marque: #4d7cfe;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font:
+    13px/1.35 -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  color: var(--texte);
+  user-select: none;
+}
+.pastille {
+  -webkit-app-region: drag;
+  margin: 6px;
+  height: calc(100% - 12px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 14px;
+  border: 1px solid color-mix(in srgb, var(--texte) 14%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fond) 94%, var(--texte));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.point {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--marque);
+  animation: respire 1.6s ease-in-out infinite;
+}
+.texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.texte strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.etape {
+  color: var(--doux);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.etape:empty {
+  display: none;
+}
+.arreter {
+  -webkit-app-region: no-drag;
+  flex: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #d9443a;
+  cursor: pointer;
+}
+.arreter:hover {
+  background: #c23a31;
+}
+.arreter:focus-visible {
+  outline: 2px solid var(--texte);
+  outline-offset: 2px;
+}
+@keyframes respire {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .point {
+    animation: none;
+  }
+}

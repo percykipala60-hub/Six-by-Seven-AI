@@ -30,6 +30,7 @@ const {
   dialog,
   powerSaveBlocker,
   protocol,
+  screen,
 } = require('electron');
 const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
@@ -219,9 +220,80 @@ const agent = creerAgent({
     return typeof j === 'string' ? j : '';
   },
   demanderAccord: (d) => demanderAccord(d),
-  envoyer: (id, evenement) => appli?.webContents.send('six:agent', { id, evenement }),
+  envoyer: (id, evenement) => {
+    if (evenement && (evenement.type === 'fin' || evenement.type === 'erreur')) fermerCompact(id);
+    else if (evenement && evenement.type === 'etape' && compact?.id === id)
+      etatCompact({ etape: evenement.texte });
+    appli?.webContents.send('six:agent', { id, evenement });
+  },
   dossierConfig: path.join(app.getPath('userData'), 'moteur-agent'),
+  // Le moteur pilote l'ordinateur par le même module que l'agent en ligne ; la pastille compacte s'affiche.
+  ordinateur: async (args, id) => {
+    ouvrirCompact(id);
+    return ordinateur.piloter(args);
+  },
 });
+
+// ---------- Pastille « Six utilise votre ordinateur » (compact.html) ----------
+// Toujours au-dessus, en haut au centre de l'écran, sans prendre le focus (Six travaille dans une autre fenêtre).
+/** @type {{ id: string, fenetre: BrowserWindow } | null} */
+let compact = null;
+
+function etatCompact(e) {
+  if (compact && !compact.fenetre.isDestroyed())
+    compact.fenetre.webContents.send('six:compact-etat', { ...e, theme });
+}
+
+function ouvrirCompact(id) {
+  if (compact && !compact.fenetre.isDestroyed()) {
+    compact.id = id;
+    return;
+  }
+  const { workArea } = screen.getPrimaryDisplay();
+  const largeur = 420;
+  const f = new BrowserWindow({
+    x: Math.round(workArea.x + (workArea.width - largeur) / 2),
+    y: workArea.y + 12,
+    width: largeur,
+    height: 64,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    show: false,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'compact-preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  f.setAlwaysOnTop(true, 'screen-saver');
+  f.webContents.on('will-navigate', (e) => e.preventDefault());
+  f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.once('ready-to-show', () => {
+    f.showInactive();
+    etatCompact({});
+  });
+  f.on('closed', () => {
+    if (compact?.fenetre === f) compact = null;
+  });
+  compact = { id, fenetre: f };
+  void f.loadFile(path.join(__dirname, 'compact.html'));
+}
+
+function fermerCompact(id) {
+  if (!compact || (id && compact.id !== id)) return;
+  const f = compact.fenetre;
+  compact = null;
+  if (!f.isDestroyed()) f.close();
+}
 
 // ---------- Demande d'accord (accord.html) ----------
 // Fenêtre séparée aux couleurs de Six, au-dessus de l'app : la page web ne peut ni la voir ni cliquer dedans.
@@ -796,6 +868,16 @@ else {
       e.resoudre(oui === 'toujours' || oui === 'une-fois' ? oui : 'non');
     });
     // Réponse de la demande d'accord : acceptée seulement depuis sa propre fenêtre.
+    // Pastille : « Arrêter » coupe la tâche du moteur et le contrôle de l'ordinateur (il faudra un nouvel accord).
+    ipcMain.handle('six:compact-arreter', (evenement) => {
+      if (!compact || evenement.sender !== compact.fenetre.webContents) return false;
+      const id = compact.id;
+      agent.arreter(id);
+      void ordinateur.piloter({ action: 'arreter' }).catch(() => {});
+      fermerCompact(id);
+      fenetre?.show();
+      return true;
+    });
     ipcMain.handle('six:accord', (evenement, oui) => {
       if (!accord || evenement.sender !== accord.fenetre.webContents) return;
       accord.resoudre(oui === 'toujours' || oui === 'une-fois' ? oui : 'non');

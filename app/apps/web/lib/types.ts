@@ -106,6 +106,8 @@ export interface PieceAffichee {
 export interface UsageJetons {
   entree: number;
   sortie: number;
+  /** Taille de la conversation au dernier appel au modèle (mémoire de travail occupée). */
+  contexte?: number;
 }
 
 /** Fichier créé sur l'ordinateur, copié dans le stockage privé du compte (lib/remote-fichiers.ts). */

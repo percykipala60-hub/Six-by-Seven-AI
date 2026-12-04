@@ -53,6 +53,8 @@ export function compterJetons(entree?: number, sortie?: number, entreeCoutee?: n
   demande.usage = {
     entree: (demande.usage?.entree ?? 0) + entree,
     sortie: (demande.usage?.sortie ?? 0) + sortie,
+    // Ce que le modèle avait en mémoire au dernier appel (pas la somme des étapes d'une tâche).
+    contexte: entree + sortie,
   };
   try {
     const coutee =

@@ -63,3 +63,17 @@ export class LecteurUsage {
     }
   }
 }
+
+/**
+ * Refus d'Anthropic qui vient de notre côté (crédit du compte API épuisé, clé refusée) : la personne n'y peut rien,
+ * on ne lui montre pas le message brut en anglais. Renvoie la phrase à afficher, ou null pour les autres erreurs.
+ */
+export function erreurDeNotreCote(statut: number, texte: string): string | null {
+  if (
+    statut === 401 ||
+    statut === 403 ||
+    /credit balance|billing|x-api-key|invalid api key/i.test(texte)
+  )
+    return 'Six est momentanément indisponible de notre côté. Nous réglons ça ; réessayez dans quelques minutes.';
+  return null;
+}
