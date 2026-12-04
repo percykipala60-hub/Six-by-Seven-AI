@@ -379,11 +379,13 @@ ${dernier.content}`;
   // de répondre qu'il ne peut pas ouvrir SolidWorks quand la phrase n'a pas été reconnue comme une demande de pièce.
   // Six en ligne : le serveur écrit la pièce (Claude) et l'app de bureau la construit dans le SolidWorks de la
   // personne (apps/bureau/cao.cjs) ; aucune clé ni aucun modèle sur l'ordinateur.
+  // La photo jointe au message (l'objet à modéliser) va aussi au modélisateur : il voit ce que la personne montre.
+  const images = parsed.data.images ?? [];
   const outilCao = (dossier?: string, envoyer?: (o: unknown) => void) => {
     if (demandeLocale(req) && process.platform === 'win32')
       return {
         modeliser: async (d: string) => {
-          const p = await modeliser(d, lireEnv, dossier, fetch, true);
+          const p = await modeliser(d, lireEnv, dossier, fetch, true, undefined, images);
           return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
         },
       };
@@ -391,22 +393,30 @@ ${dernier.content}`;
     return {
       modeliser: async (d: string) => {
         let raison = '';
-        const p = await modeliser(d, lireEnv, dossier, fetch, true, async (programme) => {
-          const texte = await demanderAuClient(
-            compte,
-            envoyer,
-            { action: 'cao', programme, ...(dossier ? { dossier } : {}) },
-            req.signal,
-            'ordinateur',
-            240_000,
-          );
-          try {
-            return JSON.parse(texte) as ResultatCao;
-          } catch {
-            raison = texte; // refus, SolidWorks absent, délai dépassé : on s'arrête là
-            return null;
-          }
-        });
+        const p = await modeliser(
+          d,
+          lireEnv,
+          dossier,
+          fetch,
+          true,
+          async (programme) => {
+            const texte = await demanderAuClient(
+              compte,
+              envoyer,
+              { action: 'cao', programme, ...(dossier ? { dossier } : {}) },
+              req.signal,
+              'ordinateur',
+              240_000,
+            );
+            try {
+              return JSON.parse(texte) as ResultatCao;
+            } catch {
+              raison = texte; // refus, SolidWorks absent, délai dépassé : on s'arrête là
+              return null;
+            }
+          },
+          images,
+        );
         return p
           ? resumeCao(p, d)
           : `SolidWorks n’a pas pu construire cette pièce${raison ? ` : ${raison}` : '.'}`;

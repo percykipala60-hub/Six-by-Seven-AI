@@ -17,7 +17,7 @@ type Env = (n: string) => string | undefined;
 
 const GARDIEN = String.raw`
 import ast, sys, io, contextlib
-PERMIS = {"math", "cmath", "fractions", "decimal", "statistics", "itertools", "functools", "datetime"}
+PERMIS = {"math", "cmath", "fractions", "decimal", "statistics", "itertools", "functools", "datetime", "json"}
 INTERDITS = {"open", "exec", "eval", "compile", "__import__", "input", "globals", "locals", "vars", "getattr",
              "setattr", "delattr", "breakpoint", "help", "exit", "quit", "memoryview", "type", "object"}
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -41,11 +41,26 @@ exec(compile(arbre, "<calcul>", "exec"), {"__builtins__": surs, "__name__": "__m
 
 /** Exécute le programme (vérifié) ; renvoie sa sortie, ou null en cas de refus, d'erreur ou de délai dépassé. */
 export async function executerPython(code: string, env: Env): Promise<string | null> {
+  const r = await executerPythonDetaille(code, env);
+  return r.ok ? r.sortie.slice(0, 2000) : null;
+}
+
+export type SortiePython = { ok: boolean; sortie: string; erreur: string };
+
+/**
+ * Même exécution isolée, avec l'erreur de Python (pour que l'auteur du programme la corrige) et des limites
+ * réglables : les programmes de pièces SolidWorks impriment un JSON de plusieurs dizaines de Ko.
+ */
+export async function executerPythonDetaille(
+  code: string,
+  env: Env,
+  { delaiMs = 10_000, sortieMax = 4000 }: { delaiMs?: number; sortieMax?: number } = {},
+): Promise<SortiePython> {
   const dossier = await mkdtemp(path.join(tmpdir(), 'six-calcul-'));
   try {
-    return await new Promise<string | null>((resolve) => {
+    return await new Promise<SortiePython>((resolve) => {
       const p: ChildProcessWithoutNullStreams = spawn(
-        env('IA_LOCALE_PYTHON') || 'python',
+        env('IA_LOCALE_PYTHON') || (process.platform === 'win32' ? 'python' : 'python3'),
         ['-I', '-c', GARDIEN],
         {
           stdio: 'pipe',
@@ -59,21 +74,42 @@ export async function executerPython(code: string, env: Env): Promise<string | n
         },
       );
       let sortie = '';
+      let erreur = '';
+      let trop = false;
       const minuterie = setTimeout(() => {
         p.kill();
-        resolve(null);
-      }, 10_000);
+        resolve({ ok: false, sortie: '', erreur: `délai dépassé (${delaiMs / 1000} s)` });
+      }, delaiMs);
       p.stdout.on('data', (d: Buffer) => {
         sortie += d.toString();
-        if (sortie.length > 4000) p.kill();
+        if (sortie.length > sortieMax) {
+          trop = true;
+          p.kill();
+        }
       });
-      p.on('error', () => {
+      p.stderr.on('data', (d: Buffer) => {
+        if (erreur.length < 4000) erreur += d.toString();
+      });
+      p.on('error', (e) => {
         clearTimeout(minuterie);
-        resolve(null);
+        resolve({ ok: false, sortie: '', erreur: `Python introuvable (${e.message})` });
       });
       p.on('close', (statut: number | null) => {
         clearTimeout(minuterie);
-        resolve(statut === 0 && sortie.trim() ? sortie.trim().slice(0, 2000) : null);
+        if (trop)
+          resolve({
+            ok: false,
+            sortie: '',
+            erreur: `sortie trop longue (${sortieMax} caractères au plus)`,
+          });
+        else
+          resolve({
+            ok: statut === 0 && Boolean(sortie.trim()),
+            sortie: sortie.trim(),
+            erreur:
+              erreur.trim().split(/\r?\n/).slice(-6).join('\n') ||
+              (sortie.trim() ? '' : 'aucune sortie'),
+          });
       });
       p.stdin.end(code);
     });

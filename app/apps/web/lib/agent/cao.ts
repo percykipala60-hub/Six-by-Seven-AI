@@ -47,6 +47,10 @@ Opérations :
 - {"op": "enlevement", "profondeur": P | "traversant": true, "depart": D, "inverser": true} : enlève de la matière à partir de la dernière esquisse.
 - {"op": "revolution", "angle": 360} : fait TOURNER la dernière esquisse autour de son « axe » (sphère, cône, axe épaulé, poulie…). L'esquisse contient un profil fermé + un élément « axe ».
 Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]} ; {"type": "arc", "centre": [x, y], "rayon": R, "debut": angle°, "fin": angle°} ; {"type": "ligne", "de": [x, y], "a": [x, y]} ; {"type": "axe", "de": [x, y], "a": [x, y]} (axe de révolution).
+RÉPÉTITION (motifs : crampons d'un pneu, dents d'un engrenage, rayons, trous sur un cercle, nervures) — n'écris JAMAIS les copies une par une :
+{"type": "repetition", "nombre": N, "element": { un élément ci-dessus }, "centre": [x, y] (défaut [0, 0]), "angle_total": 360 (défaut), "decalage": angle° (facultatif)} : N copies de l'élément tournées autour du centre, réparties sur « angle_total ».
+{"type": "repetition", "nombre": N, "element": { ... }, "pas": [dx, dy]} : N copies en ligne droite, chacune décalée de « pas ».
+Les copies ne doivent pas se toucher. Une répétition peut contenir une autre répétition (deux rangées décalées : deux répétitions avec des « decalage » différents).
 Révolution : le profil est d'un seul côté de l'axe ; une sphère = demi-cercle (arc de -90 à 90) fermé par une ligne sur l'axe ; un cône = triangle dont un côté est sur l'axe.
 DIAMÈTRE ET RAYON (ne pas confondre) : « diamètre D » ou « ØD » → cercle "diametre": D et arc "rayon": D / 2. « rayon R » → cercle "diametre": 2 × R et arc "rayon": R.
 UNITÉS : tout est en mm. « 2 cm » = 20 mm ; « 0,5 m » = 500 mm. Convertis toujours.
@@ -68,7 +72,9 @@ Base 90 x 40 épaisse de 15 avec un bossage Ø16 haut de 22 au centre du dessus 
 Sphère de diamètre 50 (révolution d'un demi-cercle autour de son diamètre) :
 {"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "arc", "centre": [0, 0], "rayon": 25, "debut": -90, "fin": 90}, {"type": "ligne", "de": [0, -25], "a": [0, 25]}, {"type": "axe", "de": [0, -25], "a": [0, 25]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [50, 50, 50]}}
 Cône de base Ø40, hauteur 60 :
-{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [20, 0], [0, 60]]}, {"type": "axe", "de": [0, 0], "a": [0, 60]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [40, 60, 40]}}`;
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [20, 0], [0, 60]]}, {"type": "axe", "de": [0, 0], "a": [0, 60]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [40, 60, 40]}}
+Disque Ø100 épais de 10 avec 6 trous Ø8 sur un cercle de Ø70 :
+{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "cercle", "centre": [0, 0], "diametre": 100}, {"type": "repetition", "nombre": 6, "element": {"type": "cercle", "centre": [35, 0], "diametre": 8}}]}, {"op": "extrusion", "profondeur": 10}], "attendu": {"boite_mm": [100, 100, 10]}}`;
 
 /**
  * Consigne du modélisateur. Les modélisateurs entraînés à partir du n° 4 (séquences 3 et 4) ont appris sur des
@@ -84,7 +90,12 @@ export function consigneModelisateur(modele: string): string {
 }
 
 /** Premier objet JSON de la réponse qui contient une liste « operations ». */
-export type Programme = { operations: unknown[]; attendu?: { boite_mm?: number[] } };
+export type Programme = {
+  operations: unknown[];
+  attendu?: { boite_mm?: number[] };
+  /** Programme Python qui a calculé la pièce (renvoyé à Claude pour corriger). */
+  source?: string;
+};
 
 export function extraireProgramme(texte: string): Programme | null {
   for (let i = texte.indexOf('{'); i >= 0; i = texte.indexOf('{', i + 1)) {
@@ -155,12 +166,13 @@ export function dimensionsConformes(question: string, boite: number[] | null): b
   return [...boite].sort((x, y) => y - x).every(prendre);
 }
 
-/** Mêmes dimensions hors-tout, dans n'importe quel ordre (0,1 mm près). */
+/** Mêmes dimensions hors-tout, dans n'importe quel ordre. */
 export function memesDimensions(a: number[], b: number[] | null): boolean {
   if (!b || a.length !== 3 || b.length !== 3) return false;
   const x = [...a].sort((p, q) => p - q);
   const y = [...b].sort((p, q) => p - q);
-  return x.every((v, i) => Math.abs(v - y[i]) <= 0.1);
+  // 0,1 mm, ou 0,2 % sur les grandes pièces (une couronne de crampons n'est jamais ronde au dixième près).
+  return x.every((v, i) => Math.abs(v - y[i]) <= Math.max(0.1, 0.002 * v));
 }
 
 function cheminExecuteur(env: Env): string | null {
@@ -231,9 +243,11 @@ export async function executerCao(
  * Sans clé Anthropic sur cet ordinateur, rien ne change (modèle local).
  */
 export function modelisateurClaude(question: string, env: Env, pluton = estPluton()): boolean {
-  if (!env('ANTHROPIC_API_KEY') || env('IA_LOCALE_CAO_CLAUDE') === '0') return false;
-  // Six en ligne : pas de modèle local sur le serveur, c'est toujours Claude qui écrit la pièce.
-  return pluton || !FORME_SIMPLE.test(question) || !modeleLocalCao(env);
+  // Demandé le 04/12 : les pièces sont écrites par Claude (Opus, en Python), pas par le petit modèle local ;
+  // le modèle local ne sert qu'à défaut de clé Anthropic. « question » et « pluton » restent pour les appels existants.
+  void question;
+  void pluton;
+  return Boolean(env('ANTHROPIC_API_KEY')) && env('IA_LOCALE_CAO_CLAUDE') !== '0';
 }
 
 function modeleLocalCao(env: Env): string | undefined {
@@ -245,51 +259,213 @@ function modeleLocalCao(env: Env): string | undefined {
 }
 
 const CONSIGNE_OBJET = `
-Objet réel (grenade, bouteille, lampe, manette…) : décompose-le en volumes simples qui se touchent, avec des proportions réalistes (cotes plausibles si elles ne sont pas données) :
-- corps arrondi ou ovale → « revolution » d'un profil fermé (polygone qui suit la silhouette, ou arcs + lignes) autour d'un axe ;
+Objet réel (grenade, bouteille, lampe, manette, pneu…) : si une image est jointe, regarde-la d'abord : quel objet, quelles proportions, quels motifs (combien de crampons, de dents, de rayons, leur forme et leur disposition). Puis décompose-le comme un mécanicien, avec des cotes réelles de ce type d'objet (un pneu VTT 29 pouces : Ø740 mm, largeur 57 mm) :
+- corps arrondi, ovale ou annulaire → « revolution » d'un profil fermé (polygone qui suit la section : calcule ses points, par exemple un arc échantillonné tous les 5 à 10°) autour d'un axe ;
 - bouchons, goupilles, anneaux, tiges → cylindres (cercle + extrusion), posés avec « depart » au bon niveau ;
-- pièces plates (levier, ailette, poignée) → polygone qui suit le contour, extrudé sur le bon plan.
+- pièces plates (levier, ailette, poignée) → polygone qui suit le contour, extrudé sur le bon plan ;
+- reliefs répétés (crampons, dents, nervures, trous) → UNE « repetition » par rangée, jamais des copies écrites à la main ; garde leur vrai nombre (un pneu VTT a 60 à 100 crampons par rangée).
+Méthode pour un objet de révolution à motifs (pneu, engrenage, jante, molette) :
+1) esquisse sur « face » : la section (polygone) d'un seul côté + un « axe » vertical en x = 0 ; « revolution » 360 → l'axe de l'objet est l'axe vertical (Y), son plan médian est le plan « dessus » ;
+2) esquisse sur « dessus » : une « repetition » circulaire du motif (polygone posé sur le rayon extérieur, qui mord de 1 à 2 mm dans le corps pour se souder) ; « extrusion » « symetrique » de la hauteur du motif ;
+3) rangées latérales (épaules) : autre esquisse sur « dessus », « repetition » avec un « decalage » d'un demi-pas, extrudée avec « depart » vers l'avant, puis la même esquisse extrudée avec « depart » et « inverser » pour l'autre côté.
+Exemple, pneu VTT 29 pouces (Ø740, largeur 57, 90 crampons au centre et 90 décalés sur chaque épaule) :
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[340, 28.5], [358, 22], [366, 10], [369, 0], [366, -10], [358, -22], [340, -28.5], [340, -25.5], [355, -19.5], [363, -9], [365.5, 0], [363, 9], [355, 19.5], [340, 25.5]]}, {"type": "axe", "de": [0, -50], "a": [0, 50]}]}, {"op": "revolution", "angle": 360}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "repetition", "nombre": 90, "element": {"type": "polygone", "points": [[367, -4.5], [374, -4.5], [374, 4.5], [367, 4.5]]}}]}, {"op": "extrusion", "profondeur": 14, "symetrique": true}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "repetition", "nombre": 90, "decalage": 2, "element": {"type": "polygone", "points": [[356, -4], [365, -4], [365, 4], [356, 4]]}}]}, {"op": "extrusion", "depart": 12, "profondeur": 12}, {"op": "esquisse", "plan": "dessus", "elements": [{"type": "repetition", "nombre": 90, "decalage": 2, "element": {"type": "polygone", "points": [[356, -4], [365, -4], [365, 4], [356, 4]]}}]}, {"op": "extrusion", "depart": 12, "profondeur": 12, "inverser": true}], "attendu": {"boite_mm": [748, 57, 748]}}
 Une révolution et une extrusion peuvent se suivre dans le même programme. « attendu.boite_mm » = l'encombrement de l'objet entier.`;
 
+type Point = [number, number];
+type Element = Record<string, unknown> & { type?: unknown };
+const MAX_ELEMENTS = 2000;
+
+function estPoint(p: unknown): p is Point {
+  return (
+    Array.isArray(p) &&
+    p.length === 2 &&
+    p.every((n) => typeof n === 'number' && Number.isFinite(n))
+  );
+}
+
+/** Copie d'un élément tournée de « angle » degrés autour de « c », puis décalée de « d ». */
+function transformer(e: Element, c: Point, angle: number, d: Point): Element[] {
+  const a = (angle * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  const pt = ([x, y]: Point): Point => {
+    const dx = x - c[0];
+    const dy = y - c[1];
+    return [r(c[0] + dx * cos - dy * sin + d[0]), r(c[1] + dx * sin + dy * cos + d[1])];
+  };
+  switch (e.type) {
+    case 'cercle':
+      return estPoint(e.centre) ? [{ ...e, centre: pt(e.centre) }] : [];
+    case 'arc':
+      return estPoint(e.centre) && typeof e.debut === 'number' && typeof e.fin === 'number'
+        ? [{ ...e, centre: pt(e.centre), debut: r(e.debut + angle), fin: r(e.fin + angle) }]
+        : [];
+    case 'ligne':
+    case 'axe':
+      return estPoint(e.de) && estPoint(e.a) ? [{ ...e, de: pt(e.de), a: pt(e.a) }] : [];
+    case 'polygone':
+      return Array.isArray(e.points) && e.points.every(estPoint)
+        ? [{ ...e, points: (e.points as Point[]).map(pt) }]
+        : [];
+    case 'rectangle': {
+      if (!estPoint(e.centre) || typeof e.largeur !== 'number' || typeof e.hauteur !== 'number')
+        return [];
+      // Un rectangle tourné n'est plus aligné sur les axes : il devient un polygone.
+      if (angle % 360 === 0) return [{ ...e, centre: pt(e.centre) }];
+      const [x, y] = e.centre;
+      const l = e.largeur / 2;
+      const h = e.hauteur / 2;
+      return transformer(
+        {
+          type: 'polygone',
+          points: [
+            [x - l, y - h],
+            [x + l, y - h],
+            [x + l, y + h],
+            [x - l, y + h],
+          ],
+        },
+        c,
+        angle,
+        d,
+      );
+    }
+    case 'repetition':
+      return deplier(e).flatMap((x) => transformer(x, c, angle, d));
+    default:
+      return [];
+  }
+}
+
+/** Une « repetition » devient ses N copies (circulaires ou en ligne). */
+function deplier(e: Element): Element[] {
+  if (e.type !== 'repetition') return [e];
+  const n = Math.floor(Number(e.nombre));
+  const modele = e.element as Element | undefined;
+  if (!modele || typeof modele !== 'object' || !(n >= 1) || n > MAX_ELEMENTS) return [];
+  const copies: Element[] = [];
+  if (estPoint(e.pas)) {
+    const [dx, dy] = e.pas;
+    for (let i = 0; i < n; i++) copies.push(...transformer(modele, [0, 0], 0, [dx * i, dy * i]));
+    return copies;
+  }
+  const centre: Point = estPoint(e.centre) ? e.centre : [0, 0];
+  const total = typeof e.angle_total === 'number' ? e.angle_total : 360;
+  const decalage = typeof e.decalage === 'number' ? e.decalage : 0;
+  // Sur 360° la dernière copie ne retombe pas sur la première ; sur un arc, les deux bouts sont occupés.
+  const pasAngle = Math.abs(total) >= 360 ? total / n : n > 1 ? total / (n - 1) : 0;
+  for (let i = 0; i < n; i++)
+    copies.push(...transformer(modele, centre, decalage + pasAngle * i, [0, 0]));
+  return copies;
+}
+
 /**
- * Claude écrit le programme : appel direct en flux (une pièce complexe prend du temps à écrire ; par le chat, l'appel
- * dépassait son délai et la tâche traînait jusqu'à 5 minutes). Pluton : Opus ; sinon Sonnet. Sans réflexion
- * prolongée : le langage et les exemples suffisent, et la pièce est vérifiée puis corrigée par les mesures réelles.
+ * Les répétitions sont déroulées ici, avant la construction : le modélisateur écrit « 90 crampons » en une ligne
+ * (comme on le ferait avec une boucle), SolidWorks et l'app de bureau reçoivent les éléments ordinaires.
  */
+export function deplierRepetitions(p: Programme): Programme {
+  let total = 0;
+  const operations = p.operations.map((o) => {
+    const op = o as { op?: unknown; elements?: unknown };
+    if (op?.op !== 'esquisse' || !Array.isArray(op.elements)) return o;
+    const elements = (op.elements as Element[]).flatMap((e) =>
+      e && typeof e === 'object' ? deplier(e) : [],
+    );
+    total += elements.length;
+    return { ...op, elements };
+  });
+  if (total > MAX_ELEMENTS) throw new Error(`trop d’éléments (${total}, ${MAX_ELEMENTS} au plus)`);
+  return { ...p, operations };
+}
+
+export type ImageCao = { type: 'image/jpeg' | 'image/png'; data: string };
+
+/**
+ * Claude (Opus) écrit la pièce comme un ingénieur : un programme Python qui CALCULE la géométrie (boucles,
+ * trigonométrie, profils échantillonnés) et imprime le programme SixCAO. Six exécute ce Python isolé
+ * (calcul-code.ts : modules de calcul seulement, ni fichiers ni réseau), puis construit la pièce. Si Python
+ * échoue, Claude reçoit l'erreur et corrige (une fois). Appel en flux : une pièce complexe est longue à écrire.
+ */
+const CONSIGNE_PYTHON = `Tu es l'ingénieur CAO de Six. Tu écris un programme Python 3 qui calcule la pièce et imprime (print) UNE SEULE fois le programme SixCAO en JSON (json.dumps), rien d'autre.
+Modules permis : math, json, itertools, functools, fractions, decimal, statistics (pas de fichiers, pas de réseau, pas de numpy).
+Calcule tout ce qui est géométrique dans le Python : profils (arcs échantillonnés en points), positions des motifs, cotes dérivées. Pour les motifs répétés, utilise une boucle OU l'élément « repetition » du langage.
+Réponds uniquement par le programme, dans un bloc de code python.`;
+
 async function ecrireProgrammeClaude(
   question: string,
   retour: string,
   env: Env,
+  images: ImageCao[] = [],
 ): Promise<Programme | null> {
-  const [{ default: Anthropic }, { compterJetons, noterModele }] = await Promise.all([
+  const [
+    { default: Anthropic },
+    { compterJetons, noterModele },
+    { executerPythonDetaille, extraireCode },
+  ] = await Promise.all([
     import('@anthropic-ai/sdk'),
     import('../jetons-serveur'),
+    import('../calcul-code'),
   ]);
-  const modele = estPluton()
-    ? env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5'
-    : env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5';
+  // Toujours Opus pour les pièces (demandé le 04/12 : « utiliser Claude, l'Opus, pour Python »).
+  const modele = env('CLAUDE_MODEL_CAO') || env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5';
   const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY'), maxRetries: 1 });
-  const message = await client.messages
-    .stream(
+  type Tour = { role: 'user' | 'assistant'; content: string | Array<Record<string, unknown>> };
+  const tours: Tour[] = [
+    {
+      role: 'user',
+      // L'image jointe à la conversation (photo de l'objet) : Claude la voit, comme la personne.
+      content: [
+        ...images.slice(0, 4).map((i) => ({
+          type: 'image',
+          source: { type: 'base64', media_type: i.type, data: i.data },
+        })),
+        { type: 'text', text: question.slice(0, 3000) + retour },
+      ],
+    },
+  ];
+  for (let essai = 0; essai < 2; essai++) {
+    const message = await client.messages
+      .stream(
+        {
+          model: modele,
+          max_tokens: 16000,
+          thinking: { type: 'adaptive' },
+          system: `${CONSIGNE_PYTHON}\n\n${LANGAGE}\n${CONSIGNE_OBJET}`,
+          messages: tours as never,
+        },
+        { signal: AbortSignal.timeout(240_000) },
+      )
+      .finalMessage();
+    noterModele(message.model);
+    compterJetons(message.usage.input_tokens, message.usage.output_tokens);
+    const texte = message.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    // Réponse directement en JSON (pièce très simple) : acceptée telle quelle.
+    if (!/```(?:python|py)/i.test(texte)) {
+      const direct = extraireProgramme(texte);
+      if (direct) return direct;
+    }
+    const code = extraireCode(texte);
+    const r = await executerPythonDetaille(code, env, { delaiMs: 30_000, sortieMax: 3_000_000 });
+    const programme = r.ok ? extraireProgramme(r.sortie) : null;
+    if (programme) return { ...programme, source: code };
+    console.error(
+      '[cao] le Python de la pièce a échoué :',
+      r.erreur || 'sortie sans programme SixCAO',
+    );
+    tours.push(
+      { role: 'assistant', content: texte },
       {
-        model: modele,
-        max_tokens: 6000,
-        system: `Tu es le modélisateur de Six. Tu réponds uniquement par un programme SixCAO en JSON, sans aucun texte.
-
-${LANGAGE}
-${CONSIGNE_OBJET}`,
-        messages: [{ role: 'user', content: question.slice(0, 3000) + retour }],
+        role: 'user',
+        content: `Ton programme a échoué : ${r.erreur || 'il n’imprime pas un programme SixCAO valide (JSON avec « operations »)'}. Corrige-le et renvoie-le en entier.`,
       },
-      { signal: AbortSignal.timeout(150_000) },
-    )
-    .finalMessage();
-  noterModele(message.model);
-  compterJetons(message.usage.input_tokens, message.usage.output_tokens);
-  const texte = message.content
-    .map((b) => (b.type === 'text' ? b.text : ''))
-    .join('')
-    .trim();
-  return extraireProgramme(texte);
+    );
+  }
+  return null;
 }
 
 async function ecrireProgramme(
@@ -297,9 +473,10 @@ async function ecrireProgramme(
   retour: string,
   env: Env,
   appeler: typeof fetch,
+  images: ImageCao[] = [],
 ): Promise<Programme | null> {
-  if (modelisateurClaude(question, env)) {
-    const p = await ecrireProgrammeClaude(question, retour, env).catch((e: unknown) => {
+  if (modelisateurClaude(question, env) || (images.length && env('ANTHROPIC_API_KEY'))) {
+    const p = await ecrireProgrammeClaude(question, retour, env, images).catch((e: unknown) => {
       console.error('[cao] Claude n’a pas écrit la pièce :', e instanceof Error ? e.message : e);
       return null;
     });
@@ -396,6 +573,8 @@ export async function modeliser(
    * Sans lui : SolidWorks sur la même machine que ce serveur (Six local).
    */
   executeur?: (programme: Programme) => Promise<ResultatCao | null>,
+  /** Images de la conversation (photo de l'objet à modéliser). */
+  images: ImageCao[] = [],
 ): Promise<PieceConstruite | null> {
   const question = normaliserCotes(questionBrute);
   if (!force && !DEMANDE_CAO.test(question)) return null;
@@ -409,7 +588,27 @@ export async function modeliser(
       ? path.join(dossierEspace, 'pieces')
       : path.join(homedir(), 'Documents', 'Six', 'pieces');
   if (!executeur) await mkdir(dossier, { recursive: true }).catch(() => {});
-  const executer = (p: Programme) => (executeur ? executeur(p) : executerCao(p, env, dossier));
+  // Les répétitions sont déroulées juste avant la construction (le programme écrit, lui, reste court).
+  const executer = async (p: Programme): Promise<ResultatCao | null> => {
+    let deplie: Programme;
+    try {
+      const { source: _source, ...sansSource } = p;
+      void _source;
+      deplie = deplierRepetitions(sansSource);
+    } catch (e) {
+      const erreur = e instanceof Error ? e.message : String(e);
+      return {
+        ok: false,
+        erreur,
+        etape: null,
+        volume_cm3: null,
+        aire_cm2: null,
+        boite_mm: null,
+        corps: 0,
+      };
+    }
+    return executeur ? executeur(deplie) : executerCao(deplie, env, dossier);
+  };
   // Volume attendu calculé par le spécialiste des calculs : désactivé par défaut (IA_LOCALE_CAO_VOLUME=1 pour
   // l'activer). Le petit modèle de calcul invente des trous ou se trompe d'unité : plus de fausses alertes que
   // d'erreurs évitées depuis que le modélisateur est entraîné (100 % à l'examen).
@@ -432,7 +631,9 @@ export async function modeliser(
   let retour = '';
   let dernier: PieceConstruite | null = null;
   for (let essai = 1; essai <= 3; essai++) {
-    const programme = await ecrireProgramme(question, retour, env, appeler).catch(() => null);
+    const programme = await ecrireProgramme(question, retour, env, appeler, images).catch(
+      () => null,
+    );
     if (!programme) {
       retour =
         '\n\n(Ta réponse précédente n’était pas un JSON SixCAO valide. Réponds seulement par le JSON.)';
@@ -469,7 +670,9 @@ export async function modeliser(
     if (resultat.ok && conforme !== false) return dernier;
     // On apprend en faisant : le modèle reçoit ce qui s'est vraiment passé et corrige.
     retour =
-      `\n\nTon programme précédent :\n${JSON.stringify(programme)}\n` +
+      (programme.source
+        ? `\n\nTon programme Python précédent :\n${programme.source}\n`
+        : `\n\nTon programme précédent :\n${JSON.stringify(programme)}\n`) +
       (resultat.ok
         ? `La pièce construite mesure ${resultat.boite_mm?.join(' x ')} mm hors-tout${
             vise ? ` alors que tu visais ${vise.join(' x ')} mm` : ''

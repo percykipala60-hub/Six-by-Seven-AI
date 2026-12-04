@@ -318,7 +318,7 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
         {
           nom: 'modeliser_piece',
           description:
-            "Construit une pièce dans SolidWorks, en arrière-plan, par code : décris la pièce en français avec ses cotes en mm (ex. « demi-sphère de rayon 50 », « plaque 100 x 60 x 10 percée d'un trou de 20 »). Renvoie les mesures réelles de la pièce construite. Utilise-le dès qu'on te demande de modéliser, refaire ou corriger une pièce : tu as SolidWorks, ne dis jamais le contraire.",
+            "Construit une pièce dans SolidWorks, en arrière-plan, par code : décris la pièce en français avec ses cotes en mm (ex. « demi-sphère de rayon 50 », « plaque 100 x 60 x 10 percée d'un trou de 20 »). Pour un objet réel ou une photo, nomme l'objet et décris ce que tu vois : taille réelle, forme, motifs répétés et leur nombre (ex. « pneu VTT 29 pouces, Ø740, largeur 57, 90 crampons rectangulaires au centre et une rangée décalée sur chaque épaule ») ; la photo jointe est transmise au modélisateur. Renvoie les mesures réelles de la pièce construite. Utilise-le dès qu'on te demande de modéliser, refaire ou corriger une pièce : tu as SolidWorks, ne dis jamais le contraire.",
           parametres: {
             type: 'object',
             properties: {
@@ -827,7 +827,7 @@ export async function executerOutil(
         return { resultat: await chercherMesDocuments(args.requete) };
       case 'modeliser_piece':
         if (!ctx.cao || typeof args.demande !== 'string') break;
-        return { resultat: await ctx.cao.modeliser(args.demande.slice(0, 600)) };
+        return { resultat: await ctx.cao.modeliser(args.demande.slice(0, 1500)) };
       case 'lire_page': {
         if (ctx.navigateur) {
           const vu = await lireDansNavigateur(ctx.navigateur, args.url);

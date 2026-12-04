@@ -8,14 +8,14 @@ describe('modélisation SolidWorks : qui écrit le programme', () => {
   it('objet réel (grenade) : Claude, s’il y a une clé', () => {
     expect(modelisateurClaude('modélise une grenade', avecCle, false)).toBe(true);
   });
-  it('forme simple : modèle local, sauf avec Pluton', () => {
+  it('forme simple aussi : Claude (Opus) dès qu’il y a une clé, même avec un modèle local', () => {
     const local = (n: string) =>
       n === 'ANTHROPIC_API_KEY'
         ? 'cle'
         : n === 'IA_LOCALE_MODELE_CAO'
           ? 'six-modelisateur-6'
           : undefined;
-    expect(modelisateurClaude('un tube Ø50 longueur 100', local, false)).toBe(false);
+    expect(modelisateurClaude('un tube Ø50 longueur 100', local, false)).toBe(true);
     expect(modelisateurClaude('un tube Ø50 longueur 100', local, true)).toBe(true);
   });
   it('sans clé Anthropic ou désactivé : toujours le modèle local', () => {
@@ -30,14 +30,14 @@ describe('Six en ligne : pièce écrite par le serveur, construite par l’app d
   it('sur le serveur (aucun modèle local) : toujours Claude, même pour une forme simple', () => {
     expect(modelisateurClaude('un tube Ø50 longueur 100', avecCle, false)).toBe(true);
   });
-  it('sur l’ordinateur avec un modèle local : forme simple au modèle local', () => {
+  it('sur l’ordinateur avec un modèle local : Claude quand même (le petit modèle n’écrit plus les pièces)', () => {
     const local = (n: string) =>
       n === 'ANTHROPIC_API_KEY'
         ? 'cle'
         : n === 'IA_LOCALE_MODELE_CAO'
           ? 'six-modelisateur-6'
           : undefined;
-    expect(modelisateurClaude('un tube Ø50 longueur 100', local, false)).toBe(false);
+    expect(modelisateurClaude('un tube Ø50 longueur 100', local, false)).toBe(true);
   });
   it('la pièce passe par l’exécuteur de l’app de bureau, sans SolidWorks sur le serveur', async () => {
     const recus: unknown[] = [];
