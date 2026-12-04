@@ -6,6 +6,27 @@ _Dernière mise à jour : 03/12/2026, 21:30_
 
 ## En cours
 
+- **04/12 : moteur d'agent branché dans l'app de bureau (demandé : « le corps sur l'ordinateur, le cerveau en ligne »)**. Fait :
+  - `apps/bureau/agent.cjs` lance le moteur officiel d'agent d'Anthropic dans le dossier de l'environnement. Le moteur parle à un **relais local** (127.0.0.1, port au hasard) qui n'accepte que lui (secret tiré à chaque lancement). Le relais ajoute le **jeton à jour du compte Six**, relu dans la page à chaque appel, et envoie tout au serveur de Six (`/api/relais-agent`). Aucune clé sur l'ordinateur ; les clés et réglages d'IA de l'ordinateur ne passent pas au moteur ; dossier de configuration à part (jamais la connexion d'un autre outil installé).
+  - Lecture, recherche et modifications dans le dossier : sans demander. Commandes et fichiers hors du dossier : accord de la personne (une fois ou toujours).
+  - Au plus 3 $ et 80 étapes par tâche, en plus du forfait vérifié par le serveur à chaque appel. Compte gratuit : modèle léger imposé par le relais.
+  - Étapes, actions, plan et fin au même format que l'agent en ligne : Cosinus les affiche pareil. La suite d'une discussion reprend la même session du moteur.
+  - Cosinus de l'app de bureau (dossier de l'ordinateur, sans photo) passe au moteur **seulement si le serveur a le relais et une clé** (`GET /api/relais-agent/v1/messages`) ; sinon l'agent en ligne, comme avant. `SIX_RELAIS` pour viser un autre serveur.
+  - Essayé de bout en bout avec un faux serveur (aucun coût) : fichier écrit dans le dossier, jeton du compte transmis, réponse affichée dans Cosinus. Tests `agent.test.cjs` OK.
+
+  **À faire** :
+  - mettre en ligne (accord) pour l'essayer avec le vrai modèle ;
+  - messages envoyés pendant le travail du moteur ;
+  - photos jointes ;
+  - outils propres à Six (SolidWorks, ordinateur, navigateur) dans le moteur ;
+  - setup .exe.
+- **04/12 : crédits et fin de session (demandé)**. Fait :
+  - Crédits : 30, 50, 100 $ ou « Autre » (montant libre, entier, à partir de 5 $, sans plafond ; par carte, Apple n'acceptant que des prix fixes). Champ simple : un cadre, « $ » devant, sans flèches.
+  - Fin de session ou de semaine : carte « Acheter des crédits » / « Passer à [forfait supérieur] », toujours proposée.
+  - Jauge au design de Six : deux barres empilées (session, semaine) et le pourcentage. Anciens compteurs de jetons retirés (volet gauche, sous la saisie).
+
+  **À faire** : mode compact « Six utilise votre ordinateur » (fenêtre réduite au-dessus, bouton Arrêter) quand Six contrôle l'ordinateur.
+
 - **04/12 : ne jamais vider un forfait d'un coup, jauge en direct, compactage, « commencer faible pour finir fort » (demandé)**. Fait :
   - **Budget par tâche** vérifié **avant chaque étape** de l'agent. C'est ce qui reste avant la limite (session et semaine, limite commune de l'adresse pour un gratuit), ou le solde de crédits, plafonné à 3 $ par tâche (`BUDGET_TACHE_MAX`), même pendant le lancement. Quand il ne reste plus assez, Six fait une dernière étape pour finir proprement (document enregistré avec ce qu'il a), puis s'arrête et le dit. Avant : la limite n'était vérifiée qu'au début du message, et un rapport de 20 pages pouvait consommer environ 2 semaines de Plus.
   - **Toute la conversation de l'agent en cache**, plus seulement la consigne de départ : environ 2 à 3 fois moins cher pour la même réponse.

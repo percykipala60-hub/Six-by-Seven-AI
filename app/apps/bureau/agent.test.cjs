@@ -1,0 +1,61 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const { creerAgent, libelle, environnementPropre } = require('./agent.cjs');
+
+test('aucune clé ni réglage d’IA de l’ordinateur ne passe au moteur', () => {
+  process.env.ANTHROPIC_API_KEY = 'cle-secrete';
+  process.env.OPENAI_API_KEY = 'autre-cle';
+  process.env.MON_TOKEN = 'jeton';
+  process.env.CLAUDE_CONFIG_DIR = 'ailleurs';
+  const env = environnementPropre();
+  for (const n of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'MON_TOKEN', 'CLAUDE_CONFIG_DIR'])
+    assert.equal(env[n], undefined, n);
+  assert.ok(env.PATH || env.Path);
+});
+
+test('le relais local refuse tout appel sans le secret du moteur, et transmet avec le jeton du compte', async () => {
+  const recus = [];
+  const serveur = http.createServer((req, res) => {
+    recus.push({ url: req.url, auth: req.headers.authorization });
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"input_tokens":3}');
+  });
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r));
+  const agent = creerAgent({
+    origine: `http://127.0.0.1:${serveur.address().port}`,
+    jeton: async () => 'jeton-du-compte',
+    demanderAccord: async () => 'non',
+    envoyer: () => {},
+    dossierConfig: '.',
+  });
+  const port = await agent._relais();
+  const sans = await fetch(`http://127.0.0.1:${port}/v1/messages/count_tokens`, {
+    method: 'POST',
+    body: '{}',
+  });
+  assert.equal(sans.status, 401);
+  assert.equal(recus.length, 0);
+  const avec = await fetch(`http://127.0.0.1:${port}/v1/messages/count_tokens`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${agent._secret}`, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(avec.status, 200);
+  assert.deepEqual(recus, [
+    { url: '/api/relais-agent/v1/messages/count_tokens', auth: 'Bearer jeton-du-compte' },
+  ]);
+  const autre = await fetch(`http://127.0.0.1:${port}/v1/models`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${agent._secret}` },
+  });
+  assert.equal(autre.status, 404);
+  agent.fermer();
+  serveur.close();
+});
+
+test('les étapes s’affichent au nom de Six', () => {
+  assert.equal(libelle('Read', { file_path: 'C:\\x\\plan.docx' }).texte, 'Six lit « plan.docx »');
+  assert.equal(libelle('Bash', { command: 'npm test' }).genre, 'commande');
+  assert.equal(libelle('WebSearch', { query: 'Goma' }).genre, 'recherche');
+});

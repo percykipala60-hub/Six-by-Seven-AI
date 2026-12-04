@@ -93,6 +93,8 @@ import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixConduite, ChoixModele } from './ChoixModele';
 import { EVENEMENT_QUOTA, JaugeQuota } from './JaugeQuota';
 import { CarteLimite, parleDeLimite } from './CarteLimite';
+import { moteurLocalDisponible, reponseMoteurLocal } from '@/lib/agent-local';
+import { gammePourDemande } from '@/lib/montee-modele';
 import type { EtatUsage } from '@/lib/forfaits';
 import { ecrireReglagesModele, lireReglagesModele } from '@/lib/reglages-modele';
 import { commandesPour, lireCommande, texteCommande, type Commande } from '@/lib/commandes-slash';
@@ -788,6 +790,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   async function requeteAgent(
     url: string,
     init: RequestInit,
+    /** App de bureau : la tâche part au moteur de l'ordinateur (même flux d'événements que /api/chat). */
+    source?: (signal: AbortSignal) => Response,
   ): Promise<
     ChatResult & {
       etapes?: string[];
@@ -804,7 +808,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       300000,
     );
     try {
-      const res = await fetchAvecReprises(url, { ...init, signal: controleur.signal });
+      const res = source
+        ? source(controleur.signal)
+        : await fetchAvecReprises(url, { ...init, signal: controleur.signal });
       if (!(res.headers.get('content-type') ?? '').includes('ndjson')) {
         const data = (await res.json().catch(() => ({}))) as ChatResult & { error?: string };
         if (!res.ok) throw new Error(data.error ?? 'Erreur inattendue. Réessayez.');
@@ -1654,7 +1660,39 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         cloudFichiers?: string;
         plan?: { texte: string; faite: boolean }[];
       };
-      if (sixtouch || navigateurChat) data = await requeteAgent('/api/chat', initEnvoi);
+      // Cosinus dans l'app de bureau, dossier de l'ordinateur : le moteur d'agent de l'ordinateur fait le travail (le
+      // cerveau reste en ligne, compté sur le forfait). Photos ou Cloud : l'agent en ligne, comme avant.
+      const surOrdinateur =
+        sixtouch &&
+        !enCloud &&
+        Boolean(dossier) &&
+        !images.length &&
+        !appelActif.current &&
+        (await moteurLocalDisponible());
+      if (surOrdinateur)
+        data = await requeteAgent('', initEnvoi, (signal) =>
+          reponseMoteurLocal(
+            {
+              tache: pourIA,
+              dossier,
+              // Commencer faible pour finir fort : Pluton si la personne n'est pas satisfaite (lib/montee-modele.ts).
+              modele: gammePourDemande(
+                gamme,
+                pourIA,
+                messages.some((m) => m.role === 'assistant'),
+              ).gamme,
+              discussion: chatId.current,
+              contexte: messages
+                .slice(-8)
+                .map(
+                  (m) => `${m.role === 'user' ? 'Personne' : 'Six'} : ${m.content.slice(0, 1500)}`,
+                )
+                .join('\n'),
+            },
+            signal,
+          ),
+        );
+      else if (sixtouch || navigateurChat) data = await requeteAgent('/api/chat', initEnvoi);
       else {
         const res = await requete('/api/chat', initEnvoi);
         data = (await res.json().catch(() => ({}))) as ChatResult & { error?: string };

@@ -35,6 +35,7 @@ const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
+const { creerAgent } = require('./agent.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
@@ -109,6 +110,7 @@ async function demarrerMoteurVocal() {
   });
 }
 app.on('before-quit', () => {
+  agent.fermer();
   terminaux.toutFermer();
   moteurVocal?.kill();
   ordinateur.arreter();
@@ -201,6 +203,24 @@ const ordinateur = creerOrdinateur({
   stockage: path.join(app.getPath('userData'), 'six-autorisations.json'),
   // Commandes de Six (début, sortie au fil de l'eau, fin) vers l'onglet « Six » du terminal interne de l'app.
   diffuserCommande: (e) => appli?.webContents.send('six:terminal-six', e),
+});
+
+// Moteur d'agent sur l'ordinateur, cerveau en ligne par le serveur de Six (agent.cjs). Le jeton du compte est relu
+// dans la page à chaque appel (toujours à jour, jamais gardé ici).
+const agent = creerAgent({
+  origine: ORIGINE_APP,
+  relais: process.env.SIX_RELAIS || '',
+  jeton: async () => {
+    if (!appli) return '';
+    const j = await appli.webContents.executeJavaScript(
+      'typeof window.sixJetonCompte === "function" ? window.sixJetonCompte() : ""',
+      true,
+    );
+    return typeof j === 'string' ? j : '';
+  },
+  demanderAccord: (d) => demanderAccord(d),
+  envoyer: (id, evenement) => appli?.webContents.send('six:agent', { id, evenement }),
+  dossierConfig: path.join(app.getPath('userData'), 'moteur-agent'),
 });
 
 // ---------- Demande d'accord (accord.html) ----------
@@ -817,6 +837,35 @@ else {
       } catch (e) {
         return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
       }
+    });
+    // Moteur d'agent de l'app de bureau : disponible ?, lancer une tâche (dans un dossier autorisé), arrêter.
+    ipcMain.handle('six:agent', async (evenement, c) => {
+      if (!depuisApp(evenement) || !c || typeof c !== 'object')
+        return { ok: false, erreur: 'Origine refusée.' };
+      if (c.action === 'disponible') return { ok: true, resultat: await agent.disponible() };
+      if (c.action === 'arreter') {
+        agent.arreter(String(c.id));
+        return { ok: true };
+      }
+      if (c.action !== 'lancer') return { ok: false, erreur: 'Action inconnue.' };
+      const dossier = await espaceLocal?.racine(c.dossier);
+      if (!dossier) return { ok: false, erreur: 'Dossier non autorisé.' };
+      void agent
+        .lancer({
+          id: String(c.id),
+          tache: String(c.tache ?? ''),
+          dossier,
+          modele: c.modele === 'pluton' ? 'pluton' : 'venus',
+          discussion: typeof c.discussion === 'string' ? c.discussion : undefined,
+          contexte: typeof c.contexte === 'string' ? c.contexte : undefined,
+        })
+        .catch((e) =>
+          appli?.webContents.send('six:agent', {
+            id: String(c.id),
+            evenement: { type: 'erreur', error: e instanceof Error ? e.message : String(e) },
+          }),
+        );
+      return { ok: true };
     });
     // Volet Fichiers : montrer un fichier dans l'Explorateur (seulement un fichier existant, chemin absolu ; rien
     // n'est ouvert ni exécuté).

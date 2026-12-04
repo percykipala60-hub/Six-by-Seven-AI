@@ -21,6 +21,14 @@ const ENTETES_RENDUS = [
   'anthropic-ratelimit-unified-reset',
 ];
 
+/** L'app de bureau vérifie que le relais existe et peut servir (sinon elle garde l'agent en ligne). */
+export function GET() {
+  return Response.json(
+    { disponible: Boolean(process.env.ANTHROPIC_API_KEY) },
+    { headers: { 'cache-control': 'no-store' } },
+  );
+}
+
 export async function POST(req: Request) {
   const cle = process.env.ANTHROPIC_API_KEY;
   if (!cle) return fail(503, 'Le moteur d’agent n’est pas disponible sur ce serveur.');
@@ -42,7 +50,10 @@ export async function POST(req: Request) {
   } catch {
     return fail(400, 'Demande illisible.');
   }
-  const modele = modelePermis(corps.model, (n) => process.env[n]);
+  // Compte gratuit : le modèle léger, quel que soit celui demandé (Vénus et Pluton sont pour les forfaits payants).
+  const modele = a.illimite
+    ? modelePermis(corps.model, (n) => process.env[n])
+    : process.env.CLAUDE_MODEL_REDACTION_GRATUIT || 'claude-haiku-5-5';
   corps.model = modele;
 
   const entetes: Record<string, string> = {

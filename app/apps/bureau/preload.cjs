@@ -90,6 +90,20 @@ contextBridge.exposeInMainWorld('sixBureau', {
       return () => ipcRenderer.removeListener('six:terminal-six', f);
     },
   },
+  /**
+   * Moteur d'agent de l'app de bureau (le corps ici, le cerveau en ligne par le serveur de Six) : mêmes événements
+   * que l'agent en ligne (étape, action, plan, fin, erreur).
+   */
+  agent: {
+    disponible: () => ipcRenderer.invoke('six:agent', { action: 'disponible' }),
+    lancer: (demande) => ipcRenderer.invoke('six:agent', { ...demande, action: 'lancer' }),
+    arreter: (id) => ipcRenderer.invoke('six:agent', { action: 'arreter', id }),
+    surEvenement: (rappel) => {
+      const f = (_e, m) => rappel(m);
+      ipcRenderer.on('six:agent', f);
+      return () => ipcRenderer.removeListener('six:agent', f);
+    },
+  },
   /** Contrôle de l'ordinateur par l'agent (accords demandés à la personne par l'app de bureau). */
   ordinateur: {
     piloter: (commande) => ipcRenderer.invoke('six:ordinateur', commande),

@@ -176,7 +176,8 @@ describe("boucle de l'agent", () => {
         reste -= 40;
         return {
           texte: 'Je cherche encore.',
-          appels: [{ id: `b${reste}`, nom: 'chercher_web', args: { requete: 'x' } }],
+          // Outil sans réseau (refusé d'office) : le test ne dépend pas de la connexion.
+          appels: [{ id: `b${reste}`, nom: 'outil_absent', args: {} }],
         };
       });
       const etapes: string[] = [];
