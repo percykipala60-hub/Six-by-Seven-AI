@@ -41,7 +41,7 @@ import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
 import { chat } from '@/lib/providers';
-import { appelant, premiumEnVeille } from '@/lib/premium';
+import { appelant } from '@/lib/premium';
 import { jaugeEnDirect } from '@/lib/usage-forfait';
 import { ANNONCE_MONTEE, gammeGratuite, gammePourDemande } from '@/lib/montee-modele';
 import { autoriserDemande, budgetTache, depenserCredits, noterUsage } from '@/lib/credits';
@@ -242,7 +242,7 @@ ${dernier.content}`;
     const depart = depense;
     const [reste, jauge] = await Promise.all([
       budgetTache(a, acces),
-      jaugeEnDirect(a.cle, a.forfait, premiumEnVeille()).catch(() => null),
+      jaugeEnDirect(a.cle, a.forfait, false).catch(() => null),
     ]);
     if (jauge && !payeur) surDepense = (total) => envoyer({ type: 'quota', forfait: jauge(total) });
     return () => reste - (depense - depart);

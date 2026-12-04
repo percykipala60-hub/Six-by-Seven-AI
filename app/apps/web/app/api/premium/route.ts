@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   const [analyses, messages, usage, paiements, credits, profil] = await Promise.all([
     utilise('analyses', a.cle),
     utilise('messages', a.cle),
-    etatUsage(a.cle, a.forfait, veille),
+    etatUsage(a.cle, a.forfait, false),
     a.utilisateur ? listerPaiements(a.utilisateur.id).catch(() => []) : Promise.resolve([]),
     a.utilisateur ? lireCredits(a.utilisateur.id) : Promise.resolve({ solde: 0, actif: true }),
     a.utilisateur && adminDisponible()

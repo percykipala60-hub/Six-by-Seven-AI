@@ -1718,8 +1718,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             : [],
       );
       const reponseSix: ChatMessage = {
-        // Un vrai rapport seulement : pas de fichier Word pour un refus ou une réponse de quelques lignes.
+        // Un vrai rapport seulement : pas de fichier Word pour un refus ou une réponse de quelques lignes. Et jamais
+        // quand Six a travaillé avec ses outils (ordinateur, agent) : le vrai fichier qu'il a créé est joint à la
+        // place, et un Word de sa réponse (« le rapport est prêt… ») ne servirait à rien.
         ...(formatsRapport.length &&
+        !surOrdinateur &&
+        !data.actions?.length &&
+        !data.fichiers?.length &&
         data.reponse.length > 1200 &&
         !/je ne peux pas|je n['’]ai pas (les outils|acc[eè]s)/i.test(data.reponse)
           ? { document: formatsRapport.includes('pdf') ? 'pdf' : 'docx' }

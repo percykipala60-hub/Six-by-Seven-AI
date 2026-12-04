@@ -101,11 +101,35 @@ function resultatOrdinateur(r) {
 
 /** Message technique brut de l'API (en anglais) : jamais montré tel quel à la personne. */
 function reponsePropre(texte) {
+  // Limite du forfait atteinte (le relais répond 402) : le message du serveur, tel quel, pour que l'app propose
+  // les crédits ou un forfait supérieur.
+  const limite = /(?:Vous avez atteint la limite|limite commune)[^"{}\\]*/.exec(texte);
+  if (limite) return limite[0].trim();
   if (/credit balance|billing|invalid api key|x-api-key/i.test(texte))
     return 'Six est momentanément indisponible de notre côté. Nous réglons ça ; réessaie dans quelques minutes.';
   if (/^\s*API Error\b/i.test(texte))
     return 'Le serveur de Six n’a pas pu répondre cette fois. Réessaie dans un instant.';
   return texte;
+}
+
+/**
+ * Fichiers livrés que la réponse nomme par leur chemin (« C:\…\Rapport.docx ») et qui existent dans le dossier de
+ * travail : souvent créés par une commande (script Python, Word…), pas par l'outil d'écriture. Ils s'affichent en
+ * carte dans la conversation, au lieu d'un simple chemin.
+ */
+const EXT_LIVRES =
+  'docx|doc|pdf|pptx|xlsx|xls|csv|md|txt|html|png|jpe?g|svg|sldprt|sldasm|slddrw|stl|step|stp|blend|obj|glb|zip';
+function fichiersNommes(texte, dossier, existe = require('node:fs').existsSync) {
+  const motif = new RegExp(`[A-Za-z]:[\\\\/][^\\s\`"*<>|]+?\\.(?:${EXT_LIVRES})(?![\\w.])`, 'gi');
+  const base = path.resolve(dossier || '.');
+  const vus = new Set();
+  for (const brut of String(texte || '').match(motif) || []) {
+    const f = path.resolve(brut);
+    const rel = path.relative(base, f);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || vus.has(f)) continue;
+    if (existe(f)) vus.add(f);
+  }
+  return [...vus];
 }
 
 /** Somme des jetons d'entrée d'un appel (cache compris) : la taille de la conversation à ce moment. */
@@ -462,7 +486,14 @@ function creerAgent(ctx) {
         prompt,
         options: {
           cwd: dossier,
-          model: modele === 'pluton' ? 'claude-opus-5-5' : 'claude-sonnet-5-5',
+          // La gamme choisie : Mercure → Haiku (le moins cher), Vénus → Sonnet, Pluton → Opus. Le serveur garde le
+          // dernier mot (compte gratuit : toujours le léger).
+          model:
+            modele === 'pluton'
+              ? 'claude-opus-5-5'
+              : modele === 'mercure'
+                ? 'claude-haiku-5-5'
+                : 'claude-sonnet-5-5',
           abortController: arret,
           ...(reprise ? { resume: reprise } : {}),
           // Aucun réglage de l'ordinateur (ni ceux d'un autre outil) : Six seulement.
@@ -572,6 +603,7 @@ function creerAgent(ctx) {
           }
         }
         if (m.type === 'result') {
+          for (const f of fichiersNommes(m.result || dernierTexte, dossier)) fichiers.add(f);
           const fin = {
             type: 'fin',
             etapes,
@@ -646,6 +678,7 @@ function creerAgent(ctx) {
 }
 
 module.exports = {
+  fichiersNommes,
   creerAgent,
   libelle,
   environnementPropre,

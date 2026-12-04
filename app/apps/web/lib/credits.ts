@@ -1,5 +1,5 @@
 import { adminDisponible, lireCreditsCompte, depenserCreditsCompte } from './supabase-serveur';
-import { premiumEnVeille, type Appelant } from './premium';
+import type { Appelant } from './premium';
 import { consommer, limiteAtteinte, resteForfait } from './usage-forfait';
 import { COMPTES_GRATUITS_PAR_ADRESSE, MARGE_CREDITS } from './forfaits';
 
@@ -40,7 +40,8 @@ export const MESSAGE_ADRESSE =
   'Les comptes gratuits utilisés depuis ce réseau ont atteint leur limite commune. Passez à Plus ou ajoutez des crédits d’utilisation pour continuer.';
 
 export async function autoriserDemande(a: Appelant, maintenant = Date.now()): Promise<Acces> {
-  if (premiumEnVeille()) return { ok: true, credits: false };
+  // Les limites s'appliquent toujours, même pendant le lancement (décidé le 04/12) : à 100 %, Six s'arrête et
+  // propose les crédits d'utilisation ou un forfait supérieur (CarteLimite).
   const commune = cleAdresse(a);
   const limite =
     (await limiteAtteinte(a.cle, a.forfait, maintenant)) ??
@@ -99,7 +100,6 @@ export async function budgetTache(
 ): Promise<number> {
   const plafond = Number(process.env.BUDGET_TACHE_MAX) || BUDGET_TACHE_MAX;
   if (!acces.ok) return 0;
-  if (premiumEnVeille()) return plafond;
   if (acces.credits && a.utilisateur) {
     const c = await lireCredits(a.utilisateur.id);
     return Math.min(plafond, Math.max(0, c.solde / MARGE_CREDITS));

@@ -81,6 +81,12 @@ test('jamais de message brut de l’API en anglais devant la personne', () => {
   assert.match(reponsePropre('Credit balance is too low'), /momentanément indisponible/);
   assert.match(reponsePropre('API Error: 500 {"type":"error"}'), /n’a pas pu répondre/);
   assert.equal(reponsePropre('Voici ton CV.'), 'Voici ton CV.');
+  assert.equal(
+    reponsePropre(
+      'API Error: 402 {"error":"Vous avez atteint la limite de cette session. Elle se renouvelle dans 2 h."}',
+    ),
+    'Vous avez atteint la limite de cette session. Elle se renouvelle dans 2 h.',
+  );
 });
 
 test('« Sans restrictions » ne laisse jamais passer une commande dangereuse sans accord', async () => {
@@ -105,4 +111,17 @@ test('« Sans restrictions » ne laisse jamais passer une commande dangereuse sa
   assert.equal((await p('Bash', { command: 'npm test' }, {}, false)).behavior, 'deny');
   assert.equal(demandes.length, 3);
   agent.fermer();
+});
+
+test('le fichier livré nommé dans la réponse devient une carte (dans le dossier seulement)', () => {
+  const { fichiersNommes } = require('./agent.cjs');
+  const existe = (f) => /Rapport|plan/.test(f);
+  const texte = String.raw`Fichier : ${'`'}C:\Users\moi\siteg7\Rapport_Premiere_Guerre.docx${'`'} et C:/Users/moi/siteg7/plan.pdf, ailleurs : C:\Windows\Rapport.docx, absent : C:\Users\moi\siteg7\absent.pdf`;
+  const r = fichiersNommes(texte, 'C:/Users/moi/siteg7', existe).map((f) =>
+    f.split(String.fromCharCode(92)).join('/'),
+  );
+  assert.deepEqual(r, [
+    'C:/Users/moi/siteg7/Rapport_Premiere_Guerre.docx',
+    'C:/Users/moi/siteg7/plan.pdf',
+  ]);
 });
