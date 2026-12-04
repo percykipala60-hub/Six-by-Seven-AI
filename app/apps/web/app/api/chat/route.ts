@@ -45,7 +45,7 @@ import { appelant } from '@/lib/premium';
 import { autoriserDemande, depenserCredits, noterUsage } from '@/lib/credits';
 import { coutDemande } from '@/lib/forfaits';
 
-import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/lib/ai';
+import { ProviderError, agentDisponible, fournisseursChat, hasChatAI, modelePetit } from '@/lib/ai';
 import { executerAgent } from '@/lib/agent/boucle';
 import { espacePourDemande } from '@/lib/agent/outils';
 import { demandeLocale, dossierChoisi, espaceAutorise } from '@/lib/espace-travail';
@@ -205,13 +205,16 @@ ${dernier.content}`;
   // limite atteinte, les crédits d'utilisation du compte prennent le relais.
   const acces = await autoriserDemande(a);
   if (!acces.ok) return fail(402, acces.message);
+  // Petit modèle local : Six décide à sa place par des règles (pièces, calculs, recherches…). Claude ou un autre
+  // grand modèle : rien de tout ça, la demande va à l'agent et c'est lui qui choisit ses outils.
+  const petit = modelePetit();
   const payeur = acces.credits ? a.utilisateur : null;
   surCoutDemande((entree, sortie, modele) => {
     const cout = coutDemande(modele, entree, sortie);
     void (payeur ? depenserCredits(payeur.id, cout) : noterUsage(a, cout));
   });
   // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
-  if (specialiteCourante() === 'calcul' && dernierMessage) {
+  if (petit && specialiteCourante() === 'calcul' && dernierMessage) {
     const calcul = await calculerParCode(questionBrute, lireEnv);
     if (calcul)
       dernierMessage.content = `${consigneCalcul(calcul)}\n\nDemande actuelle :\n${dernierMessage.content}`;
@@ -223,11 +226,14 @@ ${dernier.content}`;
   let pieceTentee = false; // une pièce a été lancée dans SolidWorks (réussie ou non : la consigne le dit)
   // Correction courte juste après une demande de pièce (« j'ai dit 23 mm », « 45 ») : on reconstruit vraiment, avec
   // la demande d'origine (sinon le modèle de conversation « refait » la pièce de tête, sans rien construire).
-  const demandePiece = demandePieceAvecCorrection(parsed.data.messages, questionBrute);
+  const demandePiece = petit
+    ? demandePieceAvecCorrection(parsed.data.messages, questionBrute)
+    : null;
   if (demandePiece && specialiteCourante() !== 'arriere_plan') fixerSpecialite('arriere_plan');
   // Recherche de fichiers DEMANDÉE (« va dans le dossier X, cherche-moi le fichier Y ») : seulement là où la
   // personne le dit, sur son ordinateur ; le chercheur ne fouille jamais ses fichiers de lui-même.
-  const rechercheFichiers = demandeLocale(req) ? demandeRechercheFichiers(questionBrute) : null;
+  const rechercheFichiers =
+    petit && demandeLocale(req) ? demandeRechercheFichiers(questionBrute) : null;
   if (rechercheFichiers)
     return NextResponse.json({
       reponse: messageRecherche(rechercheFichiers, await chercherFichiers(rechercheFichiers)),
@@ -235,7 +241,7 @@ ${dernier.content}`;
     });
   // Actions simples sur SolidWorks (fermer…) : faites par code et vérifiées, pas en cliquant.
   const actionSw =
-    dernierMessage && demandeLocale(req)
+    petit && dernierMessage && demandeLocale(req)
       ? await actionSolidWorks(
           questionBrute,
           lireEnv,
@@ -251,9 +257,8 @@ ${dernier.content}`;
   let coteLibre = false;
   // Aussi les objets complexes demandés (« fais un drone S500 ») : sinon le modèle répondait « j'ai créé le drone ».
   // « oui » après un plan de pièces : chaque pièce est construite, mesurée et vérifiée, puis Six fait le bilan.
-  const piecesValidees = demandeLocale(req)
-    ? planAConfirmer(parsed.data.messages, questionBrute)
-    : null;
+  const piecesValidees =
+    petit && demandeLocale(req) ? planAConfirmer(parsed.data.messages, questionBrute) : null;
   if (piecesValidees) {
     const dossierPlan = parsed.data.pontEspace
       ? ''
@@ -263,9 +268,8 @@ ${dernier.content}`;
   }
   // « Invente » / « va voir sur internet » après « quelles dimensions ? » : Six s'informe sur l'objet demandé
   // juste avant et propose un plan de pièces avec des cotes, à valider (au lieu de répondre qu'il ne peut pas).
-  const pieceLibre = demandeLocale(req)
-    ? pieceALaisserChoisir(parsed.data.messages, questionBrute)
-    : null;
+  const pieceLibre =
+    petit && demandeLocale(req) ? pieceALaisserChoisir(parsed.data.messages, questionBrute) : null;
   const dossierCao = async () =>
     parsed.data.pontEspace
       ? undefined
@@ -273,7 +277,7 @@ ${dernier.content}`;
   // Remarque sur la pièce qu'il vient de faire (« c'est une sphère », « il suffit d'un quart de cercle ») : Six la
   // reconstruit lui-même avec la remarque, au lieu de laisser l'agent répondre qu'il ne peut pas.
   const remarque =
-    !pieceLibre && demandeLocale(req) && process.platform === 'win32'
+    petit && !pieceLibre && demandeLocale(req) && process.platform === 'win32'
       ? remarqueSurPiece(parsed.data.messages, questionBrute)
       : null;
   if (remarque) {
@@ -285,7 +289,7 @@ ${dernier.content}`;
       });
   }
   const objetSeul =
-    !pieceLibre && !remarque && demandeLocale(req) && estNomDObjet(questionBrute)
+    petit && !pieceLibre && !remarque && demandeLocale(req) && estNomDObjet(questionBrute)
       ? objetEnCours([...parsed.data.messages, { role: 'user', content: '' }])
       : null;
   if (objetSeul && objetSeul !== questionBrute && /^Fais /.test(objetSeul)) {
@@ -300,7 +304,7 @@ ${dernier.content}`;
     });
   }
   const plusieursEtapes = demandeEnPlusieursEtapes(questionBrute);
-  if (!plusieursEtapes && concernePiece(textePiece) && demandeLocale(req)) {
+  if (petit && !plusieursEtapes && concernePiece(textePiece) && demandeLocale(req)) {
     const intention = intentionCao(textePiece);
     if (intention === 'construire') fixerSpecialite('arriere_plan');
     else if (intention === 'pas_une_demande') fixerSpecialite('conversation');
@@ -319,6 +323,7 @@ ${dernier.content}`;
     }
   }
   if (
+    petit &&
     !actionSw &&
     specialiteCourante() === 'arriere_plan' &&
     !plusieursEtapes &&
@@ -444,7 +449,8 @@ ${dernier.content}`;
     parsed.data.vocal !== true &&
     !process.env.VERCEL &&
     agentDisponible() &&
-    (demandeNavigation(questionBrute) ||
+    (!petit ||
+      demandeNavigation(questionBrute) ||
       specialiteCourante() === 'recherche' ||
       plusieursEtapes ||
       (ordinateurPermis && (demandeOrdinateur(questionBrute) || concernePiece(questionBrute))))

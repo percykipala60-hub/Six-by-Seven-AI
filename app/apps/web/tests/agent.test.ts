@@ -4,7 +4,13 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const appelAgent = vi.fn();
-vi.mock('@/lib/ai', () => ({ appelAgent: (...a: unknown[]) => appelAgent(...a) }));
+// Par défaut, la boucle du petit modèle local (avec ses béquilles) ; « grand.v = true » : Claude, sans béquilles.
+const grand = { v: false };
+vi.mock('@/lib/ai', () => ({
+  appelAgent: (...a: unknown[]) => appelAgent(...a),
+  modelePetit: () => !grand.v,
+  callChat: async () => '',
+}));
 
 const { executerAgent, annonceEnregistrement } = await import('@/lib/agent/boucle');
 const { ipInterdite, urlAutorisee, texteDeHtml, definitionsOutils } =
@@ -124,6 +130,41 @@ describe("boucle de l'agent", () => {
     });
     expect(appelAgent).toHaveBeenCalledTimes(3);
     expect(r.fichiers).toEqual(['resultats/synthese.md', 'resultats/synthese.docx']);
+  });
+
+  it('Claude (grand modèle) : aucune relance, aucun plan imposé, outils exécutés tels quels', async () => {
+    grand.v = true;
+    try {
+      appelAgent
+        .mockResolvedValueOnce({
+          texte: '',
+          appels: [
+            {
+              id: 'g1',
+              nom: 'ecrire_resultat',
+              args: { nom: 'libre.md', contenu: '# Titre\n\nTexte libre.' },
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          texte: 'Le fichier est enregistré : resultats/libre.md',
+          appels: [],
+        });
+      const r = await executerAgent({
+        historique: [],
+        question: 'Rédige un rapport de 10 pages, enregistre-le',
+        premium: true,
+        ctx: { espace },
+        surEtape: () => {},
+      });
+      // Pas de « planifie d'abord », pas de relance sur « enregistré », pas de contrôle qualité : deux appels.
+      expect(appelAgent).toHaveBeenCalledTimes(2);
+      expect(r.fichiers[0]).toBe('resultats/libre.md');
+      // Assez de place pour un long document d'un seul jet.
+      expect(appelAgent.mock.calls[0][3]).toBeGreaterThanOrEqual(32000);
+    } finally {
+      grand.v = false;
+    }
   });
 
   it('reconnaît une annonce d’enregistrement', () => {

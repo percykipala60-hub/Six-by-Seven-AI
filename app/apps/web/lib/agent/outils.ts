@@ -66,6 +66,8 @@ export type ContexteOutils = {
   suivi?: { vus: string[]; corrections: number; dernier?: string };
   /** Rédaction d'un texte par le modèle de la tâche (développement d'un rapport partie par partie). */
   rediger?: (systeme: string, texte: string, jetons: number) => Promise<string>;
+  /** Grand modèle (Claude…) : documents enregistrés tels qu’il les écrit, sans remise en forme ni contrôle imposés. */
+  libre?: boolean;
   /** Montre une étape à la personne pendant un outil long. */
   surEtape?: (texte: string) => void;
   /** Ce que la personne autorise hors du dossier pour cette tâche (voir acces-pc.ts) : rien par défaut. */
@@ -725,11 +727,14 @@ export async function executerOutil(
         const demande = ctx.suivi?.vus[0] ?? '';
         // Seulement un rapport COMPLET : « fais l'introduction de mon rapport », un résumé, un devis… gardent la forme
         // et la longueur demandées.
+        // Grand modèle (ctx.libre) : le document est enregistré tel qu'il l'a écrit, avec la mise en forme qu'il a
+        // choisie ; aucune remise en forme, aucun développement ni contrôle imposé (réservés au petit modèle local).
         const estRapport =
-          demandeRapportComplet(demande) ||
-          (!/rapport|m[ée]moire|expos[ée]|\btfc\b/i.test(demande) &&
-            /^(\*\*|#{1,3}\s*)introduction/im.test(brut) &&
-            /^(\*\*|#{1,3}\s*)conclusion/im.test(brut));
+          !ctx.libre &&
+          (demandeRapportComplet(demande) ||
+            (!/rapport|m[ée]moire|expos[ée]|\btfc\b/i.test(demande) &&
+              /^(\*\*|#{1,3}\s*)introduction/im.test(brut) &&
+              /^(\*\*|#{1,3}\s*)conclusion/im.test(brut)));
         let contenu = estRapport ? normaliserRapport(brut, demande) : brut;
         // Même contenu que celui déjà enregistré : rien à refaire (essai réel : trois fichiers identiques).
         if (ctx.suivi?.dernier === contenu)
@@ -759,7 +764,7 @@ export async function executerOutil(
         // développement, longueur, références vérifiables), Six le corrige (deux fois au plus) avant l'enregistrement.
         // Après le développement partie par partie, la longueur n'est plus à redemander au modèle.
         const problemes = (
-          (estRapport || parties >= 4) && ctx.suivi
+          !ctx.libre && (estRapport || parties >= 4) && ctx.suivi
             ? controlerRapport(contenu, ctx.suivi.vus.join('\n'))
             : []
         ).map((p) =>

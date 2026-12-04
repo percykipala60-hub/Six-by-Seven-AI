@@ -297,6 +297,15 @@ function chain(role: Role): Provider[] {
   return [...new Set(order)].map((id) => ALL[id]).filter((p) => p.configured(role));
 }
 
+/**
+ * Petit modèle local (Ollama) en tête de la chaîne : Six garde pour lui ses béquilles (relances, contrôles, plans
+ * imposés, limites courtes). Avec Claude ou un autre grand modèle, elles sont retirées : le modèle décide seul
+ * (demandé le 04/12 : « enlève tout ce qu'on a mis pour Qwen, fais que Claude soit à son plein potentiel »).
+ */
+export function modelePetit(): boolean {
+  return chain('redaction')[0]?.id === 'local';
+}
+
 export function fournisseursChat(): string[] {
   return chain('redaction').map((p) => p.id);
 }
@@ -516,21 +525,24 @@ const claudeOutils: AppelAvecOutils = async (
     }
   }
   try {
-    const msg = await client.beta.messages.create(
-      {
-        model,
-        max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
-        ...(accepteEffort(model) ? { output_config: { effort: effortEnLigne() } } : {}),
-        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        messages: msgs,
-        tools: outils.map((o) => ({
-          name: o.nom,
-          description: o.description,
-          input_schema: o.parametres as Anthropic.Beta.BetaTool.InputSchema,
-        })),
-      },
-      { signal },
-    );
+    // En flux : une longue réponse (rapport de 10 pages dans un seul appel d'outil) ne bute sur aucun délai.
+    const msg = await client.beta.messages
+      .stream(
+        {
+          model,
+          max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
+          ...(accepteEffort(model) ? { output_config: { effort: effortEnLigne() } } : {}),
+          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+          messages: msgs,
+          tools: outils.map((o) => ({
+            name: o.nom,
+            description: o.description,
+            input_schema: o.parametres as Anthropic.Beta.BetaTool.InputSchema,
+          })),
+        },
+        { signal },
+      )
+      .finalMessage();
     logUsage(msg.model, msg.usage);
     if (msg.stop_reason === 'refusal') throw new HttpFailure(451);
     surModele(msg.model || model);
@@ -664,9 +676,10 @@ export async function appelAgent(
   premium = premiumSelonGamme(premium);
   const providers = chain('redaction').filter((p) => p.id in AVEC_OUTILS);
   if (!providers.length) throw new ProviderError("Aucune IA capable d'agir n'est configurée.");
+  // Petit modèle : 2 minutes au plus. Grand modèle : le temps d'écrire ce qu'on lui demande (10 minutes au plus).
   const timeout = Math.max(
     Number(process.env.PROVIDER_TIMEOUT_MS) || 30000,
-    Math.min(120000, maxTokens * 25),
+    modelePetit() ? Math.min(120000, maxTokens * 25) : Math.min(600000, maxTokens * 40),
   );
   let lastStatus = 0;
   for (const p of providers) {

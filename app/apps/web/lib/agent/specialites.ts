@@ -15,6 +15,8 @@ export type Specialite = {
   /** La demande (ou la discussion récente) relève de cette spécialité. */
   concerne: (demande: string, recent: string) => boolean;
   consignes: string;
+  /** Pour Claude ou un autre grand modèle : seulement ce qu'il ne peut pas deviner (les outils de Six), aucun gabarit. */
+  consignesGrand?: string;
 };
 
 const REDACTION =
@@ -57,6 +59,14 @@ Modifier un rapport existant :
 - Un document enregistré se termine toujours par une section « Références » qui liste chaque source utilisée (auteurs, année, titre, lien ou DOI exactement comme les outils les ont donnés). N'ajoute aucun détail (lieu, chiffre, conclusion) que les sources ne contiennent pas.
 - Quand on te demande de rédiger un texte (section, introduction, paragraphe), commence directement par ce texte : pas de phrase d'introduction sur ce que tu as lu ou ce que tu vas faire, pas de « je ». S'il manque une donnée, mets [Valeur] ou [SOURCE À TROUVER] dans le texte et signale-le en une seule ligne à la fin.`,
 };
+
+RAPPORTS.consignesGrand = `
+
+Documents (rapports, mémoires, synthèses…) : tu écris comme tu l'entends, en suivant exactement ce que la personne demande (longueur, plan, page de garde ou non, sommaire, style) ; aucun gabarit n'est imposé. Si elle demande une modification, fais-la.
+- Enregistre avec ecrire_resultat (Markdown, titres avec #) : Word (.docx) toujours produit, PDF si la personne le demande. La mise en forme (page de garde, sommaire, polices, couleurs, numérotation…) se règle dans mise_en_forme : c'est toi qui choisis, sauf ce que la personne précise.
+- Pour changer un document déjà enregistré : modifier_document sur ce document (texte et/ou mise_en_forme), la version précédente est gardée.
+- Faits, chiffres et références : vérifiés avec tes outils de recherche (chercher_sources, chercher_web), jamais inventés.
+- Ses anciens documents : seulement si elle le demande (chercher_mes_documents).`;
 
 /** Les spécialités de Cosinus, dans l'ordre (d'autres viendront s'ajouter ici). */
 export const SPECIALITES: Specialite[] = [RAPPORTS];
