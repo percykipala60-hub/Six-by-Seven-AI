@@ -152,6 +152,54 @@ export async function etatUsage(
 }
 
 /**
+ * Ce qui reste avant la limite (millièmes de dollar) : le plus petit entre la session et la semaine. Une panne du
+ * compteur ne bloque rien (Infinity : le plafond par tâche s'applique quand même, voir lib/budget-tache.ts).
+ */
+export async function resteForfait(
+  cleAppelant: string,
+  forfait: ForfaitId,
+  maintenant = Date.now(),
+  facteur = 1,
+): Promise<number> {
+  try {
+    const l = await lire(cleAppelant, maintenant);
+    return Math.max(
+      0,
+      Math.min(
+        LIMITES[forfait].session * facteur - (l.session?.somme ?? 0),
+        LIMITES[forfait].semaine * facteur - l.semaine,
+      ),
+    );
+  } catch {
+    return Infinity;
+  }
+}
+
+/** Compteurs bruts (millièmes de dollar), pour la jauge en direct pendant une tâche. */
+export async function compteursForfait(
+  cleAppelant: string,
+  forfait: ForfaitId,
+  maintenant = Date.now(),
+): Promise<{
+  session: number;
+  semaine: number;
+  finSession: number | null;
+  finSemaine: number;
+} | null> {
+  try {
+    const l = await lire(cleAppelant, maintenant);
+    return {
+      session: l.session?.somme ?? 0,
+      semaine: l.semaine,
+      finSession: l.session ? l.session.debut + SESSION_MS : null,
+      finSemaine: l.finSemaine,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Message de limite atteinte, ou null si la demande peut passer. Comme chez les grands assistants, la demande
  * en cours se termine toujours : la limite empêche seulement d'en commencer une nouvelle.
  */
@@ -190,4 +238,32 @@ export async function limiteAtteinte(
 export function viderUsage(): void {
   sessions.clear();
   semaines.clear();
+}
+
+/**
+ * Jauge en direct pendant une tâche : les compteurs sont lus une fois au départ, puis chaque dépense de la tâche
+ * s'y ajoute sans relire le compteur partagé. Renvoie l'état à afficher pour une dépense donnée.
+ */
+export async function jaugeEnDirect(
+  cleAppelant: string,
+  forfait: ForfaitId,
+  sansLimite: boolean,
+  maintenant = Date.now(),
+): Promise<(depense: number) => EtatUsage> {
+  const c = (await compteursForfait(cleAppelant, forfait, maintenant)) ?? {
+    session: 0,
+    semaine: 0,
+    finSession: null,
+    finSemaine: maintenant + SEMAINE_MS,
+  };
+  const l = LIMITES[forfait];
+  return (depense) => ({
+    forfait,
+    sansLimite,
+    session: {
+      part: part(c.session + depense, l.session),
+      fin: c.finSession ?? (depense > 0 ? maintenant + SESSION_MS : null),
+    },
+    semaine: { part: part(c.semaine + depense, l.semaine), fin: c.finSemaine },
+  });
 }

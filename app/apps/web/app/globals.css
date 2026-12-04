@@ -16374,3 +16374,81 @@ textarea[data-correction] {
     animation: none;
   }
 }
+
+/* Jauge du forfait dans la barre de saisie : un anneau qui se remplit (session ou semaine, la plus avancée), qui avance
+   en direct pendant une tâche ; un clic montre le détail. */
+.jauge-quota-boite {
+  position: relative;
+  display: inline-flex;
+  order: 5;
+}
+.seven-composer .seven-capsule button.jauge-quota,
+button.jauge-quota {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+button.jauge-quota:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.jauge-quota-fond {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 14%, transparent);
+  stroke-width: 2.6;
+}
+.jauge-quota-plein {
+  fill: none;
+  stroke: var(--accent-b, #3a67b8);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease;
+}
+.jauge-quota[data-niveau='moyen'] .jauge-quota-plein {
+  stroke: #d9a21b;
+}
+.jauge-quota[data-niveau='haut'] .jauge-quota-plein {
+  stroke: var(--bad);
+}
+.jauge-quota-detail {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 270px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: var(--panel, var(--bg));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-align: left;
+}
+.jauge-quota-ligne {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jauge-quota-ligne .usage-barre {
+  flex: none;
+  height: 6px;
+}
+.jauge-quota-haut {
+  display: flex;
+  justify-content: space-between;
+}
+.jauge-quota-bas,
+.jauge-quota-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+}

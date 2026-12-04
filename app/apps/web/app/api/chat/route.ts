@@ -41,8 +41,10 @@ import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
 import { chat } from '@/lib/providers';
-import { appelant } from '@/lib/premium';
-import { autoriserDemande, depenserCredits, noterUsage } from '@/lib/credits';
+import { appelant, premiumEnVeille } from '@/lib/premium';
+import { jaugeEnDirect } from '@/lib/usage-forfait';
+import { ANNONCE_MONTEE, gammePourDemande } from '@/lib/montee-modele';
+import { autoriserDemande, budgetTache, depenserCredits, noterUsage } from '@/lib/credits';
 import { coutDemande } from '@/lib/forfaits';
 
 import { ProviderError, agentDisponible, fournisseursChat, hasChatAI, modelePetit } from '@/lib/ai';
@@ -148,8 +150,18 @@ async function traiterChat(
     parsed.data.saisie, // dictée du navigateur, du téléphone, voix transcrite par l'app de bureau, ou clavier
   );
   fixerSpecialite(specialite);
+  // Commencer faible pour finir fort : Vénus par défaut, Pluton quand la personne n'est pas satisfaite de la réponse
+  // précédente (lib/montee-modele.ts) ; Six le dit, car cette demande compte davantage sur le forfait.
+  // Pluton n'existe que pour les forfaits payants (et pendant le lancement) : pas de montée pour un compte gratuit.
+  const { gamme, montee } = a.illimite
+    ? gammePourDemande(
+        parsed.data.gamme,
+        questionBrute,
+        parsed.data.messages.some((m) => m.role === 'assistant'),
+      )
+    : { gamme: parsed.data.gamme, montee: false };
   fixerReglagesModele({
-    gamme: parsed.data.gamme,
+    gamme,
     effort: parsed.data.effort,
     conduite: parsed.data.conduite,
   });
@@ -209,10 +221,28 @@ ${dernier.content}`;
   // grand modèle : rien de tout ça, la demande va à l'agent et c'est lui qui choisit ses outils.
   const petit = modelePetit();
   const payeur = acces.credits ? a.utilisateur : null;
+  // Dépense de cette demande (millièmes de dollar), pour le budget de la tâche et la jauge en direct.
+  let depense = 0;
+  let surDepense: ((total: number) => void) | null = null;
   surCoutDemande((entree, sortie, modele) => {
     const cout = coutDemande(modele, entree, sortie);
+    depense += cout;
+    surDepense?.(depense);
     void (payeur ? depenserCredits(payeur.id, cout) : noterUsage(a, cout));
   });
+  /**
+   * Une tâche d'agent commence : son budget (ce qui reste du forfait, ou des crédits ; plafonné) est relu avant chaque
+   * étape, et la jauge de l'app avance en direct à chaque appel au modèle.
+   */
+  const preparerBudget = async (envoyer: (o: unknown) => void) => {
+    const depart = depense;
+    const [reste, jauge] = await Promise.all([
+      budgetTache(a, acces),
+      jaugeEnDirect(a.cle, a.forfait, premiumEnVeille()).catch(() => null),
+    ]);
+    if (jauge && !payeur) surDepense = (total) => envoyer({ type: 'quota', forfait: jauge(total) });
+    return () => reste - (depense - depart);
+  };
   // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
   if (petit && specialiteCourante() === 'calcul' && dernierMessage) {
     const calcul = await calculerParCode(questionBrute, lireEnv);
@@ -462,7 +492,10 @@ ${dernier.content}`;
         if (tache) ouvrirTache(tache); // les messages envoyés pendant le travail arrivent ici
         const envoyer = (o: unknown) => c.enqueue(encodeur.encode(`${JSON.stringify(o)}\n`));
         try {
+          const budget = await preparerBudget(envoyer);
+          if (montee) envoyer({ type: 'etape', texte: ANNONCE_MONTEE });
           const r = await executerAgent({
+            budget,
             historique: messages.slice(0, -1),
             question: derniereQuestion,
             images: parsed.data.images,
@@ -570,7 +603,10 @@ ${dernier.content}`;
               type: 'etape',
               texte: `Six travaille dans le Cloud : « ${cloud.env.nom} »${cloud.env.depot_github ? ` (${cloud.env.depot_github})` : ''}`,
             });
+          const budget = await preparerBudget(envoyer);
+          if (montee) envoyer({ type: 'etape', texte: ANNONCE_MONTEE });
           const r = await executerAgent({
+            budget,
             historique: messages.slice(0, -1),
             question: derniere.content,
             skill: parsed.data.skill,
@@ -717,7 +753,12 @@ ${dernier.content}`;
       parsed.data.vocal === true,
       fournisseur,
     );
-    return NextResponse.json({ ...resultat, usage: lireUsage(), modele: lireModele() });
+    return NextResponse.json({
+      ...resultat,
+      ...(montee ? { reponse: `${resultat.reponse}\n\n_${ANNONCE_MONTEE}_` } : {}),
+      usage: lireUsage(),
+      modele: lireModele(),
+    });
   } catch (e) {
     return providerFail(e);
   }

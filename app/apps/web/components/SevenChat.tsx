@@ -92,6 +92,8 @@ import { extraireArtefacts, genreArtefact, versionsDe } from '@/lib/artefacts';
 import { extrairePdf } from '@/lib/lire-document';
 import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixConduite, ChoixModele } from './ChoixModele';
+import { EVENEMENT_QUOTA, JaugeQuota } from './JaugeQuota';
+import type { EtatUsage } from '@/lib/forfaits';
 import { ecrireReglagesModele, lireReglagesModele } from '@/lib/reglages-modele';
 import { commandesPour, lireCommande, texteCommande, type Commande } from '@/lib/commandes-slash';
 import { MenuSlash } from './MenuSlash';
@@ -828,6 +830,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             texte?: string;
             reponse?: string;
             usage?: UsageJetons;
+            forfait?: EtatUsage;
             modele?: string;
             etapes?: string[];
             actions?: ActionAgent[];
@@ -897,6 +900,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             setAjouts(ajoutsRef.current);
             setFile((f) => tard.reduce((acc, t) => mettreEnFile(acc, t, []), f));
           }
+          // La jauge du forfait avance à chaque appel au modèle pendant la tâche.
+          if (o.type === 'quota' && o.forfait)
+            window.dispatchEvent(new CustomEvent(EVENEMENT_QUOTA, { detail: o.forfait }));
           if (o.type === 'etape' && o.texte) {
             const t = o.texte;
             setEtapesEnCours((e) => [...e, t]);
@@ -3315,6 +3321,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           />
           {sixtouch && <ChoixConduite desactive={enregistre || appel} />}
           <span className="seven-carte-espace" aria-hidden="true" />
+          <JaugeQuota occupe={occupeVue} />
           {/* Pendant la réponse : « Arrêter », et l'envoi reste possible (le message attend son tour). Sinon, micro
               tant que le champ est vide ; dès qu'on écrit, il laisse la place au bouton d'envoi. */}
           {occupeVue && !enregistre && (

@@ -1,6 +1,6 @@
 import { adminDisponible, lireCreditsCompte, depenserCreditsCompte } from './supabase-serveur';
 import { premiumEnVeille, type Appelant } from './premium';
-import { consommer, limiteAtteinte } from './usage-forfait';
+import { consommer, limiteAtteinte, resteForfait } from './usage-forfait';
 import { COMPTES_GRATUITS_PAR_ADRESSE, MARGE_CREDITS } from './forfaits';
 
 /**
@@ -78,4 +78,38 @@ export async function depenserCredits(userId: string, coutReel: number): Promise
   } catch {
     console.error('[crédits] déduction impossible');
   }
+}
+
+/**
+ * Plafond d'une seule tâche (millièmes de dollar), quel que soit le forfait : une tâche ne peut jamais coûter plus que
+ * ça d'un coup, même pendant le lancement (paiement pas encore ouvert, rien n'est bloqué) ou avec beaucoup de crédits.
+ */
+export const BUDGET_TACHE_MAX = 3000;
+
+/**
+ * Budget d'une tâche qui commence (millièmes de dollar de coût réel) : ce qui reste avant la limite du forfait
+ * (session et semaine, et la limite commune de l'adresse pour un compte gratuit), ou le solde de crédits quand ce
+ * sont eux qui paient ; jamais plus que BUDGET_TACHE_MAX. La boucle d'agent le vérifie avant chaque étape
+ * (lib/agent/boucle.ts) : une seule demande ne peut plus vider le forfait d'un coup.
+ */
+export async function budgetTache(
+  a: Appelant,
+  acces: Acces,
+  maintenant = Date.now(),
+): Promise<number> {
+  const plafond = Number(process.env.BUDGET_TACHE_MAX) || BUDGET_TACHE_MAX;
+  if (!acces.ok) return 0;
+  if (premiumEnVeille()) return plafond;
+  if (acces.credits && a.utilisateur) {
+    const c = await lireCredits(a.utilisateur.id);
+    return Math.min(plafond, Math.max(0, c.solde / MARGE_CREDITS));
+  }
+  const commune = cleAdresse(a);
+  const [reste, resteCommun] = await Promise.all([
+    resteForfait(a.cle, a.forfait, maintenant),
+    commune
+      ? resteForfait(commune, 'gratuit', maintenant, COMPTES_GRATUITS_PAR_ADRESSE)
+      : Promise.resolve(Infinity),
+  ]);
+  return Math.min(plafond, reste, resteCommun);
 }

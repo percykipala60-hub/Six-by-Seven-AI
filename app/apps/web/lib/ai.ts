@@ -524,6 +524,7 @@ const claudeOutils: AppelAvecOutils = async (
       else msgs.push({ role: 'user', content: [bloc] });
     }
   }
+  marquerCache(msgs);
   try {
     // En flux : une longue réponse (rapport de 10 pages dans un seul appel d'outil) ne bute sur aucun délai.
     const msg = await client.beta.messages
@@ -560,6 +561,26 @@ const claudeOutils: AppelAvecOutils = async (
     throw new HttpFailure(0);
   }
 };
+
+/**
+ * Met en cache toute la conversation de l'agent, pas seulement le système : un repère sur le dernier bloc du dernier
+ * message. À l'étape suivante, tout ce qui précède est relu à 0,1 fois le prix au lieu d'être repayé en entier
+ * (une tâche de 20 étapes coûte ainsi 2 à 3 fois moins, pour exactement la même réponse).
+ */
+export function marquerCache(msgs: Anthropic.Beta.BetaMessageParam[]): void {
+  const dernier = msgs.at(-1);
+  if (!dernier) return;
+  if (typeof dernier.content === 'string') {
+    if (!dernier.content) return;
+    dernier.content = [
+      { type: 'text', text: dernier.content, cache_control: { type: 'ephemeral' } },
+    ];
+    return;
+  }
+  const bloc = dernier.content.at(-1);
+  if (bloc && 'type' in bloc && bloc.type !== 'thinking' && bloc.type !== 'redacted_thinking')
+    (bloc as { cache_control?: { type: 'ephemeral' } }).cache_control = { type: 'ephemeral' };
+}
 
 /** IA locale (Ollama) : champ « tools », réponses message.tool_calls, résultats en messages « tool ». */
 const localOutils: AppelAvecOutils = async (
@@ -655,6 +676,16 @@ const localOutils: AppelAvecOutils = async (
 
 const AVEC_OUTILS: Record<string, AppelAvecOutils> = { claude: claudeOutils, local: localOutils };
 
+/** Modèle d'un tour d'agent : pour une longue rédaction, Sonnet plutôt qu'Opus (ou un autre modèle plus cher). */
+export function modeleAgent(
+  fournisseur: string,
+  modele: string,
+  options: { ecriture?: boolean },
+): string {
+  if (!options.ecriture || fournisseur !== 'claude' || /haiku|sonnet/i.test(modele)) return modele;
+  return env('CLAUDE_MODEL_ECRITURE') || env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5';
+}
+
 /** Un fournisseur capable d'utiliser des outils est configuré (Claude ou IA locale). */
 export function agentDisponible(): boolean {
   return chain('redaction').some((p) => p.id in AVEC_OUTILS);
@@ -671,6 +702,8 @@ export async function appelAgent(
   maxTokens: number,
   premium = true,
   annulation?: AbortSignal,
+  /** ecriture : rédaction longue (rapports) → un modèle qui écrit bien sans être le plus cher (jamais Opus). */
+  options: { ecriture?: boolean } = {},
 ): Promise<ReponseAgent> {
   maxTokens = jetonsSelonEffort(maxTokens); // les consignes des réglages sont déjà dans le système (boucle.ts)
   premium = premiumSelonGamme(premium);
@@ -696,7 +729,7 @@ export async function appelAgent(
     try {
       return await AVEC_OUTILS[p.id](
         // IA locale : le spécialiste choisi par le routeur (lib/routeur.ts).
-        p.model('redaction', premium),
+        modeleAgent(p.id, p.model('redaction', premium), options),
         system,
         messages,
         outils,

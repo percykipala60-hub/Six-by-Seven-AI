@@ -167,6 +167,76 @@ describe("boucle de l'agent", () => {
     }
   });
 
+  it('budget de la tâche : finit proprement avant la limite, sans rien dépenser au-delà', async () => {
+    grand.v = true;
+    try {
+      // Chaque étape coûte 40 millièmes ; il en reste 100 au départ.
+      let reste = 100;
+      appelAgent.mockImplementation(async () => {
+        reste -= 40;
+        return {
+          texte: 'Je cherche encore.',
+          appels: [{ id: `b${reste}`, nom: 'chercher_web', args: { requete: 'x' } }],
+        };
+      });
+      const etapes: string[] = [];
+      const r = await executerAgent({
+        historique: [],
+        question: 'Fais une longue recherche',
+        premium: true,
+        ctx: { espace: '' },
+        surEtape: (t) => etapes.push(t),
+        budget: () => reste,
+      });
+      // 1re étape (reste 60), 2e avec la consigne de finir (reste 20), puis arrêt : 20 < 40, pas de 3e appel.
+      expect(appelAgent).toHaveBeenCalledTimes(2);
+      const messages = appelAgent.mock.calls[1][1] as { role: string; content: string }[];
+      expect(
+        messages.some((m) => m.content.includes('budget de cette tâche est presque épuisé')),
+      ).toBe(true);
+      expect(r.reponse).toContain('limite d');
+      expect(etapes.some((e) => e.includes('Limite du forfait'))).toBe(true);
+    } finally {
+      grand.v = false;
+      appelAgent.mockReset();
+    }
+  });
+
+  it('budget épuisé dès le départ : aucun appel au modèle', async () => {
+    grand.v = true;
+    try {
+      const r = await executerAgent({
+        historique: [],
+        question: 'Rédige un rapport',
+        premium: true,
+        ctx: { espace: '' },
+        surEtape: () => {},
+        budget: () => 0,
+      });
+      expect(appelAgent).not.toHaveBeenCalled();
+      expect(r.reponse).toContain('limite d');
+    } finally {
+      grand.v = false;
+    }
+  });
+
+  it('rapport avec un grand modèle : écrit par un modèle moins cher (option écriture)', async () => {
+    grand.v = true;
+    try {
+      appelAgent.mockResolvedValueOnce({ texte: 'Voici le rapport.', appels: [] });
+      await executerAgent({
+        historique: [],
+        question: 'Rédige un rapport de 20 pages sur l’énergie solaire à Goma',
+        premium: true,
+        ctx: { espace },
+        surEtape: () => {},
+      });
+      expect(appelAgent.mock.calls[0][6]).toEqual({ ecriture: true });
+    } finally {
+      grand.v = false;
+    }
+  });
+
   it('reconnaît une annonce d’enregistrement', () => {
     expect(annonceEnregistrement('Fichier enregistré : synthese.md')).toBe(true);
     expect(annonceEnregistrement('Voici trois conseils pour ta présentation.')).toBe(false);

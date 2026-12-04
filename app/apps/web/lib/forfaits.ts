@@ -114,6 +114,7 @@ export const FORFAITS: Forfait[] = [
       'Connecteurs : Gmail, Agenda, Drive, GitHub, Notion, Slack, Canva',
       'Environnements Cloud et synchronisation sur tous vos appareils',
       'Fichiers plus lourds, conversations plus longues',
+      'Documents et rapports de quelques pages au quotidien',
     ],
   },
   {
@@ -125,6 +126,7 @@ export const FORFAITS: Forfait[] = [
     inclusTitre: 'Tout Plus, plus :',
     avantages: [
       '3 fois l’usage de Plus, toutes les 5 heures et chaque semaine',
+      'Longs documents : rapports de 20 pages et plus, longues recherches',
       'Tâches confiées beaucoup plus longues',
       'Vos connecteurs au travail en arrière-plan',
       'Priorité aux heures chargées',
@@ -166,6 +168,11 @@ export const COMPARAISON: { titre: string; lignes: LigneComparee[] }[] = [
       {
         libelle: 'Chaque semaine',
         v: { gratuit: 'Limité', plus: '× 8', ultra: '× 25', ultraplus: '× 50' },
+      },
+      {
+        libelle: 'Longs documents',
+        detail: 'Rapport de 20 pages, longue recherche',
+        v: { gratuit: false, plus: 'Quelques pages', ultra: true, ultraplus: true },
       },
       {
         libelle: 'Crédits d’utilisation',
