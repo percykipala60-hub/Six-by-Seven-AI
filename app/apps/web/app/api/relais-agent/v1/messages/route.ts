@@ -4,8 +4,11 @@ import { fail, rateLimited } from '@/lib/http';
 import {
   ANTHROPIC,
   LecteurUsage,
+  continueAvecOutils,
+  corpsExecutant,
   coutAppel,
   erreurDeNotreCote,
+  executantPour,
   modelePermis,
 } from '@/lib/relais-agent';
 
@@ -73,6 +76,61 @@ export async function POST(req: Request) {
   }
   entetes['anthropic-version'] ??= '2023-06-01';
   const requete = new URL(req.url);
+
+  const compter = (m: string, u: Parameters<typeof coutAppel>[1]) => {
+    const cout = coutAppel(m, u);
+    // Journal technique (nombres seulement) : voir ce que coûte chaque étape du moteur de l'ordinateur.
+    console.info(
+      `[relais] ${m} : entrée ${u.input_tokens ?? 0}, cache écrit ${u.cache_creation_input_tokens ?? 0}, cache lu ${u.cache_read_input_tokens ?? 0}, sortie ${u.output_tokens ?? 0}, coût ${cout.toFixed(2)} m$`,
+    );
+    if (!(cout > 0)) return;
+    void (
+      acces.credits && a.utilisateur ? depenserCredits(a.utilisateur.id, cout) : noterUsage(a, cout)
+    ).catch(() => {});
+  };
+
+  // Gestes mécaniques (écran, clics, saisie, listes de fichiers) : un petit modèle les exécute, le modèle choisi
+  // garde le plan et la réponse (lib/relais-agent.ts → executantPour). Réponse lue en entier avant d'être rendue :
+  // s'il veut finir ou échoue, l'étape est refaite par le modèle choisi, sans que le moteur le voie.
+  const executant = executantPour(corps, modele, (n) => process.env[n]);
+  if (executant) {
+    try {
+      const re = await fetch(`${ANTHROPIC}/v1/messages${requete.search}`, {
+        method: 'POST',
+        headers: entetes,
+        body: JSON.stringify(corpsExecutant(corps, executant)),
+        signal: req.signal,
+      });
+      const texte = await re.text();
+      if (re.ok) {
+        const lecteur = new LecteurUsage();
+        lecteur.lire(`${texte}\n`);
+        let usage = lecteur.usage;
+        if (texte.trimStart().startsWith('{')) {
+          try {
+            usage = (JSON.parse(texte) as { usage?: typeof usage }).usage ?? {};
+          } catch {
+            /* rien à compter */
+          }
+        }
+        compter(executant, usage);
+        if (continueAvecOutils(texte)) {
+          const rendus = new Headers();
+          for (const n of ENTETES_RENDUS) {
+            const v = re.headers.get(n);
+            if (v) rendus.set(n, v);
+          }
+          return new Response(texte, { status: re.status, headers: rendus });
+        }
+        console.info(`[relais] ${executant} voulait finir : étape rendue à ${modele}`);
+      } else {
+        console.info(`[relais] exécutant refusé (${re.status}) : étape rendue à ${modele}`);
+      }
+    } catch {
+      if (req.signal.aborted) return fail(499, 'Demande annulée.');
+    }
+  }
+
   let r: Response;
   try {
     r = await fetch(`${ANTHROPIC}/v1/messages${requete.search}`, {
@@ -104,23 +162,14 @@ export async function POST(req: Request) {
     );
   }
 
-  const compter = (u: Parameters<typeof coutAppel>[1]) => {
-    const cout = coutAppel(modele, u);
-    // Journal technique (nombres seulement) : voir ce que coûte chaque étape du moteur de l'ordinateur.
-    console.info(
-      `[relais] ${modele} : entrée ${u.input_tokens ?? 0}, cache écrit ${u.cache_creation_input_tokens ?? 0}, cache lu ${u.cache_read_input_tokens ?? 0}, sortie ${u.output_tokens ?? 0}, coût ${cout.toFixed(2)} m$`,
-    );
-    if (!(cout > 0)) return;
-    void (
-      acces.credits && a.utilisateur ? depenserCredits(a.utilisateur.id, cout) : noterUsage(a, cout)
-    ).catch(() => {});
-  };
-
   // Réponse sans flux : l'usage est dans le JSON.
   if (!(r.headers.get('content-type') ?? '').includes('text/event-stream')) {
     const texte = await r.text();
     try {
-      compter((JSON.parse(texte) as { usage?: Parameters<typeof coutAppel>[1] }).usage ?? {});
+      compter(
+        modele,
+        (JSON.parse(texte) as { usage?: Parameters<typeof coutAppel>[1] }).usage ?? {},
+      );
     } catch {
       /* rien à compter */
     }
@@ -135,7 +184,7 @@ export async function POST(req: Request) {
   const finir = () => {
     if (compte) return;
     compte = true;
-    compter(lecteur.usage);
+    compter(modele, lecteur.usage);
   };
   const flux = new ReadableStream<Uint8Array>({
     async pull(c) {

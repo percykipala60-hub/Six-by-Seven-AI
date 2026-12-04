@@ -86,3 +86,106 @@ export function erreurDeNotreCote(statut: number, texte: string): string | null 
     return 'Six est momentanément indisponible de notre côté. Nous réglons ça ; réessayez dans quelques minutes.';
   return null;
 }
+
+/**
+ * « Le grand modèle pense, un petit exécute » (plan des coûts du 05/12). Vénus ou Pluton lit la demande, décide du
+ * plan et écrit la réponse ; les gestes mécaniques qui suivent (regarder l'écran, cliquer, taper, lister des
+ * fichiers) passent à Haiku, environ 20 fois moins cher. Une étape va à l'exécutant seulement quand :
+ * - le dernier message ne contient que des résultats d'outils sans erreur (jamais une demande de la personne) ;
+ * - ces outils sont tous mécaniques (ordinateur, recherche de fichiers), pas une lecture de document à comprendre ;
+ * - ce n'est pas un point de contrôle : toutes les `CONTROLE_EXECUTANT` étapes de suite, le grand modèle revérifie.
+ * Si l'exécutant veut finir (réponse sans outil) ou échoue, l'étape est refaite par le grand modèle (route du relais) :
+ * la réponse à la personne est toujours écrite par le modèle choisi. Les blocs de réflexion d'un autre modèle sont
+ * ignorés par l'API sans être facturés : on peut passer de l'un à l'autre sans rien retirer de la conversation.
+ */
+export const OUTILS_MECANIQUES = new Set(['mcp__six__ordinateur', 'Glob', 'Grep', 'LS']);
+export const CONTROLE_EXECUTANT = 6;
+
+type Bloc = { type?: string; name?: string; is_error?: boolean };
+type Message = { role?: string; content?: unknown };
+
+const blocs = (m: Message | undefined): Bloc[] =>
+  Array.isArray(m?.content) ? (m.content as Bloc[]) : [];
+
+/** Étape d'un assistant faite seulement de gestes mécaniques. */
+function gestesMecaniques(m: Message | undefined): boolean {
+  if (m?.role !== 'assistant') return false;
+  const outils = blocs(m).filter((b) => b.type === 'tool_use');
+  return outils.length > 0 && outils.every((b) => OUTILS_MECANIQUES.has(b.name ?? ''));
+}
+
+/** Résultats d'outils seuls, sans erreur (une erreur demande de réfléchir : le grand modèle s'en charge). */
+function resultatsSeuls(m: Message | undefined): boolean {
+  if (m?.role !== 'user') return false;
+  const b = blocs(m);
+  return b.length > 0 && b.every((x) => x.type === 'tool_result' && !x.is_error);
+}
+
+/** Modèle exécutant pour cette étape, ou null si le modèle choisi doit la faire. */
+export function executantPour(
+  corps: Record<string, unknown>,
+  modele: string,
+  env: (n: string) => string | undefined,
+): string | null {
+  if (env('SIX_EXECUTANT') === '0' || /haiku/i.test(modele)) return null;
+  const messages = Array.isArray(corps.messages) ? (corps.messages as Message[]) : [];
+  let i = messages.length - 1;
+  if (!resultatsSeuls(messages[i]) || !gestesMecaniques(messages[i - 1])) return null;
+  // Gestes mécaniques d'affilée depuis la dernière vraie réflexion.
+  let suite = 0;
+  while (gestesMecaniques(messages[i - 1]) && resultatsSeuls(messages[i])) {
+    suite++;
+    i -= 2;
+  }
+  if (suite % CONTROLE_EXECUTANT === 0) return null;
+  return env('CLAUDE_MODEL_EXECUTANT') || 'claude-haiku-5-5';
+}
+
+/** Corps de la demande adapté à l'exécutant : sa réflexion (adaptative, effort bas), rien de propre au grand modèle. */
+export function corpsExecutant(
+  corps: Record<string, unknown>,
+  executant: string,
+): Record<string, unknown> {
+  const copie: Record<string, unknown> = { ...corps, model: executant };
+  delete copie.speed;
+  if (copie.thinking && typeof copie.thinking === 'object') copie.thinking = { type: 'adaptive' };
+  copie.output_config = {
+    ...((corps.output_config as Record<string, unknown> | undefined) ?? {}),
+    effort: 'low',
+  };
+  return copie;
+}
+
+/**
+ * L'exécutant a-t-il continué avec des outils ? (flux SSE ou JSON). Sinon il voulait finir ou s'est arrêté :
+ * l'étape revient au grand modèle.
+ */
+export function continueAvecOutils(texte: string): boolean {
+  const t = texte.trimStart();
+  if (t.startsWith('{')) {
+    try {
+      const r = JSON.parse(t) as { stop_reason?: string; content?: Bloc[] };
+      return r.stop_reason === 'tool_use' && (r.content ?? []).some((b) => b.type === 'tool_use');
+    } catch {
+      return false;
+    }
+  }
+  let outil = false;
+  let arret = '';
+  for (const l of texte.split('\n')) {
+    if (!l.startsWith('data:')) continue;
+    try {
+      const d = JSON.parse(l.slice(5).trim()) as {
+        type?: string;
+        content_block?: Bloc;
+        delta?: { stop_reason?: string };
+      };
+      if (d.type === 'content_block_start' && d.content_block?.type === 'tool_use') outil = true;
+      if (d.type === 'message_delta' && d.delta?.stop_reason) arret = d.delta.stop_reason;
+      if (d.type === 'error') return false;
+    } catch {
+      /* ping ou ligne vide */
+    }
+  }
+  return outil && arret === 'tool_use';
+}
