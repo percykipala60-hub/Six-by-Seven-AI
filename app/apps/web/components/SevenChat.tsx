@@ -92,6 +92,7 @@ import { extrairePdf } from '@/lib/lire-document';
 import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixConduite, ChoixModele } from './ChoixModele';
 import { EVENEMENT_QUOTA, JaugeQuota } from './JaugeQuota';
+import { CarteLimite, parleDeLimite } from './CarteLimite';
 import type { EtatUsage } from '@/lib/forfaits';
 import { ecrireReglagesModele, lireReglagesModele } from '@/lib/reglages-modele';
 import { commandesPour, lireCommande, texteCommande, type Commande } from '@/lib/commandes-slash';
@@ -3084,6 +3085,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             {erreur}
           </p>
         )}
+        {/* Fin de session ou de semaine (ou Six arrêté juste avant) : crédits ou forfait supérieur, toujours proposés. */}
+        {!occupe &&
+          (parleDeLimite(erreur) ||
+            (messages.at(-1)?.role === 'assistant' && parleDeLimite(messages.at(-1)?.content))) && (
+            <CarteLimite />
+          )}
         {dernierEchec && !occupe && (
           <button
             type="button"

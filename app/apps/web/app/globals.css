@@ -16393,3 +16393,52 @@ button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
   color: var(--muted);
   font-size: 0.78rem;
 }
+
+/* Fin de session : acheter des crédits ou passer au forfait supérieur (components/CarteLimite.tsx). */
+.carte-limite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin: 10px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+}
+.carte-limite b {
+  font-size: 0.95rem;
+}
+.carte-limite p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.carte-limite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.carte-limite-actions a {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.carte-limite-principal {
+  background: var(--ink);
+  color: var(--bg);
+}
+.carte-limite-second {
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  color: var(--ink);
+}
+.carte-limite-second:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}

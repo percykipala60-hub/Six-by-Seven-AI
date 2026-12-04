@@ -478,16 +478,17 @@ export function CreditsSix() {
           <label>
             <span>Montant en dollars</span>
             <span className={styles.autreChamp}>
+              <b aria-hidden="true">$</b>
+              {/* Texte plutôt que « number » : pas de flèches, seulement des chiffres. */}
               <input
-                type="number"
+                type="text"
                 inputMode="numeric"
-                min={CREDITS_MIN}
-                step={1}
-                placeholder="Par exemple 900"
+                pattern="[0-9]*"
+                autoComplete="off"
+                placeholder="900"
                 value={autre}
-                onChange={(e) => setAutre(e.target.value)}
+                onChange={(e) => setAutre(e.target.value.replace(/[^0-9]/g, '').slice(0, 7))}
               />
-              <b>$</b>
             </span>
           </label>
           <button
