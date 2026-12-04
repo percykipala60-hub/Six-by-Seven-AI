@@ -49,6 +49,8 @@ export function reponseMoteurLocal(
     tache: string;
     dossier: string;
     modele?: string;
+    effort?: string;
+    conduite?: string;
     discussion?: string;
     contexte?: string;
   },

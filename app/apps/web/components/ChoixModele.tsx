@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRouter } from 'next/navigation';
 import { Icon } from './Icon';
 import { SKILLS, nomSkill, type ChoixSkill } from '@/lib/skills-cosinus';
 import type { FournisseurChat } from '@/lib/api-schemas';
@@ -14,6 +15,22 @@ import {
   lireReglagesModele,
   type ReglagesModele,
 } from '@/lib/reglages-modele';
+import { lireEtatPremium } from '@/lib/premium-client';
+
+/** Le compte est sur le forfait Gratuit : Pluton lui est fermé (le serveur le refuse aussi). */
+function useForfaitGratuit(): boolean {
+  const [gratuit, setGratuit] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    void lireEtatPremium().then((e) => {
+      if (vivant && e) setGratuit((e.forfait ?? 'gratuit') === 'gratuit');
+    });
+    return () => {
+      vivant = false;
+    };
+  }, []);
+  return gratuit;
+}
 
 /** Réglages du modèle (gamme, effort, façon de faire), gardés sur l'appareil et partagés entre les menus. */
 function useReglagesModele(): [ReglagesModele, (r: Partial<ReglagesModele>) => void] {
@@ -67,8 +84,14 @@ export function ChoixModele({
   const [ouvert, setOuvert] = useState(false);
   const [sousMenu, setSousMenu] = useState<SousMenu>(null);
   const [reglages, changer] = useReglagesModele();
+  const gratuit = useForfaitGratuit();
+  const router = useRouter();
   const zone = useRef<HTMLDivElement>(null);
   const gamme = GAMMES.find((g) => g.id === reglages.gamme) ?? GAMMES[1];
+  // Forfait Gratuit : Pluton choisi plus tôt revient à Vénus.
+  useEffect(() => {
+    if (gratuit && reglages.gamme === 'pluton') changer({ gamme: 'venus' });
+  }, [gratuit, reglages.gamme]); // eslint-disable-line react-hooks/exhaustive-deps
   const effort = EFFORTS.find((e) => e.id === reglages.effort) ?? EFFORTS[1];
   const fermer = () => {
     setOuvert(false);
@@ -104,29 +127,44 @@ export function ChoixModele({
       {ouvert && (
         <div className="modele-menu" role="menu" aria-label="Modèles">
           <p className="modele-titre">Modèles</p>
-          {GAMMES.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={g.id === gamme.id}
-              onClick={() => {
-                changer({ gamme: g.id });
-                fermer();
-              }}
-            >
-              <span className="modele-ligne">
-                <span>{g.nom}</span>
-                <small>{g.description}</small>
-                {g.avertissement && (
-                  <small className="modele-alerte">
-                    <Icon name="alert" size={12} stroke={2} /> {g.avertissement}
-                  </small>
-                )}
-              </span>
-              {g.id === gamme.id && <Icon name="check" size={16} stroke={2} />}
-            </button>
-          ))}
+          {GAMMES.map((g) => {
+            const ferme = gratuit && g.id === 'pluton';
+            return (
+              <button
+                key={g.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={g.id === gamme.id}
+                aria-disabled={ferme}
+                className={ferme ? 'modele-ferme' : undefined}
+                onClick={() => {
+                  if (ferme) {
+                    router.push('/reglages?v=forfaits');
+                    return;
+                  }
+                  changer({ gamme: g.id });
+                  fermer();
+                }}
+              >
+                <span className="modele-ligne">
+                  <span>{g.nom}</span>
+                  <small>{g.description}</small>
+                  {ferme ? (
+                    <small className="modele-alerte">
+                      Indisponible sur le forfait Gratuit : passez à Plus pour l’utiliser
+                    </small>
+                  ) : (
+                    g.avertissement && (
+                      <small className="modele-alerte">
+                        <Icon name="alert" size={12} stroke={2} /> {g.avertissement}
+                      </small>
+                    )
+                  )}
+                </span>
+                {g.id === gamme.id && <Icon name="check" size={16} stroke={2} />}
+              </button>
+            );
+          })}
           <hr />
           <button
             type="button"

@@ -82,3 +82,27 @@ test('jamais de message brut de l’API en anglais devant la personne', () => {
   assert.match(reponsePropre('API Error: 500 {"type":"error"}'), /n’a pas pu répondre/);
   assert.equal(reponsePropre('Voici ton CV.'), 'Voici ton CV.');
 });
+
+test('« Sans restrictions » ne laisse jamais passer une commande dangereuse sans accord', async () => {
+  const demandes = [];
+  const agent = creerAgent({
+    origine: 'http://127.0.0.1:9',
+    jeton: async () => '',
+    demanderAccord: async (d) => {
+      demandes.push(d.texte);
+      return 'non';
+    },
+    envoyer: () => {},
+    dossierConfig: '.',
+  });
+  const p = agent._permission;
+  assert.equal((await p('Bash', { command: 'npm test' }, {}, true)).behavior, 'allow');
+  assert.equal(
+    (await p('Bash', { command: 'Remove-Item C:/dossier -Recurse -Force' }, {}, true)).behavior,
+    'deny',
+  );
+  assert.equal((await p('Bash', { command: 'format D:' }, {}, true)).behavior, 'deny');
+  assert.equal((await p('Bash', { command: 'npm test' }, {}, false)).behavior, 'deny');
+  assert.equal(demandes.length, 3);
+  agent.fermer();
+});

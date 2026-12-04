@@ -1686,6 +1686,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 messages.some((m) => m.role === 'assistant'),
               ).gamme,
               discussion: chatId.current,
+              // Effort et façon de faire choisis sous la barre : le moteur les applique aussi.
+              effort,
+              conduite,
               contexte: messages
                 .slice(-8)
                 .map(

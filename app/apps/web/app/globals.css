@@ -16454,3 +16454,8 @@ button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
 .carte-limite-second:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
+
+/* Pluton sur le forfait Gratuit : visible mais fermé (le clic mène aux forfaits). */
+.seven-composer .modele-menu button.modele-ferme > .modele-ligne > span:first-child {
+  opacity: 0.5;
+}

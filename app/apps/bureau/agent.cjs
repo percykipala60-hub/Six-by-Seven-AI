@@ -42,6 +42,20 @@ const OUTILS_ECARTES = [
   'CronCreate',
   'RemoteTrigger',
 ];
+/** Effort choisi sous la barre de saisie → effort du modèle. */
+const EFFORTS = { bas: 'low', moyen: 'medium', eleve: 'high', extra: 'xhigh', max: 'max' };
+/** Façon de faire choisie → mode du moteur (Plan : rien n'est modifié ; Manuel : accord avant chaque modification). */
+const MODES = {
+  plan: 'plan',
+  manuel: 'default',
+  auto: 'acceptEdits',
+  modifications: 'acceptEdits',
+  'sans-restrictions': 'acceptEdits',
+};
+/** Même en « Sans restrictions », ces commandes demandent toujours l'accord. */
+const COMMANDE_DANGEREUSE =
+  /\b(format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item\b[^|;]*-recurse|rm\s+-[a-z]*r[a-z]*f|rmdir\s+\/s|del\s+\/[sq]|bcdedit|cipher\s+\/w|mkfs|dd\s+if=)/i;
+
 const ENTETES_TRANSMIS = ['anthropic-version', 'anthropic-beta', 'content-type'];
 const ENTETES_RENDUS = ['content-type', 'retry-after', 'x-should-retry', 'request-id'];
 
@@ -340,17 +354,19 @@ function creerAgent(ctx) {
   }
 
   /** Accord de la personne pour ce que le moteur ne fait pas de lui-même (commandes, fichiers hors du dossier). */
-  async function permission(nom, entree, options) {
+  async function permission(nom, entree, options, sansRestrictions = false) {
     // L'outil « ordinateur » demande lui-même l'accord, application par application (ordinateur.cjs).
     if (OUTILS_LECTURE.has(nom) || nom === 'mcp__six__ordinateur')
       return { behavior: 'allow', updatedInput: entree };
     const commande = typeof entree.command === 'string' ? entree.command : '';
+    if (sansRestrictions && commande && !COMMANDE_DANGEREUSE.test(commande))
+      return { behavior: 'allow', updatedInput: entree };
     const fichier = entree.file_path || entree.notebook_path || options.blockedPath || '';
     const choix = await ctx.demanderAccord(
       commande
         ? { titre: 'Six veut lancer une commande', texte: commande.slice(0, 1500) }
         : fichier
-          ? { titre: 'Six veut modifier un fichier hors du dossier', texte: String(fichier) }
+          ? { titre: 'Six veut modifier un fichier', texte: String(fichier) }
           : { titre: `Six veut utiliser ${nom}`, texte: court(JSON.stringify(entree), 600) },
     );
     if (choix === 'non')
@@ -371,7 +387,7 @@ function creerAgent(ctx) {
    * Lance une tâche. Les événements (étape, action, plan, fin, erreur) ont le même format que l'agent en ligne :
    * la page les affiche de la même façon.
    */
-  async function lancer({ id, tache, dossier, modele, discussion, contexte }) {
+  async function lancer({ id, tache, dossier, modele, discussion, contexte, effort, conduite }) {
     if (typeof id !== 'string' || !id || typeof tache !== 'string' || !tache.trim())
       throw new Error('Tâche invalide.');
     if (typeof dossier !== 'string' || !path.isAbsolute(dossier))
@@ -451,8 +467,10 @@ function creerAgent(ctx) {
           ...(reprise ? { resume: reprise } : {}),
           // Aucun réglage de l'ordinateur (ni ceux d'un autre outil) : Six seulement.
           settingSources: [],
-          permissionMode: 'acceptEdits',
-          canUseTool: permission,
+          permissionMode: MODES[conduite] || 'acceptEdits',
+          canUseTool: (nom, entree, options) =>
+            permission(nom, entree, options, conduite === 'sans-restrictions'),
+          ...(EFFORTS[effort] ? { effort: EFFORTS[effort] } : {}),
           systemPrompt: { type: 'preset', preset: 'claude_code', append: CONSIGNE_SIX },
           maxBudgetUsd: BUDGET_TACHE_USD,
           maxTurns: 80,
@@ -616,7 +634,15 @@ function creerAgent(ctx) {
     serveur = null;
   }
 
-  return { disponible, lancer, arreter, fermer, _relais: demarrerRelais, _secret: secret };
+  return {
+    disponible,
+    lancer,
+    arreter,
+    fermer,
+    _relais: demarrerRelais,
+    _secret: secret,
+    _permission: permission,
+  };
 }
 
 module.exports = {

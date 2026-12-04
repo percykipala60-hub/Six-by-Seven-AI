@@ -43,7 +43,7 @@ import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib
 import { chat } from '@/lib/providers';
 import { appelant, premiumEnVeille } from '@/lib/premium';
 import { jaugeEnDirect } from '@/lib/usage-forfait';
-import { ANNONCE_MONTEE, gammePourDemande } from '@/lib/montee-modele';
+import { ANNONCE_MONTEE, gammeGratuite, gammePourDemande } from '@/lib/montee-modele';
 import { autoriserDemande, budgetTache, depenserCredits, noterUsage } from '@/lib/credits';
 import { coutDemande } from '@/lib/forfaits';
 
@@ -152,14 +152,16 @@ async function traiterChat(
   fixerSpecialite(specialite);
   // Commencer faible pour finir fort : Vénus par défaut, Pluton quand la personne n'est pas satisfaite de la réponse
   // précédente (lib/montee-modele.ts) ; Six le dit, car cette demande compte davantage sur le forfait.
-  // Pluton n'existe que pour les forfaits payants (et pendant le lancement) : pas de montée pour un compte gratuit.
-  const { gamme, montee } = a.illimite
-    ? gammePourDemande(
-        parsed.data.gamme,
-        questionBrute,
-        parsed.data.messages.some((m) => m.role === 'assistant'),
-      )
-    : { gamme: parsed.data.gamme, montee: false };
+  // Pluton n'existe que pour les forfaits payants : un compte gratuit reste sur Vénus, même s'il choisit Pluton
+  // (le menu le montre indisponible), et ne monte jamais.
+  const { gamme, montee } =
+    a.forfait === 'gratuit'
+      ? { gamme: gammeGratuite(parsed.data.gamme), montee: false }
+      : gammePourDemande(
+          parsed.data.gamme,
+          questionBrute,
+          parsed.data.messages.some((m) => m.role === 'assistant'),
+        );
   fixerReglagesModele({
     gamme,
     effort: parsed.data.effort,

@@ -45,6 +45,11 @@ export function gammePourDemande<G extends string>(
   return { gamme, montee: false };
 }
 
+/** Pluton est réservé aux forfaits payants : un compte gratuit qui le choisit reste sur Vénus. */
+export function gammeGratuite<G extends string>(gamme: G | undefined): G | 'venus' | undefined {
+  return gamme === 'pluton' ? 'venus' : gamme;
+}
+
 /** Annonce affichée (étape de la tâche, ou fin de la réponse) quand Six passe à Pluton. */
 export const ANNONCE_MONTEE =
   'Six passe à Pluton, son modèle le plus puissant, pour corriger le tir : cette demande compte davantage sur votre forfait.';

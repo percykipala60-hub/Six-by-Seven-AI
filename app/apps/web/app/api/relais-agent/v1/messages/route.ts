@@ -57,9 +57,10 @@ export async function POST(req: Request) {
     return fail(400, 'Demande illisible.');
   }
   // Compte gratuit : le modèle léger, quel que soit celui demandé (Vénus et Pluton sont pour les forfaits payants).
-  const modele = a.illimite
-    ? modelePermis(corps.model, (n) => process.env[n])
-    : process.env.CLAUDE_MODEL_REDACTION_GRATUIT || 'claude-haiku-5-5';
+  const modele =
+    a.forfait !== 'gratuit'
+      ? modelePermis(corps.model, (n) => process.env[n])
+      : process.env.CLAUDE_MODEL_REDACTION_GRATUIT || 'claude-haiku-5-5';
   corps.model = modele;
 
   const entetes: Record<string, string> = {

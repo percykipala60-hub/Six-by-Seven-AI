@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compacter, pointDeCoupe, tailleContexte } from '@/lib/agent/compactage';
 import type { MessageAgent } from '@/lib/agent/types';
-import { gammePourDemande, mecontent } from '@/lib/montee-modele';
+import { gammeGratuite, gammePourDemande, mecontent } from '@/lib/montee-modele';
 import { marquerCache, modeleAgent } from '@/lib/ai';
 import {
   compteursForfait,
@@ -82,6 +82,12 @@ describe('commencer faible pour finir fort', () => {
       gamme: 'mercure',
       montee: false,
     });
+  });
+
+  it('forfait Gratuit : Pluton choisi reste sur Vénus', () => {
+    expect(gammeGratuite('pluton')).toBe('venus');
+    expect(gammeGratuite('mercure')).toBe('mercure');
+    expect(gammeGratuite(undefined)).toBeUndefined();
   });
 });
 

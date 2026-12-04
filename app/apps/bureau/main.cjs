@@ -942,6 +942,8 @@ else {
           modele: c.modele === 'pluton' ? 'pluton' : 'venus',
           discussion: typeof c.discussion === 'string' ? c.discussion : undefined,
           contexte: typeof c.contexte === 'string' ? c.contexte : undefined,
+          effort: typeof c.effort === 'string' ? c.effort : undefined,
+          conduite: typeof c.conduite === 'string' ? c.conduite : undefined,
         })
         .catch((e) =>
           appli?.webContents.send('six:agent', {
