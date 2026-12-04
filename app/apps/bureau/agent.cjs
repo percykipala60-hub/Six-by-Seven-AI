@@ -224,6 +224,7 @@ function texteResultat(contenu) {
  *   dossierConfig: string,
  *   relais?: string,
  *   ordinateur?: (args: object, id: string) => Promise<unknown>,
+ *   terminal?: (evenement: object) => void,
  * }} ctx
  */
 function creerAgent(ctx) {
@@ -500,7 +501,19 @@ function creerAgent(ctx) {
               continue;
             }
             const action = libelle(b.name, entree);
-            enCours.set(b.id, { nom: b.name, entree, action });
+            enCours.set(b.id, { nom: b.name, entree, action, debut: Date.now() });
+            // Les commandes du moteur s'affichent aussi dans l'onglet « Six » du terminal de l'app.
+            if (
+              (b.name === 'Bash' || b.name === 'PowerShell') &&
+              typeof entree.command === 'string'
+            )
+              ctx.terminal?.({
+                id: b.id,
+                type: 'debut',
+                commande: entree.command,
+                langage: b.name === 'Bash' ? 'bash' : 'powershell',
+                dossier,
+              });
             if (etapes.at(-1) !== action.texte) {
               etapes.push(action.texte);
               envoyer({ type: 'etape', texte: action.texte });
@@ -513,6 +526,22 @@ function creerAgent(ctx) {
             const appel = enCours.get(b.tool_use_id);
             if (!appel) continue;
             enCours.delete(b.tool_use_id);
+            if (appel.nom === 'Bash' || appel.nom === 'PowerShell') {
+              const texte = texteResultat(b.content);
+              if (texte)
+                ctx.terminal?.({
+                  id: b.tool_use_id,
+                  type: 'sortie',
+                  texte,
+                  ...(b.is_error ? { erreur: true } : {}),
+                });
+              ctx.terminal?.({
+                id: b.tool_use_id,
+                type: 'fin',
+                code: b.is_error ? 1 : 0,
+                duree_ms: Date.now() - appel.debut,
+              });
+            }
             const action = {
               ...appel.action,
               code: court(`${appel.nom}(${JSON.stringify(appel.entree, null, 2)})`, 2000),

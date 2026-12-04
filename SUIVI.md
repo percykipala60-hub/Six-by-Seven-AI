@@ -16,7 +16,12 @@ _Dernière mise à jour : 03/12/2026, 21:30_
   - Essayé dans l'app de bureau (faux serveur, aucun coût) : accord Bloc-notes, pastille, Bloc-notes ouvert et phrase tapée, « Fait 3 actions sur l'ordinateur ».
   - **Bloquant** : le compte API Anthropic du serveur n'a plus de crédit (« Credit balance is too low ») → à recharger par la personne dans la console Anthropic (Billing).
 
-  **À faire** : mettre en ligne ces corrections (accord) ; essai avec le vrai modèle une fois le crédit rechargé ; bouton Arrêter de la pastille à essayer en vrai.
+  - **Contexte sur le téléphone** : la discussion de l'ordinateur part avec sa mesure et son modèle ; le panneau de session du téléphone (Cosinus, Remote) affiche le même bloc (`components/BlocContexte.tsx`). Bouton « Résumer maintenant » : ici, ou `/compacter` envoyé à l'ordinateur depuis le téléphone.
+  - **Tri moteur / agent en ligne** : pièces SolidWorks (par code) et navigateur de Cosinus restent à l'agent en ligne, qui a ces outils ; fichiers, commandes et applications vont au moteur de l'ordinateur.
+  - **Onglet terminal « Six »** : les commandes du moteur y apparaissent (début, sortie, fin), comme celles de l'agent en ligne.
+  - Clé API : script `changer-cle-anthropic.ps1` (hors Git) pour que la personne pose elle-même la nouvelle clé sur le serveur (collée masquée, jamais affichée).
+
+  **À faire** : mettre en ligne ces corrections (accord) ; essai avec le vrai modèle une fois la clé posée et le crédit ajouté ; bouton Arrêter de la pastille à essayer en vrai ; Contexte sur un vrai téléphone à vérifier.
 
 - **04/12 : moteur d'agent branché dans l'app de bureau (demandé : « le corps sur l'ordinateur, le cerveau en ligne »)**. Fait :
   - `apps/bureau/agent.cjs` lance le moteur officiel d'agent d'Anthropic dans le dossier de l'environnement. Le moteur parle à un **relais local** (127.0.0.1, port au hasard) qui n'accepte que lui (secret tiré à chaque lancement). Le relais ajoute le **jeton à jour du compte Six**, relu dans la page à chaque appel, et envoie tout au serveur de Six (`/api/relais-agent`). Aucune clé sur l'ordinateur ; les clés et réglages d'IA de l'ordinateur ne passent pas au moteur ; dossier de configuration à part (jamais la connexion d'un autre outil installé).

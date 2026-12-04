@@ -73,6 +73,11 @@ const PREMIER_PLAN =
 const GESTE_ECRAN =
   /(?<![\wÀ-ÿ])(clique[rz]?|tape[rz]?|appuie|survole|glisse|fais d[ée]filer)(?![\wÀ-ÿ])/i;
 
+/** Créer une pièce dans un logiciel de CAO (SolidWorks…) : construite par code par l'agent en ligne. */
+export function demandeCao(question: string): boolean {
+  return LOGICIEL_CAO.test(question) && CREER.test(question) && !GESTE_ECRAN.test(question);
+}
+
 /** Le chef (règles) : quelle spécialité pour cette demande ? */
 export function classer(question: string): Specialite {
   const q = question.trim();

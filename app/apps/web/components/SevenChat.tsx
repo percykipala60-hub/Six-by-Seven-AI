@@ -2,7 +2,8 @@
 import { CarteFichier } from './CarteFichier';
 import { phraseAccueil } from '@/lib/accueil';
 import { fetchAvecReprises } from '@/lib/reconnexion';
-import { formatsParDefaut } from '@/lib/routeur-regles';
+import { demandeCao, formatsParDefaut } from '@/lib/routeur-regles';
+import { demandeNavigateurInterne } from '@/lib/agent/demande-navigation';
 import { useConfirmer } from './Confirmer';
 import { copierTexte } from '@/lib/presse-papiers';
 import Image from 'next/image';
@@ -1668,6 +1669,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         Boolean(dossier) &&
         !images.length &&
         !appelActif.current &&
+        // SolidWorks (pièce construite par code) et le navigateur de Cosinus : l'agent en ligne, qui a ces outils.
+        !demandeCao(pourIA) &&
+        !demandeNavigateurInterne(pourIA) &&
         (await moteurLocalDisponible());
       if (surOrdinateur)
         data = await requeteAgent('', initEnvoi, (signal) =>

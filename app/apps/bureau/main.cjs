@@ -232,6 +232,8 @@ const agent = creerAgent({
     ouvrirCompact(id);
     return ordinateur.piloter(args);
   },
+  // Commandes du moteur : visibles dans l'onglet « Six » du terminal interne, comme celles de l'agent en ligne.
+  terminal: (e) => appli?.webContents.send('six:terminal-six', e),
 });
 
 // ---------- Pastille « Six utilise votre ordinateur » (compact.html) ----------
