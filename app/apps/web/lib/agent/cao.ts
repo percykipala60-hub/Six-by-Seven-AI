@@ -397,8 +397,11 @@ async function ecrireProgrammeClaude(
     import('../jetons-serveur'),
     import('../calcul-code'),
   ]);
-  // Toujours Opus pour les pièces ; aucune méthode imposée : il raisonne seul sur l'objet (demandé le 04/12 : « utiliser Claude, l'Opus, pour Python »).
-  const modele = env('CLAUDE_MODEL_CAO') || env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5';
+  // Le modèle de la gamme choisie (Mercure : Haiku, Vénus : Sonnet, Pluton : Opus), avec l'effort choisi ; aucune
+  // méthode imposée : il raisonne seul sur l'objet.
+  const { modeleCao, effortPour, accepteEffort, sansReflexion } =
+    await import('../reglages-modele-serveur');
+  const modele = modeleCao(env);
   const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY'), maxRetries: 1 });
   type Tour = { role: 'user' | 'assistant'; content: string | Array<Record<string, unknown>> };
   const tours: Tour[] = [
@@ -420,7 +423,8 @@ async function ecrireProgrammeClaude(
         {
           model: modele,
           max_tokens: 16000,
-          thinking: { type: 'adaptive' },
+          thinking: { type: sansReflexion(modele) ? 'disabled' : 'adaptive' },
+          ...(accepteEffort(modele) ? { output_config: { effort: effortPour(modele) } } : {}),
           system: `${CONSIGNE_PYTHON}\n\n${LANGAGE}\n${CONSIGNE_OBJET}`,
           messages: tours as never,
         },
@@ -428,7 +432,15 @@ async function ecrireProgrammeClaude(
       )
       .finalMessage();
     noterModele(message.model);
-    compterJetons(message.usage.input_tokens, message.usage.output_tokens);
+    compterJetons(
+      message.usage.input_tokens,
+      message.usage.output_tokens,
+      undefined,
+      message.model,
+    );
+    console.info(
+      `[cao] ${message.model} : entrée ${message.usage.input_tokens}, sortie ${message.usage.output_tokens}`,
+    );
     const texte = message.content
       .map((b) => (b.type === 'text' ? b.text : ''))
       .join('')

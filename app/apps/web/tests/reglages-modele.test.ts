@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ChatBodySchema } from '@/lib/api-schemas';
 import { REGLAGES_DEFAUT } from '@/lib/reglages-modele';
 import {
+  modeleCao,
   OUTILS_HORS_PLAN,
   consignesReglages,
   jetonsSelonEffort,
@@ -75,5 +76,17 @@ describe('Pluton : un vrai modèle plus puissant', () => {
       coutDemande('claude-opus-5-5', 2000, 3500) / coutDemande('claude-sonnet-5-5', 2000, 500);
     expect(rapport).toBeGreaterThan(8);
     expect(rapport).toBeLessThan(10);
+  });
+});
+
+describe('pièce SolidWorks', () => {
+  const env = () => undefined;
+  it('le modèle suit la gamme choisie, et un compte gratuit reste sur le léger', () => {
+    expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'mercure' })).toMatch(/haiku/);
+    expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'venus' })).toMatch(/sonnet/);
+    expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'pluton' })).toMatch(/opus/);
+    expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'pluton', premium: false })).toMatch(
+      /haiku/,
+    );
   });
 });

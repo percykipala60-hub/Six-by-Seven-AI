@@ -166,6 +166,8 @@ async function traiterChat(
     gamme,
     effort: parsed.data.effort,
     conduite: parsed.data.conduite,
+    // Compte sans premium : modèle léger partout, pièces SolidWorks comprises (lib/agent/cao.ts).
+    premium: a.illimite,
   });
   // Discussion longue : le résumé des messages anciens (fait en arrière-plan) passe en tête, avant les messages récents.
   // Six le relit au lieu de toute la discussion (lib/memoire-discussion.ts).
@@ -504,7 +506,9 @@ ${dernier.content}`;
             premium: a.illimite,
             ctx: {
               espace: '', // le Chat n'a pas d'espace de travail
-              ordinateur: ordinateurPour(envoyer),
+              // Le Chat génère (pièces, documents…) et agit dans le navigateur interne, jamais sur l'ordinateur : ça,
+              // c'est Cosinus, l'agent complet.
+              ordinateur: undefined,
               cao: outilCao(undefined, envoyer),
               navigateur: {
                 session: parsed.data.navigateurSession,

@@ -5,15 +5,17 @@ import { REGLAGES_DEFAUT, type ReglagesModele } from './reglages-modele';
  * Côté serveur : les réglages de la demande en cours (gamme, effort, façon de faire), comme la spécialité du routeur.
  * Tout ce qui suit dans le traitement de la demande (chat, agent, IA locale) les lit ici.
  */
-const stockage = new AsyncLocalStorage<ReglagesModele>();
+/** Réglages de la demande, plus « premium » : faux pour un compte gratuit (modèle léger partout). */
+type ReglagesServeur = ReglagesModele & { premium?: boolean };
+const stockage = new AsyncLocalStorage<ReglagesServeur>();
 
-export function fixerReglagesModele(r: Partial<ReglagesModele>): void {
+export function fixerReglagesModele(r: Partial<ReglagesServeur>): void {
   stockage.enterWith({
     ...REGLAGES_DEFAUT,
     ...Object.fromEntries(Object.entries(r).filter(([, v]) => v)),
   });
 }
-export function reglagesCourants(): ReglagesModele {
+export function reglagesCourants(): ReglagesServeur {
   return stockage.getStore() ?? REGLAGES_DEFAUT;
 }
 
@@ -128,6 +130,22 @@ export function sansReflexion(modele: string): boolean {
 export function effortPour(modele: string, r: ReglagesModele = reglagesCourants()): EffortEnLigne {
   const e = effortEnLigne(r);
   return sansReflexion(modele) && (e === 'xhigh' || e === 'max') ? 'high' : e;
+}
+
+/**
+ * Modèle qui écrit une pièce (SolidWorks) : celui de la gamme choisie, comme le chat. Mercure ou compte gratuit :
+ * Haiku ; Vénus : Sonnet ; Pluton : Opus. (Avant, toujours Opus : une pièce demandée en Mercure prenait à elle seule
+ * une grande part de la session.)
+ */
+export function modeleCao(
+  env: (n: string) => string | undefined,
+  r: ReglagesServeur = reglagesCourants(),
+): string {
+  if (r.premium === false || r.gamme === 'mercure')
+    return env('CLAUDE_MODEL_CAO_MERCURE') || 'claude-haiku-5-5';
+  if (r.gamme === 'pluton')
+    return env('CLAUDE_MODEL_CAO') || env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5';
+  return env('CLAUDE_MODEL_CAO_VENUS') || env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5';
 }
 
 /** Modèles en ligne qui acceptent le paramètre « effort » (les plus anciens le refusent). */
