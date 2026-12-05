@@ -24,6 +24,15 @@ describe('lireIdentifiant', () => {
   });
 });
 
+describe('connexionSansCode', () => {
+  it('ne dispense du code que le compte de démonstration d’Apple', async () => {
+    const { connexionSansCode } = await import('@/lib/compte');
+    expect(connexionSansCode(' SevenAI.DC+apple@gmail.com ')).toBe(true);
+    expect(connexionSansCode('sevenai.dc@gmail.com')).toBe(false);
+    expect(connexionSansCode('toi@exemple.com')).toBe(false);
+  });
+});
+
 describe('validation de connexion et inscription', () => {
   it('rejette les e-mails invalides et mots de passe trop courts', async () => {
     const { connecterParMotDePasse, inscrire } = await import('@/lib/compte');

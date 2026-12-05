@@ -351,7 +351,18 @@ function messageErreur(
  * « inscription » pour confirmer l'adresse d'un compte qui vient d'être créé.
  */
 export type TypeCode = 'connexion' | 'inscription';
-export type ResultatEtape = { erreur: string | null; code?: TypeCode };
+export type ResultatEtape = { erreur: string | null; code?: TypeCode; connecte?: boolean };
+
+/**
+ * Comptes qui se connectent avec le mot de passe seul, sans code par e-mail : uniquement le compte de démonstration
+ * donné à la vérification d'Apple (l'examinateur ne peut pas lire la boîte qui reçoit le code). Tous les autres
+ * comptes gardent la connexion en deux étapes.
+ */
+const COMPTES_SANS_CODE: readonly string[] = ['sevenai.dc+apple@gmail.com'];
+
+export function connexionSansCode(email: string): boolean {
+  return COMPTES_SANS_CODE.includes(email.trim().toLowerCase());
+}
 
 /**
  * Pendant la vérification du mot de passe, la session ouverte un instant par Supabase est
@@ -375,6 +386,20 @@ export async function connecterParMotDePasse(
 
   const sb = await supabase();
   if (!sb) return { erreur: "La connexion n'est pas disponible pour le moment." };
+
+  // Compte de démonstration : le mot de passe ouvre directement la session (voir COMPTES_SANS_CODE).
+  if (connexionSansCode(id.valeur)) {
+    noterMethode('Mot de passe');
+    const { error } = await sb.auth.signInWithPassword({ email: id.valeur, password: motDePasse });
+    if (!error) return { erreur: null, connecte: true };
+    const m = error.message.toLowerCase();
+    return {
+      erreur:
+        m.includes('invalid login credentials') || m.includes('invalid_grant')
+          ? 'Adresse e-mail ou mot de passe incorrect.'
+          : messageErreur(error, id),
+    };
+  }
 
   verificationMdp = true;
   try {

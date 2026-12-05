@@ -67,7 +67,8 @@ try {
   // Le premier lancement se termine sans imposer les autorisations, et mémorise l'apparence.
   const bienvenue = page.getByRole('dialog', { name: 'Bienvenue dans Six' });
   await bienvenue.waitFor();
-  await bienvenue.getByRole('button', { name: 'Continuer' }).click();
+  // « Plus tard » tant qu'il reste des autorisations à demander, « Continuer » sinon (components/PremierLancement.tsx).
+  await bienvenue.getByRole('button', { name: /^(Plus tard|Continuer)$/ }).click();
   const apparence = page.getByRole('dialog', { name: 'Votre apparence' });
   await apparence.getByRole('radio', { name: 'Noir', exact: true }).click();
   await apparence.getByRole('radio', { name: /Georgia/ }).click();

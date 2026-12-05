@@ -28,7 +28,12 @@ export async function ouvrir({ mobile = true, premierLancement = false } = {}) {
   // locale, sans vrai compte ni appel à Supabase (« six-auth » absent, la synchronisation ne démarre pas).
   await ctx.addInitScript((premierLancement) => {
     try {
-      if (!premierLancement) localStorage.setItem('six-bienvenue', '1');
+      if (!premierLancement) {
+        localStorage.setItem('six-bienvenue', '1');
+        // Autorisations déjà proposées : sinon la carte « Autorisations de Six » (components/PremierLancement.tsx)
+        // recouvre la page d'un utilisateur déjà installé.
+        localStorage.setItem('six-autorisations', '1');
+      }
       if (!localStorage.getItem('six-session'))
         localStorage.setItem(
           'six-session',
