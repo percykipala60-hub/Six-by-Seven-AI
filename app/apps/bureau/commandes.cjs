@@ -68,24 +68,23 @@ function creerCommandes(ctx) {
   };
 
   /**
-   * Façon de faire choisie dans l'app (sous la barre de saisie) : « manuel » demande à chaque commande, même un
-   * programme déjà autorisé ; « sans-restrictions » ne demande plus (les commandes dangereuses restent refusées).
+   * Façon de faire choisie dans l'app (sous la barre de saisie). Seul « Manuel » demande avant chaque commande ;
+   * « Plan » n'en lance aucune ; les autres (Automatique, Accepter les modifications, Sans restrictions) lancent les
+   * commandes de travail sans demander. Les commandes dangereuses sont refusées avant, quel que soit le mode.
    */
   async function exigerAccord(programme, commande, conduite) {
-    if (conduite === 'sans-restrictions') return;
-    const manuel = conduite === 'manuel';
-    if (!manuel && (toujours.has(programme) || uneFois.has(programme))) return;
+    if (conduite === 'plan')
+      throw new Error(
+        'Mode Plan : aucune commande n’est lancée. Présente ton plan ; la personne changera de mode pour l’exécuter.',
+      );
+    if (conduite !== 'manuel') return;
+    // Manuel : l'accord vaut pour cette commande seulement.
     const r = await ctx.demander({
       titre: `Autoriser Six à lancer « ${programme} » ?`,
       texte: 'Six veut exécuter cette commande sur votre ordinateur.',
       element: { nom: programme, detail: commande.slice(0, 600), badge: 'Commande' },
     });
-    if (manuel && r !== 'non') return; // Manuel : l'accord vaut pour cette commande seulement
-    if (r === 'toujours') {
-      toujours.add(programme);
-      garder();
-    } else if (r === 'une-fois') uneFois.add(programme);
-    else throw new Error(`La personne a refusé que Six lance « ${programme} ».`);
+    if (r === 'non') throw new Error(`La personne a refusé que Six lance « ${programme} ».`);
   }
 
   /** Lance la commande et renvoie { code, sortie, erreurs, duree_ms } (texte coupé si trop long). */

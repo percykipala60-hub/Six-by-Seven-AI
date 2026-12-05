@@ -26,26 +26,26 @@ test("le programme d'une commande sert à l'accord", () => {
   assert.equal(programmeDe('print(1)', 'python'), 'python');
 });
 
-test('sans accord, rien ne se lance ; avec accord, la sortie revient', async () => {
+test('Manuel : sans accord, rien ne se lance ; avec accord, la sortie revient', async () => {
   const refus = creerCommandes({ demander: async () => 'non' });
-  await assert.rejects(refus.executer({ commande: 'echo bonjour' }), /refusé/);
+  await assert.rejects(refus.executer({ commande: 'echo bonjour', conduite: 'manuel' }), /refusé/);
   const ok = creerCommandes({ demander: async () => 'une-fois' });
-  const r = await ok.executer({ commande: 'echo bonjour' });
+  const r = await ok.executer({ commande: 'echo bonjour', conduite: 'manuel' });
   assert.equal(r.code, 0);
   assert.match(r.sortie, /bonjour/);
-  await assert.rejects(ok.executer({ commande: 'format C:' }), /refusée/);
+  await assert.rejects(ok.executer({ commande: 'format C:', conduite: 'manuel' }), /refusée/);
 });
 
-test('façon de faire : Manuel redemande toujours, Sans restrictions ne demande plus (sauf interdits)', async () => {
+test('façon de faire : seul Manuel demande, Plan ne lance rien, les interdits restent refusés', async () => {
   let demandes = 0;
-  const c = creerCommandes({ demander: async () => (demandes++, 'toujours') });
-  await c.executer({ commande: 'echo un' });
-  await c.executer({ commande: 'echo deux' }); // déjà autorisé : pas de nouvelle demande
-  assert.equal(demandes, 1);
-  await c.executer({ commande: 'echo trois', conduite: 'manuel' });
+  const c = creerCommandes({ demander: async () => (demandes++, 'une-fois') });
+  await c.executer({ commande: 'echo un', conduite: 'manuel' });
+  await c.executer({ commande: 'echo deux', conduite: 'manuel' });
   assert.equal(demandes, 2);
   const libre = creerCommandes({ demander: async () => assert.fail('ne doit pas demander') });
-  await libre.executer({ commande: 'echo libre', conduite: 'sans-restrictions' });
+  for (const conduite of [undefined, 'auto', 'modifications', 'sans-restrictions'])
+    await libre.executer({ commande: 'echo libre', conduite });
+  await assert.rejects(libre.executer({ commande: 'echo x', conduite: 'plan' }), /Mode Plan/);
   await assert.rejects(
     libre.executer({ commande: 'format C:', conduite: 'sans-restrictions' }),
     /refusée/,

@@ -89,7 +89,7 @@ test('jamais de message brut de l’API en anglais devant la personne', () => {
   );
 });
 
-test('« Sans restrictions » ne laisse jamais passer une commande dangereuse sans accord', async () => {
+test('façons de faire : seul Manuel demande ; jamais une commande dangereuse sans accord', async () => {
   const demandes = [];
   const agent = creerAgent({
     origine: 'http://127.0.0.1:9',
@@ -102,14 +102,32 @@ test('« Sans restrictions » ne laisse jamais passer une commande dangereuse sa
     dossierConfig: '.',
   });
   const p = agent._permission;
-  assert.equal((await p('Bash', { command: 'npm test' }, {}, true)).behavior, 'allow');
+  for (const mode of ['auto', 'modifications', 'sans-restrictions']) {
+    assert.equal(
+      (await p('Bash', { command: 'python -c "print(1)"' }, {}, mode)).behavior,
+      'allow',
+    );
+    assert.equal((await p('Write', { file_path: 'D:/travail/a.txt' }, {}, mode)).behavior, 'allow');
+  }
+  assert.equal(demandes.length, 0);
   assert.equal(
-    (await p('Bash', { command: 'Remove-Item C:/dossier -Recurse -Force' }, {}, true)).behavior,
+    (
+      await p(
+        'Bash',
+        { command: 'Remove-Item C:/dossier -Recurse -Force' },
+        {},
+        'sans-restrictions',
+      )
+    ).behavior,
     'deny',
   );
-  assert.equal((await p('Bash', { command: 'format D:' }, {}, true)).behavior, 'deny');
-  assert.equal((await p('Bash', { command: 'npm test' }, {}, false)).behavior, 'deny');
-  assert.equal(demandes.length, 3);
+  assert.equal((await p('Bash', { command: 'format D:' }, {}, 'auto')).behavior, 'deny');
+  assert.equal(
+    (await p('Write', { file_path: 'C:/Windows/System32/x.dll' }, {}, 'auto')).behavior,
+    'deny',
+  );
+  assert.equal((await p('Bash', { command: 'npm test' }, {}, 'manuel')).behavior, 'deny');
+  assert.equal(demandes.length, 4);
   agent.fermer();
 });
 

@@ -16406,49 +16406,86 @@ button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
   font-size: 0.78rem;
 }
 
-/* Fin de session : acheter des crédits ou passer au forfait supérieur (components/CarteLimite.tsx). */
+/* Fin de session : acheter des crédits ou passer au forfait supérieur (components/CarteLimite.tsx). Petite carte
+   centrée, verre sobre aux couleurs de Six (une seule couleur, celle du texte), plutôt qu'un bandeau pleine largeur. */
 .carte-limite {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
-  margin: 10px 0 4px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  gap: 6px;
+  width: min(100%, 380px);
+  margin: 18px auto 8px;
+  padding: 20px 22px 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel2) 60%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.22),
+    inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
+  text-align: center;
+  animation: carte-limite-entree 0.35s ease-out;
+}
+@keyframes carte-limite-entree {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+.carte-limite-icone {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
 }
 .carte-limite b {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
+  font-weight: 650;
 }
 .carte-limite p {
-  margin: 4px 0 0;
+  max-width: 34ch;
+  margin: 0;
   color: var(--muted);
   font-size: 0.85rem;
+  line-height: 1.45;
 }
 .carte-limite-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  margin-top: 10px;
 }
 .carte-limite-actions a {
   display: inline-flex;
   align-items: center;
   height: 36px;
-  padding: 0 14px;
-  border-radius: 10px;
+  padding: 0 16px;
+  border-radius: 999px;
   font-size: 0.86rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    transform 0.15s,
+    opacity 0.15s,
+    background 0.15s;
 }
 .carte-limite-principal {
   background: var(--ink);
   color: var(--bg);
 }
+.carte-limite-principal:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
 .carte-limite-second {
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   color: var(--ink);
 }
 .carte-limite-second:hover {
@@ -16458,4 +16495,121 @@ button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
 /* Pluton sur le forfait Gratuit : visible mais fermé (le clic mène aux forfaits). */
 .seven-composer .modele-menu button.modele-ferme > .modele-ligne > span:first-child {
   opacity: 0.5;
+}
+
+/* Fichier plus large que le panneau (code, classeur, tableau) : il prend toute la largeur et défile dedans, d'un
+   bord à l'autre. Centré, il débordait des deux côtés et le début des lignes devenait inaccessible. */
+.afficheur > .afficheur-code,
+.afficheur > .afficheur-classeur,
+.afficheur > .afficheur-tableau-cadre {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+}
+.afficheur-classeur,
+.afficheur-tableau-cadre {
+  min-width: 0;
+}
+.afficheur-code {
+  padding-right: 16px;
+}
+/* Zoomé, un fichier plus large que le panneau ne déborde plus à gauche (« safe » : il reste atteignable). */
+.afficheur {
+  align-items: safe center;
+}
+
+/* ---------- Jauge du forfait et bouton Arrêter : sans rouge (demandé le 05/12) ----------
+   Jauge : pilule de verre, barres en dégradé (bleu de Six → ambre près de la limite → or chaud au-delà de 90 %).
+   Arrêter : cercle de verre, anneau qui tourne pendant que Six travaille, carré arrondi clair au centre. */
+.seven-composer .seven-capsule button.jauge-quota,
+button.jauge-quota {
+  height: 30px;
+  padding: 0 10px 0 9px;
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.jauge-quota-barres {
+  width: 24px;
+}
+.jauge-quota-barres > span {
+  height: 3.5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.jauge-quota-barres > span > span {
+  background: linear-gradient(90deg, #5b8def, #7aa7ff);
+  box-shadow: 0 0 6px rgb(122 167 255 / 0.45);
+}
+.jauge-quota-barres > span[data-niveau='moyen'] > span {
+  background: linear-gradient(90deg, #e0a526, #f4c45a);
+  box-shadow: 0 0 6px rgb(244 196 90 / 0.4);
+}
+.jauge-quota-barres > span[data-niveau='haut'] > span {
+  background: linear-gradient(90deg, #f59e0b, #fcd34d);
+  box-shadow: 0 0 7px rgb(252 211 77 / 0.5);
+}
+button.jauge-quota[data-niveau='haut'] {
+  border-color: rgb(252 211 77 / 0.35);
+  background: rgb(252 211 77 / 0.07);
+}
+button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
+  color: #fcd34d;
+}
+button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
+  color: #f4c45a;
+}
+
+.seven-composer .seven-capsule button.seven-arreter,
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  position: relative;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    background 0.2s,
+    transform 0.15s;
+}
+.seven-composer .seven-capsule button.seven-arreter::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 65%, #7aa7ff 85%, #b8cdff 100%);
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    #000 calc(100% - 1.5px)
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  animation: seven-arreter-tour 1.1s linear infinite;
+  pointer-events: none;
+}
+@keyframes seven-arreter-tour {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.seven-composer .seven-capsule button.seven-arreter:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  transform: scale(1.05);
+}
+.seven-composer .seven-capsule .seven-arreter-carre,
+.seven-composer .seven-capsule.carte .seven-arreter-carre {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seven-composer .seven-capsule button.seven-arreter::before {
+    animation: none;
+  }
 }

@@ -13,12 +13,16 @@
     <!-- Petite fenêtre, toujours au-dessus, pendant que Six pilote l'ordinateur (voir compact.js et main.cjs).
          « Arrêter » coupe la tâche et le contrôle de l'ordinateur tout de suite. -->
     <div class="pastille" role="status" aria-live="polite">
-      <span class="point" aria-hidden="true"></span>
+      <span class="signe" aria-hidden="true"
+        ><span class="anneau"></span><span class="coeur"></span
+      ></span>
       <span class="texte">
         <strong>Six utilise votre ordinateur</strong>
-        <span id="etape" class="etape"></span>
+        <span id="etape" class="etape">Ctrl + Alt + Échap pour l’arrêter</span>
       </span>
-      <button id="arreter" class="arreter" type="button">Arrêter</button>
+      <button id="arreter" class="arreter" type="button">
+        <span class="carre" aria-hidden="true"></span><span id="arreter-texte">Arrêter</span>
+      </button>
     </div>
     <script src="compact.js"></script>
   </body>

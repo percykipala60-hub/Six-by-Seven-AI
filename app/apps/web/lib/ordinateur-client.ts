@@ -44,9 +44,7 @@ export async function executerOrdinateur(id: string, args: unknown): Promise<voi
     try {
       // Commandes : la façon de faire choisie (Manuel, Sans restrictions…) règle les accords de l'app de bureau.
       const a = args as Record<string, unknown>;
-      const r = await pont.piloter(
-        a.action === 'commande' ? { ...a, conduite: lireReglagesModele().conduite } : a,
-      );
+      const r = await pont.piloter({ ...a, conduite: lireReglagesModele().conduite });
       resultat = r.ok ? texteDuResultat(r.resultat) : `Action non accomplie : ${r.erreur}`;
     } catch (e) {
       resultat = `Action non accomplie : ${e instanceof Error ? e.message : 'échec'}`;

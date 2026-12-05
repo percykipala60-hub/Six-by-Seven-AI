@@ -77,11 +77,15 @@ export async function POST(req: Request) {
   entetes['anthropic-version'] ??= '2023-06-01';
   const requete = new URL(req.url);
 
+  const effortDe = (m: string) =>
+    m === modele
+      ? String((corps.output_config as { effort?: unknown } | undefined)?.effort ?? 'défaut')
+      : 'low';
   const compter = (m: string, u: Parameters<typeof coutAppel>[1]) => {
     const cout = coutAppel(m, u);
     // Journal technique (nombres seulement) : voir ce que coûte chaque étape du moteur de l'ordinateur.
     console.info(
-      `[relais] ${m} : entrée ${u.input_tokens ?? 0}, cache écrit ${u.cache_creation_input_tokens ?? 0}, cache lu ${u.cache_read_input_tokens ?? 0}, sortie ${u.output_tokens ?? 0}, coût ${cout.toFixed(2)} m$`,
+      `[relais] ${m} (effort ${effortDe(m)}) : entrée ${u.input_tokens ?? 0}, cache écrit ${u.cache_creation_input_tokens ?? 0}, cache lu ${u.cache_read_input_tokens ?? 0}, sortie ${u.output_tokens ?? 0}, coût ${cout.toFixed(2)} m$`,
     );
     if (!(cout > 0)) return;
     void (

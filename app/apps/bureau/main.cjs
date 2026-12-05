@@ -252,12 +252,12 @@ function ouvrirCompact(id) {
     return;
   }
   const { workArea } = screen.getPrimaryDisplay();
-  const largeur = 420;
+  const largeur = 440;
   const f = new BrowserWindow({
     x: Math.round(workArea.x + (workArea.width - largeur) / 2),
     y: workArea.y + 12,
     width: largeur,
-    height: 64,
+    height: 66,
     frame: false,
     transparent: true,
     resizable: false,
@@ -287,6 +287,8 @@ function ouvrirCompact(id) {
     if (compact?.fenetre === f) compact = null;
   });
   compact = { id, fenetre: f };
+  // Mode focus : la fenêtre où Six travaille reste devant tant qu'il pilote (seul Six peut passer devant).
+  ordinateur.modeFocus(true);
   void f.loadFile(path.join(__dirname, 'compact.html'));
 }
 
@@ -294,6 +296,7 @@ function fermerCompact(id) {
   if (!compact || (id && compact.id !== id)) return;
   const f = compact.fenetre;
   compact = null;
+  ordinateur.modeFocus(false);
   if (!f.isDestroyed()) f.close();
 }
 

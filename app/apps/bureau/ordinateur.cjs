@@ -366,11 +366,16 @@ function creerOrdinateur(ctx) {
     return response === 0 ? 'toujours' : response === 1 ? 'une-fois' : 'non';
   }
 
+  /** Façon de faire de la demande en cours (choisie sous la barre de saisie). */
+  let conduite = 'auto';
+  const GESTES = new Set(['cliquer', 'remplir', 'taper', 'raccourci', 'ouvrir', 'fermer']);
+
   async function exigerAccordGlobal() {
     if (arrete && !accordGlobal) arrete = false;
     surveillerArret();
     if (accordGlobal) return;
-    if (permanentes.global) {
+    // « Sans restrictions » choisi par la personne : c'est son accord (arrêt d'urgence et interdits inchangés).
+    if (permanentes.global || conduite === 'sans-restrictions') {
       accordGlobal = true;
       return;
     }
@@ -410,6 +415,11 @@ function creerOrdinateur(ctx) {
     if (INTERDITES.has(nom))
       throw new Error(`« ${appNom} » ne peut pas être contrôlée par Six (sécurité de Windows).`);
     if (autorisees.has(nom) || permanentes.apps.has(nom)) return;
+    // Application par application : seulement en « Manuel ». Ailleurs, l'accord donné pour l'ordinateur suffit.
+    if (conduite !== 'manuel' && !refusees.has(nom)) {
+      autorisees.add(nom);
+      return;
+    }
     if (refusees.has(nom)) throw new Error(`La personne a refusé que Six utilise « ${appNom} ».`);
     const r = await demander(
       `Autoriser Six à utiliser « ${appNom} » ?`,
@@ -481,7 +491,8 @@ function creerOrdinateur(ctx) {
   async function capture() {
     const sources = await desktopCapturer.getSources({
       types: ['screen'],
-      thumbnailSize: { width: 1280, height: 800 },
+      // 1024 × 640 : lisible, et environ 40 % de jetons en moins par image (chaque capture reste dans la discussion).
+      thumbnailSize: { width: 1024, height: 640 },
     });
     const ecran = sources[0];
     if (!ecran) throw new Error('Capture d’écran indisponible.');
@@ -492,7 +503,57 @@ function creerOrdinateur(ctx) {
    * Commande venue de l'agent de Six (par la page de l'app). Renvoie le résultat, ou lève une erreur lisible
    * (renvoyée à l'agent comme observation).
    */
+  /**
+   * Mode focus « élastique » (demandé le 05/12) : tant que Six pilote l'ordinateur (pastille affichée), si une
+   * autre application passe devant la fenêtre où il travaille, celle-ci revient au premier plan. Seul Six lui-même
+   * (sa fenêtre, sa pastille, ses demandes d'accord) et les fenêtres de l'application de travail (boîtes de dialogue
+   * de SolidWorks…) peuvent passer devant. Jamais pendant une action de Six ni juste après (ouvrir une application
+   * fait légitimement changer la fenêtre de devant), ni après « Arrêter ».
+   */
+  let actionsEnCours = 0;
+  let derniereAction = 0;
+  let focus = null;
+  let appDeTravail = null; // { fenetre, app } : application de la fenêtre de travail
+  function modeFocus(actif) {
+    if (focus) clearInterval(focus);
+    focus = null;
+    if (!actif) return;
+    let verifie = false;
+    focus = setInterval(async () => {
+      if (verifie || !fenetreActive || arrete || !accordGlobal) return;
+      if (actionsEnCours > 0 || Date.now() - derniereAction < 2500) return;
+      verifie = true;
+      try {
+        const devantMaintenant = await envoyer({ action: 'premier_plan' }, 3000).catch(() => null);
+        if (!devantMaintenant || String(devantMaintenant.fenetre) === String(fenetreActive)) return;
+        if (estSixLuiMeme(devantMaintenant.chemin)) return;
+        if (!appDeTravail || appDeTravail.fenetre !== fenetreActive) {
+          const f = await appDe(fenetreActive).catch(() => null);
+          appDeTravail = f
+            ? { fenetre: fenetreActive, app: String(f.app || '').toLowerCase() }
+            : null;
+        }
+        if (appDeTravail && String(devantMaintenant.app || '').toLowerCase() === appDeTravail.app)
+          return;
+        if (actionsEnCours > 0 || arrete) return;
+        await envoyer({ action: 'focaliser', fenetre: fenetreActive }, 3000).catch(() => {});
+      } finally {
+        verifie = false;
+      }
+    }, 900);
+  }
+
   async function piloter(c) {
+    actionsEnCours++;
+    try {
+      return await piloterSansCompter(c);
+    } finally {
+      actionsEnCours--;
+      derniereAction = Date.now();
+    }
+  }
+
+  async function piloterSansCompter(c) {
     if (process.platform !== 'win32')
       throw new Error('Le contrôle de l’ordinateur arrive bientôt sur ce système.');
     if (c && typeof c === 'object' && c.action === 'commande') {
@@ -512,6 +573,12 @@ function creerOrdinateur(ctx) {
       rappelALOrdre();
       return { fait: 'arrêté' };
     }
+    conduite = typeof c.conduite === 'string' ? c.conduite : 'auto';
+    // Mode Plan : Six regarde, mais ne clique ni ne tape (il présente son plan d'abord).
+    if (conduite === 'plan' && GESTES.has(c.action))
+      throw new Error(
+        'Mode Plan : Six regarde mais n’agit pas. Présente ton plan ; la personne changera de mode pour l’exécuter.',
+      );
     await exigerAccordGlobal();
     switch (c.action) {
       case 'applications':
@@ -662,6 +729,7 @@ function creerOrdinateur(ctx) {
 
   return {
     piloter,
+    modeFocus,
     /** Réglages : autorisations permanentes, et leur retrait (sans arrêter une tâche en cours). */
     autorisations: () => ({ global: permanentes.global, apps: [...permanentes.apps] }),
     retirerAutorisations: () => {
@@ -671,6 +739,7 @@ function creerOrdinateur(ctx) {
       return { global: false, apps: [] };
     },
     arreter: () => {
+      modeFocus(false);
       try {
         globalShortcut.unregister('CommandOrControl+Alt+Escape');
       } catch {
