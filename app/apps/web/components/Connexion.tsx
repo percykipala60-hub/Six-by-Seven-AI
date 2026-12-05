@@ -249,7 +249,11 @@ export function FormulaireConnexion() {
       const r = await connecterParMotDePasse(email, motDePasse);
       if (r.erreur) setErreur(r.erreur);
       else if (r.code) ouvrirEtapeCode(r.code);
-      else setErreur('La connexion n’a pas pu être terminée. Réessayez.');
+      else if (r.connecte) {
+        // Compte de démonstration : session ouverte, l'écouteur du compte affiche l'app.
+        setEmail('');
+        setMotDePasse('');
+      } else setErreur('La connexion n’a pas pu être terminée. Réessayez.');
     } catch {
       setErreur('La connexion ne répond pas. Vérifiez votre connexion Internet et réessayez.');
     } finally {
