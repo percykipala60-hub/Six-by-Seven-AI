@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rapports · Six</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #e3e9f0;
+      background: #171d27;
+      font:
+        16px/1.5 'Segoe UI',
+        sans-serif;
+    }
+    main {
+      max-width: 900px;
+      margin: auto;
+      padding: 40px 20px 60px;
+    }
+    h1,
+    h2 {
+      font-family: Georgia, serif;
+      font-weight: normal;
+      line-height: 1.2;
+    }
+    h1 {
+      font-size: 2.2rem;
+      margin: 0 0 24px;
+    }
+    h2 {
+      font-size: 1.4rem;
+      margin: 32px 0 12px;
+    }
+    label,
+    small {
+      display: block;
+    }
+    label {
+      margin: 12px 0 5px;
+    }
+    select,
+    textarea,
+    button {
+      font: inherit;
+      border: 1px solid #566279;
+      border-radius: 6px;
+      padding: 8px 12px;
+    }
+    select,
+    textarea {
+      color: inherit;
+      background: #212936;
+      width: 100%;
+    }
+    textarea {
+      resize: vertical;
+    }
+    button {
+      background: #c8dcff;
+      color: #182c49;
+      cursor: pointer;
+      margin: 10px 0;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    a {
+      color: #a9cdff;
+    }
+    small,
+    #etat {
+      color: #bdc8d7;
+    }
+    #etat {
+      min-height: 1.5em;
+      margin: 0;
+    }
+    .fichier,
+    details {
+      padding: 10px 0;
+      border-bottom: 1px solid #36404e;
+    }
+    .fichier a {
+      margin-left: 12px;
+    }
+    .fichier,
+    summary,
+    pre {
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+    }
+    pre {
+      white-space: pre-wrap;
+      font: inherit;
+    }
+    :focus-visible {
+      outline: 2px solid #9cbff3;
+      outline-offset: 2px;
+    }
+  </style>
+  <main>
+    <h1>Essais de rapports</h1>
+    <form id="formulaire">
+      <label for="modele">Modèle Ollama</label
+      ><select id="modele" required></select>
+      <label for="consigne">Ta demande</label>
+      <textarea id="consigne" rows="4" maxlength="12000" required>
+Rédige un rapport sur l’électrification solaire d’une école rurale en RDC. Présente les besoins, deux solutions possibles et leurs limites. Distingue les hypothèses des faits.</textarea>
+      <button id="generer" disabled>Générer le rapport</button>
+      <p id="etat" role="status"></p>
+    </form>
+    <h2>Rapports à ouvrir</h2>
+    <div id="fichiers"></div>
+    <h2>Réponses des évaluations</h2>
+    <small
+      >Les archives conservent jusqu’à 1 500 caractères par réponse. Chaque consigne a été essayée
+      deux fois.</small
+    >
+    <label for="archive">Version à consulter</label
+    ><select id="archive"></select>
+    <div id="exemples"></div>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id);
+    const nomModele = (id) =>
+      id
+        .replace('six-perso', 'Six')
+        .replace(/-v(\d+)/, ' V$1')
+        .replace('-rapport', ' Rapport')
+        .replace(/-(\d+)$/, ' $1');
+    let historique = [];
+    function afficherExemples() {
+      const zone = el('exemples');
+      zone.replaceChildren();
+      const version = historique.find((v) => v.modele === el('archive').value);
+      for (const [i, item] of (version?.exemples || []).entries()) {
+        const detail = document.createElement('details'),
+          titre = document.createElement('summary');
+        titre.textContent = item.question.split('\n')[0] + ' · Essai ' + ((i % 2) + 1);
+        const corps = document.createElement('pre');
+        corps.textContent = item.reponse;
+        detail.append(titre, corps);
+        zone.append(detail);
+      }
+    }
+    async function charger() {
+      const r = await fetch('/bibliotheque');
+      if (!r.ok) throw Error('Bibliothèque inaccessible.');
+      const data = await r.json(),
+        choix = el('modele').value,
+        arch = el('archive').value;
+      const variantes = [
+        'six-perso-v5-rapport-3',
+        'six-perso-v5-rapport-2',
+        'six-perso-v5-rapport',
+      ];
+      el('modele').replaceChildren();
+      for (const id of new Set([...variantes, ...data.disponibles])) {
+        const absent = !data.disponibles.includes(id);
+        const option = new Option(
+          nomModele(id) + (absent ? ' — indisponible dans Ollama' : ''),
+          id,
+        );
+        option.disabled = absent;
+        el('modele').add(option);
+      }
+      el('modele').value = data.disponibles.includes(choix)
+        ? choix
+        : variantes.find((v) => data.disponibles.includes(v)) || data.disponibles[0] || '';
+      el('generer').disabled = !el('modele').value;
+      historique = data.historique;
+      el('archive').replaceChildren(
+        ...historique.map((v) => new Option(nomModele(v.modele), v.modele)),
+      );
+      if (arch) el('archive').value = arch;
+      afficherExemples();
+      const groupes = new Map();
+      for (const fichier of data.fichiers) {
+        const groupe = fichier.replace(/\/rapport\.(docx|pdf|md)$|\.(docx|pdf|md)$/, '');
+        if (!groupes.has(groupe)) groupes.set(groupe, []);
+        groupes.get(groupe).push(fichier);
+      }
+      el('fichiers').replaceChildren();
+      for (const [nom, liste] of groupes) {
+        const ligne = document.createElement('div');
+        ligne.className = 'fichier';
+        const exemple = liste[0].includes('/');
+        ligne.append(
+          exemple
+            ? nomModele(nom.slice(25, -9)) +
+                ' · ' +
+                new Date(
+                  nom.slice(0, 13) + ':' + nom.slice(14, 16) + ':' + nom.slice(17, 19) + 'Z',
+                ).toLocaleString('fr-FR')
+            : nom.replaceAll('-', ' '),
+        );
+        for (const f of liste) {
+          const lien = document.createElement('a');
+          lien.target = '_blank';
+          lien.rel = 'noopener';
+          lien.href = '/fichier?nom=' + encodeURIComponent(f);
+          const format = f.split('.').pop();
+          lien.textContent = { docx: 'Word', pdf: 'PDF', md: 'Lire' }[format];
+          if (format === 'docx') lien.download = nom + '.docx';
+          ligne.append(lien);
+        }
+        el('fichiers').append(ligne);
+      }
+    }
+    el('archive').onchange = afficherExemples;
+    el('formulaire').onsubmit = async (event) => {
+      event.preventDefault();
+      const modele = el('modele').value;
+      el('generer').disabled = true;
+      el('etat').textContent = nomModele(modele) + ' rédige le rapport…';
+      try {
+        const r = await fetch('/generer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ modele, consigne: el('consigne').value }),
+        });
+        const resultat = await r.json();
+        if (!r.ok) throw Error(resultat.erreur);
+        await charger();
+        el('etat').textContent = resultat.tronque
+          ? 'Rapport enregistré. La réponse a atteint la limite de longueur.'
+          : 'Rapport enregistré. Les fichiers Word et PDF sont disponibles ci-dessous.';
+      } catch (e) {
+        el('etat').textContent = e.message;
+      } finally {
+        el('generer').disabled = !el('modele').value;
+      }
+    };
+    charger().catch((e) => {
+      el('etat').textContent = e.message;
+    });
+  </script>
+</html>

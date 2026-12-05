@@ -13,9 +13,12 @@ import {
 } from './acces-pc';
 import { BASES_PAR_TYPE, TYPES_RECHERCHE, chercherSources } from './sources';
 import { chercherMesDocuments } from './memoire-documents';
+import { chercherWeb } from './recherche-web';
 import { modifierDocument, regenerer } from './edition';
 import { ecrireFiche, fusionner } from './mise-en-forme';
-import { consigneCorrection, controlerRapport } from './qualite-rapport';
+import { demandeRapportComplet, normaliserRapport, sansRepetitions } from './documents';
+import { consigneCorrection, controlerRapport, longueurVoulue, motsCorps } from './qualite-rapport';
+import { developperRapport } from './developper-rapport';
 
 /**
  * Outils de l'agent Cosinus : ce que Six peut faire lui-même pendant une tâche.
@@ -50,6 +53,8 @@ export type ContexteOutils = {
   /** Projet Supabase de l'environnement : appliquer du SQL, avec l'accord de la personne à chaque script. */
   supabase?: { projet: string; appliquer: (sql: string, but: string) => Promise<string> };
   corpus?: boolean;
+  /** SolidWorks sur cet ordinateur : construire une pièce par code, en arrière-plan (lib/agent/cao.ts). */
+  cao?: { modeliser: (demande: string) => Promise<string> };
   /** Six en ligne, dossier sur l'ordinateur : lectures et écritures passent par l'app de bureau (pont-espace.ts). */
   pont?: PontEspace;
   /** Formats demandés en plus du texte (« en Word », « en PDF ») : produits avec chaque rapport enregistré. */
@@ -58,7 +63,13 @@ export type ContexteOutils = {
    * Suivi d'une tâche : ce que les outils ont renvoyé (pour vérifier que les références d'un rapport ne sont pas
    * inventées) et le nombre de corrections déjà demandées par le contrôle qualité (une seule par tâche).
    */
-  suivi?: { vus: string[]; corrections: number };
+  suivi?: { vus: string[]; corrections: number; dernier?: string };
+  /** Rédaction d'un texte par le modèle de la tâche (développement d'un rapport partie par partie). */
+  rediger?: (systeme: string, texte: string, jetons: number) => Promise<string>;
+  /** Grand modèle (Claude…) : documents enregistrés tels qu’il les écrit, sans remise en forme ni contrôle imposés. */
+  libre?: boolean;
+  /** Montre une étape à la personne pendant un outil long. */
+  surEtape?: (texte: string) => void;
   /** Ce que la personne autorise hors du dossier pour cette tâche (voir acces-pc.ts) : rien par défaut. */
   horsDossier?: AccesHorsDossier;
 };
@@ -76,6 +87,18 @@ const couper = (t: string, max: number) =>
 
 export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
   const web: OutilDef[] = [
+    {
+      nom: 'chercher_web',
+      description:
+        "Cherche sur internet (moteur de recherche) : produits, objets techniques (dimensions d'un bras de drone DJI F450…), actualités, sites, tutoriels. Renvoie titres, adresses et extraits ; lis ensuite les meilleures pages avec lire_page. Tu as internet : ne dis jamais le contraire. Les fautes d'orthographe de la demande ne gênent pas : corrige-les dans ta recherche.",
+      parametres: {
+        type: 'object',
+        properties: {
+          requete: { type: 'string', description: 'Mots à chercher (corrige les fautes)' },
+        },
+        required: ['requete'],
+      },
+    },
     {
       nom: 'chercher_sources',
       description:
@@ -114,7 +137,7 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
         {
           nom: 'chercher_mes_documents',
           description:
-            "Cherche parmi les anciens documents de la personne (ses rapports, TP, présentations) ceux qui ressemblent à la tâche, et renvoie leur plan et un extrait de son style. À utiliser AVANT de rédiger un rapport, un plan ou une présentation, pour reprendre sa structure et sa façon d'écrire.",
+            'Cherche parmi les anciens documents de la personne (ses rapports, TP, présentations) ceux qui ressemblent à la tâche, et renvoie leur plan et un extrait de son style. Seulement quand la personne le demande (« dans mon style », « comme mes anciens rapports »), jamais de toi-même.',
           parametres: {
             type: 'object',
             properties: {
@@ -292,9 +315,29 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
         },
       ]
     : [];
-  if (!ctx.espace) return [...memoire, ...hors, ...navigation, ...ordinateur, ...web];
+  const cao: OutilDef[] = ctx.cao
+    ? [
+        {
+          nom: 'modeliser_piece',
+          description:
+            "Construit une pièce dans SolidWorks, en arrière-plan, par code : décris la pièce en français avec ses cotes en mm (ex. « demi-sphère de rayon 50 », « plaque 100 x 60 x 10 percée d'un trou de 20 »). Pour un objet réel ou une photo, nomme l'objet et décris ce que tu vois : taille réelle, forme, motifs répétés et leur nombre ; la photo jointe est transmise au modélisateur. Renvoie les mesures réelles de la pièce construite. Utilise-le dès qu'on te demande de modéliser, refaire ou corriger une pièce : tu as SolidWorks, ne dis jamais le contraire.",
+          parametres: {
+            type: 'object',
+            properties: {
+              demande: {
+                type: 'string',
+                description: 'La pièce, en français, avec ses cotes en mm',
+              },
+            },
+            required: ['demande'],
+          },
+        },
+      ]
+    : [];
+  if (!ctx.espace) return [...memoire, ...hors, ...navigation, ...ordinateur, ...cao, ...web];
   return [
     ...memoire,
+    ...cao,
     ...navigation,
     ...ordinateur,
     ...supabaseOutils,
@@ -375,10 +418,11 @@ export function libelleEtape(nom: string, args: Record<string, unknown>): string
     case 'ordinateur': {
       const a = String(args.action ?? '');
       if (a === 'ouvrir') return `Six ouvre « ${s('app')} »`;
-      if (a === 'remplir' || a === 'taper') return 'Six écrit dans la fenêtre';
-      if (a === 'cliquer') return 'Six clique dans la fenêtre';
-      if (a === 'raccourci') return `Six utilise le raccourci ${s('touches')}`;
-      return "Six regarde l'écran";
+      // Les petits gestes (clic, frappe, raccourci Ctrl+S, regard sur l'écran) ne s'affichent pas un par un
+      // (03/12, demandé : « on montre toutes les actions, mais pas tout et n'importe quoi ») : une seule étape qui dit
+      // où Six travaille ; les répétitions sont regroupées par la boucle.
+      const ou = s('app') || s('fenetre');
+      return ou ? `Six travaille dans « ${ou} »` : 'Six travaille dans la fenêtre';
     }
     case 'executer_commande':
       return `Six lance : ${s('commande')}`;
@@ -388,6 +432,10 @@ export function libelleEtape(nom: string, args: Record<string, unknown>): string
       return "Six regarde les fichiers de l'espace de travail";
     case 'chercher_mes_documents':
       return 'Six consulte vos documents';
+    case 'modeliser_piece':
+      return `Six modélise « ${s('demande')} » dans SolidWorks`;
+    case 'chercher_web':
+      return `Six cherche sur internet : « ${s('requete')} »`;
     case 'lire_fichier':
       return `Six lit « ${s('chemin')} »`;
     case 'lister_dossier':
@@ -507,6 +555,33 @@ export function texteDeHtml(html: string): string {
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n\n')
     .trim();
+}
+
+type NavigateurAgent = NonNullable<ContexteOutils['navigateur']>;
+
+/** Ouvre une adresse dans l'onglet de l'agent (le volet du navigateur la montre) ; null si le navigateur échoue. */
+async function ouvrirDansNavigateur(nav: NavigateurAgent, url: string) {
+  try {
+    const { agirAgent } = await import('@/lib/navigateur-distant');
+    const etat = await agirAgent(nav.session, { action: 'ouvrir', url });
+    nav.session = etat.session;
+    nav.surEtat?.({ session: etat.session, url: etat.url });
+    return etat;
+  } catch {
+    return null;
+  }
+}
+
+/** Lecture d'une page dans le navigateur interne (visible par la personne) ; null pour revenir en coulisses. */
+async function lireDansNavigateur(nav: NavigateurAgent, url: unknown): Promise<string | null> {
+  if (!(await urlAutorisee(url))) return null;
+  const etat = await ouvrirDansNavigateur(nav, String(url));
+  if (!etat?.texte?.trim()) return null;
+  return `Page « ${etat.titre} » — ${etat.url} (ouverte dans le navigateur de Six) :
+
+${etat.texte}
+
+${etat.consigne}`;
 }
 
 export async function lirePage(url: unknown): Promise<string> {
@@ -645,19 +720,63 @@ export async function executerOutil(
       }
       case 'ecrire_resultat': {
         if (!ctx.espace) break;
-        const contenu = typeof args.contenu === 'string' ? args.contenu : '';
-        if (!contenu.trim()) return { resultat: 'Rien à enregistrer : le contenu est vide.' };
+        const brut = typeof args.contenu === 'string' ? args.contenu : '';
+        if (!brut.trim()) return { resultat: 'Rien à enregistrer : le contenu est vide.' };
+        // Un rapport (demandé, ou qui en a la forme) est remis d'aplomb : titres en gras devenus de vrais titres,
+        // « Développement » retiré, bavardage final retiré, titre tiré de la demande s'il manque.
+        const demande = ctx.suivi?.vus[0] ?? '';
+        // Seulement un rapport COMPLET : « fais l'introduction de mon rapport », un résumé, un devis… gardent la forme
+        // et la longueur demandées.
+        // Grand modèle (ctx.libre) : le document est enregistré tel qu'il l'a écrit, avec la mise en forme qu'il a
+        // choisie ; aucune remise en forme, aucun développement ni contrôle imposé (réservés au petit modèle local).
+        const estRapport =
+          !ctx.libre &&
+          (demandeRapportComplet(demande) ||
+            (!/rapport|m[ée]moire|expos[ée]|\btfc\b/i.test(demande) &&
+              /^(\*\*|#{1,3}\s*)introduction/im.test(brut) &&
+              /^(\*\*|#{1,3}\s*)conclusion/im.test(brut)));
+        let contenu = estRapport ? normaliserRapport(brut, demande) : brut;
+        // Même contenu que celui déjà enregistré : rien à refaire (essai réel : trois fichiers identiques).
+        if (ctx.suivi?.dernier === contenu)
+          return {
+            resultat:
+              'Déjà enregistré tel quel. Ne réenregistre pas : réponds maintenant à la personne en une ou deux lignes (ce que tu as produit, chemins des fichiers).',
+          };
+        // Rapport bien construit mais trop court : chaque partie est développée à part, à la bonne longueur (un petit
+        // modèle n'écrit pas 1 500 mots d'un seul jet, mais développe très bien une partie à la fois).
+        let developpe = false;
+        if (estRapport && ctx.rediger) {
+          const voulu = longueurVoulue(demande);
+          const ps = (contenu.match(/^##\s+\S/gm) ?? []).length;
+          if (ps >= 3 && motsCorps(contenu) < voulu * 0.7) {
+            contenu = sansRepetitions(
+              await developperRapport(contenu, voulu, ctx.rediger, (t) =>
+                ctx.surEtape?.(`Six développe la partie « ${t} »`),
+              ),
+            );
+            developpe = true;
+          }
+        }
         // Le Word (.docx) est toujours produit ; le PDF seulement s'il est demandé (« en PDF »). Style et table des
         // matières : ceux que Six choisit (mise_en_forme), sinon une table des matières pour les longs documents.
         const parties = (contenu.match(/^#{1,3}\s+\S/gm) ?? []).length;
         // Contrôle qualité d'un rapport avant de l'enregistrer : s'il manque l'essentiel (introduction, conclusion,
-        // développement, références vérifiables), Six le corrige une fois avant l'enregistrement.
-        const problemes =
-          parties >= 4 && ctx.suivi ? controlerRapport(contenu, ctx.suivi.vus.join('\n')) : [];
-        if (problemes.some((p) => p.grave) && ctx.suivi && ctx.suivi.corrections < 1) {
+        // développement, longueur, références vérifiables), Six le corrige (deux fois au plus) avant l'enregistrement.
+        // Après le développement partie par partie, la longueur n'est plus à redemander au modèle.
+        const problemes = (
+          !ctx.libre && (estRapport || parties >= 4) && ctx.suivi
+            ? controlerRapport(contenu, ctx.suivi.vus.join('\n'))
+            : []
+        ).map((p) =>
+          developpe && /^(Trop court|Parties trop minces)/.test(p.texte)
+            ? { ...p, grave: false }
+            : p,
+        );
+        if (problemes.some((p) => p.grave) && ctx.suivi && ctx.suivi.corrections < 2) {
           ctx.suivi.corrections++;
           return { resultat: consigneCorrection(problemes) };
         }
+        if (ctx.suivi) ctx.suivi.dernier = contenu;
         const chemin = await ecrireResultat(ctx.espace, args.nom, contenu, args.dossier);
         const fichiers = [chemin];
         const formats: ('docx' | 'pdf')[] = ctx.formats?.includes('pdf')
@@ -665,6 +784,16 @@ export async function executerOutil(
           : ['docx'];
         const mise = fusionner({}, args.mise_en_forme);
         mise.sommaire ??= { afficher: parties >= 5 };
+        // Un rapport a une page de garde (titre, date) et une table des matières, sauf avis contraire.
+        if (estRapport) {
+          mise.page_de_garde = {
+            date: new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }),
+            ...mise.page_de_garde,
+            afficher: !/sans page de garde/i.test(demande),
+          };
+          if (parties >= 4 && !/sans (table|sommaire)/i.test(demande))
+            mise.sommaire = { ...mise.sommaire, afficher: true };
+        }
         if (
           /mon style|ma fa[çc]on|comme (mes|d'habitude)|à ma mani[èe]re/i.test(
             ctx.suivi?.vus[0] ?? '',
@@ -691,13 +820,26 @@ export async function executerOutil(
         if (modifie.fichiers?.length) await ctx.pont?.pousser(modifie.fichiers);
         return modifie;
       }
+      case 'chercher_web':
+        // Les moteurs de recherche bloquent les navigateurs pilotés (vérification « êtes-vous humain ? », que Six ne
+        // contourne pas) : la recherche se fait en coulisses ; les pages lues ensuite s'ouvrent dans le navigateur
+        // interne, sous les yeux de la personne (lire_page).
+        return { resultat: await chercherWeb(args.requete) };
       case 'chercher_sources':
         return { resultat: await chercherSources(args.requete, args.type) };
       case 'chercher_mes_documents':
         if (!ctx.corpus) break;
         return { resultat: await chercherMesDocuments(args.requete) };
-      case 'lire_page':
+      case 'modeliser_piece':
+        if (!ctx.cao || typeof args.demande !== 'string') break;
+        return { resultat: await ctx.cao.modeliser(args.demande.slice(0, 1500)) };
+      case 'lire_page': {
+        if (ctx.navigateur) {
+          const vu = await lireDansNavigateur(ctx.navigateur, args.url);
+          if (vu) return { resultat: vu };
+        }
         return { resultat: await lirePage(args.url) };
+      }
     }
     if (NOMS_OUTILS_CARTE.has(nom))
       return { resultat: (await executerOutilCarte(nom, args)).resultat };

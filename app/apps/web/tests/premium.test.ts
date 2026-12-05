@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { offres } from '@/lib/premium';
 import { depasse, viderQuotas } from '@/lib/quotas';
+import { COUT_ANALYSE, LIMITES } from '@/lib/forfaits';
 vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   utilisateurDeRequete: async (req: Request) =>
     req.headers.get('authorization') === 'Bearer test-token' ? { id: 'test-user' } : null,
+
+  // Aucun appel réseau dans les tests : premium et crédits lus comme absents.
+  finPremium: async () => null,
+  listerPaiements: async () => [],
+  lireCreditsCompte: async () => ({ solde: 0, actif: true }),
 }));
 
 const VARIABLES = [
@@ -72,13 +78,17 @@ describe('route d’analyse', () => {
     for (let i = 0; i < 3; i++) expect((await demande()).status).toBe(200);
   });
 
-  it('paiement ouvert : refuse au-delà des analyses gratuites du jour (402)', async () => {
-    vi.stubEnv('GRATUIT_ANALYSES_JOUR', '1');
+  it('paiement ouvert : refuse une fois la limite de session atteinte (402)', async () => {
     vi.stubEnv('APPLE_ACHATS', 'oui');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service');
+    const { consommer, viderUsage } = await import('@/lib/usage-forfait');
+    viderUsage();
     expect((await demande()).status).toBe(200); // mode démonstration, sans clé d'IA
+    // Session gratuite presque pleine : l'analyse suivante la remplit.
+    await consommer('u:test-user', LIMITES.gratuit.session - COUT_ANALYSE - 1);
+    expect((await demande()).status).toBe(200);
     const refus = await demande();
     expect(refus.status).toBe(402);
-    expect(((await refus.json()) as { error: string }).error).toContain('Six Premium');
+    expect(((await refus.json()) as { error: string }).error).toContain('limite de cette session');
   });
 });

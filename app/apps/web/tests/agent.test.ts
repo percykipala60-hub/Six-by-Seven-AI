@@ -4,7 +4,13 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const appelAgent = vi.fn();
-vi.mock('@/lib/ai', () => ({ appelAgent: (...a: unknown[]) => appelAgent(...a) }));
+// Par défaut, la boucle du petit modèle local (avec ses béquilles) ; « grand.v = true » : Claude, sans béquilles.
+const grand = { v: false };
+vi.mock('@/lib/ai', () => ({
+  appelAgent: (...a: unknown[]) => appelAgent(...a),
+  modelePetit: () => !grand.v,
+  callChat: async () => '',
+}));
 
 const { executerAgent, annonceEnregistrement } = await import('@/lib/agent/boucle');
 const { ipInterdite, urlAutorisee, texteDeHtml, definitionsOutils } =
@@ -61,6 +67,7 @@ describe("outils de l'agent", () => {
 
   it("n'offre les outils de fichiers que si l'espace de travail existe", () => {
     expect(definitionsOutils({ espace: '' }).map((o) => o.nom)).toEqual([
+      'chercher_web',
       'chercher_sources',
       'lire_page',
       'chercher_lieu_rdc',
@@ -123,6 +130,112 @@ describe("boucle de l'agent", () => {
     });
     expect(appelAgent).toHaveBeenCalledTimes(3);
     expect(r.fichiers).toEqual(['resultats/synthese.md', 'resultats/synthese.docx']);
+  });
+
+  it('Claude (grand modèle) : aucune relance, aucun plan imposé, outils exécutés tels quels', async () => {
+    grand.v = true;
+    try {
+      appelAgent
+        .mockResolvedValueOnce({
+          texte: '',
+          appels: [
+            {
+              id: 'g1',
+              nom: 'ecrire_resultat',
+              args: { nom: 'libre.md', contenu: '# Titre\n\nTexte libre.' },
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          texte: 'Le fichier est enregistré : resultats/libre.md',
+          appels: [],
+        });
+      const r = await executerAgent({
+        historique: [],
+        question: 'Rédige un rapport de 10 pages, enregistre-le',
+        premium: true,
+        ctx: { espace },
+        surEtape: () => {},
+      });
+      // Pas de « planifie d'abord », pas de relance sur « enregistré », pas de contrôle qualité : deux appels.
+      expect(appelAgent).toHaveBeenCalledTimes(2);
+      expect(r.fichiers[0]).toBe('resultats/libre.md');
+      // Assez de place pour un long document d'un seul jet.
+      expect(appelAgent.mock.calls[0][3]).toBeGreaterThanOrEqual(32000);
+    } finally {
+      grand.v = false;
+    }
+  });
+
+  it('budget de la tâche : finit proprement avant la limite, sans rien dépenser au-delà', async () => {
+    grand.v = true;
+    try {
+      // Chaque étape coûte 40 millièmes ; il en reste 100 au départ.
+      let reste = 100;
+      appelAgent.mockImplementation(async () => {
+        reste -= 40;
+        return {
+          texte: 'Je cherche encore.',
+          // Outil sans réseau (refusé d'office) : le test ne dépend pas de la connexion.
+          appels: [{ id: `b${reste}`, nom: 'outil_absent', args: {} }],
+        };
+      });
+      const etapes: string[] = [];
+      const r = await executerAgent({
+        historique: [],
+        question: 'Fais une longue recherche',
+        premium: true,
+        ctx: { espace: '' },
+        surEtape: (t) => etapes.push(t),
+        budget: () => reste,
+      });
+      // 1re étape (reste 60), 2e avec la consigne de finir (reste 20), puis arrêt : 20 < 40, pas de 3e appel.
+      expect(appelAgent).toHaveBeenCalledTimes(2);
+      const messages = appelAgent.mock.calls[1][1] as { role: string; content: string }[];
+      expect(
+        messages.some((m) => m.content.includes('budget de cette tâche est presque épuisé')),
+      ).toBe(true);
+      expect(r.reponse).toContain('limite d');
+      expect(etapes.some((e) => e.includes('Limite du forfait'))).toBe(true);
+    } finally {
+      grand.v = false;
+      appelAgent.mockReset();
+    }
+  });
+
+  it('budget épuisé dès le départ : aucun appel au modèle', async () => {
+    grand.v = true;
+    try {
+      const r = await executerAgent({
+        historique: [],
+        question: 'Rédige un rapport',
+        premium: true,
+        ctx: { espace: '' },
+        surEtape: () => {},
+        budget: () => 0,
+      });
+      expect(appelAgent).not.toHaveBeenCalled();
+      expect(r.reponse).toContain('limite d');
+    } finally {
+      grand.v = false;
+    }
+  });
+
+  it('rapport avec un grand modèle : écrit par un modèle moins cher (option écriture)', async () => {
+    grand.v = true;
+    try {
+      appelAgent.mockResolvedValueOnce({ texte: 'Voici le rapport.', appels: [] });
+      await executerAgent({
+        historique: [],
+        question: 'Rédige un rapport de 20 pages sur l’énergie solaire à Goma',
+        premium: true,
+        ctx: { espace },
+        surEtape: () => {},
+      });
+      expect(appelAgent.mock.calls[0][6]).toEqual({ ecriture: true });
+    } finally {
+      grand.v = false;
+    }
   });
 
   it('reconnaît une annonce d’enregistrement', () => {
@@ -208,12 +321,27 @@ describe('mémoire des documents de la personne', () => {
 });
 
 describe('vigilance de la boucle', () => {
-  it('relit automatiquement les documents avant une tâche de rédaction', async () => {
+  it('ne touche pas aux documents pour un rapport sans le demander', async () => {
+    appelAgent.mockResolvedValueOnce({ texte: 'Voici le rapport…', appels: [] });
+    const etapes: string[] = [];
+    await executerAgent({
+      historique: [],
+      question: 'Fais le comme tu le peux et fais ce rapport sur le feu de circulation',
+      premium: true,
+      ctx: { espace, corpus: true },
+      surEtape: (e) => etapes.push(e),
+    });
+    expect(etapes).not.toContain('Six consulte vos documents');
+    const outils = appelAgent.mock.calls[0][2] as { nom: string }[];
+    expect(outils.map((o) => o.nom)).not.toContain('chercher_mes_documents');
+  });
+
+  it('relit les documents quand la personne demande son style', async () => {
     appelAgent.mockResolvedValueOnce({ texte: 'Voici le plan…', appels: [] });
     const etapes: string[] = [];
     await executerAgent({
       historique: [],
-      question: 'Fais le plan détaillé de mon rapport PBL',
+      question: 'Fais le plan détaillé de mon rapport PBL, dans mon style',
       premium: true,
       ctx: { espace, corpus: true },
       surEtape: (e) => etapes.push(e),
@@ -223,6 +351,28 @@ describe('vigilance de la boucle', () => {
     const messages = appelAgent.mock.calls[0][1] as { role: string; nom?: string }[];
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool']);
     expect(messages[2].nom).toBe('chercher_mes_documents');
+  });
+
+  it('reçoit un message envoyé pendant le travail et le prend en compte sans s’arrêter', async () => {
+    appelAgent
+      .mockResolvedValueOnce({ texte: 'Le rapport est prêt.', appels: [] })
+      .mockResolvedValueOnce({ texte: 'Rapport prêt, avec la conclusion ajoutée.', appels: [] });
+    const arrives = [[], [{ texte: 'ajoute aussi une conclusion' }], []]; // pris du dernier au premier
+    const etapes: string[] = [];
+    const r = await executerAgent({
+      historique: [],
+      question: 'Rédige un rapport sur la 5G',
+      premium: true,
+      ctx: { espace },
+      surEtape: (e) => etapes.push(e),
+      arrivees: () => arrives.pop() ?? [],
+    });
+    // Arrivé juste quand Six allait finir : il ne finit pas sans lui.
+    expect(etapes).toContain('Message reçu : « ajoute aussi une conclusion »');
+    const messages = appelAgent.mock.calls[1][1] as { role: string; content: string }[];
+    expect(messages.at(-1)?.content).toContain('« ajoute aussi une conclusion »');
+    expect(messages.at(-1)?.content).toContain('ajoute-la comme nouvelle étape');
+    expect(r.reponse).toContain('conclusion');
   });
 
   it('ne relit pas les documents pour une simple question', async () => {

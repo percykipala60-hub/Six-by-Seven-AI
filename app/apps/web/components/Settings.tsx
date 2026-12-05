@@ -1,6 +1,5 @@
 'use client';
 
-import { SupabaseCloud } from './SupabaseCloud';
 import { useRouter } from 'next/navigation';
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
@@ -58,7 +57,6 @@ import {
 } from './Liste';
 import { plateforme } from '@/lib/plateforme';
 import { AppareilsVue } from './Appareils';
-import { GithubCloud } from './GithubCloud';
 import { ecranAvantParametres } from './RetourParametres';
 import { PluginsParametres } from './PluginsParametres';
 import { ReglagesSkills } from './ReglagesSkills';
@@ -69,6 +67,7 @@ import {
   ConfidentialiteVue,
   ExporterDonnees,
   FacturationVue,
+  ForfaitsVue,
   InstructionsSix,
   NotificationsSixVue,
   UtilisationVue,
@@ -231,10 +230,7 @@ function MemoireSix() {
               <div className="lg-bloc muted small">Aucun contact noté.</div>
             )}
           </Groupe>
-          <Groupe
-            titre="Sur cet appareil"
-            pied="Vos conversations terminées restent ici tant que vous les gardez. Vous pouvez aussi les effacer une par une depuis l’accueil."
-          >
+          <Groupe titre="Sur cet appareil">
             <LigneInfo icon="chat" label="Conversations gardées" valeur={nbConv} />
             <LigneInfo icon="bell" label="Suivis en attente" valeur={m.suivis.length} />
           </Groupe>
@@ -282,6 +278,7 @@ type Vue =
   | ''
   | 'compte'
   | 'facturation'
+  | 'forfaits'
   | 'utilisation'
   | 'apparence'
   | 'votre-six'
@@ -300,6 +297,7 @@ type Vue =
 const TITRES: Record<Exclude<Vue, ''>, string> = {
   compte: 'Compte',
   facturation: 'Facturation',
+  forfaits: 'Forfaits',
   utilisation: 'Utilisation',
   apparence: 'Apparence',
   'votre-six': 'Votre Six',
@@ -323,6 +321,9 @@ const ALIAS: Record<string, Exclude<Vue, ''>> = {
   style: 'votre-six',
   memoire: 'cloud',
   premium: 'facturation',
+  forfait: 'facturation',
+  paiement: 'facturation',
+  paiements: 'facturation',
   sixtouch: 'cosinus',
   skills: 'focus',
 };
@@ -1147,16 +1148,12 @@ export function Settings() {
       )}
       {vue === 'cloud' && (
         <>
+          {/* Le Cloud de Six (environnements, synchronisation, partages). GitHub et Supabase : Plug-ins. */}
           <CloudSix onPremium={() => ouvrir('facturation')} />
-          <div id="github">
-            <GithubCloud />
-          </div>
-          <div id="supabase">
-            <SupabaseCloud />
-          </div>
         </>
       )}
-      {vue === 'facturation' && <FacturationVue />}
+      {vue === 'facturation' && <FacturationVue onOuvrir={(v) => ouvrir(v as Vue)} />}
+      {vue === 'forfaits' && <ForfaitsVue />}
       {vue === 'utilisation' && <UtilisationVue onOuvrir={(v) => ouvrir(v as Vue)} />}
       {vue === 'compte' && <CompteVue />}
       {vue === 'notifications' && (
@@ -1204,10 +1201,10 @@ export function Settings() {
   const entrees: Entree[] = [
     {
       id: 'facturation',
-      icon: 'billet',
+      icon: 'carte',
       label: 'Facturation',
-      sous: premium ? 'Six Premium' : 'Gratuit',
-      cles: 'facturation forfait premium abonnement payer paiement pass prix',
+      sous: premium ? 'Forfait, paiement, factures' : 'Gratuit · paiement, factures',
+      cles: 'facturation forfait premium abonnement plus ultra gratuit prix paiement carte mobile money numéro fiscal factures reçus résilier',
       groupe: 1,
       mobile: 'compte',
     },
@@ -1215,8 +1212,8 @@ export function Settings() {
       id: 'utilisation',
       icon: 'horloge',
       label: 'Utilisation',
-      sous: 'Messages et analyses du jour',
-      cles: 'utilisation limite quota messages analyses compteur jour',
+      sous: 'Session de 5 heures et semaine',
+      cles: 'utilisation limite quota session semaine jauge renouvellement',
       groupe: 1,
       mobile: 'compte',
     },
@@ -1309,8 +1306,8 @@ export function Settings() {
       id: 'cloud',
       icon: 'cloud',
       label: 'Cloud et partages',
-      sous: 'Synchronisation, liens partagés, GitHub',
-      cles: 'cloud synchroniser partager partages liens github dépôt premium',
+      sous: 'Environnements Cloud, synchronisation, liens partagés',
+      cles: 'cloud synchroniser partager partages liens mémoire premium',
       groupe: 3,
       mobile: 'compte',
     },

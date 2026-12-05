@@ -5,7 +5,7 @@ import { envoyerCodeRetrait, retirerAppareil, type CibleRetrait } from '@/lib/ap
 
 /**
  * Fenêtre « Retirer un appareil » : prouver que c'est bien le titulaire du compte avant de retirer un autre
- * appareil. 1) Six envoie un code à 6 chiffres à l'adresse du compte ; 2) on le saisit, avec le mot de passe du
+ * appareil. 1) nous envoyons un code à 6 chiffres à l'adresse du compte ; 2) on le saisit, avec le mot de passe du
  * compte s'il en a un ; 3) l'appareil est retiré (sa session est fermée) et un e-mail d'avis part.
  */
 export function RetraitAppareil({
@@ -85,8 +85,8 @@ export function RetraitAppareil({
         <h2 id="retrait-titre">Retirer {nom} ?</h2>
         {etape === 'envoi' ? (
           <p>
-            Pour vérifier que c’est bien vous, Six envoie un code à 6 chiffres à l’adresse e-mail du
-            compte. L’appareil retiré sera déconnecté et devra se reconnecter.
+            Pour vérifier que c’est bien vous, nous envoyons un code à 6 chiffres à l’adresse e-mail
+            du compte. L’appareil retiré sera déconnecté et devra se reconnecter.
           </p>
         ) : (
           <>

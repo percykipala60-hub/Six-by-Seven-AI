@@ -3,7 +3,12 @@ import { cocherSuivante, creerPlan, tacheEnCours } from '@/lib/agent/plan';
 import type { Tache } from '@/lib/agent/plan';
 
 const appelAgent = vi.fn();
-vi.mock('@/lib/ai', () => ({ appelAgent: (...a: unknown[]) => appelAgent(...a) }));
+// Plan obligatoire : seulement pour le petit modèle local (avec Claude, le plan est facultatif).
+vi.mock('@/lib/ai', () => ({
+  appelAgent: (...a: unknown[]) => appelAgent(...a),
+  modelePetit: () => true,
+  callChat: async () => '',
+}));
 const { executerAgent } = await import('@/lib/agent/boucle');
 
 beforeEach(() => appelAgent.mockReset());

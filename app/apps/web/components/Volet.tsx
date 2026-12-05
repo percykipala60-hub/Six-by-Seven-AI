@@ -10,6 +10,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { Explorateur } from './Explorateur';
 import { ExplorateurDistant } from './ExplorateurDistant';
@@ -190,8 +191,14 @@ export function BoutonsVolet({
 
 // ---------- Annotations ----------
 /**
- * Outils des repères, toujours visibles en colonne à gauche de la page (hors de la vue native, donc jamais cachés
- * sous elle ni sous la barre de saisie). Choisir un outil démarre les repères directement.
+ * Outils des repères : une petite barre (pointer, crayon, cadre, texte, croix) dans le navigateur (03/12).
+ * - Barre de saisie posée sur le site (volet agrandi) : la petite barre se pose dessus, comme si elles ne faisaient
+ *   qu'un. Sinon : en bas au milieu de la page.
+ * - App de bureau : la page est une vue native, qui cacherait tout ce qui est dessous ; c'est donc la couche posée
+ *   par-dessus le site (apps/bureau/flottant.html) qui affiche la petite barre (attributs data-reperes-* lus par
+ *   NavigateurNatif). Pendant les repères, la vue native est remplacée par sa capture : la barre revient ici.
+ * - Téléphone : colonne à gauche de la page, comme avant.
+ * La croix retire la barre ; le curseur en haut à droite du volet la fait revenir.
  */
 function RailReperes({
   actif,
@@ -200,6 +207,9 @@ function RailReperes({
   onOutil,
   onEffacer,
   onQuitter,
+  masque,
+  onMasquer,
+  parLaCouche,
 }: {
   actif: boolean;
   outil: Outil;
@@ -207,13 +217,59 @@ function RailReperes({
   onOutil: (o: Outil) => void;
   onEffacer: () => void;
   onQuitter: () => void;
+  masque: boolean;
+  onMasquer: () => void;
+  /** App de bureau, vue native affichée : la couche par-dessus le site montre la barre à la place. */
+  parLaCouche: boolean;
 }) {
-  return (
+  const [etat, setEtat] = useState({ telephone: false, posee: null as HTMLElement | null });
+  useEffect(() => {
+    const html = document.documentElement;
+    const lire = () =>
+      setEtat({
+        telephone: !window.matchMedia('(min-width: 601px)').matches,
+        posee:
+          html.hasAttribute('data-chat-flottant') && !html.hasAttribute('data-chat-reduit')
+            ? document.getElementById('six-outils-volet')
+            : null,
+      });
+    lire();
+    const obs = new MutationObserver(lire);
+    obs.observe(html, {
+      attributes: true,
+      attributeFilter: ['data-chat-flottant', 'data-chat-reduit'],
+    });
+    window.addEventListener('resize', lire);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener('resize', lire);
+    };
+  }, []);
+
+  // App de bureau : la couche native lit ces attributs pour afficher la petite barre (et l'outil choisi).
+  const publier = parLaCouche && !masque && !etat.telephone;
+  useEffect(() => {
+    const d = document.documentElement.dataset;
+    if (!publier) return;
+    d.reperesOutils = '';
+    d.reperesOutil = outil;
+    if (actif) d.reperesActifs = '';
+    else delete d.reperesActifs;
+    return () => {
+      delete d.reperesOutils;
+      delete d.reperesOutil;
+      delete d.reperesActifs;
+    };
+  }, [publier, outil, actif]);
+
+  const colonne = etat.telephone;
+  if (!colonne && (masque || parLaCouche)) return null;
+  const barre = (
     <div
-      className="annot-rail"
+      className={`annot-rail${colonne ? '' : etat.posee ? ' en-barre' : ' en-barre en-bas'}`}
       role="toolbar"
       aria-label="Repères pour Six"
-      aria-orientation="vertical"
+      aria-orientation={colonne ? 'vertical' : 'horizontal'}
     >
       {OUTILS.map((o) => (
         <button
@@ -241,19 +297,28 @@ function RailReperes({
           >
             <Icon name="undo" size={16} stroke={1.9} />
           </button>
-          <button
-            type="button"
-            className="volet-action"
-            aria-label="Quitter les repères"
-            title="Quitter les repères (Échap)"
-            onClick={onQuitter}
-          >
-            <Icon name="x" size={16} stroke={2} />
-          </button>
         </>
       )}
+      <button
+        type="button"
+        className="volet-action"
+        aria-label={colonne ? 'Quitter les repères' : 'Retirer ces outils'}
+        title={
+          colonne
+            ? 'Quitter les repères (Échap)'
+            : 'Retirer ces outils (le curseur en haut à droite les fait revenir)'
+        }
+        hidden={colonne && !actif}
+        onClick={() => {
+          if (actif) onQuitter();
+          if (!colonne) onMasquer();
+        }}
+      >
+        <Icon name="x" size={16} stroke={2} />
+      </button>
     </div>
   );
+  return etat.posee && !colonne ? createPortal(barre, etat.posee) : barre;
 }
 
 type Outil = 'pointeur' | 'crayon' | 'cadre' | 'texte';
@@ -730,6 +795,7 @@ export function Volet({
   telephone,
   dossier = '',
   dossiers = [],
+  revele,
   espaceDistant,
   contexte,
   empile = false,
@@ -755,6 +821,8 @@ export function Volet({
   dossier?: string;
   /** Tous les dossiers de l'environnement (le premier = dossier de travail), affichables dans l'explorateur. */
   dossiers?: string[];
+  /** Fichier à montrer dans l'explorateur (lien « Voir dans l'environnement » d'un fichier livré). */
+  revele?: { chemin: string; n: number } | null;
   /** Téléphone (Remote) : l'espace de travail de l'ordinateur, à la place de celui de cet appareil. */
   espaceDistant?: {
     nom: string;
@@ -1068,6 +1136,50 @@ export function Volet({
   }, []);
   useEffect(() => () => fermerPartage(partageRef.current), []);
   const [outilRepere, setOutilRepere] = useState<Outil>('pointeur');
+  const [outilsMasques, setOutilsMasques] = useState(() => {
+    try {
+      return localStorage.getItem('six-reperes-masques') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const montrerOutils = (oui: boolean) => {
+    setOutilsMasques(!oui);
+    try {
+      localStorage.setItem('six-reperes-masques', oui ? '0' : '1');
+    } catch {
+      /* stockage bloqué */
+    }
+  };
+  // Outil choisi (ici ou dans la petite barre de la couche par-dessus le site, app de bureau).
+  const choisirOutil = (o: Outil) => {
+    setOutilRepere(o);
+    if (natif && vive && o !== 'pointeur') {
+      finVive();
+      void demarrerReperes(o);
+    } else if (!annoter && !vive) void demarrerReperes(o);
+  };
+  const choisirOutilRef = useRef(choisirOutil);
+  choisirOutilRef.current = choisirOutil;
+  const quitterRef = useRef(() => {});
+  quitterRef.current = () => {
+    if (vive) finVive();
+    setAnnoter(false);
+    montrerOutils(false);
+  };
+  useEffect(() => {
+    const surOutil = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (OUTILS.some((o) => o.id === id)) choisirOutilRef.current(id as Outil);
+    };
+    const surMasquer = () => quitterRef.current();
+    window.addEventListener('six-outil-repere', surOutil);
+    window.addEventListener('six-outils-masquer', surMasquer);
+    return () => {
+      window.removeEventListener('six-outil-repere', surOutil);
+      window.removeEventListener('six-outils-masquer', surMasquer);
+    };
+  }, []);
   const [marquesRepere, setMarquesRepere] = useState<Marque[]>([]);
   useEffect(() => {
     if (!annoter) setMarquesRepere([]);
@@ -1358,7 +1470,10 @@ export function Volet({
                   : 'Pointer ou annoter pour Six'
               }
               disabled={!url}
-              onClick={() => void demarrerReperes()}
+              onClick={() => {
+                montrerOutils(true); // fait revenir la petite barre d'outils retirée avec sa croix
+                void demarrerReperes();
+              }}
             >
               <Icon name="pointeur" size={15} stroke={1.9} />
             </button>
@@ -1486,15 +1601,12 @@ export function Volet({
                   actif={annoter || vive}
                   outil={outilRepere}
                   marques={marquesRepere.length}
-                  onOutil={(o) => {
-                    setOutilRepere(o);
-                    if (natif && vive && o !== 'pointeur') {
-                      finVive();
-                      void demarrerReperes(o);
-                    } else if (!annoter && !vive) void demarrerReperes(o);
-                  }}
+                  parLaCouche={natif && !annoter}
+                  onOutil={choisirOutil}
                   onEffacer={() => setMarquesRepere([])}
                   onQuitter={() => setAnnoter(false)}
+                  masque={outilsMasques}
+                  onMasquer={() => montrerOutils(false)}
                 />
               )}
               {modeLecture && lecture ? (
@@ -1626,6 +1738,7 @@ export function Volet({
                 <Explorateur
                   dossier={dossier}
                   dossiers={dossiers}
+                  revele={revele}
                   version={versionEspace}
                   onJoindre={onJoindre}
                   onInfo={setInfo}

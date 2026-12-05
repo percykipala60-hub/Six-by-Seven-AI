@@ -1,4 +1,16 @@
 import Anthropic from '@anthropic-ai/sdk';
+import {
+  consignesReglages,
+  jetonsSelonEffort,
+  modeleLocalGamme,
+  premiumSelonGamme,
+  reflexionLocale,
+  effortPour,
+  sansReflexion,
+  jetonsReflexionEnLigne,
+  accepteEffort,
+  estPluton,
+} from './reglages-modele-serveur';
 import { modeleLocalSpecialiste } from './routeur';
 import type { MessageAgent, OutilSchema, ReponseAgent } from './agent/types';
 import { compterJetons, noterModele } from './jetons-serveur';
@@ -48,9 +60,14 @@ const FALLBACK_MODELS = new Set([
 
 /** Journal technique des jetons (nombres seulement, jamais de contenu) pour vérifier que le cache est relu. */
 function logUsage(model: string, u: Anthropic.Beta.BetaUsage): void {
+  const ecrit = u.cache_creation_input_tokens ?? 0;
+  const lu = u.cache_read_input_tokens ?? 0;
+  // Le cache à son vrai prix : relu à 0,1 fois le prix de l'entrée, écrit à 1,25 fois (cache de 5 minutes).
   compterJetons(
-    u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+    u.input_tokens + ecrit + lu,
     u.output_tokens,
+    u.input_tokens + ecrit * 1.25 + lu * 0.1,
+    model,
   );
   console.info(
     `[ia] ${model} : entrée ${u.input_tokens}, cache écrit ${u.cache_creation_input_tokens ?? 0}, cache lu ${u.cache_read_input_tokens ?? 0}, sortie ${u.output_tokens}`,
@@ -63,12 +80,15 @@ const claude: Provider = {
   configured: () => Boolean(env('ANTHROPIC_API_KEY')),
   // Analyse et retouches : petit modèle, rapide et économe. Rédaction : modèle principal.
   // Rédaction : modèle principal pour le premium, modèle plus léger (CLAUDE_MODEL_REDACTION_GRATUIT) sinon.
+  // Pluton (forfaits payants) : vraiment un modèle plus puissant (CLAUDE_MODEL_PLUTON, classe Opus par défaut).
   model: (role, premium = true) =>
     role === 'analyse'
-      ? env('CLAUDE_MODEL_ANALYSE') || 'claude-haiku-4-5-20251001'
-      : premium
-        ? env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5'
-        : env('CLAUDE_MODEL_REDACTION_GRATUIT') || 'claude-haiku-4-5-20251001',
+      ? env('CLAUDE_MODEL_ANALYSE') || 'claude-haiku-5-5'
+      : premium && estPluton()
+        ? env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5'
+        : premium
+          ? env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5'
+          : env('CLAUDE_MODEL_REDACTION_GRATUIT') || 'claude-haiku-5-5',
   async call(model, system, user, maxTokens, signal, history, images, surModele) {
     const client = new Anthropic({
       apiKey: env('ANTHROPIC_API_KEY'),
@@ -80,7 +100,10 @@ const claude: Provider = {
       const msg = await client.beta.messages.create(
         {
           model,
-          max_tokens: maxTokens,
+          max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
+          // Pluton réfléchit plus longtemps que Vénus (lib/reglages-modele-serveur.ts).
+          ...(accepteEffort(model) ? { output_config: { effort: effortPour(model) } } : {}),
+          ...(sansReflexion(model) ? { thinking: { type: 'disabled' as const } } : {}),
           // Cache sur le prompt système, identique pour tous : relu à ~0,1x du prix pendant 5 min.
           // En dessous du minimum du modèle (512 tokens pour Sonnet 5.5, 4096 pour Haiku 4.5), l'API l'ignore sans frais.
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
@@ -125,7 +148,8 @@ function fournisseurCompatible(id: 'openai' | 'openrouter', label: string, url: 
   const modele = (role: Role, premium = true) =>
     (role === 'analyse'
       ? env(`${prefixe}_MODEL_ANALYSE`)
-      : (!premium && env(`${prefixe}_MODEL_REDACTION_GRATUIT`)) ||
+      : (premium && estPluton() && env(`${prefixe}_MODEL_PLUTON`)) ||
+        (!premium && env(`${prefixe}_MODEL_REDACTION_GRATUIT`)) ||
         env(`${prefixe}_MODEL_REDACTION`)) || env(`${prefixe}_MODEL`);
   return {
     id,
@@ -142,7 +166,11 @@ function fournisseurCompatible(id: 'openai' | 'openrouter', label: string, url: 
         },
         body: JSON.stringify({
           model,
-          max_completion_tokens: maxTokens,
+          max_completion_tokens: maxTokens + (id === 'openrouter' ? jetonsReflexionEnLigne() : 0),
+          // OpenRouter : Pluton demande une vraie réflexion (ignorée par les modèles qui n'en ont pas), sans l'afficher.
+          ...(id === 'openrouter' && jetonsReflexionEnLigne()
+            ? { reasoning: { effort: 'high', exclude: true } }
+            : {}),
           messages: [
             { role: 'system', content: system },
             ...(history ?? []),
@@ -167,7 +195,12 @@ function fournisseurCompatible(id: 'openai' | 'openrouter', label: string, url: 
         usage?: { prompt_tokens?: number; completion_tokens?: number };
         model?: string;
       };
-      compterJetons(data.usage?.prompt_tokens, data.usage?.completion_tokens);
+      compterJetons(
+        data.usage?.prompt_tokens,
+        data.usage?.completion_tokens,
+        undefined,
+        data.model || model,
+      );
       const text = data.choices?.[0]?.message?.content;
       if (typeof text !== 'string') throw new HttpFailure(502);
       surModele?.(typeof data.model === 'string' ? data.model : model);
@@ -206,6 +239,7 @@ const local: Provider = {
   // Le routeur (lib/routeur.ts) confie chaque demande à son spécialiste local, s'il en a un.
   model: (role) =>
     (role === 'analyse' && env('IA_LOCALE_MODELE_ANALYSE')) ||
+    (role !== 'analyse' && modeleLocalGamme(env)) ||
     modeleLocalSpecialiste(env) ||
     env('IA_LOCALE_MODELE'),
   async call(model, system, user, maxTokens, signal, history, images, surModele) {
@@ -219,10 +253,16 @@ const local: Provider = {
         body: JSON.stringify({
           model,
           stream: false,
-          think: false,
+          think: reflexionLocale(),
           // Garde le modèle chargé sur la carte graphique entre deux messages (sinon ~15 s de rechargement).
           keep_alive: env('IA_LOCALE_GARDER') || '30m',
-          options: { num_predict: maxTokens, num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192 },
+          options: {
+            num_predict: maxTokens + (reflexionLocale() ? 2048 : 0),
+            num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192,
+            // Évite les boucles d’un petit modèle (essai réel 03/12 : un paragraphe recopié trois fois dans un rapport).
+            repeat_penalty: 1.12,
+            repeat_last_n: 256,
+          },
           messages: [
             { role: 'system', content: system },
             ...(history ?? []),
@@ -244,7 +284,7 @@ const local: Provider = {
       eval_count?: number;
       model?: string;
     };
-    compterJetons(data.prompt_eval_count, data.eval_count);
+    compterJetons(data.prompt_eval_count, data.eval_count, undefined, 'ollama-local');
     const text = data.message?.content;
     if (typeof text !== 'string') throw new HttpFailure(502);
     surModele?.(typeof data.model === 'string' ? data.model : model);
@@ -263,6 +303,15 @@ function chain(role: Role): Provider[] {
     .map((s) => s.trim().toLowerCase())
     .filter((s) => Object.hasOwn(ALL, s));
   return [...new Set(order)].map((id) => ALL[id]).filter((p) => p.configured(role));
+}
+
+/**
+ * Petit modèle local (Ollama) en tête de la chaîne : Six garde pour lui ses béquilles (relances, contrôles, plans
+ * imposés, limites courtes). Avec Claude ou un autre grand modèle, elles sont retirées : le modèle décide seul
+ * (demandé le 04/12 : « enlève tout ce qu'on a mis pour Qwen, fais que Claude soit à son plein potentiel »).
+ */
+export function modelePetit(): boolean {
+  return chain('redaction')[0]?.id === 'local';
 }
 
 export function fournisseursChat(): string[] {
@@ -372,6 +421,10 @@ export async function callChat(
   images?: ImageJointe[],
   fournisseur?: 'claude' | 'openrouter',
 ): Promise<string> {
+  // Réglages choisis sous la barre de saisie : Mercure / Vénus / Pluton, effort, façon de faire.
+  maxTokens = jetonsSelonEffort(maxTokens);
+  premium = premiumSelonGamme(premium);
+  system += consignesReglages();
   const providers = chain('redaction').filter((p) => !fournisseur || p.id === fournisseur);
   if (!providers.length) throw new ProviderError("Aucun service d'IA n'est configuré.");
   // Une réponse longue (rapport de Cosinus) prend plus de temps à écrire : le délai suit la longueur demandée
@@ -479,21 +532,27 @@ const claudeOutils: AppelAvecOutils = async (
       else msgs.push({ role: 'user', content: [bloc] });
     }
   }
+  marquerCache(msgs);
   try {
-    const msg = await client.beta.messages.create(
-      {
-        model,
-        max_tokens: maxTokens,
-        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        messages: msgs,
-        tools: outils.map((o) => ({
-          name: o.nom,
-          description: o.description,
-          input_schema: o.parametres as Anthropic.Beta.BetaTool.InputSchema,
-        })),
-      },
-      { signal },
-    );
+    // En flux : une longue réponse (rapport de 10 pages dans un seul appel d'outil) ne bute sur aucun délai.
+    const msg = await client.beta.messages
+      .stream(
+        {
+          model,
+          max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
+          ...(accepteEffort(model) ? { output_config: { effort: effortPour(model) } } : {}),
+          ...(sansReflexion(model) ? { thinking: { type: 'disabled' as const } } : {}),
+          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+          messages: msgs,
+          tools: outils.map((o) => ({
+            name: o.nom,
+            description: o.description,
+            input_schema: o.parametres as Anthropic.Beta.BetaTool.InputSchema,
+          })),
+        },
+        { signal },
+      )
+      .finalMessage();
     logUsage(msg.model, msg.usage);
     if (msg.stop_reason === 'refusal') throw new HttpFailure(451);
     surModele(msg.model || model);
@@ -511,6 +570,26 @@ const claudeOutils: AppelAvecOutils = async (
     throw new HttpFailure(0);
   }
 };
+
+/**
+ * Met en cache toute la conversation de l'agent, pas seulement le système : un repère sur le dernier bloc du dernier
+ * message. À l'étape suivante, tout ce qui précède est relu à 0,1 fois le prix au lieu d'être repayé en entier
+ * (une tâche de 20 étapes coûte ainsi 2 à 3 fois moins, pour exactement la même réponse).
+ */
+export function marquerCache(msgs: Anthropic.Beta.BetaMessageParam[]): void {
+  const dernier = msgs.at(-1);
+  if (!dernier) return;
+  if (typeof dernier.content === 'string') {
+    if (!dernier.content) return;
+    dernier.content = [
+      { type: 'text', text: dernier.content, cache_control: { type: 'ephemeral' } },
+    ];
+    return;
+  }
+  const bloc = dernier.content.at(-1);
+  if (bloc && 'type' in bloc && bloc.type !== 'thinking' && bloc.type !== 'redacted_thinking')
+    (bloc as { cache_control?: { type: 'ephemeral' } }).cache_control = { type: 'ephemeral' };
+}
 
 /** IA locale (Ollama) : champ « tools », réponses message.tool_calls, résultats en messages « tool ». */
 const localOutils: AppelAvecOutils = async (
@@ -556,9 +635,12 @@ const localOutils: AppelAvecOutils = async (
       body: JSON.stringify({
         model,
         stream: false,
-        think: false,
+        think: reflexionLocale(),
         keep_alive: env('IA_LOCALE_GARDER') || '30m',
-        options: { num_predict: maxTokens, num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192 },
+        options: {
+          num_predict: maxTokens + (reflexionLocale() ? 2048 : 0),
+          num_ctx: Number(env('IA_LOCALE_CONTEXTE')) || 8192,
+        },
         messages: msgs,
         ...(outils.length
           ? {
@@ -583,7 +665,7 @@ const localOutils: AppelAvecOutils = async (
       tool_calls?: { function?: { name?: string; arguments?: Record<string, unknown> | string } }[];
     };
   };
-  compterJetons(data.prompt_eval_count, data.eval_count);
+  compterJetons(data.prompt_eval_count, data.eval_count, undefined, 'ollama-local');
   const appels = (data.message?.tool_calls ?? []).flatMap((t) => {
     const nom = t.function?.name;
     if (!nom) return [];
@@ -603,6 +685,16 @@ const localOutils: AppelAvecOutils = async (
 
 const AVEC_OUTILS: Record<string, AppelAvecOutils> = { claude: claudeOutils, local: localOutils };
 
+/** Modèle d'un tour d'agent : pour une longue rédaction, Sonnet plutôt qu'Opus (ou un autre modèle plus cher). */
+export function modeleAgent(
+  fournisseur: string,
+  modele: string,
+  options: { ecriture?: boolean },
+): string {
+  if (!options.ecriture || fournisseur !== 'claude' || /haiku|sonnet/i.test(modele)) return modele;
+  return env('CLAUDE_MODEL_ECRITURE') || env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5';
+}
+
 /** Un fournisseur capable d'utiliser des outils est configuré (Claude ou IA locale). */
 export function agentDisponible(): boolean {
   return chain('redaction').some((p) => p.id in AVEC_OUTILS);
@@ -619,12 +711,17 @@ export async function appelAgent(
   maxTokens: number,
   premium = true,
   annulation?: AbortSignal,
+  /** ecriture : rédaction longue (rapports) → un modèle qui écrit bien sans être le plus cher (jamais Opus). */
+  options: { ecriture?: boolean } = {},
 ): Promise<ReponseAgent> {
+  maxTokens = jetonsSelonEffort(maxTokens); // les consignes des réglages sont déjà dans le système (boucle.ts)
+  premium = premiumSelonGamme(premium);
   const providers = chain('redaction').filter((p) => p.id in AVEC_OUTILS);
   if (!providers.length) throw new ProviderError("Aucune IA capable d'agir n'est configurée.");
+  // Petit modèle : 2 minutes au plus. Grand modèle : le temps d'écrire ce qu'on lui demande (10 minutes au plus).
   const timeout = Math.max(
     Number(process.env.PROVIDER_TIMEOUT_MS) || 30000,
-    Math.min(120000, maxTokens * 25),
+    modelePetit() ? Math.min(120000, maxTokens * 25) : Math.min(600000, maxTokens * 40),
   );
   let lastStatus = 0;
   for (const p of providers) {
@@ -641,7 +738,7 @@ export async function appelAgent(
     try {
       return await AVEC_OUTILS[p.id](
         // IA locale : le spécialiste choisi par le routeur (lib/routeur.ts).
-        p.model('redaction', premium),
+        modeleAgent(p.id, p.model('redaction', premium), options),
         system,
         messages,
         outils,

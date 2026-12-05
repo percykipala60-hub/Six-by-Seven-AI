@@ -11,10 +11,19 @@
  * - web : navigation et recherche en ligne ;
  * - culture : questions de connaissance générale.
  */
+import { demandeNavigateurInterne } from './agent/demande-navigation';
+import { demandeApplication, demandeSouris } from './agent/langage-oral';
 import { styleSiteDemande } from './styles-site';
 
 export type Specialite =
-  'conversation' | 'rapport' | 'arriere_plan' | 'ordinateur' | 'calcul' | 'web' | 'culture';
+  | 'conversation'
+  | 'rapport'
+  | 'arriere_plan'
+  | 'ordinateur'
+  | 'calcul'
+  | 'web'
+  | 'culture'
+  | 'recherche';
 
 export const SPECIALITES: Specialite[] = [
   'conversation',
@@ -24,6 +33,8 @@ export const SPECIALITES: Specialite[] = [
   'calcul',
   'web',
   'culture',
+  // Le chercheur : vers lui que le chef se tourne quand aucun autre ne sait faire la tâche (il s'informe, il retient).
+  'recherche',
 ];
 
 const B = '(?<![\\wÀ-ÿ])';
@@ -53,21 +64,35 @@ const CULTURE =
 
 // Créer quelque chose DANS un logiciel de CAO (« va sur SolidWorks et fais-moi… ») : construit par code, en
 // arrière-plan, plutôt qu'en cliquant (le premier plan reste pour « clique », « tape »… dans ces logiciels).
-const LOGICIEL_CAO = /(?<![\wÀ-ÿ])(solidworks|cao|catia|inventor|fusion 360|freecad)(?![\wÀ-ÿ])/i;
+const LOGICIEL_CAO =
+  /(?<![\wÀ-ÿ])(solid ?works?|solides?|solid|sw|cao|catia|inventor|fusion 360|freecad)(?![\wÀ-ÿ])/i;
 const CREER =
   /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|dessine[rz]?|mod[ée]lise[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir)(?![\wÀ-ÿ])/i;
+const PREMIER_PLAN =
+  /(?<![\wÀ-ÿ])(au premier plan|en avant[- ]plan|à l['’]écran|montre[- ]moi|sous mes yeux|que je (te )?voie)(?![\wÀ-ÿ])/i;
 const GESTE_ECRAN =
   /(?<![\wÀ-ÿ])(clique[rz]?|tape[rz]?|appuie|survole|glisse|fais d[ée]filer)(?![\wÀ-ÿ])/i;
+
+/** Créer une pièce dans un logiciel de CAO (SolidWorks…) : construite par code par l'agent en ligne. */
+export function demandeCao(question: string): boolean {
+  return LOGICIEL_CAO.test(question) && CREER.test(question) && !GESTE_ECRAN.test(question);
+}
 
 /** Le chef (règles) : quelle spécialité pour cette demande ? */
 export function classer(question: string): Specialite {
   const q = question.trim();
   if (styleSiteDemande(q)) return 'web';
+  // « Touche la souris », « prends la main », « fais-le toi-même devant moi » : le premier plan, demandé explicitement.
+  if (demandeSouris(q)) return 'ordinateur';
   if (LOGICIEL_CAO.test(q) && CREER.test(q) && !GESTE_ECRAN.test(q)) return 'arriere_plan';
   if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
-  if (ORDINATEUR.test(q)) return 'ordinateur';
+  // Réflexe n° 1 : une action se fait en arrière-plan (par code). Le premier plan (souris, clavier à l'écran) est
+  // pour un geste à l'écran demandé (« clique », « tape »…) ou le premier plan demandé explicitement.
+  if (ORDINATEUR.test(q) || demandeApplication(q))
+    return GESTE_ECRAN.test(q) || PREMIER_PLAN.test(q) ? 'ordinateur' : 'arriere_plan';
   if (RAPPORT.test(q)) return 'rapport';
-  if (WEB.test(q)) return 'web';
+  // « Entre sur GitHub et va dans les paramètres », « c'est quoi ce bouton ? » : le navigateur interne (web).
+  if (WEB.test(q) || demandeNavigateurInterne(q)) return 'web';
   if (CALCUL.test(q)) return 'calcul';
   if (CULTURE.test(q) && q.length > 12) return 'culture';
   return 'conversation';
@@ -80,4 +105,30 @@ export function formatsParDefaut(
 ): ('docx' | 'pdf')[] {
   if (demandes.length) return demandes;
   return classer(question) === 'rapport' ? ['docx'] : [];
+}
+
+/** Verbes d'action des différents spécialistes (chercher, modéliser, rédiger, calculer, ranger, ouvrir…). */
+const ACTIONS =
+  /(?<![\wÀ-ÿ])(cherche[rz]?|renseigne|trouve[rz]?|mod[ée]lise[rz]?|construi[st]|dessine[rz]?|r[ée]dige[rz]?|[ée]cri[st]|fais(?:[- ]moi)? (?:un |une |le |la )?(?:rapport|synth[eè]se|plan|pr[ée]sentation|pi[eè]ce)|calcule[rz]?|range[rz]?|renomme[rz]?|ouvre[rz]?|envoie[rz]?|compare[rz]?|r[ée]sume[rz]?|traduis|v[ée]rifie[rz]?)(?![\wÀ-ÿ])/gi;
+
+/**
+ * Demande en plusieurs étapes, pour plusieurs spécialistes (« cherche les cotes d'un vérin, modélise-le, puis
+ * fais-moi un rapport ») : le chef les fait travailler l'un après l'autre, chacun repartant du travail du précédent.
+ */
+export function demandeEnPlusieursEtapes(question: string): boolean {
+  const verbes = new Set(
+    [...question.matchAll(ACTIONS)].map((m) =>
+      m[1]
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .slice(0, 5),
+    ),
+  );
+  return (
+    verbes.size >= 2 &&
+    /(puis|ensuite|apr[eè]s (?:[çc]a|cela)|et (?:apr[eè]s|enfin)|,\s*(?:et\s+)?(?:puis\s+)?\w+[- ]?(?:le|la|les|moi)\b|\bet\b)/i.test(
+      question,
+    )
+  );
 }

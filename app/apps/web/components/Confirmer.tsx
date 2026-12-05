@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 
 export interface Demande {
@@ -22,15 +23,20 @@ export interface Demande {
 export function useConfirmer(): [React.ReactNode, (d: Demande) => void] {
   const [d, setD] = useState<Demande | null>(null);
   return [
-    d ? (
-      <Confirmer
-        demande={d}
-        onFermer={(confirme) => {
-          if (!confirme) d.onAnnuler?.();
-          setD(null);
-        }}
-      />
-    ) : null,
+    // Rendue sur la page elle-même (portail), jamais dans le volet ou le menu qui l'a demandée : sinon un parent
+    // transformé (volet du téléphone) la coupe. Toujours au premier plan.
+    d
+      ? createPortal(
+          <Confirmer
+            demande={d}
+            onFermer={(confirme) => {
+              if (!confirme) d.onAnnuler?.();
+              setD(null);
+            }}
+          />,
+          document.body,
+        )
+      : null,
     setD,
   ];
 }

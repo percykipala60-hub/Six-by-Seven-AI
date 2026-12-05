@@ -1,0 +1,884 @@
+/*
+ * Réglages → Forfait, Forfaits et Moyens de paiement (components/Facturation.tsx), et jauges d'Utilisation.
+ * Sobre et lisible : sections séparées par un trait fin, action à droite, une colonne sur téléphone.
+ */
+.page {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 32px;
+}
+
+/* ---------- Sections ---------- */
+.section {
+  display: grid;
+  gap: 12px;
+  padding: 20px 2px;
+  border-top: 1px solid var(--line);
+}
+.page > .section:first-child,
+.entete + .section {
+  border-top: 0;
+}
+.sectionHaut {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sectionHaut h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.sectionHaut p {
+  margin: 4px 0 0;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ink) 30%, var(--line));
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btnFort {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--bg, #fff);
+}
+.btnDanger {
+  border-color: color-mix(in srgb, #d14343 45%, transparent);
+  background: color-mix(in srgb, #d14343 12%, transparent);
+  color: #e06464;
+}
+
+/* ---------- Forfait : en-tête ---------- */
+.entete {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.embleme {
+  flex: none;
+  color: var(--ink);
+}
+.enteteTxt {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.enteteTxt b {
+  font-size: 1.05rem;
+}
+.enteteTxt span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+@media (max-width: 420px) {
+  .entete {
+    flex-wrap: wrap;
+  }
+  .entete .btn {
+    width: 100%;
+  }
+}
+
+.ligne,
+.moyen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ligneTxt {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.ligneTxt b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.ligneTxt span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.gros {
+  font-size: 1.5rem !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.liste {
+  margin: 0 -4px;
+}
+
+.packs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 420px) {
+  .packs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pack {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 12px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.pack b {
+  font-size: 1.1rem;
+}
+.pack span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.pack:disabled {
+  cursor: default;
+}
+.pack:not(:disabled):hover {
+  border-color: var(--ink);
+}
+.pack[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+.autreMontant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+.autreMontant label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 180px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.autreChamp {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  transition: border-color 0.15s ease;
+}
+.autreChamp:focus-within {
+  border-color: var(--ink);
+}
+.autreChamp b {
+  color: var(--muted);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.autreChamp input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  box-shadow: none;
+}
+.autreChamp input:focus,
+.autreChamp input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.autreMontant small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+/* ---------- Forfaits : la page de choix ---------- */
+.titrePage {
+  margin: 8px 0 18px;
+  text-align: center;
+}
+.titrePage h1 {
+  margin: 0 auto;
+  max-width: 18ch;
+  font-family: Georgia, 'Noto Serif', 'Times New Roman', serif;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+.titrePage p {
+  margin: 10px auto 0;
+  max-width: 40ch;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.offre {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-b) 12%, transparent);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.offre svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-b);
+}
+.bascule {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 20px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+.bascule button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bascule .choisi {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.economie {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+  font-size: 0.72rem;
+}
+
+/* Cartes côte à côte de la même hauteur : toutes s'alignent sur la plus longue. */
+.cartes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+@media (max-width: 1100px) {
+  .cartes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .cartes {
+    grid-template-columns: 1fr;
+  }
+}
+/* Page des forfaits : plus large que les autres réglages (720 px), les 4 cartes ont la place de respirer. Le nombre de
+   colonnes suit la largeur réelle de la page, pas celle de l'écran. */
+.page:has(> .cartes) {
+  max-width: 1240px;
+  container-type: inline-size;
+}
+@container (max-width: 940px) {
+  .cartes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 520px) {
+  .cartes {
+    grid-template-columns: 1fr;
+  }
+}
+.carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 22px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+.vedette {
+  border-color: color-mix(in srgb, var(--ink) 55%, var(--line));
+}
+.ruban {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg, #fff);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+.carte h3 {
+  margin: 10px 0 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.accroche {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.prix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 10px 0 12px;
+}
+.prix b {
+  font-size: 2.1rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.prix s {
+  color: var(--muted);
+  font-size: 1rem;
+}
+.unite {
+  /* Assez large pour lire « USD / mois » d'un bloc ; sinon passe sous le prix au lieu d'un mot par ligne. */
+  flex: 1 1 15ch;
+  min-width: 15ch;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+.cta {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cta:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.ctaFort {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--bg, #fff);
+}
+.engagement {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  text-align: center;
+}
+.inclus {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.inclus p {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.inclus ul {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.inclus li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.inclus li svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--muted);
+}
+
+/* Tableau comparatif, par morceaux. */
+.comparer {
+  margin-top: 28px;
+}
+.comparer h2 {
+  margin: 0 0 12px;
+  font-family: Georgia, 'Noto Serif', 'Times New Roman', serif;
+  font-size: 1.35rem;
+  font-weight: 500;
+  text-align: center;
+}
+.tableau {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  overflow: hidden;
+}
+.rang {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(48px, 0.7fr));
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.rang > :not(:first-child) {
+  text-align: center;
+}
+.rangTete {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-top: 0;
+  background: var(--card);
+  font-weight: 650;
+}
+.colVedette {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.bloc h3 {
+  margin: 0;
+  padding: 16px 14px 6px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.bloc h3 + .rang {
+  border-top: 0;
+}
+.libelle {
+  display: grid;
+  gap: 1px;
+}
+.libelle small {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.oui {
+  display: inline-flex;
+  color: var(--ok);
+}
+.non {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.txtVal {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* ---------- Moyens de paiement ---------- */
+.tuile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--ink);
+}
+.defaut {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent-b) 16%, transparent);
+  color: var(--accent-b);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+.vide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.feuille {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
+.feuilleHaut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 10px;
+}
+.feuilleHaut button {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--line);
+}
+.bientot {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.factures {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.facture {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.9fr 0.6fr;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.factureTete {
+  border-top: 0;
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+.payee {
+  color: var(--ok);
+}
+.lien {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-b);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---------- Utilisation : deux jauges ---------- */
+.jauge {
+  display: grid;
+  gap: 8px;
+  padding: 14px 4px;
+}
+.jaugeHaut {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+.jaugeHaut span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: right;
+}
+.jaugeBas {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* ---------- Facturation : en-tête du forfait (emblème, nom, période, renouvellement) ---------- */
+.forfait {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 2px 22px;
+}
+.forfaitTxt {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.forfaitTxt b {
+  font-size: 1.08rem;
+}
+.periode {
+  color: var(--ink) !important;
+  font-size: 0.95rem !important;
+}
+.forfaitTxt span {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+@media (max-width: 480px) {
+  .forfait {
+    flex-wrap: wrap;
+    gap: 14px 16px;
+  }
+  .forfaitTxt {
+    flex: 1 1 200px;
+  }
+  .forfait .btn {
+    margin-left: 68px;
+  }
+  .facture {
+    grid-template-columns: 1.15fr 0.85fr 0.75fr 1.25fr;
+    gap: 6px;
+    padding: 11px 10px;
+    font-size: 0.8rem;
+  }
+}
+.rien {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.normal {
+  font-weight: 500 !important;
+}
+.droite {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 480px) {
+  .sectionHaut {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- Facturation sur petit téléphone : tout aligné, en cartes, rien ne se chevauche ---------- */
+.forfait .btn,
+.sectionAction .btn {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .page {
+    gap: 0;
+  }
+  /* En-tête du forfait : une carte. Emblème + nom + période en haut, renouvellement dessous, bouton pleine largeur. */
+  .forfait {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-areas:
+      'emb nom'
+      'emb per'
+      'txt txt'
+      'btn btn';
+    gap: 2px 14px;
+    margin: 4px 0 8px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background:
+      radial-gradient(
+        120% 90% at 0% 0%,
+        color-mix(in srgb, var(--accent-b) 9%, transparent),
+        transparent 60%
+      ),
+      var(--card);
+  }
+  .forfait .embleme {
+    grid-area: emb;
+    align-self: center;
+    width: 48px;
+    height: 48px;
+  }
+  .forfaitTxt {
+    display: contents;
+  }
+  .forfaitTxt b {
+    grid-area: nom;
+    align-self: end;
+    font-size: 1.12rem;
+  }
+  .forfaitTxt .periode {
+    grid-area: per;
+    align-self: start;
+    color: var(--muted) !important;
+    font-size: 0.86rem !important;
+  }
+  .forfaitTxt span:last-child {
+    grid-area: txt;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+  }
+  .forfait .btn {
+    grid-area: btn;
+    width: 100%;
+    margin: 14px 0 0;
+    min-height: 44px;
+  }
+
+  /* Sections : titre et phrase, le contenu, puis le bouton d'action en bas, pleine largeur. */
+  .section {
+    gap: 12px;
+    padding: 22px 0;
+  }
+  .sectionHaut {
+    display: contents;
+  }
+  .sectionHaut p {
+    max-width: none;
+  }
+  .sectionAction {
+    order: 1;
+  }
+  .sectionAction .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Lignes (moyen de paiement, numéro fiscal, résiliation) : une carte douce, bouton compact à droite. */
+  .moyen {
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .moyen .ligneTxt b {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .moyen .btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+  .tuile {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Factures : une carte par facture (date et montant, puis statut et PDF), plus de tableau serré. */
+  .factures {
+    display: grid;
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .factureTete {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .facture,
+  .factureTete + .facture {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 14px;
+    font-size: 0.92rem;
+  }
+  .factureTete + .facture {
+    border-top: 0;
+  }
+  .facture > :nth-child(1) {
+    font-weight: 600;
+  }
+  .facture > :nth-child(2) {
+    justify-self: end;
+    font-weight: 600;
+  }
+  .facture > :nth-child(3) {
+    font-size: 0.8rem;
+  }
+  .facture > :nth-child(4) {
+    justify-self: end;
+  }
+  .facture .lien {
+    font-size: 0.82rem;
+    text-decoration: none;
+  }
+}

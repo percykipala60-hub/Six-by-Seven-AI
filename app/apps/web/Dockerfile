@@ -15,6 +15,8 @@ ENV SIX_SANS_VERIF_TYPES=1 NODE_OPTIONS=--max-old-space-size=1536
 RUN pnpm --filter "@six/web..." build
 
 FROM node:22.22-alpine AS runtime
+# Python : Claude écrit les pièces SolidWorks (et les calculs) en Python, que Six exécute isolé (lib/calcul-code.ts).
+RUN apk add --no-cache python3
 # Commit déployé (donné par le déploiement) : /api/version le publie, la mise à jour automatique locale s'y fie.
 ARG SIX_VERSION=""
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1 SIX_VERSION=$SIX_VERSION

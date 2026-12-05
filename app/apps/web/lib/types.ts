@@ -106,6 +106,8 @@ export interface PieceAffichee {
 export interface UsageJetons {
   entree: number;
   sortie: number;
+  /** Taille de la conversation au dernier appel au modèle (mémoire de travail occupée). */
+  contexte?: number;
 }
 
 /** Fichier créé sur l'ordinateur, copié dans le stockage privé du compte (lib/remote-fichiers.ts). */
@@ -132,6 +134,8 @@ export interface ChatMessage {
   lieux?: LieuCarte[];
   /** Cosinus : la liste de tâches de l'agent, cochées une à une (lib/agent/plan.ts). */
   plan?: { texte: string; faite: boolean }[];
+  /** Épinglé comme un chapitre (repère dans la discussion et dans le panneau de session). */
+  epingle?: boolean;
   /** Moment de l'envoi (ms). */
   date?: number;
   /** Question modifiée ou relancée : les autres versions de la suite de la discussion (lib/versions.ts). */

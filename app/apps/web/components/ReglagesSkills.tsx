@@ -26,7 +26,7 @@ export function ReglagesSkills() {
   return (
     <Groupe
       titre="Focus par défaut de Cosinus"
-      pied="Pour une discussion, changez de focus sous la barre de saisie, à côté du modèle. D’autres focus arriveront avec les prochains modèles."
+      pied="Pour une discussion, changez de focus sous la barre de saisie, à côté du modèle."
     >
       <div role="radiogroup" aria-label="Focus par défaut">
         {(['auto', ...SKILLS.map((s) => s.id)] as ChoixSkill[]).map((id) => (

@@ -35,3 +35,19 @@ test('sans accord, rien ne se lance ; avec accord, la sortie revient', async () 
   assert.match(r.sortie, /bonjour/);
   await assert.rejects(ok.executer({ commande: 'format C:' }), /refusée/);
 });
+
+test('façon de faire : Manuel redemande toujours, Sans restrictions ne demande plus (sauf interdits)', async () => {
+  let demandes = 0;
+  const c = creerCommandes({ demander: async () => (demandes++, 'toujours') });
+  await c.executer({ commande: 'echo un' });
+  await c.executer({ commande: 'echo deux' }); // déjà autorisé : pas de nouvelle demande
+  assert.equal(demandes, 1);
+  await c.executer({ commande: 'echo trois', conduite: 'manuel' });
+  assert.equal(demandes, 2);
+  const libre = creerCommandes({ demander: async () => assert.fail('ne doit pas demander') });
+  await libre.executer({ commande: 'echo libre', conduite: 'sans-restrictions' });
+  await assert.rejects(
+    libre.executer({ commande: 'format C:', conduite: 'sans-restrictions' }),
+    /refusée/,
+  );
+});

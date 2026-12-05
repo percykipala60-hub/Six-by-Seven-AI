@@ -1,5 +1,7 @@
+import { demandeEnPlusieursEtapes } from '@/lib/routeur-regles';
+import { fixerReglagesModele } from '@/lib/reglages-modele-serveur';
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
-import { classerAvecChef, fixerSpecialite, specialiteCourante } from '@/lib/routeur';
+import { fixerSpecialite, interpreterEtClasser, specialiteCourante } from '@/lib/routeur';
 import { calculerParCode, consigneCalcul } from '@/lib/calcul-code';
 import {
   actionSolidWorks,
@@ -9,15 +11,19 @@ import {
   concernePiece,
   demandePieceAvecCorrection,
   intentionCao,
+  pieceALaisserChoisir,
+  remarqueSurPiece,
+  estNomDObjet,
+  objetEnCours,
   reponseSansConstruction,
   modeliser,
+  type ResultatCao,
 } from '@/lib/agent/cao';
 import {
   construirePlan,
   messageConstruction,
-  messagePlan,
   planAConfirmer,
-  planifierObjet,
+  concevoirEtConstruire,
 } from '@/lib/agent/projet-cao';
 import {
   chercherFichiers,
@@ -35,15 +41,20 @@ import { NextResponse } from 'next/server';
 import { fail, guard, providerFail, readJson } from '@/lib/http';
 import { CHAT_MAX_BYTES, CHAT_MAX_BYTES_AVEC_IMAGE, ChatBodySchema } from '@/lib/api-schemas';
 import { chat } from '@/lib/providers';
-import { appelant, limitesGratuites, MESSAGE_LIMITE } from '@/lib/premium';
-import { depasse } from '@/lib/quotas';
+import { appelant } from '@/lib/premium';
+import { jaugeEnDirect } from '@/lib/usage-forfait';
+import { ANNONCE_MONTEE, gammeGratuite, gammePourDemande } from '@/lib/montee-modele';
+import { autoriserDemande, budgetTache, depenserCredits, noterUsage } from '@/lib/credits';
+import { coutDemande } from '@/lib/forfaits';
 
-import { ProviderError, agentDisponible, fournisseursChat, hasChatAI } from '@/lib/ai';
+import { ProviderError, agentDisponible, fournisseursChat, hasChatAI, modelePetit } from '@/lib/ai';
 import { executerAgent } from '@/lib/agent/boucle';
 import { espacePourDemande } from '@/lib/agent/outils';
 import { demandeLocale, dossierChoisi, espaceAutorise } from '@/lib/espace-travail';
 import { utilisateurDeRequete, lireLienGithub, lireLienSupabase } from '@/lib/supabase-serveur';
 import { surJetonsAppareil } from '@/lib/appareils-serveur';
+import { messagesMemoire } from '@/lib/memoire-discussion';
+import { fermerTache, ouvrirTache, prendreMessages } from '@/lib/agent/messages-arrives';
 import { executerSql, ouvrir as ouvrirSecret } from '@/lib/supabase-lien';
 import {
   ErreurCloud,
@@ -59,7 +70,7 @@ import { brouillonSite, QUESTION_PROJET_SITE, styleSiteSansProjet } from '@/lib/
 import { transcriptionLocaleDisponible } from '@/lib/transcription-locale';
 import { modifierTravail } from '@/lib/travail-serveur';
 import { contexteDuProjet } from '@/lib/travail';
-import { mesurerJetons } from '@/lib/jetons-serveur';
+import { mesurerJetons, surCoutDemande } from '@/lib/jetons-serveur';
 import type { UsageJetons } from '@/lib/types';
 
 // Calculé à chaque demande : sinon Next fige la réponse au moment de la construction de l'app,
@@ -125,7 +136,52 @@ async function traiterChat(
   // Le chef (lib/routeur.ts) choisit le spécialiste de cette demande ; tout ce qui suit l'utilise.
   // Règles d'abord ; si elles ne reconnaissent rien, le modèle chef local (s'il est configuré) tranche.
   const lireEnv = (n: string) => process.env[n];
-  fixerSpecialite(await classerAvecChef(dernierMessage?.content ?? questionBrute, lireEnv));
+  // Six Interprète traduit la façon de parler (oral, dictée, fautes, « j'insiste » : avec la demande d'avant) ; le
+  // spécialiste reçoit cette traduction en plus des mots de la personne.
+  const avant = parsed.data.messages
+    .slice(0, -1)
+    .findLast((m) => m.role === 'user')
+    ?.content.slice(0, 400);
+  const { specialite, comprise, suite } = await interpreterEtClasser(
+    dernierMessage?.content ?? questionBrute,
+    lireEnv,
+    fetch,
+    questionBrute.length <= 300 ? avant : undefined,
+    parsed.data.saisie, // dictée du navigateur, du téléphone, voix transcrite par l'app de bureau, ou clavier
+  );
+  fixerSpecialite(specialite);
+  // Commencer faible pour finir fort : Vénus par défaut, Pluton quand la personne n'est pas satisfaite de la réponse
+  // précédente (lib/montee-modele.ts) ; Six le dit, car cette demande compte davantage sur le forfait.
+  // Pluton n'existe que pour les forfaits payants : un compte gratuit reste sur Vénus, même s'il choisit Pluton
+  // (le menu le montre indisponible), et ne monte jamais.
+  const { gamme, montee } =
+    a.forfait === 'gratuit'
+      ? { gamme: gammeGratuite(parsed.data.gamme), montee: false }
+      : gammePourDemande(
+          parsed.data.gamme,
+          questionBrute,
+          parsed.data.messages.some((m) => m.role === 'assistant'),
+        );
+  fixerReglagesModele({
+    gamme,
+    effort: parsed.data.effort,
+    conduite: parsed.data.conduite,
+    // Compte sans premium : modèle léger partout, pièces SolidWorks comprises (lib/agent/cao.ts).
+    premium: a.illimite,
+  });
+  // Discussion longue : le résumé des messages anciens (fait en arrière-plan) passe en tête, avant les messages récents.
+  // Six le relit au lieu de toute la discussion (lib/memoire-discussion.ts).
+  if (parsed.data.resume) parsed.data.messages.unshift(...messagesMemoire(parsed.data.resume));
+  // Message qui continue le précédent (« va sur » puis « solide », « et en PDF ») : une seule demande, à traiter
+  // comme telle, au lieu de repartir comme si c'était une nouvelle phrase.
+  if (dernierMessage && suite)
+    dernierMessage.content = `${dernierMessage.content}
+
+(Ce message continue le précédent de la personne : les deux forment UNE seule demande.)`;
+  if (dernierMessage && traductionUtile(questionBrute, comprise))
+    dernierMessage.content = `${dernierMessage.content}
+
+(Six Interprète — ce que la personne veut dire : ${comprise})`;
   const fournisseur = parsed.data.fournisseur;
   if (fournisseur && parsed.data.mode === 'sixtouch')
     return fail(400, 'Cosinus utilise la sélection automatique du fournisseur.');
@@ -161,10 +217,38 @@ ${dernier.content}`;
       return fail(503, 'Le contexte du projet est temporairement indisponible.');
     }
   }
-  if (!a.illimite && (await depasse('messages', a.cle, limitesGratuites().messages)))
-    return fail(402, MESSAGE_LIMITE.messages);
+  // Limites du forfait (session de 5 h et semaine), sur le coût réel de chaque appel au modèle ; une fois la
+  // limite atteinte, les crédits d'utilisation du compte prennent le relais.
+  const acces = await autoriserDemande(a);
+  if (!acces.ok) return fail(402, acces.message);
+  // Petit modèle local : Six décide à sa place par des règles (pièces, calculs, recherches…). Claude ou un autre
+  // grand modèle : rien de tout ça, la demande va à l'agent et c'est lui qui choisit ses outils.
+  const petit = modelePetit();
+  const payeur = acces.credits ? a.utilisateur : null;
+  // Dépense de cette demande (millièmes de dollar), pour le budget de la tâche et la jauge en direct.
+  let depense = 0;
+  let surDepense: ((total: number) => void) | null = null;
+  surCoutDemande((entree, sortie, modele, brut) => {
+    const cout = coutDemande(modele, entree, sortie, brut);
+    depense += cout;
+    surDepense?.(depense);
+    void (payeur ? depenserCredits(payeur.id, cout) : noterUsage(a, cout));
+  });
+  /**
+   * Une tâche d'agent commence : son budget (ce qui reste du forfait, ou des crédits ; plafonné) est relu avant chaque
+   * étape, et la jauge de l'app avance en direct à chaque appel au modèle.
+   */
+  const preparerBudget = async (envoyer: (o: unknown) => void) => {
+    const depart = depense;
+    const [reste, jauge] = await Promise.all([
+      budgetTache(a, acces),
+      jaugeEnDirect(a.cle, a.forfait, false).catch(() => null),
+    ]);
+    if (jauge && !payeur) surDepense = (total) => envoyer({ type: 'quota', forfait: jauge(total) });
+    return () => reste - (depense - depart);
+  };
   // Spécialiste des calculs (local) : le calcul est fait par un programme Python exécuté, pas de tête.
-  if (specialiteCourante() === 'calcul' && dernierMessage) {
+  if (petit && specialiteCourante() === 'calcul' && dernierMessage) {
     const calcul = await calculerParCode(questionBrute, lireEnv);
     if (calcul)
       dernierMessage.content = `${consigneCalcul(calcul)}\n\nDemande actuelle :\n${dernierMessage.content}`;
@@ -176,11 +260,14 @@ ${dernier.content}`;
   let pieceTentee = false; // une pièce a été lancée dans SolidWorks (réussie ou non : la consigne le dit)
   // Correction courte juste après une demande de pièce (« j'ai dit 23 mm », « 45 ») : on reconstruit vraiment, avec
   // la demande d'origine (sinon le modèle de conversation « refait » la pièce de tête, sans rien construire).
-  const demandePiece = demandePieceAvecCorrection(parsed.data.messages, questionBrute);
+  const demandePiece = petit
+    ? demandePieceAvecCorrection(parsed.data.messages, questionBrute)
+    : null;
   if (demandePiece && specialiteCourante() !== 'arriere_plan') fixerSpecialite('arriere_plan');
   // Recherche de fichiers DEMANDÉE (« va dans le dossier X, cherche-moi le fichier Y ») : seulement là où la
   // personne le dit, sur son ordinateur ; le chercheur ne fouille jamais ses fichiers de lui-même.
-  const rechercheFichiers = demandeLocale(req) ? demandeRechercheFichiers(questionBrute) : null;
+  const rechercheFichiers =
+    petit && demandeLocale(req) ? demandeRechercheFichiers(questionBrute) : null;
   if (rechercheFichiers)
     return NextResponse.json({
       reponse: messageRecherche(rechercheFichiers, await chercherFichiers(rechercheFichiers)),
@@ -188,7 +275,7 @@ ${dernier.content}`;
     });
   // Actions simples sur SolidWorks (fermer…) : faites par code et vérifiées, pas en cliquant.
   const actionSw =
-    dernierMessage && demandeLocale(req)
+    petit && dernierMessage && demandeLocale(req)
       ? await actionSolidWorks(
           questionBrute,
           lireEnv,
@@ -201,11 +288,11 @@ ${dernier.content}`;
   // Pièce : construire seulement sur une vraie demande. Une question ou une négation (« je n'ai pas demandé de
   // modéliser ») repart en conversation ; un assemblage complexe ou une demande sans cote reçoit une réponse honnête.
   const textePiece = demandePiece ?? questionBrute;
+  let coteLibre = false;
   // Aussi les objets complexes demandés (« fais un drone S500 ») : sinon le modèle répondait « j'ai créé le drone ».
   // « oui » après un plan de pièces : chaque pièce est construite, mesurée et vérifiée, puis Six fait le bilan.
-  const piecesValidees = demandeLocale(req)
-    ? planAConfirmer(parsed.data.messages, questionBrute)
-    : null;
+  const piecesValidees =
+    petit && demandeLocale(req) ? planAConfirmer(parsed.data.messages, questionBrute) : null;
   if (piecesValidees) {
     const dossierPlan = parsed.data.pontEspace
       ? ''
@@ -213,26 +300,67 @@ ${dernier.content}`;
     const faites = await construirePlan(piecesValidees, lireEnv, dossierPlan || undefined);
     return NextResponse.json({ reponse: messageConstruction(faites), demo: false });
   }
-  if (concernePiece(textePiece) && demandeLocale(req)) {
+  // « Invente » / « va voir sur internet » après « quelles dimensions ? » : Six s'informe sur l'objet demandé
+  // juste avant et propose un plan de pièces avec des cotes, à valider (au lieu de répondre qu'il ne peut pas).
+  const pieceLibre =
+    petit && demandeLocale(req) ? pieceALaisserChoisir(parsed.data.messages, questionBrute) : null;
+  const dossierCao = async () =>
+    parsed.data.pontEspace
+      ? undefined
+      : (await espaceAutorise(req, parsed.data.dossier).catch(() => '')) || undefined;
+  // Remarque sur la pièce qu'il vient de faire (« c'est une sphère », « il suffit d'un quart de cercle ») : Six la
+  // reconstruit lui-même avec la remarque, au lieu de laisser l'agent répondre qu'il ne peut pas.
+  const remarque =
+    petit && !pieceLibre && demandeLocale(req) && process.platform === 'win32'
+      ? remarqueSurPiece(parsed.data.messages, questionBrute)
+      : null;
+  if (remarque) {
+    const piece = await modeliser(remarque, lireEnv, await dossierCao());
+    if (piece)
+      return NextResponse.json({
+        reponse: `Merci, c'est noté. ${resumeCao(piece, remarque)}`,
+        demo: false,
+      });
+  }
+  const objetSeul =
+    petit && !pieceLibre && !remarque && demandeLocale(req) && estNomDObjet(questionBrute)
+      ? objetEnCours([...parsed.data.messages, { role: 'user', content: '' }])
+      : null;
+  if (objetSeul && objetSeul !== questionBrute && /^Fais /.test(objetSeul)) {
+    const bilan = await concevoirEtConstruire(objetSeul, lireEnv, await dossierCao());
+    if (bilan) return NextResponse.json({ reponse: bilan, demo: false });
+  }
+  if (pieceLibre) {
+    const bilan = await concevoirEtConstruire(pieceLibre, lireEnv, await dossierCao());
+    return NextResponse.json({
+      reponse: bilan ?? reponseSansConstruction('hors_portee', pieceLibre),
+      demo: false,
+    });
+  }
+  const plusieursEtapes = demandeEnPlusieursEtapes(questionBrute);
+  if (petit && !plusieursEtapes && concernePiece(textePiece) && demandeLocale(req)) {
     const intention = intentionCao(textePiece);
     if (intention === 'construire') fixerSpecialite('arriere_plan');
     else if (intention === 'pas_une_demande') fixerSpecialite('conversation');
     else if (intention === 'hors_portee') {
-      // Objet complexe : le chercheur trouve ce que c'est, le chef le découpe en pièces simples, la personne valide.
-      const plan = await planifierObjet(textePiece, lireEnv);
+      // Objet complexe : le chercheur s'informe, le chef découpe, le modélisateur construit — entre eux, sans
+      // redemander à la personne ; elle reçoit le bilan (sources, cotes choisies, mesures).
+      const bilan = await concevoirEtConstruire(textePiece, lireEnv, await dossierCao());
       return NextResponse.json({
-        reponse: plan ? messagePlan(plan) : reponseSansConstruction(intention, textePiece),
+        reponse: bilan ?? reponseSansConstruction(intention, textePiece),
         demo: false,
       });
-    } else
-      return NextResponse.json({
-        reponse: reponseSansConstruction(intention, textePiece),
-        demo: false,
-      });
+    } else {
+      // Forme simple sans cotes : Six choisit des cotes courantes et construit (il le dit dans son bilan).
+      fixerSpecialite('arriere_plan');
+      coteLibre = true;
+    }
   }
   if (
+    petit &&
     !actionSw &&
     specialiteCourante() === 'arriere_plan' &&
+    !plusieursEtapes &&
     dernierMessage &&
     demandeLocale(req)
   ) {
@@ -240,7 +368,9 @@ ${dernier.content}`;
       ? ''
       : await espaceAutorise(req, parsed.data.dossier).catch(() => '');
     const piece = await modeliser(
-      demandePiece ?? questionBrute,
+      coteLibre
+        ? `${demandePiece ?? questionBrute}\n(Aucune cote donnée : choisis des dimensions courantes et réalistes, en mm.)`
+        : (demandePiece ?? questionBrute),
       lireEnv,
       dossierLocal || undefined,
     );
@@ -261,6 +391,8 @@ ${dernier.content}`;
   // Chat de l'app de bureau : une demande qui passe par le web (ouvrir un site, chercher, cliquer…) est confiée à
   // l'agent avec le navigateur interne, sans espace de travail ni fichiers.
   const derniereQuestion = parsed.data.messages.at(-1)?.content ?? '';
+  // Tâche de l'agent : les messages envoyés pendant le travail y sont déposés (lib/agent/messages-arrives.ts).
+  const tache = parsed.data.tache;
   // App de bureau, compte connecté : Six peut piloter l'ordinateur (le résultat de chaque action revient du même
   // compte, voir lib/agent/pont-ordinateur.ts).
   const compte = a.utilisateur?.id;
@@ -277,11 +409,66 @@ ${dernier.content}`;
     ((!ordinateurPermis &&
       (specialiteCourante() === 'ordinateur' ||
         (specialiteCourante() === 'arriere_plan' && parsed.data.mode !== 'sixtouch'))) ||
-      concernePiece(questionBrute));
+      (concernePiece(questionBrute) && !ordinateurPermis));
   if (sansMoyenDAgir && dernierMessage)
     dernierMessage.content = `${CONSIGNE_SANS_ACTION}\n\nDemande actuelle :\n${dernierMessage.content}`;
   if (process.env.NODE_ENV !== 'production' && parsed.data.ordinateur)
     console.info(`[ordinateur] demandé par l'app de bureau ; compte connecté : ${Boolean(compte)}`);
+  // SolidWorks sur cet ordinateur : l'agent peut construire une pièce lui-même (outil modeliser_piece), au lieu
+  // de répondre qu'il ne peut pas ouvrir SolidWorks quand la phrase n'a pas été reconnue comme une demande de pièce.
+  // Six en ligne : le serveur écrit la pièce (Claude) et l'app de bureau la construit dans le SolidWorks de la
+  // personne (apps/bureau/cao.cjs) ; aucune clé ni aucun modèle sur l'ordinateur.
+  // La photo jointe au message (l'objet à modéliser) va aussi au modélisateur : il voit ce que la personne montre.
+  const images = [...(parsed.data.images ?? [])];
+  /** Messages reçus en plein travail : leurs photos rejoignent celles que voit le modélisateur. */
+  const recevoirArrivees = (tache: string) => {
+    const m = prendreMessages(tache);
+    for (const a of m) if (a.images?.length) images.unshift(...a.images);
+    images.splice(8);
+    return m;
+  };
+  const outilCao = (dossier?: string, envoyer?: (o: unknown) => void) => {
+    if (demandeLocale(req) && process.platform === 'win32')
+      return {
+        modeliser: async (d: string) => {
+          const p = await modeliser(d, lireEnv, dossier, fetch, true, undefined, images);
+          return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
+        },
+      };
+    if (!envoyer || !ordinateurPermis || !compte || !lireEnv('ANTHROPIC_API_KEY')) return undefined;
+    return {
+      modeliser: async (d: string) => {
+        let raison = '';
+        const p = await modeliser(
+          d,
+          lireEnv,
+          dossier,
+          fetch,
+          true,
+          async (programme) => {
+            const texte = await demanderAuClient(
+              compte,
+              envoyer,
+              { action: 'cao', programme, ...(dossier ? { dossier } : {}) },
+              req.signal,
+              'ordinateur',
+              240_000,
+            );
+            try {
+              return JSON.parse(texte) as ResultatCao;
+            } catch {
+              raison = texte; // refus, SolidWorks absent, délai dépassé : on s'arrête là
+              return null;
+            }
+          },
+          images,
+        );
+        return p
+          ? resumeCao(p, d)
+          : `SolidWorks n’a pas pu construire cette pièce${raison ? ` : ${raison}` : '.'}`;
+      },
+    };
+  };
   const ordinateurPour = (envoyer: (o: unknown) => void) =>
     ordinateurPermis && compte
       ? {
@@ -296,22 +483,33 @@ ${dernier.content}`;
     parsed.data.vocal !== true &&
     !process.env.VERCEL &&
     agentDisponible() &&
-    (demandeNavigation(questionBrute) || (ordinateurPermis && demandeOrdinateur(questionBrute)))
+    (!petit ||
+      demandeNavigation(questionBrute) ||
+      specialiteCourante() === 'recherche' ||
+      plusieursEtapes ||
+      (ordinateurPermis && (demandeOrdinateur(questionBrute) || concernePiece(questionBrute))))
   ) {
     const messages = parsed.data.messages;
     const encodeur = new TextEncoder();
     const flux = new ReadableStream<Uint8Array>({
       async start(c) {
+        if (tache) ouvrirTache(tache); // les messages envoyés pendant le travail arrivent ici
         const envoyer = (o: unknown) => c.enqueue(encodeur.encode(`${JSON.stringify(o)}\n`));
         try {
+          const budget = await preparerBudget(envoyer);
+          if (montee) envoyer({ type: 'etape', texte: ANNONCE_MONTEE });
           const r = await executerAgent({
+            budget,
             historique: messages.slice(0, -1),
             question: derniereQuestion,
             images: parsed.data.images,
             premium: a.illimite,
             ctx: {
               espace: '', // le Chat n'a pas d'espace de travail
-              ordinateur: ordinateurPour(envoyer),
+              // Le Chat génère (pièces, documents…) et agit dans le navigateur interne, jamais sur l'ordinateur : ça,
+              // c'est Cosinus, l'agent complet.
+              ordinateur: undefined,
+              cao: outilCao(undefined, envoyer),
               navigateur: {
                 session: parsed.data.navigateurSession,
                 surEtat: (etat: { session: string; url: string }) =>
@@ -321,9 +519,12 @@ ${dernier.content}`;
             surEtape: (texte) => envoyer({ type: 'etape', texte }),
             surAction: (action) => envoyer({ type: 'action', action }),
             annulation: req.signal,
+            arrivees: () => (tache ? recevoirArrivees(tache) : []),
           });
           envoyer({
             type: 'fin',
+            // Messages arrivés trop tard pour cette tâche : l'app les envoie ensuite, rien n'est perdu.
+            nonRecus: tache ? fermerTache(tache) : [],
             reponse: corrigerIdentite(r.reponse),
             etapes: r.etapes,
             actions: r.actions,
@@ -334,6 +535,7 @@ ${dernier.content}`;
           envoyer({
             type: 'erreur',
             error: e instanceof ProviderError ? e.message : 'Erreur inattendue. Réessayez.',
+            nonRecus: tache ? fermerTache(tache) : [],
           });
         } finally {
           c.close();
@@ -399,6 +601,7 @@ ${dernier.content}`;
         : [];
     const flux = new ReadableStream<Uint8Array>({
       async start(c) {
+        if (tache) ouvrirTache(tache); // les messages envoyés pendant le travail arrivent ici
         const envoyer = (o: unknown) => c.enqueue(encodeur.encode(`${JSON.stringify(o)}\n`));
         try {
           if (cloud)
@@ -406,7 +609,10 @@ ${dernier.content}`;
               type: 'etape',
               texte: `Six travaille dans le Cloud : « ${cloud.env.nom} »${cloud.env.depot_github ? ` (${cloud.env.depot_github})` : ''}`,
             });
+          const budget = await preparerBudget(envoyer);
+          if (montee) envoyer({ type: 'etape', texte: ANNONCE_MONTEE });
           const r = await executerAgent({
+            budget,
             historique: messages.slice(0, -1),
             question: derniere.content,
             skill: parsed.data.skill,
@@ -419,6 +625,7 @@ ${dernier.content}`;
                 ? { pont: creerPontEspace(compte, envoyer, temporaire, req.signal) }
                 : {}),
               ordinateur: cloud ? undefined : ordinateurPour(envoyer),
+              cao: cloud ? undefined : outilCao(espace || undefined, envoyer),
               // Environnement relié à un projet Supabase : Six y applique du SQL, après l'accord de la personne.
               ...(cloud?.env.supabase_projet && compte
                 ? {
@@ -437,7 +644,7 @@ ${dernier.content}`;
                           return 'La personne a refusé ce script : ne l’applique pas et demande-lui ce qu’elle souhaite.';
                         const chiffre = await lireLienSupabase(compte);
                         if (!chiffre)
-                          return 'Supabase n’est pas relié : la personne doit le relier dans Réglages → Cloud.';
+                          return 'Supabase n’est pas relié : la personne doit le relier dans Réglages → Plug-ins.';
                         return executerSql(
                           ouvrirSecret(chiffre, `supabase:${compte}`),
                           projet,
@@ -463,9 +670,12 @@ ${dernier.content}`;
             surPlan: (taches) => envoyer({ type: 'plan', taches }),
             surAction: (action) => envoyer({ type: 'action', action }),
             annulation: req.signal,
+            arrivees: () => (tache ? recevoirArrivees(tache) : []),
           });
           envoyer({
             type: 'fin',
+            // Messages arrivés trop tard pour cette tâche : l'app les envoie ensuite, rien n'est perdu.
+            nonRecus: tache ? fermerTache(tache) : [],
             reponse:
               corrigerIdentite(r.reponse) ||
               'Travail terminé, mais Six n’a pas écrit de résumé. Regardez vos fichiers.',
@@ -481,6 +691,7 @@ ${dernier.content}`;
           envoyer({
             type: 'erreur',
             error: e instanceof ProviderError ? e.message : 'Erreur inattendue. Réessayez.',
+            nonRecus: tache ? fermerTache(tache) : [],
           });
         }
         if (temporaire) await rm(temporaire, { recursive: true, force: true }).catch(() => {});
@@ -499,7 +710,7 @@ ${dernier.content}`;
                   const env = travail.env;
                   try {
                     const lien = await lireLienGithub(travail.userId);
-                    if (!lien) throw new ErreurGithub('Reliez GitHub dans Réglages → Cloud.');
+                    if (!lien) throw new ErreurGithub('Reliez GitHub dans Réglages → Plug-ins.');
                     const url = await publierSurGithub(
                       await jetonInstallation(lien.installation_id),
                       env.depot_github ?? '',
@@ -548,8 +759,25 @@ ${dernier.content}`;
       parsed.data.vocal === true,
       fournisseur,
     );
-    return NextResponse.json({ ...resultat, usage: lireUsage(), modele: lireModele() });
+    return NextResponse.json({
+      ...resultat,
+      ...(montee ? { reponse: `${resultat.reponse}\n\n_${ANNONCE_MONTEE}_` } : {}),
+      usage: lireUsage(),
+      modele: lireModele(),
+    });
   } catch (e) {
     return providerFail(e);
   }
+}
+
+/** La traduction n'est ajoutée que si elle dit autre chose que les mots de la personne. */
+function traductionUtile(question: string, comprise: string): boolean {
+  const n = (t: string) =>
+    t
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  return Boolean(comprise) && n(comprise) !== n(question);
 }

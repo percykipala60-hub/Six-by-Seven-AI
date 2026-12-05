@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { ConduiteSchema, EffortSchema, GammeSchema } from './reglages-modele';
 import { CapacitesSchema } from './capacites';
+import { RESUME_MAX } from './memoire-discussion';
 import { parseStyle } from './prompt';
 import { CANAUX, LONGUEURS, MAX_CHARS, SITUATIONS, TONS } from './types';
 
@@ -65,7 +67,31 @@ export type ImageJointe = z.infer<typeof ImageJointeSchema>;
 const FournisseurChatSchema = z.enum(['claude', 'openrouter']);
 export type FournisseurChat = z.infer<typeof FournisseurChatSchema>;
 
+/**
+ * Comment la demande a été saisie : chaque moteur de voix fait ses propres fautes (Six Interprète en tient compte).
+ * Absent = tapée au clavier.
+ */
+export const SourceSaisieSchema = z.enum([
+  'clavier',
+  'dictee-navigateur',
+  'dictee-telephone',
+  'transcription-bureau',
+  'transcription-web',
+]);
+export type SourceSaisie = z.infer<typeof SourceSaisieSchema>;
+
+export const TACHE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
 export const ChatBodySchema = z.object({
+  /** Identifiant de la tâche (choisi par l'app) : les messages envoyés pendant le travail y sont déposés. */
+  tache: z.string().regex(TACHE_ID).optional(),
+  /** Résumé des messages anciens de la discussion (mémoire compactée, lib/memoire-discussion.ts). */
+  resume: z.string().trim().min(1).max(RESUME_MAX).optional(),
+  saisie: SourceSaisieSchema.optional(),
+  /** Sous la barre de saisie : Mercure / Vénus / Pluton, l'effort, et la façon de faire de Cosinus. */
+  gamme: GammeSchema.optional(),
+  effort: EffortSchema.optional(),
+  conduite: ConduiteSchema.optional(),
   fournisseur: FournisseurChatSchema.optional(),
   navigateurSession: z.string().uuid().optional(),
   projetId: z.string().uuid().optional(),
@@ -120,3 +146,25 @@ export const AchatAppleBodySchema = z.object({
     .max(20_000)
     .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/),
 });
+
+/** Compacter une discussion : l'ancien résumé (s'il existe) et la partie à résumer. */
+export const ResumeBodySchema = z.object({
+  resume: z.string().trim().max(RESUME_MAX).optional(),
+  /** « /compacter garde surtout les chiffres » : ce sur quoi la personne veut que le résumé insiste. */
+  consigne: z.string().trim().max(500).optional(),
+  extrait: z.string().trim().min(1).max(40_000),
+});
+
+/** Message envoyé pendant que Six travaille sur une tâche (lib/agent/messages-arrives.ts). */
+export const AjoutBodySchema = z
+  .object({
+    tache: z.string().regex(TACHE_ID),
+    texte: z.string().trim().max(CHAT_MAX_CONTENT),
+    /** Photos jointes au message envoyé pendant le travail : Six les voit aussitôt, comme le texte. */
+    images: z
+      .array(ImageJointeSchema)
+      .max(CHAT_IMAGES_MAX)
+      .refine((l) => l.reduce((n, i) => n + i.data.length, 0) <= CHAT_IMAGES_TOTAL_MAX)
+      .optional(),
+  })
+  .refine((b) => b.texte.length > 0 || Boolean(b.images?.length), 'Message vide.');

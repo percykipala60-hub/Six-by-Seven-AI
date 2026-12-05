@@ -6,8 +6,9 @@
  *  4) chaque pièce est construite dans SolidWorks, mesurée et vérifiée (lib/agent/cao.ts), puis Six résume.
  * Les messages de plan et de résultat sont écrits par Six (pas de modèle de langage pour les annoncer).
  */
-import { intentionCao, modeliser, type PieceConstruite } from './cao';
+import { intentionCao, modeliser, nomObjet, type PieceConstruite } from './cao';
 import { lirePage } from './outils';
+import { rechercherWeb } from './recherche-web';
 
 type Env = (n: string) => string | undefined;
 
@@ -15,31 +16,8 @@ export type PieceDuPlan = { nom: string; quantite: number; demande: string };
 export type PlanObjet = { objet: string; resume: string; sources: string[]; pieces: PieceDuPlan[] };
 
 const MARQUE_PLAN = 'Plan de pièces (à valider)';
-const UA = 'Mozilla/5.0 (compatible; Six/1.0; assistant de recherche)';
 
-/** Recherche web (DuckDuckGo, version HTML sans clé) : les premières adresses de résultats. */
-export async function rechercherWeb(requete: string, n = 4): Promise<string[]> {
-  try {
-    const r = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(requete)}`, {
-      headers: { 'user-agent': UA, accept: 'text/html' },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!r.ok) return [];
-    const html = await r.text();
-    const liens = [...html.matchAll(/class="result__a"[^>]*href="([^"]+)"/g)]
-      .map((m) => {
-        const brut = m[1].replace(/&amp;/g, '&');
-        const u = /[?&]uddg=([^&]+)/.exec(brut)?.[1];
-        return u ? decodeURIComponent(u) : brut.startsWith('http') ? brut : '';
-      })
-      .filter(
-        (u) => u.startsWith('https://') && !/duckduckgo\.com|youtube\.com|facebook\.com/.test(u),
-      );
-    return [...new Set(liens)].slice(0, n);
-  } catch {
-    return [];
-  }
-}
+export { rechercherWeb } from './recherche-web';
 
 /** Le chercheur : ce qu'est l'objet, d'après les meilleures pages trouvées. */
 export async function chercher(objet: string): Promise<{ notes: string; sources: string[] }> {
@@ -133,12 +111,7 @@ export async function planifierObjet(
   env: Env,
   appeler: typeof fetch = fetch,
 ): Promise<PlanObjet | null> {
-  const objet = demande
-    .replace(
-      /^\s*(fais|fait|cr[ée]e|mod[ée]lise|dessine|construis)[- ]?(moi)?\s*(un|une|le|la)?\s*/i,
-      '',
-    )
-    .trim();
+  const objet = nomObjet(demande);
   const { notes, sources } = await chercher(objet || demande);
   const d = await decouper(demande, notes, env, appeler);
   return d ? { objet: objet || demande, resume: d.resume, sources, pieces: d.pieces } : null;
@@ -217,10 +190,22 @@ export function messageConstruction(
     );
   });
   const dossier = r.find((x) => x.resultat)?.resultat?.dossier;
-  return (
-    `${ok} pièce${ok > 1 ? 's' : ''} sur ${r.length} construite${ok > 1 ? 's' : ''} et vérifiée${ok > 1 ? 's' : ''} dans SolidWorks :\n` +
-    `${lignes.join('\n')}` +
-    (dossier ? `\n\nFichiers enregistrés dans « ${dossier} ». ` : '\n\n') +
-    'Les pièces identiques (×2, ×4…) sont construites une fois : il suffit de les répéter à l’assemblage.'
-  );
+  void dossier;
+  return `${ok}/${r.length} pièce${r.length > 1 ? 's' : ''} construite${ok > 1 ? 's' : ''} dans SolidWorks :\n${lignes.join('\n')}`;
+}
+
+/**
+ * Les spécialistes se concertent sans redemander à la personne : le chercheur s'informe, le chef découpe, le
+ * modélisateur construit chaque pièce, puis Six fait un seul bilan (sources, cotes choisies, mesures réelles).
+ */
+export async function concevoirEtConstruire(
+  demande: string,
+  env: Env,
+  dossier?: string,
+): Promise<string | null> {
+  const plan = await planifierObjet(demande, env);
+  if (!plan || !plan.pieces.length) return null;
+  const faites = await construirePlan(plan.pieces, env, dossier);
+  // Bilan court : ce qui est construit et ses mesures, sans raconter les recherches.
+  return messageConstruction(faites);
 }

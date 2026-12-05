@@ -1,0 +1,127 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const { creerAgent, libelle, environnementPropre } = require('./agent.cjs');
+
+test('aucune clé ni réglage d’IA de l’ordinateur ne passe au moteur', () => {
+  process.env.ANTHROPIC_API_KEY = 'cle-secrete';
+  process.env.OPENAI_API_KEY = 'autre-cle';
+  process.env.MON_TOKEN = 'jeton';
+  process.env.CLAUDE_CONFIG_DIR = 'ailleurs';
+  const env = environnementPropre();
+  for (const n of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'MON_TOKEN', 'CLAUDE_CONFIG_DIR'])
+    assert.equal(env[n], undefined, n);
+  assert.ok(env.PATH || env.Path);
+});
+
+test('le relais local refuse tout appel sans le secret du moteur, et transmet avec le jeton du compte', async () => {
+  const recus = [];
+  const serveur = http.createServer((req, res) => {
+    recus.push({ url: req.url, auth: req.headers.authorization });
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"input_tokens":3}');
+  });
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r));
+  const agent = creerAgent({
+    origine: `http://127.0.0.1:${serveur.address().port}`,
+    jeton: async () => 'jeton-du-compte',
+    demanderAccord: async () => 'non',
+    envoyer: () => {},
+    dossierConfig: '.',
+  });
+  const port = await agent._relais();
+  const sans = await fetch(`http://127.0.0.1:${port}/v1/messages/count_tokens`, {
+    method: 'POST',
+    body: '{}',
+  });
+  assert.equal(sans.status, 401);
+  assert.equal(recus.length, 0);
+  const avec = await fetch(`http://127.0.0.1:${port}/v1/messages/count_tokens`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${agent._secret}`, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(avec.status, 200);
+  assert.deepEqual(recus, [
+    { url: '/api/relais-agent/v1/messages/count_tokens', auth: 'Bearer jeton-du-compte' },
+  ]);
+  const autre = await fetch(`http://127.0.0.1:${port}/v1/models`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${agent._secret}` },
+  });
+  assert.equal(autre.status, 404);
+  agent.fermer();
+  serveur.close();
+});
+
+test('les étapes s’affichent au nom de Six', () => {
+  assert.equal(libelle('Read', { file_path: 'C:\\x\\plan.docx' }).texte, 'Six lit « plan.docx »');
+  assert.equal(libelle('Bash', { command: 'npm test' }).genre, 'commande');
+  assert.equal(libelle('WebSearch', { query: 'Goma' }).genre, 'recherche');
+});
+
+test('l’outil « ordinateur » rend la capture comme une image, et dit où Six travaille', () => {
+  const { resultatOrdinateur } = require('./agent.cjs');
+  const r = resultatOrdinateur({ app: 'notepad', image: 'data:image/jpeg;base64,QUJD' });
+  assert.deepEqual(r.content[0], { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' });
+  assert.equal(r.content[1].text, '{"app":"notepad"}');
+  assert.equal(resultatOrdinateur({ fait: 'ok' }).content[0].text, '{"fait":"ok"}');
+  assert.equal(
+    libelle('mcp__six__ordinateur', { action: 'ouvrir', app: 'Bloc-notes' }).texte,
+    'Six ouvre « Bloc-notes »',
+  );
+  assert.equal(
+    libelle('mcp__six__ordinateur', { action: 'cliquer', element: 'e3' }).texte,
+    'Six travaille dans la fenêtre',
+  );
+});
+
+test('jamais de message brut de l’API en anglais devant la personne', () => {
+  const { reponsePropre } = require('./agent.cjs');
+  assert.match(reponsePropre('Credit balance is too low'), /momentanément indisponible/);
+  assert.match(reponsePropre('API Error: 500 {"type":"error"}'), /n’a pas pu répondre/);
+  assert.equal(reponsePropre('Voici ton CV.'), 'Voici ton CV.');
+  assert.equal(
+    reponsePropre(
+      'API Error: 402 {"error":"Vous avez atteint la limite de cette session. Elle se renouvelle dans 2 h."}',
+    ),
+    'Vous avez atteint la limite de cette session. Elle se renouvelle dans 2 h.',
+  );
+});
+
+test('« Sans restrictions » ne laisse jamais passer une commande dangereuse sans accord', async () => {
+  const demandes = [];
+  const agent = creerAgent({
+    origine: 'http://127.0.0.1:9',
+    jeton: async () => '',
+    demanderAccord: async (d) => {
+      demandes.push(d.texte);
+      return 'non';
+    },
+    envoyer: () => {},
+    dossierConfig: '.',
+  });
+  const p = agent._permission;
+  assert.equal((await p('Bash', { command: 'npm test' }, {}, true)).behavior, 'allow');
+  assert.equal(
+    (await p('Bash', { command: 'Remove-Item C:/dossier -Recurse -Force' }, {}, true)).behavior,
+    'deny',
+  );
+  assert.equal((await p('Bash', { command: 'format D:' }, {}, true)).behavior, 'deny');
+  assert.equal((await p('Bash', { command: 'npm test' }, {}, false)).behavior, 'deny');
+  assert.equal(demandes.length, 3);
+  agent.fermer();
+});
+
+test('le fichier livré nommé dans la réponse devient une carte (dans le dossier seulement)', () => {
+  const { fichiersNommes } = require('./agent.cjs');
+  const existe = (f) => /Rapport|plan/.test(f);
+  const texte = String.raw`Fichier : ${'`'}C:\Users\moi\siteg7\Rapport_Premiere_Guerre.docx${'`'} et C:/Users/moi/siteg7/plan.pdf, ailleurs : C:\Windows\Rapport.docx, absent : C:\Users\moi\siteg7\absent.pdf`;
+  const r = fichiersNommes(texte, 'C:/Users/moi/siteg7', existe).map((f) =>
+    f.split(String.fromCharCode(92)).join('/'),
+  );
+  assert.deepEqual(r, [
+    'C:/Users/moi/siteg7/Rapport_Premiere_Guerre.docx',
+    'C:/Users/moi/siteg7/plan.pdf',
+  ]);
+});

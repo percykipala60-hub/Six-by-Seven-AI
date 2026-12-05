@@ -6,14 +6,23 @@ import { lirePartage, type PartageLu } from '@/lib/cloud';
 import { PRODUIT } from '@/lib/marque';
 
 /**
- * Lecture d'une discussion partagée depuis le Cloud de Six (/partage/<id>), sans compte. Texte seul, affiché
- * tel quel (jamais interprété comme du HTML).
+ * Lecture d'une discussion partagée (/partage/<id>), sans compte et sans droit d'écriture. Texte seul, affiché
+ * tel quel (jamais interprété comme du HTML). En direct : les nouvelles réponses apparaissent toutes seules.
  */
 export function PartageVue({ id }: { id: string }) {
   const [p, setP] = useState<PartageLu | null | undefined>(undefined);
   useEffect(() => {
     void lirePartage(id).then(setP);
+    // En direct : la page relit le lien toutes les 8 s (seulement quand elle est à l'écran).
+    const minuteur = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void lirePartage(id).then((nouveau) => {
+        if (nouveau) setP(nouveau);
+      });
+    }, 8000);
+    return () => clearInterval(minuteur);
   }, [id]);
+  const enDirect = Boolean(p?.maj_le && Date.now() - new Date(p.maj_le).getTime() < 10 * 60_000);
 
   const date = (iso: string) =>
     new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -37,7 +46,9 @@ export function PartageVue({ id }: { id: string }) {
         <article>
           <h1>{p.titre}</h1>
           <p className="partage-info">
-            Discussion partagée le {date(p.cree_le)} · disponible jusqu’au {date(p.expire_le)}
+            {enDirect && <span className="partage-direct">En direct</span>}
+            Discussion partagée le {date(p.cree_le)} · lecture seule · disponible jusqu’au{' '}
+            {date(p.expire_le)}
           </p>
           <div className="partage-fil">
             {(p.contenu.messages ?? []).map((m, i) => (

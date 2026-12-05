@@ -17,7 +17,13 @@ import { ActionsAgent } from './ActionsAgent';
 import { PlanTaches } from './PlanTaches';
 import { FormulaireConnexion } from './Connexion';
 import { Icon } from './Icon';
-import { autoriserNotifications } from '@/lib/preferences';
+import { etatNotifications } from '@/lib/autorisations';
+import {
+  autoriserNotifications,
+  contenuNotificationFin,
+  envoyerNotification,
+  lirePrefsNotifications,
+} from '@/lib/preferences';
 
 const CLE_PREVENIR = 'six-remote-prevenir';
 
@@ -82,28 +88,20 @@ export function RemoteDirect() {
   const [fini, setFini] = useState('');
   const etatsAvant = useRef(new Map<string, boolean>());
   useEffect(() => {
-    setPrevenir(localStorage.getItem(CLE_PREVENIR) === '1');
+    // Les notifications autorisées pour toute l'app valent aussi ici : pas de second « oui » sur le téléphone.
+    if (localStorage.getItem(CLE_PREVENIR) === '1') setPrevenir(true);
+    else if (lirePrefsNotifications().finReponse)
+      void etatNotifications().then((e) => setPrevenir(e === 'oui'));
   }, []);
   useEffect(() => {
     for (const id of terminees(etatsAvant.current, liste)) {
       const d = liste.find((x) => x.discussion === id);
       if (!d || !prevenir) continue;
       const derniere = [...d.messages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
-      const extrait = derniere.replace(/\s+/g, ' ').trim();
-      if (
-        document.hidden &&
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted'
-      ) {
-        try {
-          new Notification(`Six a fini : ${d.titre || 'Discussion'}`, {
-            body: extrait.length > 120 ? extrait.slice(0, 119) + '…' : extrait,
-            icon: '/icon.png',
-            tag: 'six-remote-' + id,
-          });
-        } catch {
-          /* notifications refusées par l'appareil */
-        }
+      if (document.hidden) {
+        // Téléphone (app native) ou navigateur : envoyerNotification choisit la bonne notification.
+        const contenu = contenuNotificationFin(d.titre || 'Discussion', derniere);
+        envoyerNotification(contenu.titre, contenu.texte, 'six-remote-' + id);
       } else setFini(d.titre || 'Discussion');
     }
     etatsAvant.current = new Map(liste.map((d) => [d.discussion, d.occupe]));

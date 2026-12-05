@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Groupe, LigneChoix, LigneInfo } from './Liste';
-import { dansAppNative, dateFin, lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
+import {
+  dansAppNative,
+  dateFin,
+  lireEtatPremium,
+  type EtatPremium,
+  type OffrePremium,
+} from '@/lib/premium-client';
 import {
   acheterApple,
   achatsAppleSurCetAppareil,
@@ -24,8 +30,8 @@ export function PremiumVue() {
   const [charge, setCharge] = useState(true);
   const [natif, setNatif] = useState(false);
   const [appleIci, setAppleIci] = useState(false);
-  const [prixA, setPrixA] = useState<Partial<Record<'7j' | '30j', string>>>({});
-  const [offre, setOffre] = useState<'7j' | '30j'>('30j');
+  const [prixA, setPrixA] = useState<Partial<Record<string, string>>>({});
+  const [offre, setOffre] = useState<OffrePremium['id']>('30j');
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState('');
   const [info, setInfo] = useState('');

@@ -18,7 +18,7 @@
  */
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { existsSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const {
   app,
@@ -30,11 +30,13 @@ const {
   dialog,
   powerSaveBlocker,
   protocol,
+  screen,
 } = require('electron');
 const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
+const { creerAgent } = require('./agent.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
@@ -55,8 +57,36 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 let espaceLocal = null;
+// Windows : nom de l'app sur ses notifications (en développement, Windows exige le chemin de l'exécutable).
+if (process.platform === 'win32')
+  app.setAppUserModelId(app.isPackaged ? 'com.six.app' : process.execPath);
 const instancePrincipale = app.requestSingleInstanceLock();
 const profils = instancePrincipale ? require('./profils.cjs').preparerProfils(ORIGINE_APP) : null;
+// ---------- Accord du micro ----------
+// Donné une fois pour toute l'app (03/12 : il était redemandé à chaque discussion / relance) : « Toujours » est
+// gardé sur l'ordinateur, « Une fois » vaut jusqu'à la fermeture de l'app (fichier six-micro.json).
+const fichierMicro = () => path.join(app.getPath('userData'), 'six-micro.json');
+let microSession = false;
+function microAutorise() {
+  if (microSession) return true;
+  try {
+    return JSON.parse(readFileSync(fichierMicro(), 'utf8')).micro === 'toujours';
+  } catch {
+    return false;
+  }
+}
+function retenirMicro(choix) {
+  if (choix !== 'toujours' && choix !== 'une-fois') return;
+  microSession = true;
+  if (choix === 'toujours') {
+    try {
+      writeFileSync(fichierMicro(), JSON.stringify({ micro: 'toujours' }));
+    } catch {
+      /* dossier de l'app en lecture seule : l'accord vaut jusqu'à la fermeture */
+    }
+  }
+}
+
 let moteurVocal = null;
 const URL_VOIX = 'http://127.0.0.1:8765';
 const LANGUES_VOIX = new Set(['fr', 'en', 'es', 'de', 'zh', 'ln', 'sw', 'auto']);
@@ -81,6 +111,7 @@ async function demarrerMoteurVocal() {
   });
 }
 app.on('before-quit', () => {
+  agent.fermer();
   terminaux.toutFermer();
   moteurVocal?.kill();
   ordinateur.arreter();
@@ -106,13 +137,51 @@ const web = (u) => {
   }
 };
 
+/**
+ * Fenêtres cachées qui traitent une discussion écrite depuis le téléphone, sans l'ouvrir devant la personne
+ * (webContents → discussion). Elles ont les mêmes droits que la page de l'app (même origine, même preload).
+ */
+const travailleurs = new Map();
+const TRAVAIL_MAX_MS = 20 * 60_000;
+
+function travailArrierePlan(chemin) {
+  if (typeof chemin !== 'string' || !/^\/cosinus\?c=[\w-]{1,80}$/.test(chemin)) return false;
+  for (const c of travailleurs.values()) if (c === chemin) return true;
+  const f = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: ['--six-profils-v1', '--six-travailleur'],
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      backgroundThrottling: false,
+    },
+  });
+  const wc = f.webContents;
+  travailleurs.set(wc, chemin);
+  const fermer = () => {
+    travailleurs.delete(wc);
+    if (!f.isDestroyed()) f.destroy();
+  };
+  setTimeout(fermer, TRAVAIL_MAX_MS);
+  wc.on('will-navigate', (e, u) => {
+    if (new URL(u).origin !== ORIGINE_APP) e.preventDefault();
+  });
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.on('closed', () => travailleurs.delete(wc));
+  void wc.loadURL(ORIGINE_APP + chemin);
+  return true;
+}
+
 /** Le message vient-il bien de la page de l'app (et pas d'un site ouvert dans le navigateur) ? */
 function depuisApp(evenement) {
   try {
     return (
       fenetre !== null &&
       appli !== null &&
-      evenement.sender === appli.webContents &&
+      (evenement.sender === appli.webContents || travailleurs.has(evenement.sender)) &&
       new URL(evenement.senderFrame?.url ?? '').origin === ORIGINE_APP
     );
   } catch {
@@ -133,7 +202,100 @@ const ordinateur = creerOrdinateur({
   fenetre: () => fenetre,
   demander: demanderAccord,
   stockage: path.join(app.getPath('userData'), 'six-autorisations.json'),
+  // Commandes de Six (début, sortie au fil de l'eau, fin) vers l'onglet « Six » du terminal interne de l'app.
+  diffuserCommande: (e) => appli?.webContents.send('six:terminal-six', e),
 });
+
+// Moteur d'agent sur l'ordinateur, cerveau en ligne par le serveur de Six (agent.cjs). Le jeton du compte est relu
+// dans la page à chaque appel (toujours à jour, jamais gardé ici).
+const agent = creerAgent({
+  origine: ORIGINE_APP,
+  relais: process.env.SIX_RELAIS || '',
+  jeton: async () => {
+    if (!appli) return '';
+    const j = await appli.webContents.executeJavaScript(
+      'typeof window.sixJetonCompte === "function" ? window.sixJetonCompte() : ""',
+      true,
+    );
+    return typeof j === 'string' ? j : '';
+  },
+  demanderAccord: (d) => demanderAccord(d),
+  envoyer: (id, evenement) => {
+    if (evenement && (evenement.type === 'fin' || evenement.type === 'erreur')) fermerCompact(id);
+    else if (evenement && evenement.type === 'etape' && compact?.id === id)
+      etatCompact({ etape: evenement.texte });
+    appli?.webContents.send('six:agent', { id, evenement });
+  },
+  dossierConfig: path.join(app.getPath('userData'), 'moteur-agent'),
+  // Le moteur pilote l'ordinateur par le même module que l'agent en ligne ; la pastille compacte s'affiche.
+  ordinateur: async (args, id) => {
+    ouvrirCompact(id);
+    return ordinateur.piloter(args);
+  },
+  // Commandes du moteur : visibles dans l'onglet « Six » du terminal interne, comme celles de l'agent en ligne.
+  terminal: (e) => appli?.webContents.send('six:terminal-six', e),
+});
+
+// ---------- Pastille « Six utilise votre ordinateur » (compact.html) ----------
+// Toujours au-dessus, en haut au centre de l'écran, sans prendre le focus (Six travaille dans une autre fenêtre).
+/** @type {{ id: string, fenetre: BrowserWindow } | null} */
+let compact = null;
+
+function etatCompact(e) {
+  if (compact && !compact.fenetre.isDestroyed())
+    compact.fenetre.webContents.send('six:compact-etat', { ...e, theme });
+}
+
+function ouvrirCompact(id) {
+  if (compact && !compact.fenetre.isDestroyed()) {
+    compact.id = id;
+    return;
+  }
+  const { workArea } = screen.getPrimaryDisplay();
+  const largeur = 420;
+  const f = new BrowserWindow({
+    x: Math.round(workArea.x + (workArea.width - largeur) / 2),
+    y: workArea.y + 12,
+    width: largeur,
+    height: 64,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    show: false,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'compact-preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  f.setAlwaysOnTop(true, 'screen-saver');
+  f.webContents.on('will-navigate', (e) => e.preventDefault());
+  f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.once('ready-to-show', () => {
+    f.showInactive();
+    etatCompact({});
+  });
+  f.on('closed', () => {
+    if (compact?.fenetre === f) compact = null;
+  });
+  compact = { id, fenetre: f };
+  void f.loadFile(path.join(__dirname, 'compact.html'));
+}
+
+function fermerCompact(id) {
+  if (!compact || (id && compact.id !== id)) return;
+  const f = compact.fenetre;
+  compact = null;
+  if (!f.isDestroyed()) f.close();
+}
 
 // ---------- Demande d'accord (accord.html) ----------
 // Fenêtre séparée aux couleurs de Six, au-dessus de l'app : la page web ne peut ni la voir ni cliquer dedans.
@@ -149,6 +311,12 @@ let accordSuivant = 1;
  * l'a pas affichée dans la seconde (autre écran que le Chat ou Cosinus), dans une fenêtre d'accord à part.
  */
 function demanderAccord(demande) {
+  // La demande s'affiche devant : la fenêtre de Six revient au premier plan si elle était derrière ou réduite.
+  if (fenetre && !fenetre.isDestroyed()) {
+    if (fenetre.isMinimized()) fenetre.restore();
+    fenetre.show();
+    fenetre.focus();
+  }
   if (!appli) return demanderAccordFenetre(demande);
   const id = accordSuivant++;
   return new Promise((resoudre) => {
@@ -311,6 +479,7 @@ async function etatBarre() {
     origine: ORIGINE_APP,
     connecte: etatApp.connecte,
     cosinus: etatApp.cosinus && chemin.startsWith('/cosinus'),
+    chat: etatApp.chat === true && chemin.startsWith('/chat'),
     logo: `${ORIGINE_APP}/icon.png`,
     theme,
   });
@@ -486,16 +655,14 @@ function creerFenetre() {
       origine: ORIGINE_APP,
       demander: async (dossier) => {
         if (!fenetre) return false;
-        const choix = await dialog.showMessageBox(fenetre, {
-          type: 'question',
-          title: 'Espace de travail de Six',
-          message: `Autoriser Six à lire et enregistrer des fichiers dans « ${dossier} » ?`,
-          detail: 'Six ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
-          buttons: ['Autoriser', 'Refuser'],
-          defaultId: 0,
-          cancelId: 1,
+        // Carte d'autorisation de Six (conversation ou fenêtre aux couleurs de Six), pas la boîte de Windows.
+        const choix = await demanderAccord({
+          titre: 'Faire confiance à ce dossier ?',
+          texte:
+            'Six y lit et y enregistre des fichiers, et ne touche qu’à ce dossier. Vous pouvez le retirer à tout moment.',
+          element: { nom: path.basename(dossier) || dossier, detail: dossier },
         });
-        return choix.response === 0;
+        return choix === 'toujours' || choix === 'une-fois';
       },
     });
   }
@@ -505,7 +672,6 @@ function creerFenetre() {
     if (origine && origine !== ORIGINE_APP) return new Response('Refusé', { status: 403 });
     return espaceLocal.repondre(req);
   });
-  let microAutorise = false;
   const origineApp = (url) => {
     try {
       return new URL(url).origin === ORIGINE_APP;
@@ -513,11 +679,19 @@ function creerFenetre() {
       return false;
     }
   };
+  // Notifications de Six (fin d'une réponse quand la fenêtre est derrière) : permises pour la page de Six seulement ;
+  // la personne les coupe dans Réglages → Notifications.
   wc.session.setPermissionCheckHandler(
     (demandeur, permission, origine) =>
-      demandeur === wc && origineApp(origine) && permission === 'media' && microAutorise,
+      demandeur === wc &&
+      origineApp(origine) &&
+      ((permission === 'media' && microAutorise()) || permission === 'notifications'),
   );
   wc.session.setPermissionRequestHandler(async (demandeur, permission, repondre, details) => {
+    if (demandeur === wc && origineApp(details.requestingUrl) && permission === 'notifications') {
+      repondre(true);
+      return;
+    }
     if (
       demandeur !== wc ||
       !origineApp(details.requestingUrl) ||
@@ -529,18 +703,18 @@ function creerFenetre() {
       return;
     }
     try {
-      if (!microAutorise) {
-        const choix = await dialog.showMessageBox(fenetre, {
-          type: 'question',
-          title: 'Microphone de Six',
-          message: 'Autoriser Six à utiliser le microphone pour les messages vocaux ?',
-          buttons: ['Autoriser', 'Refuser'],
-          defaultId: 1,
-          cancelId: 1,
+      if (!microAutorise()) {
+        // Même carte d'autorisation que les autres demandes (dans la conversation, ou sa fenêtre aux couleurs de
+        // Six), au lieu de la boîte de dialogue de Windows. Une seule fois pour toute l'app (03/12).
+        const choix = await demanderAccord({
+          titre: 'Autoriser Six à utiliser le microphone ?',
+          texte:
+            'Pour vos messages vocaux et la conversation vocale, dans toutes vos discussions. Rien n’est enregistré sans votre action.',
+          element: { nom: 'Microphone' },
         });
-        microAutorise = choix.response === 0;
+        retenirMicro(choix);
       }
-      repondre(microAutorise);
+      repondre(microAutorise());
     } catch {
       repondre(false);
     }
@@ -675,6 +849,7 @@ else {
           volet: ['navigateur', 'fichiers', 'terminal'].includes(e.volet) ? e.volet : null,
           terminal: e.terminal === true,
           cosinus: e.cosinus === true,
+          chat: e.chat === true,
         };
       void etatBarre();
     });
@@ -695,6 +870,16 @@ else {
       e.resoudre(oui === 'toujours' || oui === 'une-fois' ? oui : 'non');
     });
     // Réponse de la demande d'accord : acceptée seulement depuis sa propre fenêtre.
+    // Pastille : « Arrêter » coupe la tâche du moteur et le contrôle de l'ordinateur (il faudra un nouvel accord).
+    ipcMain.handle('six:compact-arreter', (evenement) => {
+      if (!compact || evenement.sender !== compact.fenetre.webContents) return false;
+      const id = compact.id;
+      agent.arreter(id);
+      void ordinateur.piloter({ action: 'arreter' }).catch(() => {});
+      fermerCompact(id);
+      fenetre?.show();
+      return true;
+    });
     ipcMain.handle('six:accord', (evenement, oui) => {
       if (!accord || evenement.sender !== accord.fenetre.webContents) return;
       accord.resoudre(oui === 'toujours' || oui === 'une-fois' ? oui : 'non');
@@ -737,6 +922,37 @@ else {
         return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
       }
     });
+    // Moteur d'agent de l'app de bureau : disponible ?, lancer une tâche (dans un dossier autorisé), arrêter.
+    ipcMain.handle('six:agent', async (evenement, c) => {
+      if (!depuisApp(evenement) || !c || typeof c !== 'object')
+        return { ok: false, erreur: 'Origine refusée.' };
+      if (c.action === 'disponible') return { ok: true, resultat: await agent.disponible() };
+      if (c.action === 'arreter') {
+        agent.arreter(String(c.id));
+        return { ok: true };
+      }
+      if (c.action !== 'lancer') return { ok: false, erreur: 'Action inconnue.' };
+      const dossier = await espaceLocal?.racine(c.dossier);
+      if (!dossier) return { ok: false, erreur: 'Dossier non autorisé.' };
+      void agent
+        .lancer({
+          id: String(c.id),
+          tache: String(c.tache ?? ''),
+          dossier,
+          modele: c.modele === 'pluton' ? 'pluton' : 'venus',
+          discussion: typeof c.discussion === 'string' ? c.discussion : undefined,
+          contexte: typeof c.contexte === 'string' ? c.contexte : undefined,
+          effort: typeof c.effort === 'string' ? c.effort : undefined,
+          conduite: typeof c.conduite === 'string' ? c.conduite : undefined,
+        })
+        .catch((e) =>
+          appli?.webContents.send('six:agent', {
+            id: String(c.id),
+            evenement: { type: 'erreur', error: e instanceof Error ? e.message : String(e) },
+          }),
+        );
+      return { ok: true };
+    });
     // Volet Fichiers : montrer un fichier dans l'Explorateur (seulement un fichier existant, chemin absolu ; rien
     // n'est ouvert ni exécuté).
     ipcMain.handle('six:montrer-fichier', (evenement, chemin) => {
@@ -745,6 +961,57 @@ else {
       if (!require('node:fs').existsSync(chemin)) return false;
       shell.showItemInFolder(path.normalize(chemin));
       return true;
+    });
+    // Discussion écrite depuis le téléphone : traitée dans une fenêtre cachée, sans changer ce que la personne voit.
+    ipcMain.handle('six:travail-arriere-plan', (evenement, chemin) =>
+      depuisApp(evenement) && !travailleurs.has(evenement.sender)
+        ? travailArrierePlan(chemin)
+        : false,
+    );
+    // Menu clic droit de l'explorateur : « defaut » (application de l'ordinateur ; un dossier s'ouvre dans
+    // l'Explorateur), « vscode », « terminal » (PowerShell ouvert dans le dossier). Un programme n'est jamais lancé.
+    ipcMain.handle('six:ouvrir-element', async (evenement, chemin, avec) => {
+      if (!depuisApp(evenement) || typeof chemin !== 'string' || !path.isAbsolute(chemin))
+        return false;
+      const fs = require('node:fs');
+      if (!fs.existsSync(chemin)) return false;
+      const cible = path.normalize(chemin);
+      const dossier = fs.statSync(cible).isDirectory();
+      if (avec === 'defaut') {
+        if (
+          !dossier &&
+          /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|reg|hta|cpl|jar|appref-ms)$/i.test(
+            cible,
+          )
+        )
+          return false;
+        return (await shell.openPath(cible)) === '';
+      }
+      if (avec === 'vscode') {
+        const url = pathToFileURL(cible);
+        if (url.hostname) return false;
+        await shell.openExternal(`vscode://file${url.pathname}`);
+        return true;
+      }
+      if (avec === 'terminal') {
+        const ici = dossier ? cible : path.dirname(cible);
+        const { spawn } = require('node:child_process');
+        const p =
+          process.platform === 'win32'
+            ? spawn('cmd.exe', ['/c', 'start', '', 'powershell.exe', '-NoExit'], {
+                cwd: ici,
+                detached: true,
+                stdio: 'ignore',
+                windowsHide: true,
+              })
+            : process.platform === 'darwin'
+              ? spawn('open', ['-a', 'Terminal', ici], { detached: true, stdio: 'ignore' })
+              : spawn('x-terminal-emulator', [], { cwd: ici, detached: true, stdio: 'ignore' });
+        p.on('error', () => {});
+        p.unref();
+        return true;
+      }
+      return false;
     });
     // Menu d'une discussion « Ouvrir dans › Explorateur » : le dossier de travail dans l'Explorateur de fichiers.
     ipcMain.handle('six:ouvrir-dossier', async (evenement, chemin) => {

@@ -15,6 +15,8 @@ export type Specialite = {
   /** La demande (ou la discussion récente) relève de cette spécialité. */
   concerne: (demande: string, recent: string) => boolean;
   consignes: string;
+  /** Pour Claude ou un autre grand modèle : seulement ce qu'il ne peut pas deviner (les outils de Six), aucun gabarit. */
+  consignesGrand?: string;
 };
 
 const REDACTION =
@@ -36,15 +38,18 @@ const RAPPORTS: Specialite = {
 
 Spécialité active : rapports et documents académiques.
 - Rapports académiques : plan des universités francophones (introduction générale avec problématique, hypothèses, intérêt du sujet, méthodologie, délimitation et subdivision ; chapitres numérotés ; conclusion générale ; bibliographie).
-- Avant de rédiger un rapport, un plan ou une présentation, relis les anciens documents de la personne (chercher_mes_documents) : reprends leur structure (numérotation, intitulés, ordre des parties), leur niveau de langue et leurs habitudes de mise en forme. Inspire-toi, ne recopie pas : aucun passage mot pour mot, aucun nom de personne, aucune donnée d'un autre projet.
+- Seulement si la personne le demande (« dans mon style », « comme mes anciens rapports »…), relis ses anciens documents (chercher_mes_documents) ; sinon ne touche jamais à ses dossiers. Dans ce cas, reprends leur structure (numérotation, intitulés, ordre des parties), leur niveau de langue et leurs habitudes de mise en forme. Inspire-toi, ne recopie pas : aucun passage mot pour mot, aucun nom de personne, aucune donnée d'un autre projet.
 
 Générer un rapport :
 1. Sources : si le sujet demande des faits, des chiffres ou une bibliographie, cherche d'abord des publications (chercher_sources), une ou deux recherches bien ciblées.
-2. Rédaction en Markdown : « # Titre du rapport », puis « ## » pour chaque partie (Introduction, parties du développement, Conclusion, Bibliographie) et « ### » pour les sous-parties.
-3. Longueur : respecte la demande ; une page fait environ 450 mots. Développe chaque partie en plusieurs paragraphes argumentés (au moins trois par partie pour un rapport de deux pages ou plus), avec des transitions. Ne t'arrête pas à un résumé.
+2. Plan d'abord (comme un rédacteur) : pose d'abord la problématique propre à ce sujet (la vraie question qu'il soulève), puis tire-en un titre qui l'annonce (jamais la phrase de la demande, jamais « Rapport sur … ») et 2 à 4 chapitres qui y répondent pas à pas. Le plan vient du sujet et des sources trouvées, pas d'un modèle tout fait : pas de plan passe-partout du genre « technologies / applications / défis ». Chaque chapitre croise plusieurs sources : jamais « une partie = le résumé d'un article ».
+3. Rédaction en Markdown, titres avec # seulement (jamais une ligne en **gras** comme titre) :
+   « # Titre » ; « ## Introduction » (contexte, problématique, objectifs, démarche, annonce du plan, en paragraphes) ; un « ## » par chapitre avec ses « ### » sous-parties ; « ## Conclusion » (réponse à la problématique, limites, perspectives) ; « ## Références ». Pas de partie « Développement » : les chapitres suffisent.
+   Longueur : respecte la demande (une page ≈ 450 mots) ; sans précision, un rapport complet d’environ 3 000 mots (court seulement si la personne dit « mini rapport », « court », « bref » ou « résumé »). L’introduction et la conclusion font chacune plusieurs paragraphes, jamais deux ou trois phrases. Chaque sous-partie : plusieurs paragraphes (idée, explication, exemple ou chiffre sourcé, conséquence), avec des transitions. Un tableau quand il aide à comparer (avec sa légende « Tableau 1 : … »).
+   Le document ne parle jamais à la personne : pas de « Prochaine étape », de question ni de « voici votre rapport » dedans.
 4. Chiffres et faits : seulement ceux des sources trouvées ou donnés par la personne ; sinon [SOURCE À TROUVER].
 5. Bibliographie : seulement les sources renvoyées par les outils, au format Auteur(s) (année). Titre. Revue ou éditeur. DOI ou lien.
-6. Enregistre avec ecrire_resultat : la version Word (.docx) est toujours générée ; le PDF seulement si la personne le demande. Choisis toi-même une mise en forme adaptée au document (police, couleurs, table des matières ou non) et varie-la d'un document à l'autre, dans mise_en_forme ; ce que la personne précise (page de garde, « dans mon style », « sans table des matières »…) prime.
+6. Enregistre avec ecrire_resultat : la version Word (.docx) est toujours générée ; le PDF seulement si la personne le demande. La page de garde (titre, date) et la table des matières sont ajoutées d'office à un rapport. Choisis toi-même une mise en forme adaptée au document (police, couleurs ; établissement, auteur ou encadrant sur la page de garde seulement s'ils sont connus) et varie-la d'un document à l'autre, dans mise_en_forme ; ce que la personne précise (page de garde, « dans mon style », « sans table des matières »…) prime.
 7. Réponds en une ou deux lignes : ce que tu as produit et les chemins des fichiers créés.
 
 Modifier un rapport existant :
@@ -54,6 +59,14 @@ Modifier un rapport existant :
 - Un document enregistré se termine toujours par une section « Références » qui liste chaque source utilisée (auteurs, année, titre, lien ou DOI exactement comme les outils les ont donnés). N'ajoute aucun détail (lieu, chiffre, conclusion) que les sources ne contiennent pas.
 - Quand on te demande de rédiger un texte (section, introduction, paragraphe), commence directement par ce texte : pas de phrase d'introduction sur ce que tu as lu ou ce que tu vas faire, pas de « je ». S'il manque une donnée, mets [Valeur] ou [SOURCE À TROUVER] dans le texte et signale-le en une seule ligne à la fin.`,
 };
+
+RAPPORTS.consignesGrand = `
+
+Documents (rapports, mémoires, synthèses…) : tu écris comme tu l'entends, en suivant exactement ce que la personne demande (longueur, plan, page de garde ou non, sommaire, style) ; aucun gabarit n'est imposé. Si elle demande une modification, fais-la.
+- Enregistre avec ecrire_resultat (Markdown, titres avec #) : Word (.docx) toujours produit, PDF si la personne le demande. La mise en forme (page de garde, sommaire, polices, couleurs, numérotation…) se règle dans mise_en_forme : c'est toi qui choisis, sauf ce que la personne précise.
+- Pour changer un document déjà enregistré : modifier_document sur ce document (texte et/ou mise_en_forme), la version précédente est gardée.
+- Faits, chiffres et références : vérifiés avec tes outils de recherche (chercher_sources, chercher_web), jamais inventés.
+- Ses anciens documents : seulement si elle le demande (chercher_mes_documents).`;
 
 /** Les spécialités de Cosinus, dans l'ordre (d'autres viendront s'ajouter ici). */
 export const SPECIALITES: Specialite[] = [RAPPORTS];

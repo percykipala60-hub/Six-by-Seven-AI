@@ -190,3 +190,44 @@
     gap: 0 10px;
   }
 }
+/* Plusieurs logos pour un même service (Gmail, Docs et Slides). */
+.logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+}
+.logos img {
+  width: 17px;
+  height: 17px;
+  margin-left: -5px;
+}
+.logos img:first-child {
+  margin-left: 0;
+}
+.icone img {
+  width: 24px;
+  height: 24px;
+}
+.connecte {
+  color: #1f8a4c !important;
+}
+.reglage {
+  grid-column: 1 / -1;
+  padding: 4px 0 16px;
+}
+.page .connecter {
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* Logos noirs (GitHub, ElevenLabs) : blancs sur le thème sombre. */
+:global(:root[data-theme='dark']) .icone img[src$='github.svg'],
+:global(:root[data-theme='dark']) .icone img[src$='elevenlabs.svg'] {
+  filter: invert(1);
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .icone img[src$='github.svg'],
+  :global(:root:not([data-theme='light'])) .icone img[src$='elevenlabs.svg'] {
+    filter: invert(1);
+  }
+}

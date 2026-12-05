@@ -14,6 +14,8 @@ export type ActionAgent = {
   fichier?: string;
   ajout?: number;
   retrait?: number;
+  /** Fichier créé (et non modifié). */
+  cree?: boolean;
   echec?: boolean;
   /** Le code réellement lancé : l'appel d'outil et ses paramètres (comme une commande dans un terminal). */
   code?: string;
@@ -44,12 +46,14 @@ const GENRES: Record<string, GenreAction> = {
   ecrire_resultat: 'modification',
   modifier_document: 'modification',
   chercher_sources: 'recherche',
+  chercher_web: 'recherche',
   lire_page: 'recherche',
   naviguer: 'recherche',
   chercher_lieu_rdc: 'recherche',
   lieux_proches_rdc: 'recherche',
   ordinateur: 'ordinateur',
   executer_commande: 'commande',
+  modeliser_piece: 'commande',
   appliquer_sql: 'commande',
 };
 
@@ -83,6 +87,7 @@ export function actionDe(
   if (genre === 'modification') {
     const fichier = args.nom ?? args.chemin;
     if (typeof fichier === 'string') action.fichier = fichier.split(/[\\/]/).pop();
+    if (nom === 'ecrire_resultat') action.cree = true;
     const nouveau = lignes(args.contenu ?? args.texte ?? args.nouveau);
     const ancien = lignes(args.ancien);
     if (nouveau) action.ajout = nouveau;
@@ -141,7 +146,7 @@ export function noteDe(texte: string): ActionAgent | null {
 
 /**
  * Un tour de travail affiché : les phrases de Six (« note ») entre des lignes de résumé repliables
- * (« Lu plan.docx, lancé 2 commandes › », « Modifié rapport.docx +12 −3 › »), dans l'ordre où tout s'est passé.
+ * (« Exécuté 5 commandes, créé 1 fichier, modifié 1 fichier +126 −5 ⌄ »), dans l'ordre où tout s'est passé.
  */
 export type BlocTour =
   | { type: 'note'; texte: string }
@@ -150,26 +155,42 @@ export type BlocTour =
       resume: string;
       actions: ActionAgent[];
       echecs: number;
-      modification?: ActionAgent;
+      /** Lignes ajoutées et retirées par les modifications du bloc. */
+      ajout: number;
+      retrait: number;
     };
 
 const entreGuillemets = (t: string) => /«\s*([^»]+?)\s*»/.exec(t)?.[1];
 
-function verbe(genre: Exclude<GenreAction, 'modification' | 'note'>, liste: ActionAgent[]): string {
+const fichiers = (n: number) => `${n} fichier${n > 1 ? 's' : ''}`;
+
+function verbe(genre: Exclude<GenreAction, 'note'>, liste: ActionAgent[]): string {
   const n = liste.length;
   switch (genre) {
+    case 'modification': {
+      const crees = liste.filter((a) => a.cree);
+      const modifies = liste.filter((a) => !a.cree);
+      const nom = (l: ActionAgent[]) =>
+        l.length === 1 && l[0].fichier ? l[0].fichier : fichiers(l.length);
+      return [
+        crees.length ? `créé ${nom(crees)}` : '',
+        modifies.length ? `modifié ${nom(modifies)}` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+    }
     case 'lecture': {
       const nom = n === 1 ? entreGuillemets(liste[0].texte) : undefined;
       if (nom) return `lu ${nom.split(/[\\/]/).pop()}`;
       // Lister l'espace ou un dossier n'est pas « lire un fichier ».
       if (liste.every((a) => /espace|dossier|liste|parcour/i.test(a.texte)))
         return n === 1 ? 'parcouru les fichiers' : `parcouru ${n} dossiers`;
-      return `lu ${n} fichier${n > 1 ? 's' : ''}`;
+      return `lu ${fichiers(n)}`;
     }
     case 'recherche':
       return n === 1 ? 'fait 1 recherche' : `fait ${n} recherches`;
     case 'commande':
-      return n === 1 ? 'lancé 1 commande' : `lancé ${n} commandes`;
+      return n === 1 ? 'exécuté 1 commande' : `exécuté ${n} commandes`;
     case 'ordinateur':
       return n === 1 ? "agi sur l'ordinateur" : `fait ${n} actions sur l'ordinateur`;
     default:
@@ -177,12 +198,12 @@ function verbe(genre: Exclude<GenreAction, 'modification' | 'note'>, liste: Acti
   }
 }
 
-/** Résumé d'une suite d'actions (sans note ni modification) : « Lu plan.docx, lancé 2 commandes ». */
+/** Résumé d'une suite d'actions (sans note) : « Exécuté 5 commandes, créé 1 fichier, modifié TexteMis.tsx ». */
 export function resumeActions(actions: ActionAgent[]): string {
-  const ordre: Exclude<GenreAction, 'modification' | 'note'>[] = [];
+  const ordre: Exclude<GenreAction, 'note'>[] = [];
   const par = new Map<string, ActionAgent[]>();
   for (const a of actions) {
-    if (a.genre === 'modification' || a.genre === 'note') continue;
+    if (a.genre === 'note') continue;
     const liste = par.get(a.genre);
     if (liste) liste.push(a);
     else {
@@ -203,27 +224,16 @@ export function blocsTour(actions: ActionAgent[]): BlocTour[] {
       blocs.push({ type: 'note', texte: a.texte });
       continue;
     }
-    if (a.genre === 'modification') {
-      const chiffres = [a.ajout ? `+${a.ajout}` : '', a.retrait ? `−${a.retrait}` : '']
-        .filter(Boolean)
-        .join(' ');
-      blocs.push({
-        type: 'actions',
-        resume: `Modifié ${a.fichier ?? 'un fichier'}${chiffres ? ' ' + chiffres : ''}${a.echec ? ' · échec' : ''}`,
-        actions: [a],
-        echecs: a.echec ? 1 : 0,
-        modification: a,
-      });
-      continue;
-    }
     const dernier = blocs.at(-1);
-    if (dernier?.type === 'actions' && !dernier.modification) dernier.actions.push(a);
-    else blocs.push({ type: 'actions', resume: '', actions: [a], echecs: 0 });
+    if (dernier?.type === 'actions') dernier.actions.push(a);
+    else blocs.push({ type: 'actions', resume: '', actions: [a], echecs: 0, ajout: 0, retrait: 0 });
   }
   for (const b of blocs)
-    if (b.type === 'actions' && !b.modification) {
+    if (b.type === 'actions') {
       b.echecs = b.actions.filter((a) => a.echec).length;
       b.resume = resumeActions(b.actions);
+      b.ajout = b.actions.reduce((t, a) => t + (a.ajout ?? 0), 0);
+      b.retrait = b.actions.reduce((t, a) => t + (a.retrait ?? 0), 0);
     }
   return blocs;
 }

@@ -136,10 +136,7 @@ export function AppareilsVue() {
       )}
 
       {ceLui && (
-        <Groupe
-          titre="Cet appareil"
-          pied="Un appareil ne se retire pas lui-même de la liste : il se déconnecte du compte."
-        >
+        <Groupe titre="Cet appareil">
           <LigneInfo icon={iconeAppareil(ceLui.nom)} label={nom(ceLui)} sous={detail(ceLui)} />
           <Ligne
             icon="logout"
@@ -158,14 +155,7 @@ export function AppareilsVue() {
         </Groupe>
       )}
 
-      <Groupe
-        titre="Autres appareils"
-        pied={
-          retirables.length
-            ? 'Tous les appareils sont égaux : chacun peut en retirer un autre, après un code envoyé par e-mail (et le mot de passe du compte s’il en a un). Le compte reçoit un e-mail d’avis.'
-            : undefined
-        }
-      >
+      <Groupe titre="Autres appareils">
         {liste === null && !erreur && <LigneInfo icon="refresh" label="Chargement…" />}
         {autres.map((a) =>
           a.retirable ? (
@@ -201,10 +191,7 @@ export function AppareilsVue() {
       </Groupe>
 
       {totalJetons > 0 && (
-        <Groupe
-          titre="Jetons ce mois-ci"
-          pied="Un seul forfait pour tout le compte (Responsive, Chat et Cosinus) : voici la part de chaque appareil."
-        >
+        <Groupe titre="Jetons ce mois-ci">
           {[...tous]
             .filter((a) => (a.jetons ?? 0) > 0)
             .sort((a, b) => (b.jetons ?? 0) - (a.jetons ?? 0))

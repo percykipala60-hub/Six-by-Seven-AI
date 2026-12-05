@@ -2,8 +2,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { executerProchaine } from '@/lib/planificateur';
 import { chat } from '@/lib/providers';
-import { depasse } from '@/lib/quotas';
-import { limitesGratuites } from '@/lib/premium';
+import { limiteAtteinte } from '@/lib/usage-forfait';
+import { premiumEnVeille } from '@/lib/premium';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
@@ -18,7 +18,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Accès refusé.' }, { status: 401 });
   try {
     const executee = await executerProchaine(async (t, contexte) => {
-      if (await depasse('messages', `u:${t.proprietaire}`, limitesGratuites().messages))
+      // Tâche planifiée : vérifiée sur le forfait Gratuit (le plus prudent, sans lecture du compte).
+      if (!premiumEnVeille() && (await limiteAtteinte(`u:${t.proprietaire}`, 'gratuit')))
         throw new Error('quota');
       const r = await chat(
         [

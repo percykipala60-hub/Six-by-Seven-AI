@@ -4,7 +4,10 @@ import { Flottant } from './Flottant';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { lireGithub, type DepotGithub } from '@/lib/github';
 import {
+  sansDoublons,
+  cloudVisible,
   ID_AUTO,
   creerEnvironnement,
   dossiersConnus,
@@ -164,7 +167,7 @@ function MenuEnvironnements({
 }: {
   actuel?: string;
   onChoisi: (e: Environnement) => void;
-  onNouveau: () => void;
+  onNouveau: (onglet?: 'cloud') => void;
   vers?: 'haut' | 'bas';
 }) {
   const envs = useEnvironnements();
@@ -176,10 +179,10 @@ function MenuEnvironnements({
     e.nom.toLowerCase().includes(t) ||
     (e.depot ?? '').toLowerCase().includes(t) ||
     e.dossiers.some((d) => d.toLowerCase().includes(t));
-  const trouves = envs.filter((e) => e.type !== 'cloud' && correspond(e));
+  const trouves = sansDoublons(envs).filter((e) => e.type !== 'cloud' && correspond(e));
   const auto = envs.find((e) => e.id === ID_AUTO);
   const enLigne = envs
-    .filter((e) => e.type === 'cloud' && e.id !== ID_AUTO && correspond(e))
+    .filter((e) => cloudVisible(e) && correspond(e))
     .sort((a, b) => Number(Boolean(b.parDefaut)) - Number(Boolean(a.parDefaut)));
   const ligneCloud = (e: Environnement, titre: string, sous?: string) => (
     <button
@@ -240,7 +243,19 @@ function MenuEnvironnements({
         <p className="env-vide">Chargement…</p>
       ) : (
         <>
+          {/* Rien de relié : pas de « Mon cloud » vide ni d'« Auto », mais de quoi en créer un. */}
+          {!enLigne.length && !t && (
+            <div className="env-cloud-vide">
+              <a className="env-cloud-bouton" href="/reglages?v=plugins&connecteur=github-app">
+                <Icon name="cloud" size={14} stroke={1.8} /> Relier GitHub
+              </a>
+              <button type="button" className="env-cloud-bouton" onClick={() => onNouveau('cloud')}>
+                <Icon name="plus" size={14} stroke={2} /> Nouvel environnement Cloud
+              </button>
+            </div>
+          )}
           {auto &&
+            enLigne.length > 0 &&
             (!t || 'auto'.includes(t)) &&
             ligneCloud(auto, 'Auto', 'Choisit selon le dépôt cité')}
           {enLigne.map((e) =>
@@ -251,7 +266,7 @@ function MenuEnvironnements({
         </>
       )}
       <hr />
-      <button type="button" role="menuitem" className="env-nouveau" onClick={onNouveau}>
+      <button type="button" role="menuitem" className="env-nouveau" onClick={() => onNouveau()}>
         <Icon name="plus" size={15} stroke={2} /> Nouvel environnement
       </button>
     </Flottant>
@@ -273,6 +288,7 @@ export function SelecteurEnvironnement({
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [creation, setCreation] = useState(false);
+  const [ongletCreation, setOngletCreation] = useState<'local' | 'cloud'>('local');
   useEffect(() => {
     const u = new URL(window.location.href);
     if (u.searchParams.get('nouvel') !== '1') return;
@@ -311,14 +327,16 @@ export function SelecteurEnvironnement({
             setOuvert(false);
             onChoisi(e);
           }}
-          onNouveau={() => {
+          onNouveau={(o) => {
             setOuvert(false);
+            setOngletCreation(o ?? 'local');
             setCreation(true);
           }}
         />
       )}
       {creation && (
         <NouvelEnvironnement
+          ongletInitial={ongletCreation}
           defaut={defaut}
           onFermer={() => setCreation(false)}
           onCree={(e) => {
@@ -344,6 +362,7 @@ export function CarteEnvironnements({
   const envs = useEnvironnements();
   const [ouvert, setOuvert] = useState(false);
   const [creation, setCreation] = useState(false);
+  const [ongletCreation, setOngletCreation] = useState<'local' | 'cloud'>('local');
   useEffect(() => {
     const u = new URL(window.location.href);
     if (u.searchParams.get('nouvel') !== '1') return;
@@ -356,32 +375,35 @@ export function CarteEnvironnements({
     <div className="env-carte env-carte-v2" ref={zone}>
       {envs.length > 0 && (
         <div className="env-tuiles">
-          {envs.slice(0, 3).map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              className="env-tuile"
-              data-genre={e.type === 'cloud' ? 'cloud' : 'local'}
-              aria-pressed={e.id === actuel?.id}
-              title={
-                e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')
-              }
-              onClick={() => onChoisi(e)}
-            >
-              <span className="env-tuile-icone" aria-hidden="true">
-                <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={17} stroke={1.8} />
-              </span>
-              <span className="env-tuile-textes">
-                <b>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</b>
-                <small>{sousTitre(e)}</small>
-              </span>
-              {e.id === actuel?.id && (
-                <span className="env-tuile-coche" aria-hidden="true">
-                  <Icon name="check" size={12} stroke={2.6} />
+          {sansDoublons(envs)
+            .filter((e) => e.type !== 'cloud' || cloudVisible(e))
+            .slice(0, 3)
+            .map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                className="env-tuile"
+                data-genre={e.type === 'cloud' ? 'cloud' : 'local'}
+                aria-pressed={e.id === actuel?.id}
+                title={
+                  e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')
+                }
+                onClick={() => onChoisi(e)}
+              >
+                <span className="env-tuile-icone" aria-hidden="true">
+                  <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={17} stroke={1.8} />
                 </span>
-              )}
-            </button>
-          ))}
+                <span className="env-tuile-textes">
+                  <b>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</b>
+                  <small>{sousTitre(e)}</small>
+                </span>
+                {e.id === actuel?.id && (
+                  <span className="env-tuile-coche" aria-hidden="true">
+                    <Icon name="check" size={12} stroke={2.6} />
+                  </span>
+                )}
+              </button>
+            ))}
         </div>
       )}
       <div className="env-carte-choisir">
@@ -403,7 +425,8 @@ export function CarteEnvironnements({
               setOuvert(false);
               onChoisi(e);
             }}
-            onNouveau={() => {
+            onNouveau={(o) => {
+              setOngletCreation(o ?? 'local');
               setOuvert(false);
               setCreation(true);
             }}
@@ -412,6 +435,7 @@ export function CarteEnvironnements({
       </div>
       {creation && (
         <NouvelEnvironnement
+          ongletInitial={ongletCreation}
           defaut={defaut}
           onFermer={() => setCreation(false)}
           onCree={(e) => {
@@ -435,15 +459,29 @@ const AIDE_REMOTE =
 
 /** Fenêtre « Nouvel environnement ». */
 export function NouvelEnvironnement({
+  ongletInitial = 'local',
   defaut,
   onCree,
   onFermer,
 }: {
+  ongletInitial?: 'local' | 'cloud';
   defaut: string;
   onCree: (e: Environnement) => void;
   onFermer: () => void;
 }) {
-  const [onglet, setOnglet] = useState<Onglet>('local');
+  const [onglet, setOnglet] = useState<Onglet>(ongletInitial);
+  // GitHub relié : ses dépôts sont proposés en un clic dans l'onglet Cloud.
+  const [depotsGithub, setDepotsGithub] = useState<DepotGithub[]>([]);
+  useEffect(() => {
+    if (onglet !== 'cloud') return;
+    let fini = false;
+    void lireGithub().then((e) => {
+      if (!fini && 'relie' in e && e.relie) setDepotsGithub(e.depots);
+    });
+    return () => {
+      fini = true;
+    };
+  }, [onglet]);
   // Six en ligne ne peut pas lire les dossiers de l'ordinateur : la fenêtre s'ouvre alors sur le Cloud.
   const espaceLocal = useEtatEspace(true).local;
   const [lu, setLu] = useState(false);
@@ -606,11 +644,32 @@ export function NouvelEnvironnement({
                 />
               </label>
             )}
-            <p className="env-note">
-              L’environnement est gardé dans votre compte Six : Six y travaille en ligne, même
-              depuis votre téléphone. Un dépôt GitHub public y est copié (fichiers de 2 Mo au plus).
-              Les dépôts privés viendront avec la connexion à GitHub.
-            </p>
+            {depotsGithub.length > 0 && (
+              <div className="env-depots">
+                <span>Vos dépôts GitHub</span>
+                <div>
+                  {depotsGithub.slice(0, 12).map((d) => (
+                    <button
+                      key={d.nom}
+                      type="button"
+                      className={`env-depot${depot.trim().toLowerCase() === d.nom.toLowerCase() ? ' choisi' : ''}`}
+                      onClick={() => {
+                        setDepot(d.nom);
+                        if (!nom.trim()) setNom(d.nom.split('/').pop() ?? d.nom);
+                      }}
+                    >
+                      <Icon name={d.prive ? 'lock' : 'cloud'} size={12} stroke={2} /> {d.nom}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!depotsGithub.length && (
+              <p className="env-note">
+                <a href="/reglages?v=plugins&connecteur=github-app">Relier GitHub</a> pour choisir
+                vos dépôts, privés compris.
+              </p>
+            )}
             {erreur && (
               <p role="alert" className="env-erreur">
                 {erreur}

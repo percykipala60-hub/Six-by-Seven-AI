@@ -1,4 +1,4 @@
-import { lireMarkdown, type Bloc } from './documents';
+import { demandeRapportComplet, lireMarkdown, type Bloc } from './documents';
 
 /**
  * Contrôle qualité d'un rapport rédigé par Six, avant son enregistrement en Word et PDF. Les règles viennent des
@@ -96,6 +96,31 @@ const motsTexte = (t: string) => t.split(/\s+/).filter((m) => /[\p{L}\d]/u.test(
  * Contrôle un rapport. `vus` : tout ce que les outils ont renvoyé pendant la tâche (sources trouvées, pages et
  * fichiers lus) plus la demande de la personne ; une référence dont le lien ou le DOI n'y figure pas est inventée.
  */
+/**
+ * Longueur voulue d'un rapport, en mots : celle demandée (« 5 pages » : environ 450 mots par page). Sinon un rapport
+ * complet, d'environ 3 000 mots (03/12, demandé : « un rapport n'est pas un truc résumé en 2-3 phrases… c'est
+ * carrément des lignes, une compréhension détaillée ») ; court seulement si la personne le dit (« mini rapport »,
+ * « court », « bref », « résumé »).
+ */
+export function longueurVoulue(demande: string): number {
+  const pages = /(\d{1,2})\s*pages?/i.exec(demande);
+  if (pages) return Number(pages[1]) * 450;
+  if (
+    /\b(mini|petit|court|bref|br[eè]ve|r[ée]sum[ée]|synth[eé]tique|rapide|succinct)/i.test(demande)
+  )
+    return 700;
+  return 3000;
+}
+
+/** Mots du corps du rapport (sans les références ni les annexes). */
+export function motsCorps(md: string): number {
+  return parties(md)
+    .filter((p) => p.role !== 'references' && p.role !== 'annexe')
+    .flatMap((p) => p.blocs)
+    .filter((b) => b.type === 'paragraphe' || b.type === 'puce')
+    .reduce((s, b) => s + motsTexte((b as { texte: string }).texte), 0);
+}
+
 export function controlerRapport(md: string, vus: string): Probleme[] {
   const pb: Probleme[] = [];
   const ps = parties(md);
@@ -136,6 +161,17 @@ export function controlerRapport(md: string, vus: string): Probleme[] {
     });
   if (iRef >= 0 && iConcl > iRef)
     pb.push({ grave: true, texte: 'Les Références se placent après la Conclusion.' });
+
+  // Longueur : celle demandée (« 5 pages » : environ 450 mots par page), sinon un vrai rapport, pas une fiche.
+  const pages = /(\d{1,2})\s*pages?/i.exec(vus.split('\n')[0] ?? '');
+  const voulu = longueurVoulue(vus.split('\n')[0] ?? '');
+  const total = motsCorps(md);
+  // Seulement pour un rapport complet : une introduction seule ou un résumé ont la longueur demandée.
+  if (demandeRapportComplet(vus.split('\n')[0] ?? '') && total < voulu * 0.7)
+    pb.push({
+      grave: true,
+      texte: `Trop court : ${total} mots (environ ${Math.max(1, Math.round(total / 450))} page${total >= 675 ? 's' : ''}), il en faut au moins ${Math.round(voulu * 0.8)}${pages ? ` pour ${pages[1]} pages` : ' pour un rapport'}. Développe chaque partie (contexte, explications, exemples, chiffres des sources, conséquences), sans remplissage.`,
+    });
 
   // Développement argumenté : une partie d'un seul paragraphe court n'est pas développée.
   const minces = dev.filter((p) => {

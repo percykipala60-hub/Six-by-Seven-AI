@@ -13,6 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { calculerParCode } from '../calcul-code';
+import { estPluton } from '../reglages-modele-serveur';
 
 type Env = (n: string) => string | undefined;
 
@@ -25,11 +26,17 @@ export type ResultatCao = {
   corps: number;
   erreur: string | null;
   etape: number | null;
+  /** Dossier où la pièce a été enregistrée (renvoyé par l'app de bureau). */
+  dossier?: string;
 };
 
 /** Demande de modélisation (pièce, plaque, tube…) plutôt qu'un simple fichier à ranger. */
 export const DEMANDE_CAO =
-  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|parall[ée]l[ée]pip[eè]des?|sph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(mod[ée]lise[rz]?|solidworks|pi[eè]ce|plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|extrusion|perc[ée]e?s?|cubes?|cudes?|pav[ée]s?|paral+[ée]?l?[ée]?l?[ée]?pip[eè]des?|prismes? (rectangulaires?|droits?)|pav[ée]s? droits?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|r[ée]volution|demi[- ]?cercles?|bossage|poulies?)(?![\wÀ-ÿ])/i;
+
+/** Formes que le modélisateur sait construire seul (il ne lui manque que les cotes). */
+const FORME_SIMPLE =
+  /(?<![\wÀ-ÿ])(plaque|tube|cylindre|[ée]querre|cornière|profil[ée]? en [tu]|bloc|socle|bague|cubes?|cudes?|pav[ée]s?|paral+[ée]?l?[ée]?l?[ée]?pip[eè]des?|prismes? (rectangulaires?|droits?)|pav[ée]s? droits?|sph[eè]res?|demi[- ]?sph[eè]res?|h[ée]misph[eè]res?|boules?|c[oô]nes?|demi[- ]?cercles?|bossage|poulies?|disques?|rondelles?)(?![\wÀ-ÿ])/i;
 
 const LANGAGE = `Langage SixCAO (JSON, longueurs en mm) :
 {"operations": [ ... ], "attendu": {"boite_mm": [X, Y, Z]}}
@@ -40,6 +47,10 @@ Opérations :
 - {"op": "enlevement", "profondeur": P | "traversant": true, "depart": D, "inverser": true} : enlève de la matière à partir de la dernière esquisse.
 - {"op": "revolution", "angle": 360} : fait TOURNER la dernière esquisse autour de son « axe » (sphère, cône, axe épaulé, poulie…). L'esquisse contient un profil fermé + un élément « axe ».
 Éléments : {"type": "rectangle", "centre": [x, y], "largeur": L, "hauteur": H} ; {"type": "cercle", "centre": [x, y], "diametre": D} ; {"type": "polygone", "points": [[x, y], ...]} ; {"type": "arc", "centre": [x, y], "rayon": R, "debut": angle°, "fin": angle°} ; {"type": "ligne", "de": [x, y], "a": [x, y]} ; {"type": "axe", "de": [x, y], "a": [x, y]} (axe de révolution).
+RÉPÉTITION (motifs répétés), au lieu d'écrire les copies une par une :
+{"type": "repetition", "nombre": N, "element": { un élément ci-dessus }, "centre": [x, y] (défaut [0, 0]), "angle_total": 360 (défaut), "decalage": angle° (facultatif)} : N copies de l'élément tournées autour du centre, réparties sur « angle_total ».
+{"type": "repetition", "nombre": N, "element": { ... }, "pas": [dx, dy]} : N copies en ligne droite, chacune décalée de « pas ».
+Les copies ne doivent pas se toucher. Une répétition peut contenir une autre répétition (deux rangées décalées : deux répétitions avec des « decalage » différents).
 Révolution : le profil est d'un seul côté de l'axe ; une sphère = demi-cercle (arc de -90 à 90) fermé par une ligne sur l'axe ; un cône = triangle dont un côté est sur l'axe.
 DIAMÈTRE ET RAYON (ne pas confondre) : « diamètre D » ou « ØD » → cercle "diametre": D et arc "rayon": D / 2. « rayon R » → cercle "diametre": 2 × R et arc "rayon": R.
 UNITÉS : tout est en mm. « 2 cm » = 20 mm ; « 0,5 m » = 500 mm. Convertis toujours.
@@ -61,7 +72,9 @@ Base 90 x 40 épaisse de 15 avec un bossage Ø16 haut de 22 au centre du dessus 
 Sphère de diamètre 50 (révolution d'un demi-cercle autour de son diamètre) :
 {"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "arc", "centre": [0, 0], "rayon": 25, "debut": -90, "fin": 90}, {"type": "ligne", "de": [0, -25], "a": [0, 25]}, {"type": "axe", "de": [0, -25], "a": [0, 25]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [50, 50, 50]}}
 Cône de base Ø40, hauteur 60 :
-{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [20, 0], [0, 60]]}, {"type": "axe", "de": [0, 0], "a": [0, 60]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [40, 60, 40]}}`;
+{"operations": [{"op": "esquisse", "plan": "face", "elements": [{"type": "polygone", "points": [[0, 0], [20, 0], [0, 60]]}, {"type": "axe", "de": [0, 0], "a": [0, 60]}]}, {"op": "revolution", "angle": 360}], "attendu": {"boite_mm": [40, 60, 40]}}
+Disque Ø100 épais de 10 avec 6 trous Ø8 sur un cercle de Ø70 :
+{"operations": [{"op": "esquisse", "plan": "dessus", "elements": [{"type": "cercle", "centre": [0, 0], "diametre": 100}, {"type": "repetition", "nombre": 6, "element": {"type": "cercle", "centre": [35, 0], "diametre": 8}}]}, {"op": "extrusion", "profondeur": 10}], "attendu": {"boite_mm": [100, 100, 10]}}`;
 
 /**
  * Consigne du modélisateur. Les modélisateurs entraînés à partir du n° 4 (séquences 3 et 4) ont appris sur des
@@ -77,7 +90,12 @@ export function consigneModelisateur(modele: string): string {
 }
 
 /** Premier objet JSON de la réponse qui contient une liste « operations ». */
-export type Programme = { operations: unknown[]; attendu?: { boite_mm?: number[] } };
+export type Programme = {
+  operations: unknown[];
+  attendu?: { boite_mm?: number[] };
+  /** Programme Python qui a calculé la pièce (renvoyé à Claude pour corriger). */
+  source?: string;
+};
 
 export function extraireProgramme(texte: string): Programme | null {
   for (let i = texte.indexOf('{'); i >= 0; i = texte.indexOf('{', i + 1)) {
@@ -148,12 +166,13 @@ export function dimensionsConformes(question: string, boite: number[] | null): b
   return [...boite].sort((x, y) => y - x).every(prendre);
 }
 
-/** Mêmes dimensions hors-tout, dans n'importe quel ordre (0,1 mm près). */
+/** Mêmes dimensions hors-tout, dans n'importe quel ordre. */
 export function memesDimensions(a: number[], b: number[] | null): boolean {
   if (!b || a.length !== 3 || b.length !== 3) return false;
   const x = [...a].sort((p, q) => p - q);
   const y = [...b].sort((p, q) => p - q);
-  return x.every((v, i) => Math.abs(v - y[i]) <= 0.1);
+  // 0,1 mm, ou 0,2 % sur les grandes pièces (une couronne de crampons n'est jamais ronde au dixième près).
+  return x.every((v, i) => Math.abs(v - y[i]) <= Math.max(0.1, 0.002 * v));
 }
 
 function cheminExecuteur(env: Env): string | null {
@@ -218,17 +237,255 @@ export async function executerCao(
   }
 }
 
+/**
+ * Objets réels (grenade, bouteille, manette…) : le modèle local, entraîné sur des formes simples, retombe sur un
+ * cylindre. Claude écrit alors le programme : avec Pluton (Opus), ou dès que l'objet n'est pas une forme simple.
+ * Sans clé Anthropic sur cet ordinateur, rien ne change (modèle local).
+ */
+export function modelisateurClaude(question: string, env: Env, pluton = estPluton()): boolean {
+  // Demandé le 04/12 : les pièces sont écrites par Claude (Opus, en Python), pas par le petit modèle local ;
+  // le modèle local ne sert qu'à défaut de clé Anthropic. « question » et « pluton » restent pour les appels existants.
+  void question;
+  void pluton;
+  return Boolean(env('ANTHROPIC_API_KEY')) && env('IA_LOCALE_CAO_CLAUDE') !== '0';
+}
+
+function modeleLocalCao(env: Env): string | undefined {
+  return (
+    env('IA_LOCALE_MODELE_CAO') ||
+    env('IA_LOCALE_MODELE_ARRIERE_PLAN') ||
+    env('IA_LOCALE_MODELE_AGENT')
+  );
+}
+
+const CONSIGNE_OBJET = `
+Si une image est jointe, c'est l'objet à modéliser : regarde-la et reproduis-le fidèlement, à sa taille réelle (cotes plausibles si elles ne sont pas données). « attendu.boite_mm » = l'encombrement de l'objet entier.`;
+
+type Point = [number, number];
+type Element = Record<string, unknown> & { type?: unknown };
+const MAX_ELEMENTS = 2000;
+
+function estPoint(p: unknown): p is Point {
+  return (
+    Array.isArray(p) &&
+    p.length === 2 &&
+    p.every((n) => typeof n === 'number' && Number.isFinite(n))
+  );
+}
+
+/** Copie d'un élément tournée de « angle » degrés autour de « c », puis décalée de « d ». */
+function transformer(e: Element, c: Point, angle: number, d: Point): Element[] {
+  const a = (angle * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  const pt = ([x, y]: Point): Point => {
+    const dx = x - c[0];
+    const dy = y - c[1];
+    return [r(c[0] + dx * cos - dy * sin + d[0]), r(c[1] + dx * sin + dy * cos + d[1])];
+  };
+  switch (e.type) {
+    case 'cercle':
+      return estPoint(e.centre) ? [{ ...e, centre: pt(e.centre) }] : [];
+    case 'arc':
+      return estPoint(e.centre) && typeof e.debut === 'number' && typeof e.fin === 'number'
+        ? [{ ...e, centre: pt(e.centre), debut: r(e.debut + angle), fin: r(e.fin + angle) }]
+        : [];
+    case 'ligne':
+    case 'axe':
+      return estPoint(e.de) && estPoint(e.a) ? [{ ...e, de: pt(e.de), a: pt(e.a) }] : [];
+    case 'polygone':
+      return Array.isArray(e.points) && e.points.every(estPoint)
+        ? [{ ...e, points: (e.points as Point[]).map(pt) }]
+        : [];
+    case 'rectangle': {
+      if (!estPoint(e.centre) || typeof e.largeur !== 'number' || typeof e.hauteur !== 'number')
+        return [];
+      // Un rectangle tourné n'est plus aligné sur les axes : il devient un polygone.
+      if (angle % 360 === 0) return [{ ...e, centre: pt(e.centre) }];
+      const [x, y] = e.centre;
+      const l = e.largeur / 2;
+      const h = e.hauteur / 2;
+      return transformer(
+        {
+          type: 'polygone',
+          points: [
+            [x - l, y - h],
+            [x + l, y - h],
+            [x + l, y + h],
+            [x - l, y + h],
+          ],
+        },
+        c,
+        angle,
+        d,
+      );
+    }
+    case 'repetition':
+      return deplier(e).flatMap((x) => transformer(x, c, angle, d));
+    default:
+      return [];
+  }
+}
+
+/** Une « repetition » devient ses N copies (circulaires ou en ligne). */
+function deplier(e: Element): Element[] {
+  if (e.type !== 'repetition') return [e];
+  const n = Math.floor(Number(e.nombre));
+  const modele = e.element as Element | undefined;
+  if (!modele || typeof modele !== 'object' || !(n >= 1) || n > MAX_ELEMENTS) return [];
+  const copies: Element[] = [];
+  if (estPoint(e.pas)) {
+    const [dx, dy] = e.pas;
+    for (let i = 0; i < n; i++) copies.push(...transformer(modele, [0, 0], 0, [dx * i, dy * i]));
+    return copies;
+  }
+  const centre: Point = estPoint(e.centre) ? e.centre : [0, 0];
+  const total = typeof e.angle_total === 'number' ? e.angle_total : 360;
+  const decalage = typeof e.decalage === 'number' ? e.decalage : 0;
+  // Sur 360° la dernière copie ne retombe pas sur la première ; sur un arc, les deux bouts sont occupés.
+  const pasAngle = Math.abs(total) >= 360 ? total / n : n > 1 ? total / (n - 1) : 0;
+  for (let i = 0; i < n; i++)
+    copies.push(...transformer(modele, centre, decalage + pasAngle * i, [0, 0]));
+  return copies;
+}
+
+/**
+ * Les répétitions sont déroulées ici, avant la construction : le modélisateur écrit « 90 crampons » en une ligne
+ * (comme on le ferait avec une boucle), SolidWorks et l'app de bureau reçoivent les éléments ordinaires.
+ */
+export function deplierRepetitions(p: Programme): Programme {
+  let total = 0;
+  const operations = p.operations.map((o) => {
+    const op = o as { op?: unknown; elements?: unknown };
+    if (op?.op !== 'esquisse' || !Array.isArray(op.elements)) return o;
+    const elements = (op.elements as Element[]).flatMap((e) =>
+      e && typeof e === 'object' ? deplier(e) : [],
+    );
+    total += elements.length;
+    return { ...op, elements };
+  });
+  if (total > MAX_ELEMENTS) throw new Error(`trop d’éléments (${total}, ${MAX_ELEMENTS} au plus)`);
+  return { ...p, operations };
+}
+
+export type ImageCao = { type: 'image/jpeg' | 'image/png'; data: string };
+
+/**
+ * Claude (Opus) écrit la pièce comme un ingénieur : un programme Python qui CALCULE la géométrie (boucles,
+ * trigonométrie, profils échantillonnés) et imprime le programme SixCAO. Six exécute ce Python isolé
+ * (calcul-code.ts : modules de calcul seulement, ni fichiers ni réseau), puis construit la pièce. Si Python
+ * échoue, Claude reçoit l'erreur et corrige (une fois). Appel en flux : une pièce complexe est longue à écrire.
+ */
+const CONSIGNE_PYTHON = `Tu es l'ingénieur CAO de Six. Tu écris un programme Python 3 qui calcule la pièce et imprime (print) UNE SEULE fois le programme SixCAO en JSON (json.dumps), rien d'autre.
+Modules permis : math, json, itertools, functools, fractions, decimal, statistics (pas de fichiers, pas de réseau, pas de numpy).
+Calcule tout ce qui est géométrique dans le Python : profils (arcs échantillonnés en points), positions des motifs, cotes dérivées. Pour les motifs répétés, utilise une boucle OU l'élément « repetition » du langage.
+Réponds uniquement par le programme, dans un bloc de code python.`;
+
+async function ecrireProgrammeClaude(
+  question: string,
+  retour: string,
+  env: Env,
+  images: ImageCao[] = [],
+): Promise<Programme | null> {
+  const [
+    { default: Anthropic },
+    { compterJetons, noterModele },
+    { executerPythonDetaille, extraireCode },
+  ] = await Promise.all([
+    import('@anthropic-ai/sdk'),
+    import('../jetons-serveur'),
+    import('../calcul-code'),
+  ]);
+  // Le modèle de la gamme choisie (Mercure : Haiku, Vénus : Sonnet, Pluton : Opus), avec l'effort choisi ; aucune
+  // méthode imposée : il raisonne seul sur l'objet.
+  const { modeleCao, effortPour, accepteEffort, sansReflexion } =
+    await import('../reglages-modele-serveur');
+  const modele = modeleCao(env);
+  const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY'), maxRetries: 1 });
+  type Tour = { role: 'user' | 'assistant'; content: string | Array<Record<string, unknown>> };
+  const tours: Tour[] = [
+    {
+      role: 'user',
+      // L'image jointe à la conversation (photo de l'objet) : Claude la voit, comme la personne.
+      content: [
+        ...images.slice(0, 4).map((i) => ({
+          type: 'image',
+          source: { type: 'base64', media_type: i.type, data: i.data },
+        })),
+        { type: 'text', text: question.slice(0, 3000) + retour },
+      ],
+    },
+  ];
+  for (let essai = 0; essai < 2; essai++) {
+    const message = await client.messages
+      .stream(
+        {
+          model: modele,
+          max_tokens: 16000,
+          thinking: { type: sansReflexion(modele) ? 'disabled' : 'adaptive' },
+          ...(accepteEffort(modele) ? { output_config: { effort: effortPour(modele) } } : {}),
+          system: `${CONSIGNE_PYTHON}\n\n${LANGAGE}\n${CONSIGNE_OBJET}`,
+          messages: tours as never,
+        },
+        { signal: AbortSignal.timeout(240_000) },
+      )
+      .finalMessage();
+    noterModele(message.model);
+    compterJetons(
+      message.usage.input_tokens,
+      message.usage.output_tokens,
+      undefined,
+      message.model,
+    );
+    console.info(
+      `[cao] ${message.model} : entrée ${message.usage.input_tokens}, sortie ${message.usage.output_tokens}`,
+    );
+    const texte = message.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    // Réponse directement en JSON (pièce très simple) : acceptée telle quelle.
+    if (!/```(?:python|py)/i.test(texte)) {
+      const direct = extraireProgramme(texte);
+      if (direct) return direct;
+    }
+    const code = extraireCode(texte);
+    const r = await executerPythonDetaille(code, env, { delaiMs: 30_000, sortieMax: 3_000_000 });
+    const programme = r.ok ? extraireProgramme(r.sortie) : null;
+    if (programme) return { ...programme, source: code };
+    console.error(
+      '[cao] le Python de la pièce a échoué :',
+      r.erreur || 'sortie sans programme SixCAO',
+    );
+    tours.push(
+      { role: 'assistant', content: texte },
+      {
+        role: 'user',
+        content: `Ton programme a échoué : ${r.erreur || 'il n’imprime pas un programme SixCAO valide (JSON avec « operations »)'}. Corrige-le et renvoie-le en entier.`,
+      },
+    );
+  }
+  return null;
+}
+
 async function ecrireProgramme(
   question: string,
   retour: string,
   env: Env,
   appeler: typeof fetch,
+  images: ImageCao[] = [],
 ): Promise<Programme | null> {
+  if (modelisateurClaude(question, env) || (images.length && env('ANTHROPIC_API_KEY'))) {
+    const p = await ecrireProgrammeClaude(question, retour, env, images).catch((e: unknown) => {
+      console.error('[cao] Claude n’a pas écrit la pièce :', e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (p) return p;
+    // Claude indisponible (crédit, réseau) : le modèle local prend le relais.
+  }
   // Modélisateur entraîné (IA_LOCALE_MODELE_CAO), sinon le spécialiste d'arrière-plan.
-  const modele =
-    env('IA_LOCALE_MODELE_CAO') ||
-    env('IA_LOCALE_MODELE_ARRIERE_PLAN') ||
-    env('IA_LOCALE_MODELE_AGENT');
+  const modele = modeleLocalCao(env);
   if (!modele) return null;
   const base = (env('IA_LOCALE_URL') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const r = await appeler(`${base}/api/chat`, {
@@ -310,29 +567,80 @@ export async function modeliser(
   env: Env,
   dossierEspace?: string,
   appeler: typeof fetch = fetch,
+  /** Demandé explicitement (outil de l'agent) : pas besoin d'un mot-clé de pièce reconnu. */
+  force = false,
+  /**
+   * Six en ligne : la pièce est construite par l'app de bureau, sur l'ordinateur de la personne (apps/bureau/cao.cjs).
+   * Sans lui : SolidWorks sur la même machine que ce serveur (Six local).
+   */
+  executeur?: (programme: Programme) => Promise<ResultatCao | null>,
+  /** Images de la conversation (photo de l'objet à modéliser). */
+  images: ImageCao[] = [],
 ): Promise<PieceConstruite | null> {
   const question = normaliserCotes(questionBrute);
-  if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
-  if (!DEMANDE_CAO.test(question) || !cheminExecuteur(env)) return null;
-  const dossier = dossierEspace
-    ? path.join(dossierEspace, 'pieces')
-    : path.join(homedir(), 'Documents', 'Six', 'pieces');
-  await mkdir(dossier, { recursive: true }).catch(() => {});
+  if (!force && !DEMANDE_CAO.test(question)) return null;
+  if (!executeur) {
+    if (process.platform !== 'win32' || env('IA_LOCALE_SOLIDWORKS') === '0') return null;
+    if (!cheminExecuteur(env)) return null;
+  }
+  const dossier = executeur
+    ? (dossierEspace ?? '')
+    : dossierEspace
+      ? path.join(dossierEspace, 'pieces')
+      : path.join(homedir(), 'Documents', 'Six', 'pieces');
+  if (!executeur) await mkdir(dossier, { recursive: true }).catch(() => {});
+  // Les répétitions sont déroulées juste avant la construction (le programme écrit, lui, reste court).
+  const executer = async (p: Programme): Promise<ResultatCao | null> => {
+    let deplie: Programme;
+    try {
+      const { source: _source, ...sansSource } = p;
+      void _source;
+      deplie = deplierRepetitions(sansSource);
+    } catch (e) {
+      const erreur = e instanceof Error ? e.message : String(e);
+      return {
+        ok: false,
+        erreur,
+        etape: null,
+        volume_cm3: null,
+        aire_cm2: null,
+        boite_mm: null,
+        corps: 0,
+      };
+    }
+    return executeur ? executeur(deplie) : executerCao(deplie, env, dossier);
+  };
   // Volume attendu calculé par le spécialiste des calculs : désactivé par défaut (IA_LOCALE_CAO_VOLUME=1 pour
   // l'activer). Le petit modèle de calcul invente des trous ou se trompe d'unité : plus de fausses alertes que
   // d'erreurs évitées depuis que le modélisateur est entraîné (100 % à l'examen).
   const volumeCible =
     env('IA_LOCALE_CAO_VOLUME') === '1' ? await volumeAttendu(question, env, appeler) : null;
+  // Formes connues (demi-sphère…) : programme exact, sans laisser le modèle deviner la géométrie.
+  const connu = programmeConnu(question);
+  if (connu) {
+    const resultat = await executer(connu);
+    if (resultat?.ok)
+      return {
+        programme: connu,
+        resultat,
+        essais: 1,
+        conforme: memesDimensions(connu.attendu?.boite_mm ?? [], resultat.boite_mm),
+        dossier: resultat.dossier ?? dossier,
+        volumeCible: null,
+      };
+  }
   let retour = '';
   let dernier: PieceConstruite | null = null;
   for (let essai = 1; essai <= 3; essai++) {
-    const programme = await ecrireProgramme(question, retour, env, appeler).catch(() => null);
+    const programme = await ecrireProgramme(question, retour, env, appeler, images).catch(
+      () => null,
+    );
     if (!programme) {
       retour =
         '\n\n(Ta réponse précédente n’était pas un JSON SixCAO valide. Réponds seulement par le JSON.)';
       continue;
     }
-    const resultat = await executerCao(programme, env, dossier);
+    const resultat = await executer(programme);
     if (!resultat) return dernier;
     // Deux contrôles : les cotes de la demande, et les dimensions que le modélisateur disait viser.
     const selonDemande = resultat.ok ? dimensionsConformes(question, resultat.boite_mm) : false;
@@ -352,11 +660,20 @@ export async function modeliser(
         : selonVolume === false
           ? null
           : (selonVolume ?? selonDemande ?? selonVise);
-    dernier = { programme, resultat, conforme, essais: essai, dossier, volumeCible };
+    dernier = {
+      programme,
+      resultat,
+      conforme,
+      essais: essai,
+      dossier: resultat.dossier ?? dossier,
+      volumeCible,
+    };
     if (resultat.ok && conforme !== false) return dernier;
     // On apprend en faisant : le modèle reçoit ce qui s'est vraiment passé et corrige.
     retour =
-      `\n\nTon programme précédent :\n${JSON.stringify(programme)}\n` +
+      (programme.source
+        ? `\n\nTon programme Python précédent :\n${programme.source}\n`
+        : `\n\nTon programme précédent :\n${JSON.stringify(programme)}\n`) +
       (resultat.ok
         ? `La pièce construite mesure ${resultat.boite_mm?.join(' x ')} mm hors-tout${
             vise ? ` alors que tu visais ${vise.join(' x ')} mm` : ''
@@ -449,17 +766,11 @@ export function resumeCao(p: PieceConstruite, question: string): string {
       `après ${p.essais} essai${p.essais > 1 ? 's' : ''}. Pouvez-vous préciser la forme ou les dimensions ?`
     );
   const dims = `${r.boite_mm?.map(fr).join(' × ')} mm`;
-  const volume = `${fr(r.volume_cm3)} cm³ (${fr(Math.round((r.volume_cm3 ?? 0) * 1000))} mm³)`;
-  const sansCote = !/\d/.test(question)
-    ? ` Vous n'aviez pas donné de dimensions : j'en ai choisi ; dites-moi celles que vous voulez et je la refais.`
-    : '';
-  const ouverte = ` Elle est ouverte dans SolidWorks et enregistrée dans « ${p.dossier} ».`;
+  const volume = `${fr(r.volume_cm3)} cm³`;
+  const sansCote = !/\d/.test(question) ? ' Cotes choisies par Six.' : '';
   if (p.conforme === false)
-    return (
-      `J'ai construit une pièce dans SolidWorks, mais elle ne correspond pas exactement à votre demande : ` +
-      `elle mesure ${dims} hors-tout, pour un volume de ${volume}.${ouverte} Voulez-vous que je la corrige ?`
-    );
-  return `C'est fait : la pièce est construite dans SolidWorks. Dimensions hors-tout : ${dims}, volume : ${volume}.${ouverte}${sansCote}`;
+    return `Construite, mais pas exactement comme demandé : ${dims}, ${volume}. Je la corrige ?`;
+  return `C'est fait : ${dims}, ${volume}. Ouverte dans SolidWorks.${sansCote}`;
 }
 
 /** Six n'a rien pu faire sur l'ordinateur pour cette demande : interdiction d'annoncer une action faite. */
@@ -506,7 +817,7 @@ export function demandePieceAvecCorrection(
 
 /** Objets trop complexes pour le langage actuel (assemblages, mécanismes) : Six le dit au lieu de bricoler. */
 const HORS_PORTEE =
-  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?)(?![\wÀ-ÿ])/i;
+  /(?<![\wÀ-ÿ])(drones?|moteurs?|voitures?|avions?|robots?|assemblages?|engrenages?|roues? dent[ée]es?|filetages?|filet[ée]e?s?|vis|[ée]crous?|h[ée]lices?|ressorts?|ch[aâ]ssis|bras articul[ée]s?|machines?|maisons?|ponts?|bateaux?|v[ée]los?|ventilateurs?|v[ée]rins?|pistons?|pompes?|vannes?|roulements?|paliers?|accouplements?|r[ée]ducteurs?|bielles?|manivelles?|charni[eè]res?|pinces?|[ée]taux|cl[ée]s? (plate|[àa] molette)|poulies? courroie|turbines?|compresseurs?)(?![\wÀ-ÿ])/i;
 const VERBE_CREER =
   /(?<![\wÀ-ÿ])(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|g[ée]n[èe]re[rz]?|con[çc]ois|concevoir|je veux|il me faut|donne[- ]moi|refais)(?![\wÀ-ÿ])/i;
 const QUESTION =
@@ -530,7 +841,14 @@ export function intentionCao(question: string): IntentionCao {
   const q = question.trim();
   if (NEGATION.test(q) || QUESTION.test(q) || !VERBE_CREER.test(q)) return 'pas_une_demande';
   if (HORS_PORTEE.test(q)) return 'hors_portee';
-  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) return 'cotes_manquantes';
+  if (!/\d/.test(q.replace(/[a-zA-Z]+\d+/g, ''))) {
+    // Forme simple sans cotes : on demande les dimensions. Objet qu'il ne connaît pas (« une bouteille sur
+    // SolidWorks ») : il va d'abord s'informer sur internet (plan à valider), au lieu de demander des cotes.
+    const objet = nomObjet(q);
+    return FORME_SIMPLE.test(q) || objet.length < 3 || /^(pi[eè]ce|mod[eè]le|objet)s?$/i.test(objet)
+      ? 'cotes_manquantes'
+      : 'hors_portee';
+  }
   return 'construire';
 }
 
@@ -570,4 +888,179 @@ export function consigneCao(p: PieceConstruite): string {
     `Programme utilisé :\n\`\`\`json\n${JSON.stringify(p.programme)}\n\`\`\`\n` +
     'Réponds à la personne en t’appuyant uniquement sur ces informations, en quelques phrases.'
   );
+}
+
+/**
+ * Le nom de l'objet seul, pour la recherche web : sans le verbe, l'article, le logiciel ni la façon de travailler.
+ * « fais-moi un vérin hydraulique sur SolidWorks en arrière-plan » → « vérin hydraulique ».
+ */
+export function nomObjet(demande: string): string {
+  return demande
+    .replace(/^\s*(peux[- ]tu|pourrais[- ]tu|tu peux|merci de|s['’]il te pla[iî]t,?)\s*/i, '')
+    .replace(
+      /^\s*(fais|fait|faire|cr[ée]e[rz]?|mod[ée]lise[rz]?|dessine[rz]?|construi[st]|construire|con[çc]ois|g[ée]n[èe]re[rz]?|refais|je veux|il me faut|donne[- ]moi)([- ]?moi)?\s*/i,
+      '',
+    )
+    .replace(/^((une|un|les|le|la|des)\s+|l['’]\s*)/i, '')
+    .replace(
+      /\s*(,\s*)?(sur|dans|avec|sous|en utilisant)\s+(solidworks|catia|inventor|fusion 360|freecad|la cao|cao)(?![wÀ-ÿ])/gi,
+      '',
+    )
+    .replace(
+      /\s*(,\s*)?(en arri[eè]re[- ]plan|au premier plan|en avant[- ]plan|par code|stp|s['’]il te pla[iî]t|s['’]il vous pla[iî]t|merci)(?![wÀ-ÿ])/gi,
+      '',
+    )
+    .replace(/[\s.,;:!?]+$/, '')
+    .trim();
+}
+
+/** « Invente », « va voir sur internet », « choisis toi-même »… : la personne laisse Six fixer les cotes. */
+const LAISSE_CHOISIR =
+  /(?<![\wÀ-ÿ])(invente[rz]?|imagine[rz]?|vas? (voir )?sur (internet|le web)|r[ée]essaye?|cherche sur (internet|le web)|regarde sur (internet|le web)|renseigne[- ]toi|choisis|[àa] toi de voir|comme tu veux|dimensions? (standard|classiques?|courantes?)|n['’]importe quelles?|des cotes? (standard|classiques?))(?![\wÀ-ÿ])/i;
+
+/**
+ * Réponse à « quelles dimensions ? » qui laisse Six choisir ou s'informer : renvoie la demande de pièce d'avant
+ * (pour chercher l'objet sur internet et proposer un plan à valider), ou null.
+ */
+export function pieceALaisserChoisir(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (q.length > 160 || !LAISSE_CHOISIR.test(q) || concernePiece(q)) return null;
+  return objetEnCours(messages);
+}
+
+/**
+ * L'objet en cours dans la conversation : la dernière demande de pièce, ou un nom d'objet donné juste après
+ * (« Un bras du drone DJI F450 » après une demande de pièce devient « Fais un bras du drone DJI F450 »).
+ */
+export function objetEnCours(messages: { role: string; content: string }[]): string | null {
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 4); i--) {
+    const m = precedentes[i].content.trim();
+    if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande') return m;
+    const avant = precedentes.slice(Math.max(0, i - 3), i).some((p) => concernePiece(p.content));
+    if (avant && estNomDObjet(m)) return `Fais ${m[0].toLowerCase()}${m.slice(1)}`;
+  }
+  return null;
+}
+
+/** Un nom d'objet seul, sans verbe ni question (« Un bras du drone DJI F450 »). */
+export function estNomDObjet(t: string): boolean {
+  const q = t.trim();
+  return (
+    q.length >= 3 &&
+    q.length <= 90 &&
+    !/[?]$/.test(q) &&
+    /^(un|une|le|la|les|des|l['’])\s/i.test(q) &&
+    !LAISSE_CHOISIR.test(q) &&
+    !REMARQUE_PIECE.test(q)
+  );
+}
+
+/**
+ * Programme SixCAO exact pour une forme connue, ou null. Demi-sphère (hémisphère) : un quart de disque tourné de
+ * 360° autour de l'axe vertical. « de 100 mm » ou « Ø100 » = diamètre ; « rayon 50 » = rayon ; sans cote : Ø100.
+ */
+export function programmeConnu(question: string): Programme | null {
+  const q = question.toLowerCase();
+  const pave = programmePave(q);
+  if (pave) return pave;
+  if (!/(demi[- ]?sph[eè]re|h[ée]misph[eè]re)/.test(q)) return null;
+  const rayon = /rayon\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1];
+  const diametre =
+    /(?:diam[eè]tre|ø|⌀)\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/.exec(q)?.[1] ??
+    /(\d+(?:[.,]\d+)?)\s*mm/.exec(q)?.[1];
+  const r = rayon
+    ? Number(rayon.replace(',', '.'))
+    : diametre
+      ? Number(diametre.replace(',', '.')) / 2
+      : 50;
+  if (!(r > 0 && r < 5000)) return null;
+  return {
+    operations: [
+      {
+        op: 'esquisse',
+        plan: 'face',
+        elements: [
+          { type: 'arc', centre: [0, 0], rayon: r, debut: 0, fin: 90 },
+          { type: 'ligne', de: [0, r], a: [0, 0] },
+          { type: 'ligne', de: [0, 0], a: [r, 0] },
+          { type: 'axe', de: [0, 0], a: [0, r] },
+        ],
+      },
+      { op: 'revolution', angle: 360 },
+    ],
+    attendu: { boite_mm: [2 * r, r, 2 * r] },
+  } as Programme;
+}
+
+/** Remarque sur la pièce qu'il vient de faire : « ce que tu as réalisé est une sphère », « il suffit d'un quart de cercle ». */
+const REMARQUE_PIECE =
+  /(ce que tu as (fait|r[ée]alis[ée]|construit|mod[ée]lis[ée])|c['’]est (faux|pas [çc]a|pas bon|une sph[eè]re)|il (suffit|faut)|tu (t['’]es tromp[ée]|as oubli[ée])|quart de cercle|demi[- ]?cercle|enl[eè]ve (de la )?mati[eè]re|coupe[rz]? en deux|refais|corrige)/i;
+
+/**
+ * Remarque ou explication sur la pièce demandée juste avant : renvoie la demande d'origine complétée par la
+ * remarque (Six la reconstruit lui-même), ou null.
+ */
+export function remarqueSurPiece(
+  messages: { role: string; content: string }[],
+  question: string,
+): string | null {
+  const q = question.trim();
+  if (q.length > 400 || !REMARQUE_PIECE.test(q)) return null;
+  const precedentes = messages.slice(0, -1).filter((m) => m.role === 'user');
+  for (let i = precedentes.length - 1; i >= Math.max(0, precedentes.length - 4); i--) {
+    const m = precedentes[i].content;
+    if (m.length < 1500 && concernePiece(m) && intentionCao(m) !== 'pas_une_demande')
+      return `${m}\nRemarque de la personne sur la pièce précédente : ${q}`;
+  }
+  return null;
+}
+
+/** Réponse où Six disait ne pas pouvoir utiliser SolidWorks : retirée de l'historique (le modèle la recopiait). */
+export function refusSolidWorks(texte: string): boolean {
+  return /ne peux pas (utiliser|ouvrir|mod[ée]liser)[^.]{0,60}solidworks|fichiers list[ée]s dans l['’]espace de travail/i.test(
+    texte,
+  );
+}
+
+/**
+ * Pavé droit (parallélépipède rectangle) ou cube, SANS autre forme (trou, poche, bossage…) : rectangle extrudé.
+ * « L = 10, l = 5, h = 3 », « 10 x 5 x 3 », « cube de 40 ». Sans cote : null (le reste de Six choisit).
+ */
+function programmePave(q: string): Programme | null {
+  const forme =
+    /(paral+[ée]?l?[ée]?l?[ée]?pip[eè]de|pav[ée]|cube|prisme (rectangulaire|droit)|bloc)/.exec(
+      q,
+    )?.[1];
+  if (!forme) return null;
+  if (/(trou|perc|poche|bossage|chanfrein|cong[ée]|rainure|filet|creux|[ée]vid)/.test(q))
+    return null;
+  const nombre = (v?: string) => (v ? Number(v.replace(',', '.')) : NaN);
+  let L: number, l: number, h: number;
+  // « L = 10, l = 5 » : majuscule et minuscule distinguées dans le texte d'origine (q est en minuscules).
+  const etiquettes = [
+    ...q.matchAll(/(?<![a-zà-ÿ])(longueur|largeur|hauteur|[lh])\s*[=:]\s*(\d+(?:[.,]\d+)?)/g),
+  ];
+  if (etiquettes.length >= 3) [L, l, h] = etiquettes.slice(0, 3).map((m) => nombre(m[2]));
+  else {
+    const nombres = [...q.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => nombre(m[0]));
+    if (forme === 'cube' && nombres.length >= 1) [L, l, h] = [nombres[0], nombres[0], nombres[0]];
+    else if (nombres.length >= 3) [L, l, h] = nombres.slice(0, 3);
+    else return null;
+  }
+  if (![L, l, h].every((x) => x > 0 && x < 10_000)) return null;
+  return {
+    operations: [
+      {
+        op: 'esquisse',
+        plan: 'face',
+        elements: [{ type: 'rectangle', centre: [0, 0], largeur: L, hauteur: l }],
+      },
+      { op: 'extrusion', profondeur: h },
+    ],
+    attendu: { boite_mm: [L, l, h] },
+  } as Programme;
 }

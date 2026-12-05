@@ -21,14 +21,14 @@ export function RetourGithub() {
     // qui revient aussitôt si elle est déjà accordée.
     if (!code) {
       void lireGithub().then((e) => {
-        if ('relie' in e && e.relie) router.replace('/reglages?v=memoire');
+        if ('relie' in e && e.relie) router.replace('/reglages?v=plugins&connecteur=github-app');
         else if ('adresse' in e) window.location.assign(e.adresse);
         else setMessage('erreur' in e ? e.erreur : 'La liaison avec GitHub a échoué.');
       });
       return;
     }
     void terminerGithub(code, installation, etat).then((r) => {
-      if ('relie' in r) router.replace('/reglages?v=memoire');
+      if ('relie' in r) router.replace('/reglages?v=plugins&connecteur=github-app');
       else if ('installer' in r) {
         setMessage('Choisissez les dépôts que Six peut utiliser…');
         window.location.assign(r.installer);

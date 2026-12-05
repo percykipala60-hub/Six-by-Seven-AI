@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld('sixBureau', {
   /** Cosinus : sélecteur de dossier de l'ordinateur ; renvoie le chemin choisi, ou null. */
   choisirDossier: () => ipcRenderer.invoke('six:choisir-dossier'),
   ouvrirVSCode: (dossier) => ipcRenderer.invoke('six:ouvrir-vscode', dossier),
+  // Menu clic droit de l'explorateur de Cosinus : un fichier ou dossier dans son application, VS Code ou un terminal.
+  ouvrirElement: (chemin, avec) => ipcRenderer.invoke('six:ouvrir-element', chemin, avec),
+  // Discussion du téléphone traitée en arrière-plan (fenêtre cachée) ; « travailleur » : cette page en est une.
+  travailArrierePlan: (chemin) => ipcRenderer.invoke('six:travail-arriere-plan', chemin),
+  travailleur: process.argv.includes('--six-travailleur'),
   /** Chemin complet d'un fichier glissé, collé ou choisi (affiché sur la carte de la pièce jointe). */
   cheminFichier: (fichier) => {
     try {
@@ -77,6 +82,26 @@ contextBridge.exposeInMainWorld('sixBureau', {
       const f = (_e, evenement) => rappel(evenement);
       ipcRenderer.on('six:terminal', f);
       return () => ipcRenderer.removeListener('six:terminal', f);
+    },
+    /** Commandes lancées par Six (outil executer_commande) : début, sortie, fin — affichées en lecture seule. */
+    surSix: (rappel) => {
+      const f = (_e, evenement) => rappel(evenement);
+      ipcRenderer.on('six:terminal-six', f);
+      return () => ipcRenderer.removeListener('six:terminal-six', f);
+    },
+  },
+  /**
+   * Moteur d'agent de l'app de bureau (le corps ici, le cerveau en ligne par le serveur de Six) : mêmes événements
+   * que l'agent en ligne (étape, action, plan, fin, erreur).
+   */
+  agent: {
+    disponible: () => ipcRenderer.invoke('six:agent', { action: 'disponible' }),
+    lancer: (demande) => ipcRenderer.invoke('six:agent', { ...demande, action: 'lancer' }),
+    arreter: (id) => ipcRenderer.invoke('six:agent', { action: 'arreter', id }),
+    surEvenement: (rappel) => {
+      const f = (_e, m) => rappel(m);
+      ipcRenderer.on('six:agent', f);
+      return () => ipcRenderer.removeListener('six:agent', f);
     },
   },
   /** Contrôle de l'ordinateur par l'agent (accords demandés à la personne par l'app de bureau). */

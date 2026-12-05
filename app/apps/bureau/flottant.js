@@ -27,6 +27,7 @@ async function joindre(liste) {
 const convTexte = document.getElementById('conversation-texte');
 
 function signalerTaille() {
+  if (corps.classList.contains('seulement-outils')) return; // taille fixée par l'app
   const h = corps.classList.contains('reduit')
     ? 40
     : Math.ceil(barre.getBoundingClientRect().height) + 2;
@@ -61,6 +62,12 @@ document
 document
   .getElementById('reduire')
   .addEventListener('click', () => pont.action({ type: 'reduire' }));
+const reperes = document.getElementById('reperes');
+for (const b of reperes.querySelectorAll('[data-outil]'))
+  b.addEventListener('click', () => pont.action({ type: 'outil', outil: b.dataset.outil }));
+document
+  .getElementById('reperes-retirer')
+  .addEventListener('click', () => pont.action({ type: 'masquer-outils' }));
 document.getElementById('logo').addEventListener('click', () => pont.action({ type: 'agrandir' }));
 document.getElementById('plus').addEventListener('click', () => choix.click());
 choix.addEventListener('change', () => {
@@ -91,6 +98,10 @@ pont.surEtat((e) => {
       racine.setProperty(k, v);
   }
   corps.classList.toggle('reduit', Boolean(e.reduit));
+  corps.classList.toggle('seulement-outils', Boolean(e.seulementOutils));
+  reperes.hidden = !e.outils;
+  for (const b of reperes.querySelectorAll('[data-outil]'))
+    b.setAttribute('aria-pressed', String(Boolean(e.actifs) && b.dataset.outil === e.outil));
   // Pièces jointes : leur aperçu réel (capture, image, première image d'une vidéo), ou leur nom pour un document.
   const liste = Array.isArray(e.pieces) ? e.pieces : [];
   pieces.hidden = liste.length === 0;

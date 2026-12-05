@@ -247,6 +247,28 @@ export function useRemote({
     if (!discussion) return;
     masquer(discussion, !oui);
     setMasque(!oui);
+    // Allumer : la discussion part vraiment vers les téléphones du compte (plus d'envoi d'office).
+    if (oui && !remote) {
+      setOccupe(true);
+      try {
+        const sb = await supabase();
+        const { data } = (await sb
+          ?.from('six_remotes')
+          .insert({
+            discussion,
+            titre: courant.current.titre,
+            public_lecture: false,
+            ecrivains: [],
+            messages: messagesAPartager(courant.current.messages),
+          })
+          .select('lien,public_lecture,ecrivains')
+          .maybeSingle()) ?? { data: null };
+        if (data) setRemote(data as Activation);
+      } finally {
+        setOccupe(false);
+      }
+      return;
+    }
     if (!oui && remote) {
       setOccupe(true);
       try {

@@ -11,6 +11,25 @@ const env = (nom: string): string => (process.env[nom] ?? '').trim();
 export type Utilisateur = { id: string; email: string; prenom: string; nom: string };
 
 const cache = new Map<string, { u: Utilisateur | null; expire: number }>();
+/**
+ * Comptes déjà vérifiés par Supabase, gardés jusqu'à l'expiration de leur jeton : si Supabase est injoignable un
+ * instant (réseau lent), la personne n'est pas renvoyée à « Connectez-vous » pour autant.
+ */
+const verifies = new Map<string, { u: Utilisateur; finJeton: number }>();
+
+/** Fin de validité d'un jeton (champ exp), en ms ; 0 si illisible. Lu seulement, jamais cru sans vérification. */
+function finDuJeton(jeton: string): number {
+  try {
+    const charge = JSON.parse(
+      Buffer.from(jeton.split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ) as {
+      exp?: unknown;
+    };
+    return typeof charge.exp === 'number' ? charge.exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
 const CACHE_MS = 60_000;
 
 /** Compte connecté qui fait la requête (en-tête Authorization: Bearer <jeton Supabase>), ou null. */
@@ -25,11 +44,21 @@ export async function utilisateurDeRequete(req: Request): Promise<Utilisateur | 
 
   let u: Utilisateur | null = null;
   try {
-    const res = await fetch(`${URL_SUPABASE}/auth/v1/user`, {
-      headers: { apikey: CLE, authorization: `Bearer ${jeton}` },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5_000),
-    });
+    // Deux essais (8 s puis 12 s) : un réseau lent ne doit pas se traduire par « Connectez-vous ».
+    let res: Response | null = null;
+    for (const delai of [8_000, 12_000]) {
+      try {
+        res = await fetch(`${URL_SUPABASE}/auth/v1/user`, {
+          headers: { apikey: CLE, authorization: `Bearer ${jeton}` },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(delai),
+        });
+        if (res.status < 500) break;
+      } catch (e) {
+        if (delai === 12_000) throw e;
+      }
+    }
+    if (!res) throw new Error('Supabase injoignable');
     if (res.ok) {
       const d = (await res.json()) as {
         id?: unknown;
@@ -49,10 +78,16 @@ export async function utilisateurDeRequete(req: Request): Promise<Utilisateur | 
       }
     }
   } catch {
-    return null; // Supabase injoignable : on ne garde rien en cache
+    // Supabase injoignable : un compte déjà vérifié avec ce même jeton, encore valide, reste connecté.
+    const deja = verifies.get(jeton);
+    return deja && deja.finJeton > Date.now() ? deja.u : null;
   }
   if (cache.size > 5_000) cache.clear();
   cache.set(jeton, { u, expire: maintenant + CACHE_MS });
+  if (u) {
+    if (verifies.size > 5_000) verifies.clear();
+    verifies.set(jeton, { u, finJeton: finDuJeton(jeton) });
+  }
   return u;
 }
 
@@ -116,11 +151,78 @@ export async function lirePaiement(reference: string): Promise<Paiement | null> 
   return Array.isArray(lignes) && lignes[0] ? (lignes[0] as Paiement) : null;
 }
 
+/** Paiements du compte, du plus récent au plus ancien (Réglages → Facturation → Factures). */
+export async function listerPaiements(userId: string): Promise<Paiement[]> {
+  const lignes = await rest(
+    `paiements?select=*&user_id=eq.${encodeURIComponent(userId)}&order=cree.desc&limit=36`,
+  );
+  return Array.isArray(lignes) ? (lignes as Paiement[]) : [];
+}
+
 /** Passe le paiement à REUSSI et prolonge le premium, une seule fois (fonction SQL activer_paiement). */
 export async function activerPaiement(reference: string): Promise<void> {
   await rest('rpc/activer_paiement', {
     method: 'POST',
     body: JSON.stringify({ p_reference: reference }),
+  });
+}
+
+/** Solde des crédits d'utilisation (millièmes de dollar) et choix de les utiliser (setup_credits_supabase.sql). */
+export async function lireCreditsCompte(
+  userId: string,
+): Promise<{ solde: number; actif: boolean }> {
+  const lignes = await rest(
+    `credits?select=solde,actif&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+  );
+  const l = Array.isArray(lignes) ? (lignes[0] as { solde?: unknown; actif?: unknown }) : undefined;
+  return { solde: Math.max(0, Number(l?.solde) || 0), actif: l ? l.actif !== false : true };
+}
+
+/** Déduit un montant du solde, sans jamais passer sous zéro (fonction SQL depenser_credits). */
+export async function depenserCreditsCompte(userId: string, montant: number): Promise<void> {
+  await rest('rpc/depenser_credits', {
+    method: 'POST',
+    body: JSON.stringify({ p_user: userId, p_montant: montant }),
+  });
+}
+
+/** Le compte laisse ses crédits servir une fois la limite atteinte, ou non. */
+export async function reglerCreditsCompte(userId: string, actif: boolean): Promise<void> {
+  await rest('credits?on_conflict=user_id', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, actif, maj: new Date().toISOString() }),
+  });
+}
+
+/** Profil de facturation : adresse et numéro fiscal (setup_paiement_supabase.sql). */
+export type ProfilFacturation = {
+  nom: string;
+  ligne1: string;
+  ligne2: string;
+  ville: string;
+  region: string;
+  code_postal: string;
+  pays: string;
+  telephone: string;
+  numero_fiscal: string;
+};
+
+export async function lireProfilFacturation(userId: string): Promise<ProfilFacturation | null> {
+  const lignes = await rest(
+    `profils_facturation?select=nom,ligne1,ligne2,ville,region,code_postal,pays,telephone,numero_fiscal&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+  );
+  return Array.isArray(lignes) && lignes[0] ? (lignes[0] as ProfilFacturation) : null;
+}
+
+export async function enregistrerProfilFacturation(
+  userId: string,
+  profil: ProfilFacturation,
+): Promise<void> {
+  await rest('profils_facturation?on_conflict=user_id', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, ...profil, maj: new Date().toISOString() }),
   });
 }
 

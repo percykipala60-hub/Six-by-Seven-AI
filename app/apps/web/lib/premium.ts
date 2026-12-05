@@ -3,9 +3,18 @@ import { achatsAppleDisponibles } from './achat-apple';
 import {
   adminDisponible,
   finPremium,
+  listerPaiements,
   utilisateurDeRequete,
   type Utilisateur,
 } from './supabase-serveur';
+import {
+  PACKS_CREDITS,
+  montantCreditsValide,
+  forfait as infosForfait,
+  prixAnnuel,
+  prixForfait,
+  type ForfaitId,
+} from './forfaits';
 
 /**
  * Six Premium : un pass de 7 ou 30 jours, acheté par achat intégré Apple dans l'app iPhone (lib/achat-apple.ts).
@@ -18,7 +27,17 @@ const nombre = (nom: string, defaut: number): number => {
   return env(nom) && Number.isFinite(n) && n >= 0 ? n : defaut;
 };
 
-export type OffreId = '7j' | '30j';
+export type OffreId =
+  | '7j'
+  | '30j'
+  | 'plus-mois'
+  | 'plus-an'
+  | 'ultra-mois'
+  | 'ultra-an'
+  | 'ultraplus-mois'
+  | 'ultraplus-an'
+  /** Crédits : un montant en dollars (30, 50, 100 proposés, ou un montant libre à partir de 5). */
+  | `credits-${number}`;
 export type Offre = { id: OffreId; jours: number; montant: number; devise: string };
 
 /** Prix réglables dans l'environnement du serveur (PREMIUM_PRIX_7J, PREMIUM_PRIX_30J, PREMIUM_DEVISE). */
@@ -30,8 +49,56 @@ export function offres(): Offre[] {
   ];
 }
 
+/** L'offre de lancement dure une semaine seulement. */
+export const DUREE_LANCEMENT_MS = 7 * 86_400_000;
+
+/**
+ * Fenêtre de l'offre de lancement : 7 jours à partir de OFFRE_LANCEMENT_DEBUT (date ISO), ou les 7 jours qui
+ * précèdent OFFRE_LANCEMENT_FIN si seule la fin est donnée. Jamais plus d'une semaine.
+ */
+export function fenetreLancement(): { debut: number; fin: number } | null {
+  const debut = Date.parse(env('OFFRE_LANCEMENT_DEBUT'));
+  if (Number.isFinite(debut)) return { debut, fin: debut + DUREE_LANCEMENT_MS };
+  const fin = Date.parse(env('OFFRE_LANCEMENT_FIN'));
+  return Number.isFinite(fin) ? { debut: fin - DUREE_LANCEMENT_MS, fin } : null;
+}
+
+export function lancementOuvert(maintenant = Date.now()): boolean {
+  const f = fenetreLancement();
+  return Boolean(f && maintenant >= f.debut && maintenant < f.fin);
+}
+
+/** Abonnements Plus et Ultra, mensuels ou annuels (montant payé à chaque échéance, en dollars). */
+export function abonnements(lancement = lancementOuvert()): Offre[] {
+  const liste: Offre[] = [];
+  for (const id of ['plus', 'ultra', 'ultraplus'] as const) {
+    const f = infosForfait(id);
+    liste.push(
+      { id: `${id}-mois`, jours: 31, montant: prixForfait(f, 'mois', lancement), devise: 'USD' },
+      { id: `${id}-an`, jours: 366, montant: prixAnnuel(f, lancement), devise: 'USD' },
+    );
+  }
+  return liste;
+}
+
+/** Crédits d'utilisation : un montant en dollars ajouté au solde, sans durée (aucun jour de forfait). */
+export function packsCredits(): Offre[] {
+  return PACKS_CREDITS.map((n) => ({ id: `credits-${n}`, jours: 0, montant: n, devise: 'USD' }));
+}
+
+export const estCredits = (id: string) => id.startsWith('credits-');
+
 export function offre(id: unknown): Offre | null {
-  return offres().find((o) => o.id === id) ?? null;
+  // Montant libre (« Autre ») : credits-<dollars>, nombre entier à partir de CREDITS_MIN.
+  const libre = typeof id === 'string' ? /^credits-([1-9]\d{0,6})$/.exec(id) : null;
+  if (libre && montantCreditsValide(Number(libre[1])))
+    return { id: id as OffreId, jours: 0, montant: Number(libre[1]), devise: 'USD' };
+  return [...offres(), ...abonnements(), ...packsCredits()].find((o) => o.id === id) ?? null;
+}
+
+/** Forfait qu'active une offre : les anciens pass de 7 et 30 jours valent Plus. */
+export function forfaitDeLOffre(id: string): ForfaitId {
+  return id.startsWith('ultraplus') ? 'ultraplus' : id.startsWith('ultra') ? 'ultra' : 'plus';
 }
 
 /** Limites gratuites par jour (0 = pas de limite). */
@@ -76,6 +143,10 @@ export type Appelant = {
   illimite: boolean;
   /** Clé des compteurs du jour : le compte s'il est connecté, sinon l'adresse. */
   cle: string;
+  /** Forfait en cours : Gratuit, ou Plus / Ultra selon le dernier paiement encore actif. */
+  forfait: ForfaitId;
+  /** Adresse réseau de la demande ('direct' si inconnue) : les comptes gratuits d'une adresse partagent un plafond. */
+  adresse: string;
 };
 
 /** Qui appelle, et a-t-il le premium ? Une panne de Supabase compte comme « pas de premium ». */
@@ -90,11 +161,25 @@ export async function appelant(req: Request): Promise<Appelant> {
     }
   }
   const premium = Boolean(jusquA && jusquA.getTime() > Date.now());
+  let forfait: ForfaitId = 'gratuit';
+  if (premium && utilisateur) {
+    forfait = 'plus';
+    try {
+      const dernier = (await listerPaiements(utilisateur.id)).find(
+        (p) => p.statut === 'REUSSI' && !estCredits(p.offre),
+      );
+      if (dernier) forfait = forfaitDeLOffre(dernier.offre);
+    } catch {
+      /* Plus par défaut */
+    }
+  }
   return {
+    forfait,
     utilisateur,
     jusquA,
     premium,
     illimite: premium || premiumEnVeille(),
     cle: utilisateur ? `u:${utilisateur.id}` : `ip:${clientKey(req)}`,
+    adresse: clientKey(req),
   };
 }

@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 /** Menus ouverts avec <details> (Plus, utilisation, jetons…) : ils se ferment en cliquant ailleurs ou avec Échap. */
-const MENUS = '.drawer-plus, .six-utilisation, .seven-jetons, details[data-menu]';
+const MENUS = '.drawer-plus, .seven-jetons, details[data-menu]';
 
 export function fermerMenusDehors(cible: Node | null, racine: ParentNode = document): void {
   // Un clic dans un menu flottant (components/Flottant.tsx) appartient au menu qui l'a ouvert.

@@ -18,6 +18,15 @@
  * téléchargements confiés au navigateur de l'ordinateur, seulement des pages http(s).
  */
 const { createHash, randomBytes } = require('node:crypto');
+
+/** Barres fines (6 px, sans flèches) injectées dans les pages du navigateur, à la place de celles du site. */
+const BARRES_FINES = `
+::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent !important; }
+::-webkit-scrollbar-thumb { border-radius: 6px !important; background: rgba(128, 128, 128, 0.45) !important; }
+::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.7) !important; }
+`;
 const fs = require('node:fs');
 const path = require('node:path');
 const { WebContentsView, Menu, shell, clipboard, dialog, session, app } = require('electron');
@@ -280,6 +289,8 @@ function creerNavigateur(ctx) {
       'taille',
       'fichier',
       'retirer',
+      'outil',
+      'masquer-outils',
     ];
     if (!permis.includes(m.type)) return false;
     if (m.type === 'fichier') {
@@ -305,6 +316,12 @@ function creerNavigateur(ctx) {
         type: 'retirer',
         index: borne(m.index, 0, 50),
       });
+      return true;
+    }
+    if (m.type === 'outil') {
+      // Petite barre des repères : seulement l'un des quatre outils.
+      if (!['pointeur', 'crayon', 'cadre', 'texte'].includes(m.outil)) return false;
+      ctx.appli()?.webContents.send('six:flottant-message', { type: 'outil', outil: m.outil });
       return true;
     }
     const message =
@@ -355,6 +372,8 @@ function creerNavigateur(ctx) {
     w.on('will-navigate', (e, u) => {
       if (!web(u)) e.preventDefault();
     });
+    // Barres de défilement fines, comme dans le reste de Six, sur tous les sites ouverts dans Cosinus.
+    w.on('dom-ready', () => void w.insertCSS(BARRES_FINES, { cssOrigin: 'user' }).catch(() => {}));
     // Un lien qui ouvre une fenêtre ouvre un nouvel onglet, comme dans un navigateur.
     w.setWindowOpenHandler(({ url: cible }) => {
       if (web(cible)) choisirOnglet(nouvelOnglet(cible));

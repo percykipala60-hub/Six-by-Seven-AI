@@ -453,7 +453,105 @@ async function observerAgent(page: Page, session: string) {
   };
 }
 
+/**
+ * Clics engageants (définitifs, payants, publics, ou qui déconnectent la personne) : laissés à la personne, en français
+ * comme en anglais (GitHub, Google et la plupart des sites sont en anglais).
+ */
+export const CLIC_ENGAGEANT =
+  /acheter|payer|supprimer|effacer|publier|envoyer|confirmer|commander|s'abonner|se d[ée]connecter|d[ée]connexion|\b(delete|remove|buy|purchase|pay|checkout|publish|send|confirm|order|subscribe|transfer|visibility|sign out|log ?out)\b/i;
+
 /** Le même navigateur que le volet, piloté par l'agent, sans JavaScript fourni par le modèle. */
+
+/**
+ * Curseur de Six dessiné DANS la page (donc visible dans le flux du volet) : une flèche qui glisse jusqu'à
+ * l'élément avant chaque clic ou saisie, avec une petite étiquette (« Clique », « Écrit », « Lit la page »…),
+ * comme on voit un collègue bouger sa souris. Aucun effet sur la page : pointer-events: none, styles posés en
+ * CSSOM (permis par toutes les CSP), et une erreur ici n'empêche jamais l'action.
+ */
+const positionsCurseur = new WeakMap<Page, { x: number; y: number }>();
+
+export async function montrerCurseur(page: Page, x: number, y: number, texte: string) {
+  const depart = positionsCurseur.get(page) ?? {
+    x: Math.max(40, x - 120),
+    y: Math.max(40, y - 80),
+  };
+  positionsCurseur.set(page, { x, y });
+  try {
+    await page.evaluate(
+      ({ x, y, texte, depart }) => {
+        const ID = 'six-curseur-agent';
+        let hote = document.getElementById(ID);
+        if (!hote) {
+          hote = document.createElement('div');
+          hote.id = ID;
+          const racine = hote.attachShadow({ mode: 'open' });
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('width', '22');
+          svg.setAttribute('height', '24');
+          svg.setAttribute('viewBox', '0 0 22 24');
+          const fleche = document.createElementNS(ns, 'path');
+          fleche.setAttribute('d', 'M2 2 L2 19 L7 14.5 L10.5 22 L13.5 20.6 L10 13.2 L17 13 Z');
+          fleche.setAttribute('fill', '#1b1f2a');
+          fleche.setAttribute('stroke', '#ffffff');
+          fleche.setAttribute('stroke-width', '1.6');
+          fleche.setAttribute('stroke-linejoin', 'round');
+          svg.appendChild(fleche);
+          const etiquette = document.createElement('span');
+          Object.assign(etiquette.style, {
+            position: 'absolute',
+            left: '18px',
+            top: '20px',
+            whiteSpace: 'nowrap',
+            background: '#3a67b8',
+            color: '#ffffff',
+            font: '600 12px/1 system-ui, -apple-system, Segoe UI, sans-serif',
+            padding: '5px 9px',
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,.25)',
+          });
+          racine.append(svg, etiquette);
+          Object.assign(hote.style, {
+            position: 'fixed',
+            left: '0',
+            top: '0',
+            zIndex: '2147483647',
+            pointerEvents: 'none',
+            transform: `translate(${depart.x}px, ${depart.y}px)`,
+            transition: 'transform 0.45s cubic-bezier(.2,.7,.2,1)',
+            filter: 'drop-shadow(0 1px 2px rgba(0,0,0,.35))',
+          });
+          document.documentElement.appendChild(hote);
+          void hote.getBoundingClientRect(); // départ posé avant le glissement
+        }
+        const etiquette = hote.shadowRoot?.querySelector('span');
+        if (etiquette) etiquette.textContent = texte;
+        hote.style.transform = `translate(${x}px, ${y}px)`;
+      },
+      { x, y, texte, depart },
+    );
+    await page.waitForTimeout(480);
+  } catch {
+    /* page en cours de chargement ou fermée : l'action continue sans curseur */
+  }
+}
+
+async function curseurSurElement(page: Page, element: ElementHandle, texte: string) {
+  try {
+    await element.scrollIntoViewIfNeeded({ timeout: 2000 });
+    const b = await element.boundingBox();
+    if (b) await montrerCurseur(page, b.x + b.width / 2, b.y + b.height / 2, texte);
+  } catch {
+    /* élément hors écran : l'action continue */
+  }
+}
+
+async function curseurAuMilieu(page: Page, texte: string) {
+  const v = page.viewportSize() ?? { width: 1000, height: 750 };
+  const p = positionsCurseur.get(page) ?? { x: v.width / 2, y: v.height / 3 };
+  await montrerCurseur(page, p.x, p.y, texte);
+}
+
 export async function agirAgent(session: string | undefined, args: Record<string, unknown>) {
   const action = String(args.action || 'observer');
   if (!['ouvrir', 'observer', 'cliquer', 'remplir', 'retour', 'avant', 'defiler'].includes(action))
@@ -474,6 +572,7 @@ export async function agirAgent(session: string | undefined, args: Record<string
   if (action === 'ouvrir') {
     const url = await urlAutorisee(String(args.url || ''));
     if (!url) throw new Error('Adresse refusée : page web publique requise.');
+    if (page.url() !== 'about:blank') await curseurAuMilieu(page, 'Ouvre une page');
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 25000 });
   } else if (action === 'cliquer' || action === 'remplir') {
     const repere = reperesAgent.get(page)?.get(String(args.element || ''));
@@ -482,18 +581,25 @@ export async function agirAgent(session: string | undefined, args: Record<string
     if (action === 'remplir') {
       if (!['text', 'search', 'textarea', 'input'].includes(repere.type))
         throw new Error('Seuls les champs de texte non sensibles sont accessibles.');
+      await curseurSurElement(page, repere.element, 'Écrit');
       await repere.element.fill(String(args.texte || '').slice(0, 500), { timeout: 5000 });
     } else {
-      if (/acheter|payer|supprimer|publier|envoyer|confirmer|commander|s'abonner/i.test(repere.nom))
+      if (CLIC_ENGAGEANT.test(repere.nom))
         throw new Error('Action engageante : laisse la personne effectuer ce clic dans le volet.');
+      await curseurSurElement(page, repere.element, 'Clique');
       await repere.element.click({ timeout: 5000 });
     }
   } else if (action === 'retour')
     await page.goBack({ waitUntil: 'domcontentloaded', timeout: 15000 });
   else if (action === 'avant')
     await page.goForward({ waitUntil: 'domcontentloaded', timeout: 15000 });
-  else if (action === 'defiler') await page.mouse.wheel(0, args.direction === 'haut' ? -650 : 650);
+  else if (action === 'defiler') {
+    await curseurAuMilieu(page, 'Fait défiler');
+    await page.mouse.wheel(0, args.direction === 'haut' ? -650 : 650);
+  }
   await stabiliserAgent(page, action !== 'observer');
+  // Après une navigation, le curseur revient là où il était, avec ce que Six fait maintenant.
+  await curseurAuMilieu(page, 'Lit la page');
   return observerAgent(page, id);
 }
 

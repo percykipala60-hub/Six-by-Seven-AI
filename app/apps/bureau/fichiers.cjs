@@ -218,7 +218,7 @@ function creerEspaceLocal(o) {
     }
   }
 
-  return { repondre, autoriser };
+  return { repondre, autoriser, racine: racineDe };
 }
 
 module.exports = { creerEspaceLocal };

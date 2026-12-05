@@ -1,10 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { entetesCompte } from '@/lib/premium-client';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { Groupe, LigneInfo } from './Liste';
 import { useConfirmer } from './Confirmer';
+import { relierGoogle, messageRetourGoogle } from '@/lib/google-client';
+import { appelService, messageRetourService, relierService } from '@/lib/services-client';
+import { SERVICES, type ServiceOAuth } from '@/lib/services-liste';
+
+/** Logos montrés à côté de chaque service (Gmail, Docs et Slides : les trois). */
+export const LOGOS_CONNECTEURS: Record<string, string[]> = {
+  gmail: ['/plugins/gmail-couleur.svg', '/plugins/google-docs.svg', '/plugins/google-slides.svg'],
+  drive: ['/plugins/google-drive.svg'],
+  netlify: ['/plugins/netlify.svg'],
+  vercel: ['/plugins/vercel.svg'],
+  canva: ['/plugins/canva.svg'],
+  slack: ['/plugins/slack.svg'],
+  notion: ['/plugins/notion.svg'],
+  github: ['/plugins/github.svg'],
+};
 
 export const connecteursExternes = [
   {
@@ -20,11 +35,25 @@ export const connecteursExternes = [
     jetons: 'https://vercel.com/account/tokens',
   },
   { service: 'drive', nom: 'Google Drive', aide: 'Voir le nom de vos fichiers Drive' },
-  { service: 'gmail', nom: 'Gmail', aide: 'Autoriser l’accès aux libellés Gmail' },
+  {
+    service: 'gmail',
+    nom: 'Gmail, Docs et Slides',
+    aide: 'Envoyer vos e-mails depuis votre adresse et créer vos documents, toujours après votre clic',
+  },
+  ...(['canva', 'slack', 'notion', 'github'] as const).map((service) => ({
+    service,
+    nom: service === 'github' ? 'GitHub · Créer des dépôts' : SERVICES[service].nom,
+    aide: SERVICES[service].aide,
+    oauth: true as const,
+  })),
 ] as const;
 
+const estOAuth = (s: string): s is ServiceOAuth => s in SERVICES;
+
 type Connecteur = (typeof connecteursExternes)[number];
+export type EtatConnecteur = Etat;
 type Etat = {
+  configure?: boolean;
   relie?: boolean;
   adresse?: string;
   expire?: boolean;
@@ -32,11 +61,25 @@ type Etat = {
   error?: string;
 };
 
+export async function etatConnecteur(service: Connecteur['service']) {
+  return appeler(service);
+}
+
 async function appeler(
   service: Connecteur['service'],
   method = 'GET',
   jeton?: string,
 ): Promise<Etat> {
+  if (estOAuth(service)) {
+    const d = await appelService(service, method);
+    if (d.error) return { error: d.error };
+    const compte = typeof d.compte === 'string' ? d.compte : '';
+    return {
+      configure: d.configure !== false,
+      relie: d.relie === true,
+      ressources: compte ? [{ id: 'compte', nom: compte }] : [],
+    };
+  }
   const url = service === 'gmail' ? '/api/gmail' : '/api/connecteurs/' + service;
   try {
     const res = await fetch(url, {
@@ -52,7 +95,14 @@ async function appeler(
   }
 }
 
-export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
+export function ConnecteurExterne({
+  outil,
+  surChangement,
+}: {
+  outil: Connecteur;
+  /** La page des plug-ins range le service dans « Actifs » dès qu'il est relié (ou l'en retire). */
+  surChangement?: (e: Etat) => void;
+}) {
   const { service, nom, aide } = outil;
   const [compte, setCompte] = useState(lireCompte);
   const [etat, setEtat] = useState<Etat | null>(null);
@@ -62,12 +112,19 @@ export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
   const [demande, confirmer] = useConfirmer();
 
   useEffect(() => ecouterCompte(() => setCompte(lireCompte())), []);
+  const surChangementRef = useRef(surChangement);
+  surChangementRef.current = surChangement;
+  useEffect(() => {
+    if (etat && !etat.error) surChangementRef.current?.(etat);
+  }, [etat]);
   useEffect(() => {
     let actif = true;
     const retour = new URLSearchParams(window.location.search).get(service);
     setEtat(null);
     setJeton('');
-    setErreur(retour === 'echec' ? 'L’autorisation Google a échoué ou a été annulée.' : '');
+    setErreur(
+      estOAuth(service) ? messageRetourService(service, retour) : messageRetourGoogle(retour),
+    );
     if (compte.statut === 'connecte')
       void appeler(service).then((r) => {
         if (actif) setEtat(r);
@@ -80,6 +137,20 @@ export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
   async function modifier(action: 'POST' | 'DELETE') {
     setAttente(true);
     setErreur('');
+    if (estOAuth(service) && action === 'POST') {
+      const r = await relierService(service, '/reglages?v=plugins&connecteur=' + service);
+      setAttente(false);
+      if (r === 'ok') setEtat(await appeler(service));
+      else if (r) setErreur(r);
+      return;
+    }
+    if (service === 'gmail' && action === 'POST') {
+      const r = await relierGoogle('');
+      setAttente(false);
+      if (r === 'ok') setEtat(await appeler(service));
+      else if (r) setErreur(r);
+      return;
+    }
     const r = await appeler(service, action, action === 'POST' ? jeton : undefined);
     setAttente(false);
     if (r.error) return setErreur(r.error);
@@ -132,6 +203,11 @@ export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
             }}
           >
             {!etat && <p role="status">Vérification de la connexion…</p>}
+            {etat?.configure === false && (
+              <p role="status">
+                {nom} arrive bientôt dans Six : la connexion n’est pas encore ouverte.
+              </p>
+            )}
             {etat?.error && <p role="alert">{etat.error}</p>}
             {etat?.expire && <p role="status">L’autorisation a expiré. Reconnectez ce service.</p>}
             {'jetons' in outil && (
@@ -152,9 +228,15 @@ export function ConnecteurExterne({ outil }: { outil: Connecteur }) {
             <button
               type="submit"
               className="btn primary"
-              disabled={attente || !etat || ('jetons' in outil && !jeton.trim())}
+              disabled={
+                attente || !etat || etat.configure === false || ('jetons' in outil && !jeton.trim())
+              }
             >
-              {'jetons' in outil ? 'Relier ' + nom : 'Continuer avec Google'}
+              {'jetons' in outil
+                ? 'Relier ' + nom
+                : 'oauth' in outil
+                  ? 'Connecter ' + SERVICES[outil.service].nom
+                  : 'Continuer avec Google'}
             </button>
           </form>
         )}

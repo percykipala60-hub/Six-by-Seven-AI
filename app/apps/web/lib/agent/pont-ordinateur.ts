@@ -1,3 +1,4 @@
+import { demandeApplication, demandeSouris, sansFormat } from './langage-oral';
 import { randomUUID } from 'node:crypto';
 
 /**
@@ -25,6 +26,8 @@ export function demanderAuClient(
   annulation?: AbortSignal,
   /** « accord » : la page demande l'accord de la personne (pas l'app de bureau) et répond « oui » ou « non ». */
   type: 'ordinateur' | 'accord' | 'espace' = 'ordinateur',
+  /** Délai d'attente (une pièce dans SolidWorks peut demander plus de 2 minutes au premier lancement). */
+  delai = DELAI_MS,
 ): Promise<string> {
   const id = randomUUID();
   return new Promise<string>((resoudre) => {
@@ -43,7 +46,7 @@ export function demanderAuClient(
           finir(
             'Pas de réponse de l’ordinateur (délai dépassé) : la personne a pu refuser ou fermer l’app.',
           ),
-        DELAI_MS,
+        delai,
       ),
     });
     annulation?.addEventListener('abort', () => finir('Tâche annulée.'), { once: true });
@@ -67,5 +70,16 @@ const ORDINATEUR =
   /\b(sur (mon|l['’]|cet) (ordinateur|ordi|pc)|application|appli|logiciel|fenêtre|bureau windows|menu démarrer|bloc[- ]?notes?|note ?pad|word ?pad|explorateur|paint|calculatrice|excel|word|powerpoint|outlook|teams|vlc|spotify|réglages windows|paramètres windows|panneau de configuration|raccourci clavier|dans le dossier|ouvre le fichier)\b/i;
 
 export function demandeOrdinateur(question: string): boolean {
-  return ORDINATEUR.test(question);
+  // « Va directement sur solide », « touche la souris » : comme on le dit à l'oral (lib/agent/langage-oral.ts).
+  // « Fais le rapport en Word », « en PDF » : un format de fichier, pas l'application (« sur Word » l'est).
+  const q = sansFormat(question);
+  return ORDINATEUR.test(q) || demandeApplication(q) || demandeSouris(q);
+}
+
+/** Demande qui se fait par une commande (PowerShell, terminal, script, git, python…) : outil executer_commande. */
+const COMMANDE =
+  /(?<![\wÀ-ÿ])(power ?shell|lance(?:r)? la commande|ex[ée]cute(?:r)? (?:la |une |cette )?commande|terminal|invite de commandes?|cmd|script|ligne de commande|git|pip|npm|python)(?![\wÀ-ÿ])/i;
+
+export function demandeCommande(question: string): boolean {
+  return COMMANDE.test(question);
 }

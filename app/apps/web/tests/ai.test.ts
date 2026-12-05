@@ -115,8 +115,9 @@ describe("fournisseurs d'IA", () => {
       return lire();
     });
     expect(await Promise.all([uneReponse, deuxReponses])).toEqual([
-      { entree: 712, sortie: 5 },
-      { entree: 1424, sortie: 10 },
+      // contexte : la conversation au dernier appel (pas la somme).
+      { entree: 712, sortie: 5, contexte: 717 },
+      { entree: 1424, sortie: 10, contexte: 717 },
     ]);
   });
 

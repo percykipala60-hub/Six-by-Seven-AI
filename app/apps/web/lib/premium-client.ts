@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { identifiantAppareil } from './securite';
+import type { EtatUsage, ForfaitId } from './forfaits';
 
 /**
  * Côté app : prouver au serveur qui appelle (jeton de session Supabase), et lire l'état du premium.
@@ -20,13 +21,53 @@ export async function entetesCompte(): Promise<Record<string, string>> {
   }
 }
 
-export type OffrePremium = { id: '7j' | '30j'; jours: number; montant: number; devise: string };
+export type OffrePremium = {
+  id:
+    | '7j'
+    | '30j'
+    | 'plus-mois'
+    | 'plus-an'
+    | 'ultra-mois'
+    | 'ultra-an'
+    | 'ultraplus-mois'
+    | 'ultraplus-an'
+    | `credits-${number}`;
+  jours: number;
+  montant: number;
+  devise: string;
+};
+
+export type Facture = {
+  reference: string;
+  numero: string;
+  libelle: string;
+  montant: number;
+  devise: string;
+  date: string;
+};
 
 export type EtatPremium = {
   connecte: boolean;
   premium: boolean;
+  /** Forfait en cours (Gratuit, Plus ou Ultra). */
+  forfait?: ForfaitId;
   jusquA: string | null;
   offres: OffrePremium[];
+  /** Abonnements Plus et Ultra, mensuels et annuels. */
+  abonnements?: OffrePremium[];
+  /** Offre de lancement ouverte. */
+  lancement?: boolean;
+  /** Fin de l'offre de lancement (une semaine seulement). */
+  lancementFin?: string | null;
+  /** Limites de session et de semaine. */
+  usage?: EtatUsage;
+  factures?: Facture[];
+  /** Moyen de paiement du dernier achat : 'apple' (App Store), plus tard la carte. */
+  moyenPaiement?: 'apple' | 'carte' | null;
+  /** Numéro fiscal du profil de facturation (affiché sur les factures). */
+  numeroFiscal?: string | null;
+  /** Crédits d'utilisation : solde en dollars, s'ils servent après la limite, montants à ajouter. */
+  credits?: { solde: number; actif: boolean; packs: OffrePremium[] };
   limites: { analyses: number; messages: number };
   paiementDisponible: boolean;
   /** Achats intégrés Apple ouverts (app iPhone). */
@@ -77,4 +118,18 @@ export function dateFin(iso: string | null): string {
     month: 'long',
     year: 'numeric',
   });
+}
+
+/** Laisse (ou non) les crédits d'utilisation servir une fois la limite du forfait atteinte. */
+export async function reglerCredits(actif: boolean): Promise<boolean> {
+  try {
+    const res = await fetch('/api/premium/credits', {
+      method: 'POST',
+      headers: { ...(await entetesCompte()), 'content-type': 'application/json' },
+      body: JSON.stringify({ actif }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

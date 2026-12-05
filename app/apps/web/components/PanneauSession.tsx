@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from './Icon';
 import type { Artefact } from '@/lib/artefacts';
 import type { ChatMessage, UsageJetons } from '@/lib/types';
-import { contexteDe, jetonsCourts } from '@/lib/contexte-session';
+import { BlocContexte } from './BlocContexte';
 import type { EtatRemote } from './RemoteDiscussion';
 
 const CLE_SESSION = 'six-session-ouverte';
@@ -47,7 +47,10 @@ export function PanneauSession({
   messages = [],
   modele,
   depot,
+  onResumer,
 }: {
+  /** « Résumer maintenant » (compacter la discussion). */
+  onResumer?: () => void;
   /** Messages de la discussion et dernier modèle : pour le détail du contexte. */
   messages?: ChatMessage[];
   modele?: string;
@@ -108,7 +111,6 @@ export function PanneauSession({
   const court = (chemin: string) =>
     chemin.length > 34 ? chemin.slice(0, 12) + '…' + chemin.slice(-18) : chemin;
   const nomDossier = dossier ? dossier.split(/[\\/]/).filter(Boolean).pop() : undefined;
-  const ctx = contexteDe(messages, modele);
 
   return (
     <div className="volet-boutons session-boite" ref={boite}>
@@ -163,20 +165,24 @@ export function PanneauSession({
               )}
               {cosinus && (
                 <>
-                  {/* Sur mes téléphones : la discussion apparaît d'office sur les téléphones appairés. */}
+                  {/* Pilotage à distance (ex-« Sur mes téléphones », 03/12) : interrupteur — bleu seulement quand la discussion est vraiment visible sur les téléphones. */}
                   <div className="session-remote">
                     <Icon name="phone" size={16} stroke={1.8} />
-                    <span>Sur mes téléphones</span>
+                    <span title="Suivre et piloter cette discussion depuis votre téléphone">
+                      Pilotage à distance
+                    </span>
                     <button
                       type="button"
                       role="switch"
                       className="session-interrupteur"
-                      aria-checked={!remote.masque}
+                      aria-checked={remote.visible}
                       aria-label={
-                        remote.masque ? 'Montrer sur mes téléphones' : 'Cacher sur mes téléphones'
+                        remote.visible
+                          ? 'Arrêter le pilotage à distance'
+                          : 'Activer le pilotage à distance'
                       }
                       disabled={remote.occupe || !remote.possible}
-                      onClick={() => void remote.montrer(remote.masque)}
+                      onClick={() => void remote.montrer(!remote.visible)}
                     />
                   </div>
                   {/* Lien de partage : pour d'autres personnes (lecture seule, écriture pour les adresses autorisées). */}
@@ -225,62 +231,41 @@ export function PanneauSession({
               )}
             </section>
           )}
-          <section className="session-contexte">
-            <h3>Contexte</h3>
-            {messages.length ? (
+          <BlocContexte messages={messages} modele={modele} total={jetons}>
+            {onResumer && (
               <>
-                <div className="session-contexte-tete">
-                  <b>
-                    {ctx.estime ? '≈ ' : ''}
-                    {ctx.pct.toLocaleString('fr-FR')} % utilisé
-                  </b>
-                  <span>
-                    {jetonsCourts(ctx.utilise)} / {jetonsCourts(ctx.max)}
-                  </span>
-                </div>
-                <div
-                  className="session-barre"
-                  role="meter"
-                  aria-label="Contexte utilisé"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={ctx.pct}
-                >
-                  {ctx.parts
-                    .filter((p) => p.cle !== 'libre' && p.jetons > 0)
-                    .map((p) => (
-                      <span
-                        key={p.cle}
-                        data-part={p.cle}
-                        style={{ width: `${(100 * p.jetons) / ctx.max}%` }}
-                      />
-                    ))}
-                </div>
-                <ul className="session-parts">
-                  {ctx.parts.map((p) => (
-                    <li key={p.cle}>
-                      <i data-part={p.cle} aria-hidden="true" />
-                      <span>{p.nom}</span>
-                      <span>{jetonsCourts(p.jetons)}</span>
-                      <span>
-                        {((100 * p.jetons) / ctx.max).toLocaleString('fr-FR', {
-                          maximumFractionDigits: 1,
-                        })}{' '}
-                        %
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {jetons > 0 && (
-                  <p className="session-vide">
-                    Toute la discussion : {jetons.toLocaleString('fr-FR')} jetons
-                  </p>
-                )}
+                <p className="session-vide">
+                  Six résume tout seul la partie ancienne quand la discussion devient longue.
+                </p>
+                <button type="button" className="session-resumer" onClick={onResumer}>
+                  Résumer maintenant
+                </button>
               </>
-            ) : (
-              <p className="session-vide">Rien encore</p>
             )}
-          </section>
+          </BlocContexte>
+          {messages.some((m) => m.epingle) && (
+            <section>
+              <h3>Épinglés</h3>
+              {messages.map((m, i) =>
+                m.epingle ? (
+                  <button
+                    type="button"
+                    key={i}
+                    className="session-ligne"
+                    onClick={() => {
+                      document
+                        .querySelector(`[data-message="${i}"]`)
+                        ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                      setOuvert(false);
+                    }}
+                  >
+                    <Icon name="epingle" size={16} stroke={1.8} />
+                    <span>{m.content.replace(/\s+/g, ' ').slice(0, 70)}</span>
+                  </button>
+                ) : null,
+              )}
+            </section>
+          )}
           <section>
             <h3>Sorties</h3>
             {sorties.length ? (

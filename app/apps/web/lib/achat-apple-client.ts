@@ -11,6 +11,16 @@ import { entetesCompte, type OffrePremium } from './premium-client';
 export const PRODUIT_APPLE: Record<OffrePremium['id'], string> = {
   '7j': 'com.sevenai.six.premium.7j',
   '30j': 'com.sevenai.six.premium.30j',
+  'plus-mois': 'com.sevenai.six.plus.mensuel',
+  'plus-an': 'com.sevenai.six.plus.annuel',
+  'ultra-mois': 'com.sevenai.six.ultra.mensuel',
+  'ultra-an': 'com.sevenai.six.ultra.annuel',
+  'ultraplus-mois': 'com.sevenai.six.ultraplus.mensuel',
+  'ultraplus-an': 'com.sevenai.six.ultraplus.annuel',
+  // Apple n'accepte que des prix fixes : pas de montant libre sur iPhone (seulement par carte).
+  'credits-30': 'com.sevenai.six.credits.30',
+  'credits-50': 'com.sevenai.six.credits.50',
+  'credits-100': 'com.sevenai.six.credits.100',
 };
 
 type Transaction = { jws: string; transactionId: string };

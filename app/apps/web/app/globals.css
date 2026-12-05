@@ -2760,67 +2760,6 @@ button.avatar::after {
 .seven-jetons p {
   margin: 4px 0 0;
 }
-.six-utilisation {
-  position: relative;
-  flex: none;
-  color: var(--muted);
-}
-.six-utilisation summary {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 32px;
-  border-radius: 10px;
-  list-style: none;
-  cursor: pointer;
-}
-.six-utilisation summary::-webkit-details-marker {
-  display: none;
-}
-.six-utilisation summary:hover,
-.six-utilisation[open] summary {
-  background: var(--panel2);
-  color: var(--ink);
-}
-.six-utilisation-details {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  z-index: 45;
-  width: min(250px, calc(100vw - 32px));
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: var(--sh-2);
-  font-size: 0.83rem;
-}
-.six-utilisation-details dl {
-  margin: 8px 0 0;
-}
-.six-utilisation-details dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 5px;
-}
-.six-utilisation-details dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-.six-utilisation-details small,
-.six-utilisation-details p {
-  color: var(--muted);
-}
-.six-utilisation-details p {
-  margin: 8px 0 0;
-}
-.six-utilisation-saisie {
-  margin-left: auto;
-}
 .seven-sous-barre > .modele-choix {
   margin-left: 0;
   min-width: 0;
@@ -2847,30 +2786,9 @@ button.avatar::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rail .six-utilisation-details {
-  bottom: 0;
-  right: auto;
-  left: calc(100% + 8px);
-}
-.drawer > .six-utilisation-panneau {
-  margin-top: auto;
-}
-.drawer > .six-utilisation-panneau + .drawer-profile-ancre {
-  margin-top: 0;
-}
-.drawer .six-utilisation-details {
-  right: auto;
-  left: 0;
-  width: min(250px, 100%);
-}
 @media (max-width: 640px) {
   .seven-sous-barre {
     flex-wrap: wrap;
-  }
-  .six-utilisation-saisie .six-utilisation-details {
-    position: fixed;
-    right: 12px;
-    bottom: calc(100px + env(safe-area-inset-bottom, 0px));
   }
 }
 .seven-note-demo {
@@ -7654,8 +7572,8 @@ html.volet-glisse .volet-cadre {
 .reglages-fenetre {
   display: flex;
   flex-direction: column;
-  width: min(1060px, 100%);
-  height: min(780px, 100%);
+  width: min(1440px, 100%);
+  height: min(920px, 100%);
   max-height: 100%;
   min-height: 0;
   border: 1px solid var(--line);
@@ -7774,7 +7692,7 @@ html.volet-glisse .volet-cadre {
 }
 .reglages-contenu > * {
   width: 100%;
-  max-width: 720px;
+  max-width: 980px;
 }
 /* Chaque groupe : titre lisible, liste dans une carte, texte d'aide à part. */
 .reglages-contenu .lg-titre {
@@ -10304,6 +10222,14 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   box-shadow: 0 14px 36px rgb(0 0 0 / 0.38);
   text-align: left;
 }
+/* Titre « Modèles » en haut du menu. */
+.modele-menu .modele-titre {
+  margin: 2px 10px 4px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
 .modele-menu hr {
   width: 100%;
   margin: 4px 0;
@@ -10349,6 +10275,18 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Avertissement de consommation (Pluton) : en couleur d'alerte, sur plusieurs lignes si besoin. */
+.modele-ligne small.modele-alerte {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  color: var(--warn);
+  white-space: normal;
+}
+.modele-alerte svg {
+  flex: none;
+  margin-top: 2px;
+}
 .modele-valeur {
   display: inline-flex;
   align-items: center;
@@ -10363,6 +10301,42 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   margin: 4px 10px 6px;
   color: var(--muted);
   font-size: 0.76rem;
+}
+.seven-composer .conduite-choix {
+  margin-left: 0;
+}
+.seven-composer .modele-bouton.conduite-libre .modele-actif {
+  color: var(--danger, #e5484d);
+}
+.modele-titre {
+  margin: 4px 10px 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.modele-menu kbd {
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+}
+.modele-ligne-effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.modele-pastille {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.modele-pastille.alerte {
+  background: color-mix(in srgb, #f5a524 16%, transparent);
+  color: #f5a524;
+}
+.seven-composer .modele-menu button.conduite-confirmer {
+  background: color-mix(in srgb, var(--danger, #e5484d) 14%, transparent);
 }
 .modele-sous-menu {
   display: flex;
@@ -10424,11 +10398,15 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   );
   opacity: 0.88;
   mix-blend-mode: screen;
-  box-shadow: 0 0 calc(10px + var(--niveau) * 28px)
-    color-mix(in srgb, var(--brand) 70%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--brand) 60%, transparent);
   transform: rotate(calc(var(--i) * 60deg)) translateY(calc(-34% - var(--niveau) * 30%));
   transform-origin: 50% 50%;
-  transition: transform 0.09s linear;
+  transition: transform 0.12s ease-out;
+}
+.voix-fleur {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
 }
 .voix-centre {
   position: absolute;
@@ -10450,16 +10428,21 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   height: 100%;
   border-radius: 50%;
 }
-/* Réflexion : la fleur tourne. Réponse : les pétales s'allument l'un après l'autre. */
-.voix-orbe.reflechit {
-  animation: voix-tourne 2.6s linear infinite;
+/* Réflexion : seule la fleur tourne, lentement et sans à-coups (calculée par la carte graphique), et ses pétales
+   s'allument tour à tour ; le logo du centre reste immobile. Réponse : les pétales s'allument l'un après l'autre. */
+.voix-orbe.reflechit .voix-fleur {
+  animation: voix-tourne 4.5s linear infinite;
 }
-.voix-orbe.reflechit .voix-centre {
-  animation: voix-tourne 2.6s linear infinite reverse;
+.voix-orbe.reflechit .voix-petale {
+  animation: voix-relais 1.5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.25s);
 }
 @keyframes voix-tourne {
+  from {
+    transform: rotate(0deg);
+  }
   to {
-    rotate: 360deg;
+    transform: rotate(360deg);
   }
 }
 .voix-orbe.parle .voix-petale {
@@ -10482,6 +10465,7 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
 }
 @media (prefers-reduced-motion: reduce) {
   .voix-orbe,
+  .voix-fleur,
   .voix-orbe .voix-centre,
   .voix-petale {
     animation: none;
@@ -11551,24 +11535,6 @@ button.drawer-profile .grow .small {
   min-height: auto;
   overflow: visible;
 }
-.drawer {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
-}
-.drawer::-webkit-scrollbar {
-  width: 6px;
-}
-.drawer::-webkit-scrollbar-button {
-  display: none;
-  height: 0;
-}
-.drawer::-webkit-scrollbar-track {
-  background: transparent;
-}
-.drawer::-webkit-scrollbar-thumb {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ink) 22%, transparent);
-}
 .drawer-profile-ancre {
   position: sticky;
   bottom: 0;
@@ -12366,6 +12332,18 @@ button.drawer-profile .grow .small {
   .remote-point[data-actif] {
     animation: none;
   }
+}
+/* « Résumer maintenant » sous le bloc Contexte (ordinateur et téléphone). */
+.session-resumer {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
 }
 .remote-liste {
   margin: 0;
@@ -13278,18 +13256,18 @@ select option {
   font-size: 0.78rem;
 }
 
-/* Menus déroulants : verre dépoli, pas trop transparent, au premier plan (même style partout). */
+/* Menus déroulants : presque opaques, au premier plan (même style partout). 03/12 : « plus opaque » — sous la barre
+   de saisie (elle-même floutée), le flou ne s'applique pas et le texte derrière se lisait à travers. */
 .env-menu,
 .recent-menu,
 .explorateur-menu,
 .modele-menu,
-.modele-sous-menu,
 .drawer-plus-menu,
 .app-plugins .catalogue-menu,
 .session-panneau:not(.session-ancre),
 .menu-compte {
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-  background: color-mix(in srgb, var(--card) 82%, transparent);
+  background: color-mix(in srgb, var(--card) 97%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
   backdrop-filter: blur(22px) saturate(150%);
   box-shadow:
@@ -14340,6 +14318,65 @@ html[data-couche-flottante] .seven-fil {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   white-space: pre;
 }
+.tm .tm-bloc {
+  margin: 0 0 0.75em;
+}
+.tm .tm-code-cadre {
+  position: relative;
+}
+.tm .tm-bloc .tm-code {
+  margin: 0;
+  padding-right: 76px;
+}
+.tm .tm-code-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+}
+.tm .tm-code-bouton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tm .tm-code-bouton:hover:not(:disabled) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.tm .tm-code-bouton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tm .tm-sortie {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+}
+.tm .tm-sortie > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.tm .tm-sortie pre {
+  flex: 1;
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .tm .tm-code code {
   padding: 0;
   background: none;
@@ -14427,18 +14464,70 @@ html[data-couche-flottante] .seven-fil {
     opacity: 0.3;
   }
 }
-.six-tour-ligne ol {
+.six-tour-chiffres {
+  display: inline-flex;
+  gap: 5px;
+  font-size: 0.95em;
+}
+.six-tour-ligne > summary .six-tour-chiffres {
+  margin-left: 2px;
+}
+/* Carte dépliée : une rangée par action, séparées par un filet, comme Claude. */
+.six-tour-carte {
   margin: 6px 0 4px;
-  padding: 8px 12px 8px 30px;
-  border-left: 2px solid var(--line);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.six-tour-rangee {
+  padding: 10px 14px;
   color: var(--muted);
-  font-size: 13.5px;
 }
-.six-tour-ligne li + li {
-  margin-top: 4px;
+.six-tour-rangee + .six-tour-rangee {
+  border-top: 1px solid var(--line);
 }
-.six-tour-ligne li[data-echec] {
+.six-tour-rangee > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.six-tour-rangee > summary::-webkit-details-marker {
+  display: none;
+}
+.six-tour-rangee > summary:hover {
+  color: var(--ink);
+}
+.six-tour-rangee[open] > summary .six-tour-chevron {
+  transform: rotate(90deg);
+}
+.six-tour-titre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.six-tour-titre b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.six-tour-rangee[data-echec] .six-tour-titre {
   color: color-mix(in srgb, #e5534b 80%, var(--muted));
+}
+.six-tour-rangee .six-action-code {
+  margin: 10px 0 2px;
+}
+/* La sortie suit la commande sans cadre, comme dans un terminal. */
+.six-tour-rangee .six-action-code pre + pre {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+}
+.six-action-invite {
+  color: var(--muted);
+  user-select: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .six-tour-encours {
@@ -15013,4 +15102,1360 @@ html[data-couche-flottante] .seven-fil {
   box-shadow:
     0 0 0 3px var(--card),
     0 0 0 4px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+/* Barre de saisie en carte (01/12) : le texte sur toute la largeur en haut ; en bas « + » et le modèle à gauche,
+   micro, vocal (rond clair) et arrêt à droite. Coins fixes, les rangées ne bougent plus en écrivant. */
+.seven-composer .seven-capsule.carte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border-radius: 20px;
+  transition: none;
+}
+.seven-composer .seven-capsule.carte > .pieces {
+  order: 0;
+  flex: 1 0 100%;
+}
+.seven-composer .seven-capsule.carte textarea {
+  order: 1;
+  flex: 1 0 100%;
+  padding: 4px 6px 8px;
+}
+.seven-composer .seven-capsule.carte .seven-doc {
+  order: 2;
+  margin: 0;
+}
+.seven-composer .seven-capsule.carte > .modele-choix {
+  order: 3;
+}
+.seven-composer .seven-capsule.carte .seven-carte-espace {
+  order: 4;
+  flex: 1;
+}
+.seven-composer .seven-capsule.carte .seven-mic,
+.seven-composer .seven-capsule.carte .seven-vocal,
+.seven-composer .seven-capsule.carte .seven-envoyer,
+.seven-composer .seven-capsule.carte .seven-arreter {
+  order: 5;
+}
+.seven-composer .seven-capsule.carte button.seven-vocal:not(.actif),
+.seven-composer .seven-capsule.carte button.seven-envoyer {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  order: 6;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.seven-composer .seven-capsule.carte .seven-arreter-carre {
+  background: #e5484d;
+}
+.seven-composer .seven-capsule.carte button.modele-bouton {
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+}
+.seven-composer .seven-capsule.carte button.modele-bouton:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.seven-composer .seven-capsule.carte .seven-mic {
+  order: 5;
+}
+.seven-composer .seven-capsule.carte .seven-vocal,
+.seven-composer .seven-capsule.carte .seven-envoyer {
+  order: 6;
+}
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  order: 7;
+}
+/* Double encadrement translucide : un filet intérieur, puis un anneau extérieur à peine teinté, fond transparent
+   flouté (le site ou le fond reste deviné derrière). */
+.seven-composer .seven-capsule.carte {
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+.seven-composer .seven-capsule.carte:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 12%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+/* Téléphone : le panneau « Aide » s'ouvre dans le menu, sous sa ligne (pas de place à côté). */
+.menu-compte-aide.dedans {
+  width: auto;
+  max-width: none;
+  margin: 2px 4px 4px 14px;
+  border-color: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.menu-compte-aide.dedans .menu-compte-nouveautes span {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+/* Tuiles d'environnement : mesurées sur la zone de discussion (et non sur la fenêtre, plus large à cause des
+   panneaux). Zone étroite : les tuiles passent l'une sous l'autre, centrées. */
+.seven-screen {
+  container-type: inline-size;
+}
+.env-carte.env-carte-v2 {
+  width: min(620px, calc(100cqw - 32px));
+  margin-left: calc(50% - min(310px, 50cqw - 16px));
+}
+@container (max-width: 600px) {
+  .env-tuiles {
+    grid-template-columns: 1fr;
+    width: min(100%, 360px);
+    margin-inline: auto;
+  }
+}
+/* Menu clic droit de l'explorateur : filets entre les groupes, touche « @ » à droite. */
+.explorateur-menu .explorateur-menu-filet {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.explorateur-menu .explorateur-menu-touche {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+
+/* Reconnexion (lib/reconnexion.ts) : bandeau en haut, au milieu, au-dessus de tout. */
+.six-reconnexion {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel2) 92%, transparent);
+  color: var(--ink);
+  font-size: 13.5px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.six-reconnexion[data-etat='echec'] {
+  border-color: color-mix(in srgb, #e5484d 50%, transparent);
+}
+.six-reconnexion[data-etat='ok'] {
+  color: color-mix(in srgb, #3fb950 80%, var(--ink));
+}
+.six-reconnexion-rond {
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: six-reconnexion-tour 0.8s linear infinite;
+}
+@keyframes six-reconnexion-tour {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .six-reconnexion-rond {
+    animation: none;
+  }
+}
+
+/* Fichiers livrés par Six : grandes cartes (icône du type ou aperçu d'image) et lien vers l'environnement. */
+.six-fichiers-crees.cartes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.carte-fichier-boite {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+.carte-fichier {
+  display: flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  overflow: hidden;
+}
+.carte-fichier-corps {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.carte-fichier-corps:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.carte-fichier-icone {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 54px;
+  border-radius: 9px;
+  color: #fff;
+}
+.carte-fichier-icone b {
+  position: absolute;
+  bottom: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+.carte-fichier-icone svg {
+  margin-bottom: 10px;
+}
+.carte-fichier-image {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.carte-fichier-textes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.carte-fichier-nom {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carte-fichier-type {
+  color: var(--muted);
+  font-size: 13px;
+}
+.carte-fichier-telecharger {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 48px;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--muted);
+}
+.carte-fichier-telecharger:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.carte-fichier-lien {
+  align-self: flex-start;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent-b, #4d8dff);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.explorateur-ligne.surligne {
+  background: color-mix(in srgb, var(--accent-b, #4d8dff) 22%, transparent);
+  transition: background 0.4s ease;
+}
+
+/* Message épinglé (chapitre) : petite marque au-dessus du message. */
+.seven-epingle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--accent-b, #4d8dff);
+  font-size: 12px;
+  font-weight: 600;
+}
+.actions-message button[aria-pressed='true'] {
+  color: var(--accent-b, #4d8dff);
+}
+
+/* Blocs de code comme un éditeur : en-tête (langage, @, copier), hauteur limitée, coloration. */
+.tm .tm-bloc .tm-code-cadre {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+}
+.tm .tm-code-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.tm .tm-code-langue {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.tm .tm-bloc .tm-code-actions {
+  position: static;
+}
+.tm .tm-code-arobase {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tm .tm-bloc .tm-code {
+  max-height: 460px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.tm .tm-code-bas {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 50%;
+  background: var(--panel2);
+  color: var(--ink);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.tm .c-com {
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+}
+.tm .c-chaine {
+  color: #a5d66c;
+}
+.tm .c-nombre {
+  color: #b18cf2;
+}
+.tm .c-mot {
+  color: #f0a35e;
+}
+.tm .c-appel {
+  color: #f2c55c;
+}
+html[data-theme='light'] .tm .c-chaine {
+  color: #3d7a12;
+}
+html[data-theme='light'] .tm .c-nombre {
+  color: #7a3fd1;
+}
+html[data-theme='light'] .tm .c-mot {
+  color: #b5541a;
+}
+html[data-theme='light'] .tm .c-appel {
+  color: #9a6b00;
+}
+
+/* Carte de fichier sobre : petite icône teintée, nom en gras, « Document · DOCX ». */
+.carte-fichier {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+}
+.carte-fichier-corps {
+  padding: 14px 16px;
+}
+.carte-fichier-icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.carte-fichier-icone svg {
+  margin: 0;
+}
+.carte-fichier-nom {
+  font-size: 15px;
+}
+.carte-fichier-telecharger {
+  border-left: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.carte-fichier:hover .carte-fichier-telecharger,
+.carte-fichier-telecharger:focus-visible {
+  opacity: 1;
+}
+.carte-fichier-boite {
+  max-width: 600px;
+}
+
+/* « ⋮ » au bout d'une ligne de l'explorateur : au survol sur ordinateur, toujours visible au doigt. */
+.explorateur li {
+  position: relative;
+}
+.explorateur-points {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.explorateur li:hover > .explorateur-points,
+.explorateur-points:focus-visible {
+  opacity: 1;
+}
+.explorateur-points:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+@media (hover: none) {
+  .explorateur-points {
+    opacity: 1;
+  }
+}
+.explorateur-points svg {
+  transform: rotate(90deg);
+}
+/* Menu de l'explorateur posé sur la page (le panneau animé le rognait). */
+body > .explorateur-menu {
+  z-index: 700;
+}
+
+/* Tuile d'application d'un fichier (W, P, X, PDF…) : comme une icône de logiciel. */
+.carte-fichier-tuile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 3px 8px rgb(0 0 0 / 0.25);
+  color: #fff;
+  overflow: hidden;
+}
+.carte-fichier-tuile b {
+  position: relative;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.carte-fichier-tuile[data-long] b {
+  font-size: 12px;
+}
+.carte-fichier-feuille {
+  position: absolute;
+  right: -6px;
+  bottom: -8px;
+  width: 26px;
+  height: 30px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.18);
+  transform: rotate(-14deg);
+}
+.carte-fichier-icone {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.explorateur-icone {
+  display: inline-flex;
+  flex: none;
+}
+.explorateur-ligne .explorateur-icone svg {
+  color: inherit;
+  opacity: 1;
+}
+
+/* Responsive : même barre en carte que le Chat et Cosinus (texte en haut, « + » à gauche, envoi à droite,
+   double encadrement translucide). */
+.saisie.carte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+.saisie.carte textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding: 4px 6px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.saisie.carte .send {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.saisie.carte .send:disabled {
+  opacity: 0.35;
+}
+
+/* Choix du modèle dans la barre en carte (à gauche) : le menu s'ouvre vers la droite et reste dans l'écran. */
+.seven-capsule.carte .modele-menu {
+  left: 0;
+  right: auto;
+  width: min(300px, calc(100vw - 24px));
+}
+
+/* Partie Cloud sans environnement relié : deux boutons au lieu d'un « Mon cloud » vide. */
+.env-cloud-vide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+.env-cloud-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.env-cloud-bouton:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+/* Barres plus compactes (02/12). Responsive : une seule ligne (+, texte, envoi), même style. */
+.saisie.carte {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 22px;
+}
+.saisie.carte textarea {
+  order: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+}
+.saisie.carte .send {
+  margin-left: 0;
+  width: 34px;
+  height: 34px;
+}
+/* Chat et Cosinus : la carte garde ses deux rangées, mais moins haute. */
+.seven-composer .seven-capsule.carte {
+  gap: 2px;
+  padding: 6px 8px 4px;
+  border-radius: 18px;
+}
+.seven-composer .seven-capsule.carte textarea {
+  padding: 4px 6px 2px;
+}
+.seven-composer .seven-capsule.carte button.seven-vocal:not(.actif),
+.seven-composer .seven-capsule.carte button.seven-envoyer,
+.seven-composer .seven-capsule.carte button.seven-arreter {
+  width: 32px;
+  height: 32px;
+}
+.seven-composer .seven-capsule.carte button.modele-bouton {
+  height: 28px;
+}
+
+/* Demande d'autorisation au premier plan : voile léger et carte centrée en bas, au-dessus de tout. */
+.accord-premier-plan {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 16px 120px;
+  background: rgb(0 0 0 / 0.35);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.accord-premier-plan .accord-msg {
+  width: min(560px, 100%);
+  margin: 0;
+}
+.accord-premier-plan {
+  align-items: center;
+  padding: 16px;
+}
+
+/* Icône de ce qui est demandé (micro, dossier, terminal…) à la place de la case grise. */
+.accord-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+/* « Être prévenu quand Six a fini ? » au-dessus de la barre, à chaque nouvelle discussion. */
+.seven-notif {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  margin: 0 auto 10px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel2) 85%, transparent);
+  color: var(--ink);
+  font-size: 13.5px;
+  width: fit-content;
+}
+.seven-notif button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+}
+.seven-notif-oui {
+  background: var(--ink);
+  color: var(--bg);
+}
+.seven-notif-non {
+  background: transparent;
+  color: var(--muted);
+}
+
+/* Dépôts GitHub reliés, proposés en un clic dans « Nouvel environnement » → Cloud. */
+.env-depots {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.env-depots > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.env-depot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.env-depot.choisi,
+.env-depot:hover {
+  border-color: var(--accent-b, #4d8dff);
+  background: color-mix(in srgb, var(--accent-b, #4d8dff) 14%, transparent);
+}
+
+/* Onglet « Six » du terminal interne (lib/terminal-six.ts) : commandes lancées par Six, en lecture seule. */
+.terminal-onglet-six button {
+  color: var(--accent-b, #4d7cfe);
+}
+.terminal-six-actif {
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: six-tour-pulse 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-six-actif {
+    animation: none;
+  }
+}
+
+/* Correction de fin de dictée : le texte dicté se remet au propre (léger voile pendant la réécriture). */
+textarea[data-correction] {
+  animation: dictee-correction 1.2s ease-in-out infinite;
+}
+@keyframes dictee-correction {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  textarea[data-correction] {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* ---------- Barre de saisie sur téléphone (03/12) ----------
+   Version téléphone ≠ version ordinateur :
+   - Modèle et Façon de faire se partagent la place restante, à parts égales, sans jamais passer à la ligne
+     (le nom choisi — Mercure, Vénus, Pluton — ne fait plus bouger les boutons ; trop long : « … ») ;
+   - leurs menus s'ouvrent sur toute la largeur de la barre, centrés, au-dessus d'elle : plus rien hors de l'écran. */
+@media (max-width: 600px) {
+  .seven-composer .seven-capsule.carte {
+    position: relative;
+  }
+  .seven-composer .seven-capsule.carte > .modele-choix {
+    position: static;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+  .seven-composer .seven-capsule.carte > .modele-choix.conduite-choix {
+    flex-grow: 1.4;
+  }
+  .seven-composer .seven-capsule.carte .seven-carte-espace {
+    flex: 0 0 0;
+  }
+  .seven-composer .seven-capsule.carte button.modele-bouton {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 6px;
+  }
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-actif {
+    min-width: 0;
+    max-width: none;
+  }
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-skill {
+    display: none;
+  }
+  .seven-composer .seven-capsule.carte .modele-menu {
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: auto;
+    max-height: min(420px, 62vh);
+    border-radius: 16px;
+  }
+  .seven-composer .seven-capsule.carte .modele-menu button {
+    min-height: 44px;
+  }
+}
+
+/* Page d'un lien de partage : pastille « En direct » quand la discussion vient d'avancer. */
+.partage-direct {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #2fbf71 16%, transparent);
+  color: #2fbf71;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.partage-direct::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: partage-pouls 1.6s ease-in-out infinite;
+}
+@keyframes partage-pouls {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .partage-direct::before {
+    animation: none;
+  }
+}
+
+/* Outils du navigateur (repères) : petite barre posée sur la barre de saisie, comme si elles ne faisaient qu'un ;
+   elle suit la largeur de la barre et se retire avec sa croix. */
+.seven-outils-volet {
+  display: flex;
+  justify-content: center;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.seven-outils-volet:empty {
+  display: none;
+}
+.annot-rail.en-barre {
+  flex-direction: row;
+  gap: 0;
+  width: auto;
+  max-width: 100%;
+  margin-bottom: -1px;
+  padding: 3px 8px 2px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.annot-rail.en-barre .volet-action {
+  flex: none;
+  width: 32px;
+  height: 30px;
+}
+.annot-rail.en-barre .annot-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line);
+}
+/* Sans barre de saisie posée sur le site : la petite barre flotte en bas au milieu de la page. */
+.annot-rail.en-barre.en-bas {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 6;
+  margin: 0;
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  transform: translateX(-50%);
+}
+
+/* Responsive : barre symétrique (03/12), autant d'espace en haut qu'en bas, et plus basse. */
+.saisie.carte {
+  align-items: center;
+  padding: 5px;
+}
+.saisie.carte .saisie-btn,
+.saisie.carte .send {
+  width: 32px;
+  height: 32px;
+}
+.saisie.carte textarea {
+  min-height: 32px;
+  padding: 6px 4px;
+  line-height: 20px;
+}
+
+/* Cartes Google dans une réponse (components/CarteGoogle.tsx) : brouillon Gmail, Google Docs, Google Slides. */
+.gg-carte {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 600px;
+  font-size: 14px;
+}
+/* Boutons de la carte : plus petits que les boutons de page. */
+.gg-carte .btn {
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gg-tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted, #6b7280);
+}
+.gg-tete span {
+  flex: 1;
+}
+.gg-icone {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.gg-icone:hover {
+  background: color-mix(in srgb, var(--ink, #111) 8%, transparent);
+}
+.gg-apercu p,
+.gg-carte > p {
+  margin: 0;
+}
+.gg-ligne {
+  font-size: 14px;
+}
+.gg-ligne span,
+.gg-champs label span {
+  color: var(--muted, #6b7280);
+  min-width: 44px;
+  display: inline-block;
+}
+.gg-objet {
+  font-weight: 600;
+  margin-top: 4px !important;
+}
+.gg-corps {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.gg-court {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted, #6b7280);
+}
+.gg-champs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gg-champs label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.gg-champs input,
+.gg-champs textarea {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+  padding: 4px 0;
+}
+.gg-champs textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.gg-pied {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+.gg-fait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok, #16a34a);
+  font-size: 14px;
+}
+.gg-relier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.gg-relier p {
+  margin: 0;
+}
+.lg-note {
+  margin: 14px 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lg-note a {
+  color: var(--accent-b);
+}
+
+/*
+ * Barres de défilement fines partout (web, bureau, téléphone) : 6 px, sans flèches, fond transparent.
+ * Chromium (Electron, Chrome, Edge, Safari) suit ::-webkit-scrollbar ; Firefox suit scrollbar-width.
+ * Les zones qui cachent leur barre (scrollbar-width: none) la gardent cachée.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+/* Commandes « / » : menu au-dessus de la barre de saisie (components/MenuSlash.tsx). */
+.seven-capsule.carte {
+  position: relative;
+}
+.slash-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  max-height: min(340px, 50vh);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+}
+.slash-groupe {
+  margin: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.slash-groupe:first-child {
+  margin-top: 2px;
+}
+.seven-composer .seven-capsule .slash-menu button.slash-option {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.seven-composer .seven-capsule .slash-menu button.slash-option[aria-selected='true'],
+.seven-composer .seven-capsule .slash-menu button.slash-option:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.slash-nom {
+  flex: none;
+  font-weight: 600;
+}
+.slash-desc {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slash-vide {
+  margin: 0;
+  padding: 10px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.seven-composer .seven-capsule button.slash-puce {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  margin-left: 4px;
+  width: auto;
+  height: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-b) 18%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .seven-composer .seven-capsule .slash-menu button.slash-option {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .slash-desc {
+    white-space: normal;
+  }
+}
+
+/* Compactage de la discussion (« /compacter » ou automatique) : un trait fin avec une mention au milieu, comme un
+   séparateur de date, puis une ligne d'état discrète pendant le compactage. */
+.seven-compacte {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+.seven-compacte::before,
+.seven-compacte::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.seven-compacte span {
+  max-width: 34ch;
+}
+.seven-compactage {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.seven-compactage.en-cours {
+  animation: seven-compactage-pulse 1.4s ease-in-out infinite;
+}
+@keyframes seven-compactage-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seven-compactage.en-cours {
+    animation: none;
+  }
+}
+
+/* Jauge du forfait dans la barre de saisie : un anneau qui se remplit (session ou semaine, la plus avancée), qui avance
+   en direct pendant une tâche ; un clic montre le détail. */
+.jauge-quota-boite {
+  position: relative;
+  display: inline-flex;
+  order: 5;
+}
+.seven-composer .seven-capsule button.jauge-quota,
+button.jauge-quota {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  height: 30px;
+  padding: 0 9px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.seven-composer .seven-capsule button.jauge-quota:hover,
+button.jauge-quota:hover,
+button.jauge-quota[aria-expanded='true'] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.jauge-quota-barres {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 22px;
+}
+.jauge-quota-barres > span {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  overflow: hidden;
+}
+.jauge-quota-barres > span > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--accent-b, #3a67b8);
+  transition: width 0.4s ease;
+}
+.jauge-quota-barres > span[data-niveau='moyen'] > span {
+  background: #d9a21b;
+}
+.jauge-quota-barres > span[data-niveau='haut'] > span {
+  background: var(--bad);
+}
+.jauge-quota-chiffre {
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
+  color: var(--bad);
+}
+.jauge-quota-detail {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 270px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: var(--panel, var(--bg));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-align: left;
+}
+.jauge-quota-ligne {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jauge-quota-ligne .usage-barre {
+  flex: none;
+  height: 6px;
+}
+.jauge-quota-haut {
+  display: flex;
+  justify-content: space-between;
+}
+.jauge-quota-bas,
+.jauge-quota-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* Fin de session : acheter des crédits ou passer au forfait supérieur (components/CarteLimite.tsx). */
+.carte-limite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin: 10px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+}
+.carte-limite b {
+  font-size: 0.95rem;
+}
+.carte-limite p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.carte-limite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.carte-limite-actions a {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.carte-limite-principal {
+  background: var(--ink);
+  color: var(--bg);
+}
+.carte-limite-second {
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  color: var(--ink);
+}
+.carte-limite-second:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+/* Pluton sur le forfait Gratuit : visible mais fermé (le clic mène aux forfaits). */
+.seven-composer .modele-menu button.modele-ferme > .modele-ligne > span:first-child {
+  opacity: 0.5;
 }

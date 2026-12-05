@@ -94,6 +94,7 @@ export default tseslint.config(
       'apps/bureau/menu.js',
       'apps/bureau/accord.js',
       'apps/bureau/flottant.js',
+      'apps/bureau/compact.js',
     ],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
   },

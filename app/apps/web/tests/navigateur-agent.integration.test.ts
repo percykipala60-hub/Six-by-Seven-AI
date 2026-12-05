@@ -101,6 +101,18 @@ describe.skipIf(process.env.SIX_TEST_NAVIGATEUR !== '1')(
         element: requis(etat.elements.find((e) => e.nom === 'Afficher les détails')).id,
       });
       expect(etat.texte).toContain('SIX-42');
+      // Le curseur de Six est dessiné dans la page (visible dans le volet), sans gêner la page.
+      const page = requis(runtime.navigateur?.contexts().flatMap((c) => c.pages())[0]);
+      const curseur = await page.evaluate(() => {
+        const h = document.getElementById('six-curseur-agent');
+        return h
+          ? { texte: h.shadowRoot?.textContent, clics: getComputedStyle(h).pointerEvents }
+          : null;
+      });
+      expect(curseur).toEqual({ texte: 'Lit la page', clics: 'none' });
+      expect(etat.elements.some((e) => /Lit la page/.test(e.nom))).toBe(false);
+      if (process.env.SIX_CAPTURE_CURSEUR)
+        await page.screenshot({ path: process.env.SIX_CAPTURE_CURSEUR });
       await expect(
         agirAgent(session, {
           action: 'cliquer',

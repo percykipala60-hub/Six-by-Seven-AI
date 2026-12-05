@@ -19,13 +19,20 @@ import {
  * App de bureau seulement : l'ordinateur se signale au compte (nom, environnements) chaque minute, et répond aux
  * téléphones du compte. « qr » : affiche un grand code QR à scanner ; « tache » : ouvre la tâche dans Cosinus.
  */
+/** Cette page est une fenêtre cachée de l'app de bureau (elle traite une discussion du téléphone). */
+function estTravailleur(): boolean {
+  return Boolean(
+    (window as unknown as { sixBureau?: { travailleur?: boolean } }).sixBureau?.travailleur,
+  );
+}
+
 export function PresenceBureau() {
   const router = useRouter();
   const [qr, setQr] = useState<{ id: string; image: string; code: string } | null>(null);
 
   // Fichiers de l'ordinateur demandés par un téléphone du compte : envoyés quelle que soit la discussion affichée.
   useEffect(() => {
-    if (!estBureau()) return;
+    if (!estBureau() || estTravailleur()) return;
     let fini = false;
     let occupe = false;
     const t = setInterval(() => {
@@ -65,7 +72,7 @@ export function PresenceBureau() {
   // Un téléphone a écrit dans une discussion qui n'est pas ouverte ici : on l'ouvre pour que Six la traite (sauf si
   // Six travaille déjà sur la discussion affichée ; il la reprendra ensuite).
   useEffect(() => {
-    if (!estBureau()) return;
+    if (!estBureau() || estTravailleur()) return;
     let fini = false;
     // Une discussion déjà ouverte pour cette raison n'est pas rouverte avant 2 minutes (pas de va-et-vient).
     const essais = new Map<string, number>();
@@ -95,7 +102,16 @@ export function PresenceBureau() {
       if (html.hasAttribute('data-six-occupe')) return;
       if (Date.now() - (essais.get(discussion) ?? 0) < 120_000) return;
       essais.set(discussion, Date.now());
-      router.push(`/cosinus?c=${encodeURIComponent(discussion)}`);
+      const chemin = `/cosinus?c=${encodeURIComponent(discussion)}`;
+      const pont = (
+        window as unknown as {
+          sixBureau?: { travailArrierePlan?: (c: string) => Promise<boolean> };
+        }
+      ).sixBureau;
+      // Traitée dans une fenêtre cachée : la personne garde ce qu'elle regarde ; sinon (ancienne app), on l'ouvre.
+      if (pont?.travailArrierePlan) {
+        if (!(await pont.travailArrierePlan(chemin).catch(() => false))) router.push(chemin);
+      } else router.push(chemin);
     };
     const t = setInterval(() => void verifier().catch(() => {}), 5000);
     return () => {
@@ -105,56 +121,76 @@ export function PresenceBureau() {
   }, [router]);
 
   useEffect(() => {
-    if (!estBureau()) return;
+    if (!estBureau() || estTravailleur()) return;
     let fini = false;
     let arreter: (() => void) | undefined;
     let minuterie: ReturnType<typeof setInterval> | undefined;
     const appareil = identifiantAppareil();
+    let ecouteAuth: (() => void) | undefined;
     void supabase().then(async (sb) => {
       if (!sb || fini) return;
-      const { data } = await sb.auth.getSession();
-      if (fini || !data.session) return;
-      const signaler = () =>
-        void signalerOrdinateur(
-          sb,
-          appareil,
-          nomCetAppareil(),
-          // Pas « Auto » : seulement de vrais environnements (dossiers de cet ordinateur, Cloud, GitHub).
-          lireEnvironnements()
-            .filter((e) => e.id !== 'cloud:auto')
-            .map((e) => ({ id: e.id, nom: e.nom })),
-        ).catch(() => {});
-      signaler();
-      minuterie = setInterval(signaler, 60_000);
-      arreter = ecouterDemandes(sb, appareil, (d: DemandeOrdinateur) => {
-        if (d.genre === 'qr') {
-          if (d.etat !== 'attente' || !d.code || new Date(d.expire).getTime() < Date.now()) {
-            setQr((q) => (q?.id === d.id ? null : q));
-            return;
-          }
-          const code = d.code;
-          void import('qrcode').then(async ({ default: QRCode }) => {
-            const image = await QRCode.toDataURL(
-              lienAppairage(window.location.origin, d.id, code),
-              {
-                margin: 1,
-                width: 600,
-                errorCorrectionLevel: 'M',
-              },
+      // Le compte peut se connecter APRÈS l'ouverture de l'app : l'ordinateur se signale dès la connexion (et
+      // s'arrête à la déconnexion), sans attendre un redémarrage.
+      const arreterSignal = () => {
+        arreter?.();
+        arreter = undefined;
+        if (minuterie) clearInterval(minuterie);
+        minuterie = undefined;
+      };
+      const demarrer = () => {
+        if (fini || minuterie) return;
+        const signaler = () =>
+          void signalerOrdinateur(
+            sb,
+            appareil,
+            nomCetAppareil(),
+            // Pas « Auto » : seulement de vrais environnements (dossiers de cet ordinateur, Cloud, GitHub).
+            lireEnvironnements()
+              .filter((e) => e.id !== 'cloud:auto')
+              .map((e) => ({ id: e.id, nom: e.nom })),
+          ).catch((e) => console.warn(e));
+        signaler();
+        minuterie = setInterval(signaler, 60_000);
+        arreter = ecouterDemandes(sb, appareil, (d: DemandeOrdinateur) => {
+          if (d.genre === 'qr') {
+            if (d.etat !== 'attente' || !d.code || new Date(d.expire).getTime() < Date.now()) {
+              setQr((q) => (q?.id === d.id ? null : q));
+              return;
+            }
+            const code = d.code;
+            void import('qrcode').then(async ({ default: QRCode }) => {
+              const image = await QRCode.toDataURL(
+                lienAppairage(window.location.origin, d.id, code),
+                {
+                  margin: 1,
+                  width: 600,
+                  errorCorrectionLevel: 'M',
+                },
+              );
+              if (!fini) setQr({ id: d.id, image, code });
+            });
+          } else if (d.genre === 'tache' && d.etat === 'attente') {
+            void sb.from('six_ordinateur_demandes').update({ etat: 'pris' }).eq('id', d.id);
+            const env = d.donnees.environnement ?? '';
+            router.push(
+              `/cosinus?${env ? `e=${encodeURIComponent(env)}&` : ''}tache=${encodeURIComponent(d.id)}`,
             );
-            if (!fini) setQr({ id: d.id, image, code });
-          });
-        } else if (d.genre === 'tache' && d.etat === 'attente') {
-          void sb.from('six_ordinateur_demandes').update({ etat: 'pris' }).eq('id', d.id);
-          const env = d.donnees.environnement ?? '';
-          router.push(
-            `/cosinus?${env ? `e=${encodeURIComponent(env)}&` : ''}tache=${encodeURIComponent(d.id)}`,
-          );
-        }
+          }
+        });
+      };
+      const { data } = await sb.auth.getSession();
+      if (fini) return;
+      if (data.session) demarrer();
+      // Jamais d'appel à Supabase DANS l'écouteur (il bloquerait la connexion, avertissement de supabase-js) :
+      // on le fait juste après, hors de l'écouteur.
+      const { data: abonnement } = sb.auth.onAuthStateChange((_evenement, session) => {
+        setTimeout(() => (session ? demarrer() : arreterSignal()), 0);
       });
+      ecouteAuth = () => abonnement.subscription.unsubscribe();
     });
     return () => {
       fini = true;
+      ecouteAuth?.();
       arreter?.();
       if (minuterie) clearInterval(minuterie);
     };

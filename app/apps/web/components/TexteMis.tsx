@@ -1,3 +1,6 @@
+import { BlocCode } from './BlocCode';
+import { CarteGoogle, LANGUES_GOOGLE } from './CarteGoogle';
+import { CarteService, LANGUES_SERVICES } from './CarteService';
 import { Fragment, type ReactNode } from 'react';
 
 /**
@@ -65,14 +68,19 @@ function blocs(texte: string): ReactNode[] {
       continue;
     }
     if (CLOTURE.test(l)) {
+      const langue = l.trim().replace(/^```/, '').trim();
       const corps: string[] = [];
       i++;
       while (i < lignes.length && !CLOTURE.test(lignes[i])) corps.push(lignes[i++]);
       i++;
       out.push(
-        <pre key={cle} className="tm-code">
-          <code>{corps.join('\n')}</code>
-        </pre>,
+        LANGUES_GOOGLE.test(langue) ? (
+          <CarteGoogle key={cle} langue={langue} code={corps.join('\n')} />
+        ) : LANGUES_SERVICES.test(langue) ? (
+          <CarteService key={cle} langue={langue} code={corps.join('\n')} />
+        ) : (
+          <BlocCode key={cle} langue={langue} code={corps.join('\n')} />
+        ),
       );
       continue;
     }

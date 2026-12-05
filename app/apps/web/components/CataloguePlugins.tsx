@@ -8,7 +8,7 @@ import { lireEtatSupabase } from '@/lib/supabase-connecteur';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { estBureau } from '@/lib/plateforme';
 import { Icon, type IconName } from './Icon';
-import { connecteursExternes } from './ConnecteurExterne';
+import { connecteursExternes, LOGOS_CONNECTEURS } from './ConnecteurExterne';
 
 type Outil = {
   logo?: string;
@@ -26,14 +26,15 @@ const connecteurs: Outil[] = [
     description: 'Connecter des dépôts et gérer leurs accès',
     icone: 'code',
     couleur: '#45526d',
-    vue: 'cloud#github',
+    vue: 'plugins&connecteur=github-app',
   },
   {
     nom: 'Supabase',
+    logo: '/plugins/supabase.svg',
     description: 'Associer un projet à un environnement Cosinus',
     icone: 'dossier',
     couleur: '#237858',
-    vue: 'cloud#supabase',
+    vue: 'plugins&connecteur=supabase',
   },
   {
     nom: 'ElevenLabs',
@@ -42,14 +43,6 @@ const connecteurs: Outil[] = [
     icone: 'vocal',
     couleur: '#925dba',
     vue: 'voix',
-  },
-  {
-    nom: 'Canva',
-    description: 'Créer une présentation PowerPoint à importer dans Canva',
-    icone: 'palette',
-    couleur: '#237d87',
-    vue: 'plugins',
-    href: '/chat?creerArtefact=canva',
   },
   {
     nom: 'Remotion',
@@ -68,6 +61,7 @@ const connecteurs: Outil[] = [
   },
   ...connecteursExternes.map((outil): Outil => ({
     nom: outil.nom,
+    logo: LOGOS_CONNECTEURS[outil.service]?.[0],
     description: outil.aide,
     icone: 'plugins',
     couleur: '#45526d',
@@ -225,8 +219,8 @@ export function CataloguePlugins() {
           </button>
           {ajouter && (
             <div className="catalogue-menu">
-              <Link href="/reglages?v=cloud#github">Connecter GitHub</Link>
-              <Link href="/reglages?v=cloud#supabase">Connecter Supabase</Link>
+              <Link href="/reglages?v=plugins&connecteur=github-app">Connecter GitHub</Link>
+              <Link href="/reglages?v=plugins&connecteur=supabase">Connecter Supabase</Link>
               <Link href="/reglages?v=voix">Configurer ElevenLabs</Link>
               <Link href="/chat?creerArtefact=canva">Créer pour Canva</Link>
               <Link href="/cosinus?creerArtefact=remotion">Créer avec Remotion</Link>

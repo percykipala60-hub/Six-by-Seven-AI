@@ -5,6 +5,7 @@ import { lienConnecteur, utilisateurDeRequete } from '@/lib/supabase-serveur';
 import { lienSupabaseConfigure, ouvrir, sceller } from '@/lib/supabase-lien';
 import * as google from '@/lib/gmail-serveur';
 import { ressourcesConnecteur } from '@/lib/connecteurs-serveur';
+import { refusConnecteurs } from '@/lib/droits';
 
 export const dynamic = 'force-dynamic';
 const Service = z.enum(['drive', 'netlify', 'vercel']);
@@ -21,6 +22,11 @@ async function traiter(req: Request, { params }: Contexte) {
   if (bloque) return bloque;
   const u = await utilisateurDeRequete(req);
   if (!u) return fail(401, 'Connexion à Six requise.');
+  // Se déconnecter reste toujours possible ; se connecter et utiliser demandent Plus ou Ultra.
+  if (req.method !== 'DELETE') {
+    const refus = await refusConnecteurs(req);
+    if (refus) return fail(402, refus);
+  }
   const choix = Service.safeParse((await params).service);
   if (!choix.success) return fail(404, 'Connecteur inconnu.');
   const service = choix.data;
