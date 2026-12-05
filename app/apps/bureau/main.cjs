@@ -244,6 +244,55 @@ let compact = null;
 function etatCompact(e) {
   if (compact && !compact.fenetre.isDestroyed())
     compact.fenetre.webContents.send('six:compact-etat', { ...e, theme });
+  if (lueur && !lueur.isDestroyed()) lueur.webContents.send('six:compact-etat', { theme });
+}
+
+// ---------- Lueur sur les bords de l'écran (lueur.html), avec la pastille ----------
+// Fenêtre transparente sur tout l'écran principal, au-dessus de tout, qui laisse passer tous les clics.
+/** @type {BrowserWindow | null} */
+let lueur = null;
+function ouvrirLueur() {
+  if (lueur && !lueur.isDestroyed()) return;
+  const { bounds } = screen.getPrimaryDisplay();
+  const f = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    show: false,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'compact-preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  f.setIgnoreMouseEvents(true);
+  f.setAlwaysOnTop(true, 'screen-saver');
+  f.webContents.on('will-navigate', (ev) => ev.preventDefault());
+  f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.once('ready-to-show', () => {
+    f.showInactive();
+    f.webContents.send('six:compact-etat', { theme });
+  });
+  f.on('closed', () => {
+    if (lueur === f) lueur = null;
+  });
+  lueur = f;
+  void f.loadFile(path.join(__dirname, 'lueur.html'));
+}
+function fermerLueur() {
+  const f = lueur;
+  lueur = null;
+  if (f && !f.isDestroyed()) f.close();
 }
 
 function ouvrirCompact(id) {
@@ -289,6 +338,7 @@ function ouvrirCompact(id) {
   compact = { id, fenetre: f };
   // Mode focus : la fenêtre où Six travaille reste devant tant qu'il pilote (seul Six peut passer devant).
   ordinateur.modeFocus(true);
+  ouvrirLueur();
   void f.loadFile(path.join(__dirname, 'compact.html'));
 }
 
@@ -297,6 +347,7 @@ function fermerCompact(id) {
   const f = compact.fenetre;
   compact = null;
   ordinateur.modeFocus(false);
+  fermerLueur();
   if (!f.isDestroyed()) f.close();
 }
 

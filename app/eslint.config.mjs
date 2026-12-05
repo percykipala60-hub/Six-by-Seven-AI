@@ -95,6 +95,7 @@ export default tseslint.config(
       'apps/bureau/accord.js',
       'apps/bureau/flottant.js',
       'apps/bureau/compact.js',
+      'apps/bureau/lueur.js',
     ],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
   },
