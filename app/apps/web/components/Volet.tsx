@@ -121,11 +121,18 @@ function borner(l: number): number {
   return Math.round(Math.min(largeurMax(), Math.max(LARGEUR_MIN, l)));
 }
 
-/** Adresse tapée → URL à ouvrir : une adresse est complétée en https, sinon c'est une recherche. */
+/**
+ * Adresse tapée → URL à ouvrir : une adresse est complétée en https, un chemin de l'ordinateur (« C:\…\x.pdf », avec
+ * ou sans guillemets) devient file:// (ouvert par l'app de bureau), sinon c'est une recherche.
+ */
 export function adresseVersUrl(saisie: string): string {
-  const t = saisie.trim();
+  const t = saisie.trim().replace(/^"(.*)"$/, '$1');
   if (!t) return '';
-  if (/^https?:\/\//i.test(t)) return t;
+  if (/^(https?|file):\/\//i.test(t)) return t;
+  if (/^[a-z]:[\\/]/i.test(t)) {
+    const [lecteur, ...reste] = t.split(/[\\/]/);
+    return `file:///${[lecteur, ...reste.map(encodeURIComponent)].join('/')}`;
+  }
   if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(t)) return `https://${t}`;
   // Recherche Google en mode « intégrable » (igu=1) : la page de résultats accepte d'être affichée dans un cadre.
   return `https://www.google.com/search?igu=1&q=${encodeURIComponent(t)}`;
@@ -137,6 +144,9 @@ function libelle(url: string): string {
     const u = new URL(url);
     if (u.hostname === 'www.google.com' && u.pathname === '/search')
       return u.searchParams.get('q') ?? url;
+    // Fichier de l'ordinateur : son chemin, comme dans l'Explorateur.
+    if (u.protocol === 'file:')
+      return decodeURIComponent(u.pathname.replace(/^\/([a-z]:)/i, '$1')).replace(/\//g, '\\');
     return url.replace(/^https?:\/\/(www\.)?/, '');
   } catch {
     return url;
@@ -1086,7 +1096,13 @@ export function Volet({
   useEffect(() => {
     setLecture(null);
     // La recherche Google en mode « intégrable » s'affiche toujours : pas besoin de vérifier.
-    if (!url || !besoinVerif || url.startsWith('https://www.google.com/search?igu=1')) return;
+    if (
+      !url ||
+      !besoinVerif ||
+      url.startsWith('file:') ||
+      url.startsWith('https://www.google.com/search?igu=1')
+    )
+      return;
     let actif = true;
     setVerification(true);
     entetesCompte()
@@ -1293,6 +1309,11 @@ export function Volet({
   const ouvrir = (cible: string) => {
     const u = adresseVersUrl(cible);
     if (!u) return;
+    // Les fichiers de l'ordinateur ne s'ouvrent que dans l'app de bureau (le site n'y a pas accès).
+    if (u.startsWith('file:') && !natif) {
+      setInfo('Les fichiers de l’ordinateur s’ouvrent dans l’app Six de bureau.');
+      return;
+    }
     if (telephone) {
       window.open(u, '_blank', 'noopener,noreferrer');
       return;

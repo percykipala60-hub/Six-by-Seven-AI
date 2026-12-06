@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { PoigneeNavigateur } from './NavigateurComplet';
 import { Icon } from './Icon';
+import { Afficheur } from './Afficheur';
 import {
   ecouterFil,
   lireFil,
@@ -186,6 +187,30 @@ export function NavigateurNatif({
     [pont],
   );
 
+  /*
+   * Document que Chromium n'affiche pas (Word, Excel, PowerPoint), ouvert depuis le navigateur : l'afficheur de Six
+   * le montre à la place de la page (le navigateur natif se retire le temps qu'il soit ouvert).
+   */
+  const [document_, setDocument] = useState<{ nom: string; url: string } | null>(null);
+  useEffect(() => {
+    const n = pont?.navigateur;
+    if (!n?.surCommande) return;
+    return n.surCommande((c) => {
+      const d = c as { type: string; nom?: string; donnees?: ArrayBuffer | Uint8Array };
+      if (d.type !== 'document' || !d.nom || !d.donnees) return;
+      const url = URL.createObjectURL(new Blob([d.donnees]));
+      setDocument((avant) => {
+        if (avant) URL.revokeObjectURL(avant.url);
+        return { nom: d.nom ?? 'document', url };
+      });
+    });
+  }, [pont]);
+  const fermerDocument = () =>
+    setDocument((avant) => {
+      if (avant) URL.revokeObjectURL(avant.url);
+      return null;
+    });
+
   // Un écran recouvre la page (image agrandie, fenêtre de confirmation…) : le navigateur natif, qui passerait
   // par-dessus, se cache le temps qu'il soit ouvert.
   const [recouvert, setRecouvert] = useState(false);
@@ -202,7 +227,7 @@ export function NavigateurNatif({
   useEffect(() => {
     const el = zone.current;
     if (!pont || !el) return;
-    if (masque || recouvert) {
+    if (masque || recouvert || document_) {
       void pont.navigateur.cacher();
       return;
     }
@@ -339,7 +364,7 @@ export function NavigateurNatif({
       void pont.navigateur.cacherFlottant?.();
       void pont.navigateur.cacher();
     };
-  }, [pont, masque, recouvert]);
+  }, [pont, masque, recouvert, document_]);
 
   useEffect(() => {
     if (!pont) return;
@@ -351,7 +376,7 @@ export function NavigateurNatif({
           derniere.current = '';
           rappel.current('');
         }
-      } else if (/^https?:\/\//.test(e.url) && e.url !== derniere.current) {
+      } else if (/^(https?|file):\/\//.test(e.url) && e.url !== derniere.current) {
         derniere.current = e.url;
         rappel.current(e.url);
       }
@@ -363,6 +388,8 @@ export function NavigateurNatif({
   // Adresse tapée dans la barre (pas celle où la page est allée d'elle-même).
   useEffect(() => {
     if (!pont || !url || url === derniere.current) return;
+    // Une autre page demandée : le document affiché par-dessus laisse la place.
+    if (!/\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$/i.test(url)) fermerDocument();
     derniere.current = url;
     void pont.navigateur.ouvrir(url);
   }, [pont, url]);
@@ -374,7 +401,20 @@ export function NavigateurNatif({
 
   return (
     <div ref={zone} className="volet-natif">
-      {charge && <span className="volet-complet-charge" aria-hidden="true" />}
+      {charge && !document_ && <span className="volet-complet-charge" aria-hidden="true" />}
+      {document_ && (
+        <div className="natif-document">
+          <div className="natif-document-tete">
+            <span title={document_.nom}>{document_.nom}</span>
+            <button type="button" onClick={fermerDocument} aria-label="Fermer le document">
+              <Icon name="x" size={13} stroke={2.2} />
+            </button>
+          </div>
+          <div className="natif-document-contenu">
+            <Afficheur nom={document_.nom} url={document_.url} ouvrirAilleurs={false} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -397,7 +437,11 @@ export function OngletsNatifs({ onNouvel }: { onNouvel?: () => void }) {
   const libelle = (o: OngletNatif) => {
     if (o.titre && o.titre !== o.url) return o.titre;
     try {
-      return new URL(o.url).hostname.replace(/^www\./, '') || 'Nouvel onglet';
+      const u = new URL(o.url);
+      // Fichier de l'ordinateur : son nom.
+      if (u.protocol === 'file:')
+        return decodeURIComponent(u.pathname.split('/').pop() ?? '') || 'Fichier';
+      return u.hostname.replace(/^www\./, '') || 'Nouvel onglet';
     } catch {
       return 'Nouvel onglet';
     }

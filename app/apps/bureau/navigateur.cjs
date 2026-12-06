@@ -14,8 +14,13 @@
  * Les onglets de chaque discussion sont mémorisés (six-navigateur.json) : ils se rouvrent au retour, même après un
  * redémarrage de l'app.
  *
- * Sécurité (inchangée) : profils séparés de l'app, ni Node ni fichiers, aucune autorisation d'office,
- * téléchargements confiés au navigateur de l'ordinateur, seulement des pages http(s).
+ * Documents, comme dans Edge ou Chrome : les PDF s'affichent dans l'onglet (lecteur de Chromium), ainsi que les
+ * images, vidéos, textes. Les fichiers de l'ordinateur s'ouvrent quand la personne les choisit (menu « Ouvrir un
+ * fichier… », Ctrl+O, chemin tapé dans la barre d'adresse, fichier glissé sur la page). Ce que Chromium n'affiche pas
+ * (Word, Excel, PowerPoint) va à l'afficheur de Six (l'app le montre à la place de la page), sans passer par Office. Un site ne peut pas ouvrir de fichier de l'ordinateur (Chromium l'interdit).
+ *
+ * Sécurité : profils séparés de l'app, ni Node ni accès aux fichiers pour les pages, aucune autorisation d'office,
+ * téléchargements toujours demandés (fenêtre « Enregistrer sous »).
  */
 const { createHash, randomBytes } = require('node:crypto');
 
@@ -29,6 +34,7 @@ const BARRES_FINES = `
 `;
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL, fileURLToPath } = require('node:url');
 const { WebContentsView, Menu, shell, clipboard, dialog, session, app } = require('electron');
 
 // Profil d'avant la séparation par discussion (et des pages ouvertes hors discussion).
@@ -130,6 +136,34 @@ const web = (u) => {
     return false;
   }
 };
+const fichier = (u) => {
+  try {
+    return new URL(u).protocol === 'file:';
+  } catch {
+    return false;
+  }
+};
+/** Page web ou fichier de l'ordinateur : ce qu'un onglet peut afficher. */
+const ouvrable = (u) => web(u) || fichier(u);
+// Documents de bureautique : Chromium ne les affiche pas, l'afficheur de Six s'en charge.
+const BUREAUTIQUE = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$/i;
+// Ouverts dans l'onglet quand ils viennent d'être téléchargés (comme Edge pour les PDF).
+const A_AFFICHER = /\.(pdf|png|jpe?g|gif|webp|svg|txt|mp4|webm|mp3)$/i;
+
+/** Adresse reçue : un chemin Windows (« C:\\…\\x.pdf », guillemets de « Copier en tant que chemin » compris) devient file://. */
+function versAdresse(texte) {
+  if (typeof texte !== 'string' || texte.length > 4000) return '';
+  const t = texte.trim().replace(/^"(.*)"$/, '$1');
+  if (/^[a-z]:[\\/]/i.test(t) || /^\\\\[^\\]/.test(t)) return pathToFileURL(t).href;
+  return ouvrable(t) ? t : '';
+}
+const cheminDe = (u) => {
+  try {
+    return fileURLToPath(u);
+  } catch {
+    return '';
+  }
+};
 const sans = (objet, cle) => Object.fromEntries(Object.entries(objet).filter(([c]) => c !== cle));
 const borne = (v, min, max) => Math.round(Math.min(max, Math.max(min, Number(v) || 0)));
 
@@ -179,7 +213,7 @@ function creerNavigateur(ctx) {
     const m = lireMem();
     const ids = [...onglets.keys()];
     const urls = ids.map((id) => adresseDe(onglets.get(id)));
-    const gardes = urls.filter(web);
+    const gardes = urls.filter(ouvrable);
     // Retirée puis remise : la discussion passe en dernier (la plus récente).
     m.onglets = sans(m.onglets, contexte);
     if (gardes.length)
@@ -342,10 +376,18 @@ function creerNavigateur(ctx) {
     const permis = (p) => p === 'fullscreen' || p === 'clipboard-sanitized-write';
     s.setPermissionRequestHandler((_wc, p, rappel) => rappel(permis(p)));
     s.setPermissionCheckHandler((_wc, p) => permis(p));
-    // Pas de téléchargement silencieux : le navigateur de l'ordinateur s'en charge (il demande où enregistrer).
-    s.on('will-download', (e, item) => {
-      e.preventDefault();
-      if (web(item.getURL())) void shell.openExternal(item.getURL());
+    // Pas de téléchargement silencieux : la fenêtre « Enregistrer sous » demande toujours où enregistrer.
+    s.on('will-download', (_e, item) => {
+      item.setSaveDialogOptions({
+        title: 'Enregistrer le fichier',
+        defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
+      });
+      item.once('done', (_ev, etat) => {
+        const chemin = item.getSavePath();
+        // PDF, image, texte : affiché dans un nouvel onglet, comme dans Edge.
+        if (etat === 'completed' && chemin && A_AFFICHER.test(chemin) && nom === partition)
+          choisirOnglet(nouvelOnglet(pathToFileURL(chemin).href));
+      });
     });
   }
 
@@ -361,6 +403,8 @@ function creerNavigateur(ctx) {
         nodeIntegration: false,
         webviewTag: false,
         spellcheck: false,
+        // Lecteur de PDF de Chromium (les PDF s'affichent dans l'onglet au lieu d'être téléchargés).
+        plugins: true,
       },
     });
     v.setBackgroundColor('#15171c'); // sombre comme l'app : pas de bande blanche pendant un redimensionnement
@@ -369,8 +413,14 @@ function creerNavigateur(ctx) {
     const id = suivant++;
     onglets.set(id, v);
     const w = v.webContents;
+    // Pages web, et fichiers de l'ordinateur (glissés sur la page, ou liens entre fichiers locaux) : un site, lui,
+    // ne peut pas aller vers un fichier, Chromium le bloque.
     w.on('will-navigate', (e, u) => {
-      if (!web(u)) e.preventDefault();
+      if (!ouvrable(u)) e.preventDefault();
+      else if (fichier(u) && BUREAUTIQUE.test(cheminDe(u))) {
+        e.preventDefault();
+        void montrerDocument(cheminDe(u));
+      }
     });
     // Barres de défilement fines, comme dans le reste de Six, sur tous les sites ouverts dans Cosinus.
     w.on('dom-ready', () => void w.insertCSS(BARRES_FINES, { cssOrigin: 'user' }).catch(() => {}));
@@ -402,6 +452,7 @@ function creerNavigateur(ctx) {
       if (entree.type !== 'keyDown' || !(entree.control || entree.meta)) return;
       const k = entree.key.toLowerCase();
       if (k === 't') choisirOnglet(nouvelOnglet());
+      else if (k === 'o') void choisirFichier();
       else if (k === 'w') fermerOnglet(id);
       else if (k === 'f') versApp('six:navigateur-commande', { type: 'rechercher' });
       else if (k === 'p') w.print();
@@ -412,7 +463,7 @@ function creerNavigateur(ctx) {
       e.preventDefault();
       maj();
     });
-    if (url && web(url)) {
+    if (url && ouvrable(url)) {
       voulues.set(v, url);
       void w.loadURL(url).catch(() => {});
     }
@@ -450,7 +501,10 @@ function creerNavigateur(ctx) {
     if (!onglets.size) {
       // Retour sur une discussion : ses onglets mémorisés se rouvrent.
       const m = lireMem().onglets[nouveau];
-      const urls = (m?.urls ?? []).filter(web).slice(0, ONGLETS_MAX);
+      // Fichiers de l'ordinateur : rouverts seulement s'ils existent encore.
+      const urls = (m?.urls ?? [])
+        .filter((u) => web(u) || (fichier(u) && fs.existsSync(cheminDe(u))))
+        .slice(0, ONGLETS_MAX);
       const ids = urls.map((u) => nouvelOnglet(u));
       actif = ids[Math.min(Math.max(0, Number(m?.actif) || 0), ids.length - 1)] ?? nouvelOnglet();
     }
@@ -504,6 +558,79 @@ function creerNavigateur(ctx) {
     envoyerOnglets();
   }
 
+  /**
+   * Word, Excel, PowerPoint : le fichier (choisi par la personne) est lu et confié à l'afficheur de Six, que l'app pose
+   * à la place de la page. Trop gros (plus de 60 Mo) : il s'ouvre dans son application.
+   */
+  async function montrerDocument(chemin) {
+    try {
+      const { size } = await fs.promises.stat(chemin);
+      if (size > 60 * 1024 * 1024) throw new Error('trop gros');
+      const donnees = await fs.promises.readFile(chemin);
+      versApp('six:navigateur-commande', {
+        type: 'document',
+        nom: path.basename(chemin),
+        donnees: donnees.buffer.slice(donnees.byteOffset, donnees.byteOffset + donnees.byteLength),
+      });
+    } catch {
+      void shell.openPath(chemin);
+    }
+  }
+
+  /** Ouvre l'adresse dans l'onglet actif ; Word, Excel, PowerPoint vont à l'afficheur de Six. */
+  function ouvrirDans(v, url) {
+    if (fichier(url) && BUREAUTIQUE.test(cheminDe(url))) {
+      void montrerDocument(cheminDe(url));
+      return;
+    }
+    if (v.webContents.getURL() === url) return;
+    voulues.set(v, url);
+    void v.webContents.loadURL(url).catch(() => {});
+  }
+
+  /** « Ouvrir un fichier… » : la personne choisit un ou plusieurs fichiers, chacun dans un nouvel onglet. */
+  async function choisirFichier() {
+    const f = ctx.fenetre();
+    if (!f) return;
+    const r = await dialog.showOpenDialog(f, {
+      title: 'Ouvrir un fichier',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        {
+          name: 'Documents',
+          extensions: [
+            'pdf',
+            'txt',
+            'md',
+            'csv',
+            'json',
+            'xml',
+            'html',
+            'htm',
+            'svg',
+            'docx',
+            'doc',
+            'xlsx',
+            'xls',
+            'pptx',
+            'ppt',
+            'odt',
+            'rtf',
+          ],
+        },
+        { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif'] },
+        { name: 'Vidéos et sons', extensions: ['mp4', 'webm', 'mov', 'mp3', 'wav', 'ogg', 'm4a'] },
+        { name: 'Tous les fichiers', extensions: ['*'] },
+      ],
+    });
+    if (r.canceled) return;
+    for (const chemin of r.filePaths.slice(0, ONGLETS_MAX)) {
+      const url = pathToFileURL(chemin).href;
+      if (BUREAUTIQUE.test(chemin)) void montrerDocument(chemin);
+      else choisirOnglet(nouvelOnglet(url));
+    }
+  }
+
   function zoomer(sens) {
     const w = vueActive()?.webContents;
     if (!w) return;
@@ -547,6 +674,11 @@ function creerNavigateur(ctx) {
         accelerator: 'CmdOrCtrl+T',
         click: () => choisirOnglet(nouvelOnglet()),
       },
+      {
+        label: 'Ouvrir un fichier…',
+        accelerator: 'CmdOrCtrl+O',
+        click: () => void choisirFichier(),
+      },
       { type: 'separator' },
       {
         label: 'Rechercher dans la page…',
@@ -582,6 +714,11 @@ function creerNavigateur(ctx) {
         label: "Ouvrir dans le navigateur de l'ordinateur",
         enabled: web(url),
         click: () => void shell.openExternal(url),
+      },
+      {
+        label: 'Afficher dans le dossier',
+        visible: fichier(url),
+        click: () => shell.showItemInFolder(cheminDe(url)),
       },
       {
         label: 'Téléchargements',
@@ -679,13 +816,15 @@ function creerNavigateur(ctx) {
         visible = false;
         placer();
         return true;
-      case 'ouvrir':
-        if (typeof c.url !== 'string' || c.url.length > 4000 || !web(c.url)) return false;
-        if (w.getURL() !== c.url) {
-          const vue = vueActive();
-          if (vue) voulues.set(vue, c.url);
-          void w.loadURL(c.url).catch(() => {});
-        }
+      case 'ouvrir': {
+        const url = versAdresse(c.url);
+        const vue = vueActive();
+        if (!url || !vue) return false;
+        ouvrirDans(vue, url);
+        return true;
+      }
+      case 'ouvrir-fichier':
+        void choisirFichier();
         return true;
       case 'retour':
         if (w.navigationHistory.canGoBack()) w.navigationHistory.goBack();
@@ -697,7 +836,7 @@ function creerNavigateur(ctx) {
         w.reload();
         return true;
       case 'onglet-nouveau':
-        choisirOnglet(nouvelOnglet(typeof c.url === 'string' ? c.url : undefined));
+        choisirOnglet(nouvelOnglet(versAdresse(c.url) || undefined));
         return true;
       case 'onglet-choisir':
         choisirOnglet(Number(c.id));
