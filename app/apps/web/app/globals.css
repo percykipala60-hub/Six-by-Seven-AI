@@ -16662,36 +16662,36 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
   overflow: auto;
 }
 
-/* Barre de saisie étroite (fenêtre réduite, volet ouvert) : la rangée du bas reste sur UNE ligne. Ce sont le modèle et
-   la façon de faire qui rétrécissent (texte plus petit, puis « … »), jamais la jauge, le micro et le vocal qui
-   descendraient en dessous. Mesuré sur la barre elle-même, pas sur la fenêtre. */
+/* Barre de saisie étroite (fenêtre réduite, volet ouvert) : la rangée du bas reste sur UNE ligne. Le modèle et la
+   façon de faire se resserrent (texte plus petit, puis « Moyen » se retire), mais leur nom (« Mercure »,
+   « Automatique ») reste toujours écrit en entier : c'est lui qui dit ce qui est choisi. La jauge, le micro et le
+   vocal ne descendent plus en dessous. Mesuré sur la barre elle-même, pas sur la fenêtre. */
 .seven-composer .seven-capsule.carte {
   container: saisie / inline-size;
 }
 @container saisie (max-width: 540px) {
-  /* Largeur bornée à la moitié de ce qui reste après « + », la jauge, le micro et le vocal (~220 px) : la ligne ne
-     se coupe plus, le texte se resserre à la place. */
   .seven-composer .seven-capsule.carte > .modele-choix {
     position: static;
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: max(30px, calc((100cqw - 220px) / 2));
+    flex: 0 0 auto;
+    min-width: auto;
+    max-width: none;
     margin: 0;
   }
   .seven-composer .seven-capsule.carte button.modele-bouton {
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
+    max-width: none;
+    min-width: auto;
+    overflow: visible;
     gap: 4px;
     padding: 0 6px;
     font-size: 0.76rem;
   }
-  .seven-composer .seven-capsule.carte .modele-bouton .modele-actif,
-  .seven-composer .seven-capsule.carte .modele-bouton .modele-skill {
-    min-width: 0;
+  /* Le nom choisi : jamais coupé ni remplacé par « … ». */
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-actif {
+    flex-shrink: 0;
+    min-width: auto;
     max-width: none;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
     white-space: nowrap;
   }
   /* L'espace du milieu prend ce qui reste : jauge, micro et vocal restent calés à droite. */
@@ -16719,9 +16719,15 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
     max-height: min(420px, 62vh);
   }
 }
-/* Très étroite : l'effort (« Moyen ») se retire, le nom du modèle reste. */
-@container saisie (max-width: 400px) {
+/* Plus étroite : l'effort (« Moyen ») se retire, le nom du modèle reste. */
+@container saisie (max-width: 480px) {
   .seven-composer .seven-capsule.carte .modele-bouton .modele-skill {
+    display: none;
+  }
+}
+/* Très étroite : la jauge garde ses barres sans le pourcentage (il reste dans sa fenêtre au clic). */
+@container saisie (max-width: 400px) {
+  .seven-composer .seven-capsule.carte .jauge-quota-chiffre {
     display: none;
   }
 }
