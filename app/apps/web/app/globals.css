@@ -16661,3 +16661,67 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
   min-height: 0;
   overflow: auto;
 }
+
+/* Barre de saisie étroite (fenêtre réduite, volet ouvert) : la rangée du bas reste sur UNE ligne. Ce sont le modèle et
+   la façon de faire qui rétrécissent (texte plus petit, puis « … »), jamais la jauge, le micro et le vocal qui
+   descendraient en dessous. Mesuré sur la barre elle-même, pas sur la fenêtre. */
+.seven-composer .seven-capsule.carte {
+  container: saisie / inline-size;
+}
+@container saisie (max-width: 540px) {
+  /* Largeur bornée à la moitié de ce qui reste après « + », la jauge, le micro et le vocal (~220 px) : la ligne ne
+     se coupe plus, le texte se resserre à la place. */
+  .seven-composer .seven-capsule.carte > .modele-choix {
+    position: static;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: max(30px, calc((100cqw - 220px) / 2));
+    margin: 0;
+  }
+  .seven-composer .seven-capsule.carte button.modele-bouton {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 0.76rem;
+  }
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-actif,
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-skill {
+    min-width: 0;
+    max-width: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* L'espace du milieu prend ce qui reste : jauge, micro et vocal restent calés à droite. */
+  .seven-composer .seven-capsule.carte .seven-carte-espace {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .seven-composer .seven-capsule.carte .jauge-quota-boite,
+  .seven-composer .seven-capsule.carte .seven-mic,
+  .seven-composer .seven-capsule.carte .seven-vocal,
+  .seven-composer .seven-capsule.carte .seven-envoyer,
+  .seven-composer .seven-capsule.carte .seven-arreter,
+  .seven-composer .seven-capsule.carte .seven-doc {
+    flex-shrink: 0;
+  }
+  /* Menus : sur toute la largeur de la barre, au-dessus d'elle (plus rien hors de la fenêtre). */
+  .seven-composer .seven-capsule.carte {
+    position: relative;
+  }
+  .seven-composer .seven-capsule.carte .modele-menu {
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: auto;
+    max-height: min(420px, 62vh);
+  }
+}
+/* Très étroite : l'effort (« Moyen ») se retire, le nom du modèle reste. */
+@container saisie (max-width: 400px) {
+  .seven-composer .seven-capsule.carte .modele-bouton .modele-skill {
+    display: none;
+  }
+}
