@@ -77,6 +77,9 @@ function couleurFichier(nom: string): string | undefined {
   return undefined;
 }
 
+/** Ce que le navigateur de Chromium affiche lui-même (le reste reste dans l'afficheur de Six). */
+const LISIBLE_NAVIGATEUR = /\.(pdf|png|jpe?g|gif|webp|svg|bmp|avif|mp4|webm|mp3|wav|ogg)$/i;
+
 export function Explorateur({
   dossier,
   dossiers = [],
@@ -85,8 +88,14 @@ export function Explorateur({
   onJoindre,
   onInfo,
   enDessous,
+  onNavigateur,
 }: {
   dossier: string;
+  /**
+   * App de bureau : rouvre un fichier (chemin complet) dans le navigateur de Cosinus, avec le lecteur de Chromium
+   * (comme Edge). Absent ailleurs : le bouton ne s'affiche pas.
+   */
+  onNavigateur?: (chemin: string) => void;
   /** Tous les dossiers de l'environnement (le premier = dossier de travail ; les autres en lecture seule). */
   dossiers?: string[];
   version: number;
@@ -858,6 +867,18 @@ export function Explorateur({
                   </button>
                 </div>
               ))}
+              {/* PDF, image, vidéo, son de l'ordinateur : le même fichier dans le navigateur, comme dans Edge. */}
+              {onNavigateur && !vue.startsWith('cloud:') && LISIBLE_NAVIGATEUR.test(actif) && (
+                <button
+                  type="button"
+                  className="explorateur-navigateur"
+                  title="Ouvrir dans le navigateur (lecteur comme Edge : miniatures, zoom, impression)"
+                  onClick={() => onNavigateur(absolu(actif))}
+                >
+                  <Icon name="globe" size={13} stroke={2} />
+                  <span>Ouvrir dans le navigateur</span>
+                </button>
+              )}
             </div>
             <div className="explorateur-contenu">
               <Afficheur

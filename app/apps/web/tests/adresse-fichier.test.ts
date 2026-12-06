@@ -19,3 +19,9 @@ describe('barre d’adresse du navigateur : pages et fichiers de l’ordinateur'
     expect(adresseVersUrl('simulation LTspice')).toMatch(/^https:\/\/www\.google\.com\/search/);
   });
 });
+
+describe('chemin macOS ou Linux', () => {
+  it('devient file://', () => {
+    expect(adresseVersUrl('/Users/dan/CV final.pdf')).toBe('file:///Users/dan/CV%20final.pdf');
+  });
+});

@@ -16752,3 +16752,25 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
 .volet-ouvrir-fichier:hover {
   background: color-mix(in srgb, var(--ink) 11%, transparent);
 }
+
+/* Volet Fichiers (app de bureau) : rouvrir le PDF, l'image ou la vidéo dans le navigateur, avec le lecteur comme Edge. */
+.explorateur-navigateur {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.explorateur-navigateur:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}

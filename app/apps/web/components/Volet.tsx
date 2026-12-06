@@ -130,6 +130,8 @@ export function adresseVersUrl(saisie: string): string {
   const t = saisie.trim().replace(/^"(.*)"$/, '$1');
   if (!t) return '';
   if (/^(https?|file):\/\//i.test(t)) return t;
+  // Chemin macOS ou Linux (« /Users/… ») : aussi un fichier de l'ordinateur.
+  if (/^\/[^/\s]/.test(t)) return `file://${t.split('/').map(encodeURIComponent).join('/')}`;
   if (/^[a-z]:[\\/]/i.test(t)) {
     const [lecteur, ...reste] = t.split(/[\\/]/);
     return `file:///${[lecteur, ...reste.map(encodeURIComponent)].join('/')}`;
@@ -1839,6 +1841,7 @@ export function Volet({
                   version={versionEspace}
                   onJoindre={onJoindre}
                   onInfo={setInfo}
+                  onNavigateur={natif ? (chemin) => ouvrir(chemin) : undefined}
                   enDessous={
                     <>
                       {documents.length + reponses.length + liens.length === 0 && (
