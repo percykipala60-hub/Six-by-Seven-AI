@@ -19,6 +19,7 @@ import { recuperer, urlEspace } from '@/lib/recuperer';
 import type { ChatMessage } from '@/lib/types';
 import type { PageLecture } from '@/lib/page-lecture';
 import { NavigateurComplet, type PoigneeNavigateur } from './NavigateurComplet';
+import { Afficheur } from './Afficheur';
 import {
   BoutonMenuNatif,
   NavigateurNatif,
@@ -1124,6 +1125,49 @@ export function Volet({
   }, [url, rechargement, besoinVerif]);
   // Application de bureau (apps/bureau) : un vrai navigateur natif prend la place de la page, pour tous les sites.
   const [natif] = useState(() => Boolean(pontBureau()));
+
+  /*
+   * App de bureau : ce que le navigateur ouvre de lui-même (fichier choisi par « Ouvrir un fichier… », PDF téléchargé,
+   * onglet rouvert) devient l'adresse du volet, même s'il était vide. Word, Excel, PowerPoint arrivent ici
+   * (commande « document ») et s'affichent dans l'afficheur de Six, posé à la place de la page.
+   */
+  const [docNatif, setDocNatif] = useState<{ nom: string; url: string } | null>(null);
+  const fermerDocNatif = () =>
+    setDocNatif((avant) => {
+      if (avant) URL.revokeObjectURL(avant.url);
+      return null;
+    });
+  const urlVolet = useRef('');
+  useEffect(() => {
+    urlVolet.current = url;
+  }, [url]);
+  useEffect(() => {
+    const n = natif ? pontBureau()?.navigateur : null;
+    if (!n) return;
+    const finEtat = n.surEtat((e) => {
+      if (urlVolet.current || !/^(https?|file):\/\//.test(e.url)) return;
+      urlVolet.current = e.url;
+      setNav((v) => {
+        const pile = [...v.pile.slice(0, v.pos + 1), e.url].slice(-HISTORIQUE_MAX);
+        return { ...v, pile, pos: pile.length - 1 };
+      });
+    });
+    const finCommande = n.surCommande?.((c) => {
+      const d = c as { type: string; nom?: string; donnees?: ArrayBuffer | Uint8Array };
+      if (d.type !== 'document' || !d.nom || !d.donnees) return;
+      const lien = URL.createObjectURL(new Blob([d.donnees]));
+      setDocNatif((avant) => {
+        if (avant) URL.revokeObjectURL(avant.url);
+        return { nom: d.nom ?? 'document', url: lien };
+      });
+      onOnglet('navigateur');
+    });
+    return () => {
+      finEtat();
+      finCommande?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- abonnement unique au navigateur de l'app de bureau
+  }, [natif]);
   // La discussion est annoncée au navigateur dès que le volet s'affiche (même sans page ouverte) : la barre
   // d'onglets ne montre jamais ceux d'une autre discussion.
   useEffect(() => {
@@ -1309,6 +1353,7 @@ export function Volet({
   const ouvrir = (cible: string) => {
     const u = adresseVersUrl(cible);
     if (!u) return;
+    fermerDocNatif();
     // Les fichiers de l'ordinateur ne s'ouvrent que dans l'app de bureau (le site n'y a pas accès).
     if (u.startsWith('file:') && !natif) {
       setInfo('Les fichiers de l’ordinateur s’ouvrent dans l’app Six de bureau.');
@@ -1605,7 +1650,20 @@ export function Volet({
               </button>
             </div>
           )}
-          {historique ? (
+          {docNatif ? (
+            // Word, Excel, PowerPoint ouverts dans le navigateur : l'afficheur de Six, à la place de la page.
+            <div className="natif-document">
+              <div className="natif-document-tete">
+                <span title={docNatif.nom}>{docNatif.nom}</span>
+                <button type="button" onClick={fermerDocNatif} aria-label="Fermer le document">
+                  <Icon name="x" size={13} stroke={2.2} />
+                </button>
+              </div>
+              <div className="natif-document-contenu">
+                <Afficheur nom={docNatif.nom} url={docNatif.url} ouvrirAilleurs={false} />
+              </div>
+            </div>
+          ) : historique ? (
             <div className="volet-defile">
               <button type="button" className="volet-ligne" onClick={accueil}>
                 <Icon name="plus" size={15} stroke={1.8} />
@@ -1674,7 +1732,7 @@ export function Volet({
                   url={url}
                   rechargement={rechargement}
                   poignee={completRef}
-                  masque={annoter}
+                  masque={annoter || Boolean(docNatif)}
                   onAdresse={(u) => {
                     if (document.activeElement !== champ.current) setSaisie(libelle(u));
                   }}
@@ -1718,6 +1776,24 @@ export function Volet({
             <div className="volet-vide">
               <Icon name="globe" size={28} stroke={1.5} />
               <p>Tapez une adresse ou une recherche.</p>
+              {natif && pontBureau()?.navigateur.ouvrirFichier && (
+                <>
+                  {/* Comme Edge : un PDF, une image, une vidéo s'affiche dans l'onglet ; Word, Excel et PowerPoint
+                      dans l'afficheur de Six. */}
+                  <button
+                    type="button"
+                    className="volet-ouvrir-fichier"
+                    onClick={() => void pontBureau()?.navigateur.ouvrirFichier?.()}
+                  >
+                    <Icon name="file" size={15} stroke={2} />
+                    Ouvrir un fichier de l’ordinateur
+                  </button>
+                  <p className="volet-vide-sous">
+                    PDF, Word, Excel, PowerPoint, images, vidéos. Aussi : Ctrl+O, ou un chemin
+                    (C:\…) tapé dans la barre d’adresse.
+                  </p>
+                </>
+              )}
               <p className="volet-vide-sous">
                 Bientôt, Six naviguera ici pour faire ses recherches, et vous verrez chaque page
                 qu&apos;il consulte.

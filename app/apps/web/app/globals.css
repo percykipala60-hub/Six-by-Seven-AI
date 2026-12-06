@@ -16616,8 +16616,9 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
 
 /* App de bureau : Word, Excel, PowerPoint ouverts depuis le navigateur, montrés par l'afficheur de Six à la place de la page. */
 .natif-document {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--card);
@@ -16730,4 +16731,24 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
   .seven-composer .seven-capsule.carte .jauge-quota-chiffre {
     display: none;
   }
+}
+
+/* Onglet vide du navigateur (app de bureau) : ouvrir un fichier de l'ordinateur, comme dans Edge. */
+.volet-ouvrir-fichier {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.volet-ouvrir-fichier:hover {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
 }

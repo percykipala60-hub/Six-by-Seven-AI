@@ -3,7 +3,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { PoigneeNavigateur } from './NavigateurComplet';
 import { Icon } from './Icon';
-import { Afficheur } from './Afficheur';
 import {
   ecouterFil,
   lireFil,
@@ -71,6 +70,8 @@ type PontBureau = {
     ) => Promise<boolean>;
     arreterRecherche?: () => Promise<boolean>;
     menu?: (x: number, y: number) => Promise<boolean>;
+    /** « Ouvrir un fichier… » de l'ordinateur (PDF, Word, Excel, images…), choisi par la personne. */
+    ouvrirFichier?: () => Promise<boolean>;
     surOnglets?: (f: (e: { actif: number; onglets: OngletNatif[] }) => void) => () => void;
     surCommande?: (f: (c: { type: string }) => void) => () => void;
     surRecherche?: (f: (r: { trouves: number; position: number }) => void) => () => void;
@@ -187,30 +188,6 @@ export function NavigateurNatif({
     [pont],
   );
 
-  /*
-   * Document que Chromium n'affiche pas (Word, Excel, PowerPoint), ouvert depuis le navigateur : l'afficheur de Six
-   * le montre à la place de la page (le navigateur natif se retire le temps qu'il soit ouvert).
-   */
-  const [document_, setDocument] = useState<{ nom: string; url: string } | null>(null);
-  useEffect(() => {
-    const n = pont?.navigateur;
-    if (!n?.surCommande) return;
-    return n.surCommande((c) => {
-      const d = c as { type: string; nom?: string; donnees?: ArrayBuffer | Uint8Array };
-      if (d.type !== 'document' || !d.nom || !d.donnees) return;
-      const url = URL.createObjectURL(new Blob([d.donnees]));
-      setDocument((avant) => {
-        if (avant) URL.revokeObjectURL(avant.url);
-        return { nom: d.nom ?? 'document', url };
-      });
-    });
-  }, [pont]);
-  const fermerDocument = () =>
-    setDocument((avant) => {
-      if (avant) URL.revokeObjectURL(avant.url);
-      return null;
-    });
-
   // Un écran recouvre la page (image agrandie, fenêtre de confirmation…) : le navigateur natif, qui passerait
   // par-dessus, se cache le temps qu'il soit ouvert.
   const [recouvert, setRecouvert] = useState(false);
@@ -227,7 +204,7 @@ export function NavigateurNatif({
   useEffect(() => {
     const el = zone.current;
     if (!pont || !el) return;
-    if (masque || recouvert || document_) {
+    if (masque || recouvert) {
       void pont.navigateur.cacher();
       return;
     }
@@ -364,7 +341,7 @@ export function NavigateurNatif({
       void pont.navigateur.cacherFlottant?.();
       void pont.navigateur.cacher();
     };
-  }, [pont, masque, recouvert, document_]);
+  }, [pont, masque, recouvert]);
 
   useEffect(() => {
     if (!pont) return;
@@ -388,8 +365,6 @@ export function NavigateurNatif({
   // Adresse tapée dans la barre (pas celle où la page est allée d'elle-même).
   useEffect(() => {
     if (!pont || !url || url === derniere.current) return;
-    // Une autre page demandée : le document affiché par-dessus laisse la place.
-    if (!/\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$/i.test(url)) fermerDocument();
     derniere.current = url;
     void pont.navigateur.ouvrir(url);
   }, [pont, url]);
@@ -401,20 +376,7 @@ export function NavigateurNatif({
 
   return (
     <div ref={zone} className="volet-natif">
-      {charge && !document_ && <span className="volet-complet-charge" aria-hidden="true" />}
-      {document_ && (
-        <div className="natif-document">
-          <div className="natif-document-tete">
-            <span title={document_.nom}>{document_.nom}</span>
-            <button type="button" onClick={fermerDocument} aria-label="Fermer le document">
-              <Icon name="x" size={13} stroke={2.2} />
-            </button>
-          </div>
-          <div className="natif-document-contenu">
-            <Afficheur nom={document_.nom} url={document_.url} ouvrirAilleurs={false} />
-          </div>
-        </div>
-      )}
+      {charge && <span className="volet-complet-charge" aria-hidden="true" />}
     </div>
   );
 }

@@ -140,6 +140,8 @@ contextBridge.exposeInMainWorld('sixBureau', {
     rechercher: (texte, options) => piloter({ action: 'rechercher', texte, ...(options ?? {}) }),
     arreterRecherche: () => piloter({ action: 'arreter-recherche' }),
     zoom: (sens) => piloter({ action: 'zoom', sens }),
+    /** « Ouvrir un fichier… » : PDF, Word, Excel, images de l'ordinateur, choisis par la personne. */
+    ouvrirFichier: () => piloter({ action: 'ouvrir-fichier' }),
     menu: (x, y) => piloter({ action: 'menu', x, y }),
     /** Onglets ouverts et onglet actif. */
     surOnglets: (rappel) => {
