@@ -46,6 +46,49 @@ const GROUPES_MAX = 6;
 // Discussions dont les onglets sont mémorisés (les plus anciennes sont oubliées au-delà).
 const MEMOIRE_MAX = 300;
 
+// Agent de Six (Six en ligne pilote ce navigateur, voir agir) : monde isolé propre, scripts fixes (jamais de code
+// fourni par le modèle). Chaque observation pose des repères neufs sur les éléments visibles ; les champs secrets
+// (mot de passe, carte, code à usage unique, fichier) ne sont jamais repérés.
+const MONDE_AGENT = 1618;
+const SCRIPT_OBSERVER = `(() => {
+  document.querySelectorAll('[data-six-agent]').forEach((e) => e.removeAttribute('data-six-agent'));
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.disabled;
+  };
+  const elements = [];
+  const sel = 'a[href], button, input, textarea, select, [role="button"], [role="link"], [contenteditable="true"]';
+  for (const el of document.querySelectorAll(sel)) {
+    if (elements.length >= 70) break;
+    const type = (el.getAttribute('type') || el.tagName).toLowerCase();
+    const secret = /password|hidden|file/.test(el.type || '') ||
+      /password|one-time-code|cc-/.test(el.getAttribute('autocomplete') || '');
+    if (secret || !visible(el)) continue;
+    const nom = (el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].textContent) ||
+      el.getAttribute('placeholder') || el.innerText || el.getAttribute('title') || '').trim().replace(/\\s+/g, ' ').slice(0, 120);
+    const id = Math.random().toString(36).slice(2, 10);
+    el.setAttribute('data-six-agent', id);
+    elements.push({ id, nom, type: el.isContentEditable && type === 'div' ? 'textarea' : type });
+  }
+  return { url: location.href, titre: document.title, elements,
+    texte: ((document.body && document.body.innerText) || '').slice(0, 6500) };
+})()`;
+/** Élément repéré : amené à l'écran, centre renvoyé (et, pour un champ, son texte sélectionné pour être remplacé). */
+const scriptViser = (id, champ) => `(() => {
+  const el = document.querySelector('[data-six-agent="${id}"]');
+  if (!el) return null;
+  el.scrollIntoView({ block: 'center', inline: 'center' });
+  if (${champ}) {
+    el.focus();
+    if (typeof el.select === 'function') el.select();
+    else { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  }
+  const b = el.getBoundingClientRect();
+  return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+})()`;
+const GESTES_AGENT = ['ouvrir', 'observer', 'cliquer', 'remplir', 'retour', 'avant', 'defiler'];
+
 // Sélection en direct (voir selectionner) : monde isolé propre à Six, et ses scripts.
 const MONDE_SELECTION = 1617;
 const SCRIPT_SELECTION = `(() => new Promise((fini) => {
@@ -773,6 +816,66 @@ function creerNavigateur(ctx) {
     return { ...r, image };
   }
 
+  /** Laisse la page réagir (chargement, animation) avant d'observer, sans attendre indéfiniment. */
+  function attendrePage(w, ms) {
+    return new Promise((fini) => {
+      setTimeout(() => {
+        if (!w.isLoading()) return fini();
+        const fin = setTimeout(fini, ms);
+        w.once('did-stop-loading', () => {
+          clearTimeout(fin);
+          setTimeout(fini, 300);
+        });
+      }, 450);
+    });
+  }
+
+  /**
+   * Six en ligne pilote l'onglet affiché (outil « naviguer » de l'agent) : les vérifications (adresse publique, clic
+   * engageant, champ permis) sont faites par le serveur avant d'arriver ici ; l'app les refait pour l'adresse et les
+   * repères. Les clics et la saisie sont de vrais gestes (souris, clavier), comme ceux de la personne.
+   */
+  async function agir(c) {
+    const geste = String(c.geste || 'observer');
+    if (!GESTES_AGENT.includes(geste)) throw new Error('Action navigateur inconnue.');
+    if (!onglets.size) actif = nouvelOnglet();
+    const vue = vueActive();
+    const w = vue?.webContents;
+    if (!w) throw new Error('Navigateur indisponible.');
+    const executer = (code) => w.executeJavaScriptInIsolatedWorld(MONDE_AGENT, [{ code }], true);
+    const viser = async (champ) => {
+      const id = String(c.element || '');
+      if (!/^[a-z0-9]{1,12}$/.test(id))
+        throw new Error('Repère périmé ou inconnu : observe de nouveau la page.');
+      const p = await executer(scriptViser(id, champ));
+      if (!p) throw new Error('Repère périmé ou inconnu : observe de nouveau la page.');
+      const z = w.getZoomFactor();
+      return { x: Math.round(p.x * z), y: Math.round(p.y * z) };
+    };
+    if (geste === 'ouvrir') {
+      if (!web(c.url)) throw new Error('Adresse refusée : page web publique requise.');
+      ouvrirDans(vue, c.url);
+    } else if (geste === 'cliquer') {
+      const { x, y } = await viser(false);
+      w.sendInputEvent({ type: 'mouseMove', x, y });
+      w.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+      w.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
+    } else if (geste === 'remplir') {
+      await viser(true);
+      await w.insertText(String(c.texte ?? '').slice(0, 500));
+    } else if (geste === 'retour') {
+      if (w.navigationHistory.canGoBack()) w.navigationHistory.goBack();
+    } else if (geste === 'avant') {
+      if (w.navigationHistory.canGoForward()) w.navigationHistory.goForward();
+    } else if (geste === 'defiler')
+      await executer(`window.scrollBy({ top: ${c.direction === 'haut' ? -650 : 650} })`);
+    if (geste !== 'observer') await attendrePage(w, geste === 'ouvrir' ? 20_000 : 8000);
+    const obs = await executer(SCRIPT_OBSERVER);
+    envoyerEtat();
+    envoyerOnglets();
+    return obs;
+  }
+
   /** Commande venue de l'app (six:navigateur). */
   function piloter(evenement, c) {
     const f = ctx.fenetre();
@@ -898,6 +1001,11 @@ function creerNavigateur(ctx) {
         envoyerEtat();
         envoyerOnglets();
         return true;
+      case 'agent':
+        return agir(c).then(
+          (resultat) => ({ ok: true, resultat }),
+          (e) => ({ ok: false, erreur: e instanceof Error ? e.message : 'échec' }),
+        );
       default:
         return false;
     }

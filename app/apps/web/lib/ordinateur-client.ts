@@ -34,10 +34,34 @@ function texteDuResultat(r: unknown): string {
   return JSON.stringify(r);
 }
 
+type PontNavigateurAgent = {
+  agent?: (
+    geste: Record<string, unknown>,
+  ) => Promise<{ ok: true; resultat: unknown } | { ok: false; erreur: string }>;
+};
+
+/** Navigateur de l'app de bureau piloté par Six en ligne (lib/agent/navigateur-bureau.ts). */
+async function agirNavigateur(args: Record<string, unknown>): Promise<string> {
+  const nav = (window as unknown as { sixBureau?: { navigateur?: PontNavigateurAgent } }).sixBureau
+    ?.navigateur;
+  if (!nav?.agent) return 'Action non accomplie : mettez à jour l’app de bureau de Six.';
+  // Le volet du navigateur s'ouvre à la réponse (événement « navigateur » du flux, voir SevenChat).
+  const r = await nav.agent(args);
+  return r.ok ? JSON.stringify(r.resultat) : `Action non accomplie : ${r.erreur}`;
+}
+
 export async function executerOrdinateur(id: string, args: unknown): Promise<void> {
   const pont = pontOrdinateur();
   let resultat: string;
-  if (!pont)
+  if (
+    args &&
+    typeof args === 'object' &&
+    (args as { action?: unknown }).action === 'navigateur-agent'
+  )
+    resultat = await agirNavigateur(args as Record<string, unknown>).catch(
+      (e: unknown) => `Action non accomplie : ${e instanceof Error ? e.message : 'échec'}`,
+    );
+  else if (!pont)
     resultat = 'Contrôle de l’ordinateur indisponible ici (seulement dans l’app de bureau).';
   else if (!args || typeof args !== 'object') resultat = 'Demande illisible.';
   else {

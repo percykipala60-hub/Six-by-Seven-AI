@@ -33,6 +33,7 @@ import {
 import { ErreurGithub, publierSurGithub } from '@/lib/github-depot';
 import { jetonInstallation } from '@/lib/github-app';
 import { demandeOrdinateur, demanderAuClient } from '@/lib/agent/pont-ordinateur';
+import { navigateurDuBureau } from '@/lib/agent/navigateur-bureau';
 import { creerPontEspace } from '@/lib/agent/pont-espace';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -427,6 +428,25 @@ ${dernier.content}`;
     images.splice(8);
     return m;
   };
+  /**
+   * Navigateur interne de l'agent. Six en ligne dans l'app de bureau : celui de l'app (le serveur n'en a pas), chaque
+   * geste passant par le pont de l'ordinateur. Six local : Edge ou Chrome de l'ordinateur (lib/navigateur-distant.ts).
+   * Ailleurs (Six en ligne dans un navigateur web) : aucun, plutôt qu'un outil qui échoue à chaque essai.
+   */
+  const navigateurAgent = (envoyer: (o: unknown) => void) => {
+    const surEtat = (etat: { session: string; url: string }) =>
+      envoyer({ type: 'navigateur', ...etat });
+    if (ordinateurPermis && compte)
+      return {
+        session: parsed.data.navigateurSession,
+        surEtat,
+        agir: navigateurDuBureau((args) =>
+          demanderAuClient(compte, envoyer, args, req.signal, 'ordinateur', 60_000),
+        ),
+      };
+    if (demandeLocale(req)) return { session: parsed.data.navigateurSession, surEtat };
+    return undefined;
+  };
   const outilCao = (dossier?: string, envoyer?: (o: unknown) => void) => {
     if (demandeLocale(req) && process.platform === 'win32')
       return {
@@ -510,11 +530,7 @@ ${dernier.content}`;
               // c'est Cosinus, l'agent complet.
               ordinateur: undefined,
               cao: outilCao(undefined, envoyer),
-              navigateur: {
-                session: parsed.data.navigateurSession,
-                surEtat: (etat: { session: string; url: string }) =>
-                  envoyer({ type: 'navigateur', ...etat }),
-              },
+              navigateur: navigateurAgent(envoyer),
             },
             surEtape: (texte) => envoyer({ type: 'etape', texte }),
             surAction: (action) => envoyer({ type: 'action', action }),
@@ -657,13 +673,7 @@ ${dernier.content}`;
               horsDossier: { toutLePc: false, chemins: lecture },
               corpus: !cloud && !viaPont && Boolean(espace) && (await corpusDisponible()),
               ...(espace && !cloud && !process.env.VERCEL
-                ? {
-                    navigateur: {
-                      session: parsed.data.navigateurSession,
-                      surEtat: (etat: { session: string; url: string }) =>
-                        envoyer({ type: 'navigateur', ...etat }),
-                    },
-                  }
+                ? { navigateur: navigateurAgent(envoyer) }
                 : {}),
             },
             surEtape: (texte) => envoyer({ type: 'etape', texte }),

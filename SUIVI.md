@@ -2,9 +2,11 @@
 
 Liste courte, mise à jour à chaque avancée. On garde seulement ce qui sert encore ; ce qui est fini et sans suite est résumé en une ligne.
 
-_Dernière mise à jour : 05/12/2026_
+_Dernière mise à jour : 06/12/2026_
 
 ## En cours
+
+- **06/12 : Six en ligne pilote le navigateur de l'app de bureau** (`lib/agent/navigateur-bureau.ts`, `navigateur.cjs` commande `agent`, `ordinateur-client.ts`, `api/chat/route.ts`). Problème vu : dans le Chat, Six répondait « le navigateur interne n'a pas pu démarrer ». Cause : son navigateur (Edge piloté par playwright) n'existe que dans Six local ; le serveur en ligne n'en a pas (ni module, ni navigateur, 1 Go de mémoire). Maintenant, dans l'app de bureau connectée, chaque geste (ouvrir, observer, cliquer, remplir, défiler, retour) passe par le pont de l'ordinateur et se fait dans l'onglet du volet, que la personne voit ; clics et saisie sont de vrais gestes souris et clavier. Le serveur vérifie avant l'envoi : adresse publique, repère de la dernière observation, clic engageant laissé à la personne, champ de texte seulement ; les champs secrets ne sont jamais repérés. Six en ligne dans un simple navigateur web : l'outil n'est plus proposé (plus d'échec annoncé). Vérifié dans Electron : recherche Wikipédia remplie puis bouton cliqué → page Kinshasa ; repère inconnu et adresse `file://` refusés. Tests : 5 nouveaux, tout passe.
 
 - **06/12 : tout est en ligne (eee744d)**, et l'app de bureau est relancée sur la version en ligne. Rappel : Electron en local (`SIX_URL=http://localhost:3000`) ne peut ni se connecter (`/api/compte/connexion` en 503) ni faire répondre l'IA, parce que les clés ne sont que sur le serveur. Le local sert seulement à voir l'affichage avant la mise en ligne. Vérifié en ligne : l'IA répond (Mercure), le forfait marche.
 

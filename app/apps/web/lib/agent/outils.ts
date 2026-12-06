@@ -1,4 +1,5 @@
 import { lookup } from 'node:dns/promises';
+import type { agirAgent as AgirAgent } from '@/lib/navigateur-distant';
 import type { PontEspace } from './pont-espace';
 import path from 'node:path';
 import { isIP } from 'node:net';
@@ -44,7 +45,12 @@ export type OutilDef = {
 /** espace : dossier de travail (local) ; corpus : les documents de la personne sont consultables (local). */
 export type ContexteOutils = {
   espace: string;
-  navigateur?: { session?: string; surEtat?: (etat: { session: string; url: string }) => void };
+  navigateur?: {
+    session?: string;
+    surEtat?: (etat: { session: string; url: string }) => void;
+    /** Six en ligne dans l'app de bureau : le navigateur de l'app (lib/agent/navigateur-bureau.ts). */
+    agir?: (args: Record<string, unknown>) => ReturnType<typeof AgirAgent>;
+  };
   /**
    * App de bureau : l'ordinateur de la personne, piloté par l'app (accords par application, interdits et arrêt
    * d'urgence appliqués par l'app elle-même, voir apps/bureau/ordinateur.cjs). Renvoie l'observation en texte.
@@ -562,8 +568,14 @@ type NavigateurAgent = NonNullable<ContexteOutils['navigateur']>;
 /** Ouvre une adresse dans l'onglet de l'agent (le volet du navigateur la montre) ; null si le navigateur échoue. */
 async function ouvrirDansNavigateur(nav: NavigateurAgent, url: string) {
   try {
-    const { agirAgent } = await import('@/lib/navigateur-distant');
-    const etat = await agirAgent(nav.session, { action: 'ouvrir', url });
+    const etat = nav.agir
+      ? await nav.agir({ action: 'ouvrir', url })
+      : await (
+          await import('@/lib/navigateur-distant')
+        ).agirAgent(nav.session, {
+          action: 'ouvrir',
+          url,
+        });
     nav.session = etat.session;
     nav.surEtat?.({ session: etat.session, url: etat.url });
     return etat;
@@ -667,9 +679,12 @@ export async function executerOutil(
       }
       case 'naviguer': {
         if (!ctx.navigateur) break;
-        const { agirAgent } = await import('@/lib/navigateur-distant');
         try {
-          const etat = await agirAgent(ctx.navigateur.session, args);
+          const etat = ctx.navigateur.agir
+            ? await ctx.navigateur.agir(args)
+            : await (
+                await import('@/lib/navigateur-distant')
+              ).agirAgent(ctx.navigateur.session, args);
           ctx.navigateur.session = etat.session;
           ctx.navigateur.surEtat?.({ session: etat.session, url: etat.url });
           return { resultat: JSON.stringify(etat) };

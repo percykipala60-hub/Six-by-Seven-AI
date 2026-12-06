@@ -143,6 +143,8 @@ contextBridge.exposeInMainWorld('sixBureau', {
     /** « Ouvrir un fichier… » : PDF, Word, Excel, images de l'ordinateur, choisis par la personne. */
     ouvrirFichier: () => piloter({ action: 'ouvrir-fichier' }),
     menu: (x, y) => piloter({ action: 'menu', x, y }),
+    /** Six en ligne pilote l'onglet affiché (ouvrir, observer, cliquer, remplir…) ; renvoie l'observation. */
+    agent: (geste) => piloter({ ...geste, action: 'agent' }),
     /** Onglets ouverts et onglet actif. */
     surOnglets: (rappel) => {
       const f = (_e, etat) => rappel(etat);
