@@ -2,7 +2,7 @@
  * Sur quelle plateforme tourne l'app : une seule app (apps/web) sert partout, emballée différemment.
  * - « bureau » : app pour ordinateur, qui ajoute window.sixBureau : l'app Electron (apps/bureau) ou Six pour
  *   Windows (windows/, native), qui se signale par sixBureau.app === 'windows' et n'a qu'une partie du pont
- *   (connexion par le navigateur, réglages) ;
+ *   (connexion par le navigateur, réglages, dictée locale, fichiers et espace de travail local) ;
  * - « ios » / « android » : apps téléphone Capacitor (apps/web/ios, apps/web/android) ;
  * - « web » : navigateur ordinaire.
  *
@@ -70,8 +70,9 @@ function pontOrdinateur(): { app?: unknown } | undefined {
 }
 
 /**
- * App de bureau Electron, avec tout ce qu'elle apporte : espace de fichiers local, navigateur intégré à Cosinus,
- * environnements, pilotage de l'ordinateur. Faux dans Six pour Windows, qui n'a pas encore ces fonctions.
+ * App de bureau Electron, avec tout ce qu'elle apporte : navigateur intégré à Cosinus, environnements, pilotage de
+ * l'ordinateur, terminal. Faux dans Six pour Windows, qui n'a pas encore ces fonctions (son espace de fichiers local,
+ * lui, est détecté par la page à sixBureau.espaceLocal).
  */
 export function estBureau(): boolean {
   const pont = pontOrdinateur();

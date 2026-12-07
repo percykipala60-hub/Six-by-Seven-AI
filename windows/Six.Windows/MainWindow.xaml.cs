@@ -22,11 +22,23 @@ public sealed partial class MainWindow : Window
 {
     private readonly Uri _app = Navigation.AdresseApp();
     private readonly ConnexionNavigateur _connexion = new();
+    private readonly EspaceLocal _espace;
+    private readonly Fichiers _fichiers;
+    private readonly SemaphoreSlim _uneQuestion = new(1, 1);
     private bool _premierAffichage = true;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _espace = new EspaceLocal(
+            Path.Combine(EtatFenetre.Dossier, "dossiers-autorises.json"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Six"),
+            _app.GetLeftPart(UriPartial.Authority),
+            DemanderConfianceAsync);
+        _fichiers = new Fichiers(WinRT.Interop.WindowNative.GetWindowHandle(this), _espace);
+        _ = Voix.DemarrerAsync();
+        Closed += (_, _) => Voix.Arreter();
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
@@ -80,6 +92,11 @@ public sealed partial class MainWindow : Window
         c.PermissionRequested += SurDemandeAutorisation;
         c.DocumentTitleChanged += (_, _) => MettreTitre(c.DocumentTitle);
         c.ProcessFailed += SurPanneMoteur;
+        c.AddWebResourceRequestedFilter(
+            EspaceLocal.Filtre,
+            CoreWebView2WebResourceContext.All,
+            CoreWebView2WebResourceRequestSourceKinds.All);
+        c.WebResourceRequested += SurRequeteEspace;
         await new Pont(c, _app, ExecuterAsync).InstallerAsync();
 
         c.Navigate(_app.AbsoluteUri);
@@ -99,8 +116,103 @@ public sealed partial class MainWindow : Window
                 return null;
             case "reglages":
                 return ReglagesOrdinateur.Executer(args);
+            case "voix-disponible":
+                return await Voix.DisponibleAsync();
+            case "transcrire":
+                return await Voix.TranscrireAsync(args);
+            case "montrer-fichier":
+                return Fichiers.Montrer(Texte(args, "chemin"));
+            case "ouvrir-dossier":
+                return await Fichiers.OuvrirDossierAsync(Texte(args, "chemin"));
+            case "choisir-dossier":
+                return await _fichiers.ChoisirDossierAsync();
+            case "ouvrir-element":
+                return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
             default:
                 throw new InvalidOperationException("Commande inconnue de l'app Windows.");
+        }
+    }
+
+    private static string? Texte(System.Text.Json.JsonElement args, string nom) =>
+        args.ValueKind == System.Text.Json.JsonValueKind.Object
+        && args.TryGetProperty(nom, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
+            ? v.GetString()
+            : null;
+
+    /// <summary>Requête de la page vers l'espace de travail local : servie par l'app, jamais par le réseau.</summary>
+    private async void SurRequeteEspace(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var requete = e.Request;
+        if (!requete.Uri.StartsWith(EspaceLocal.Filtre[..^1], StringComparison.OrdinalIgnoreCase)) return;
+        var report = e.GetDeferral();
+        try
+        {
+            var origine = requete.Headers.Contains("Origin") ? requete.Headers.GetHeader("Origin") : null;
+            var reponse = await _espace.RepondreAsync(requete.Method, requete.Uri, origine, async () =>
+            {
+                if (requete.Content is null) return "";
+                using var lecteur = new StreamReader(requete.Content.AsStreamForRead());
+                return await lecteur.ReadToEndAsync();
+            });
+            var entetes = string.Join("\r\n", reponse.Entetes.Select(h => $"{h.Key}: {h.Value}"));
+            e.Response = sender.Environment.CreateWebResourceResponse(
+                new MemoryStream(reponse.Corps).AsRandomAccessStream(),
+                reponse.Statut,
+                reponse.Statut < 400 ? "OK" : "Erreur",
+                entetes);
+        }
+        finally
+        {
+            report.Complete();
+        }
+    }
+
+    /// <summary>Élément nommé dans l'arbre affiché (par exemple un bouton du modèle d'une boîte de dialogue).</summary>
+    private static FrameworkElement? Trouver(DependencyObject parent, string nom)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var enfant = VisualTreeHelper.GetChild(parent, i);
+            if (enfant is FrameworkElement { Name: var n } e && n == nom) return e;
+            if (Trouver(enfant, nom) is { } trouve) return trouve;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// « Faire confiance à ce dossier ? » : une question à la fois, dans la fenêtre de Six. Le dossier n'est autorisé
+    /// que si la personne a vraiment appuyé sur « Autoriser » (événement du bouton) : le seul résultat de ShowAsync ne
+    /// suffit pas, il a déjà valu « Autoriser » sans aucun clic. Tout le reste (Refuser, Échap, fenêtre fermée) refuse.
+    /// </summary>
+    private async Task<bool> DemanderConfianceAsync(string dossier)
+    {
+        await _uneQuestion.WaitAsync();
+        try
+        {
+            RamenerDevant();
+            var autorise = false;
+            var question = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = "Faire confiance à ce dossier ?",
+                Content = "Six y lit et y enregistre des fichiers, et ne touche qu’à ce dossier.\n\n" + dossier,
+                PrimaryButtonText = "Autoriser",
+                CloseButtonText = "Refuser",
+                DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
+            };
+            question.PrimaryButtonClick += (_, _) => autorise = true;
+            // Le clavier arrive d'abord sur « Refuser » : une touche Entrée ou Espace égarée ne peut pas autoriser.
+            question.Opened += (_, _) =>
+            {
+                if (Trouver(question, "CloseButton") is Microsoft.UI.Xaml.Controls.Control refuser)
+                    refuser.Focus(FocusState.Programmatic);
+            };
+            var resultatQuestion = await question.ShowAsync();
+            return autorise && resultatQuestion == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
+        }
+        finally
+        {
+            _uneQuestion.Release();
         }
     }
 

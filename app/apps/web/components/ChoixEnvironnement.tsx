@@ -33,6 +33,8 @@ import { recuperer, urlEspace } from '@/lib/recuperer';
 type Pont = {
   choisirDossier?: () => Promise<string | null>;
   cheminFichier?: (f: File) => string;
+  /** Six pour Windows : WebView2 ne donne le chemin que par message, donc en différé. */
+  cheminFichierAttendu?: (f: File) => Promise<string>;
 };
 const pont = (): Pont | undefined =>
   typeof window === 'undefined' ? undefined : (window as unknown as { sixBureau?: Pont }).sixBureau;
@@ -41,6 +43,18 @@ const pont = (): Pont | undefined =>
 export function cheminDuFichier(f: File): string {
   try {
     return pont()?.cheminFichier?.(f) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Comme cheminDuFichier, mais attend la réponse de Six pour Windows (seule à répondre en différé). */
+export async function cheminDuFichierAttendu(f: File): Promise<string> {
+  const immediat = cheminDuFichier(f);
+  if (immediat) return immediat;
+  try {
+    const chemin = await pont()?.cheminFichierAttendu?.(f);
+    return typeof chemin === 'string' ? chemin : '';
   } catch {
     return '';
   }

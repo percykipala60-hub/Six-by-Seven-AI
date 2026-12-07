@@ -1,6 +1,6 @@
 'use client';
 
-import { urlEspace } from './recuperer';
+import { espaceSurOrdinateur, urlEspace } from './recuperer';
 import { entetesCompte } from './premium-client';
 import { lireReglagesModele } from './reglages-modele';
 
@@ -95,7 +95,7 @@ export async function executerEspace(id: string, args: unknown, dossier: string)
   const d = dossier ? `d=${encodeURIComponent(dossier)}` : '';
   let resultat: string;
   try {
-    if (!base.startsWith('six-espace:')) resultat = 'Espace local indisponible ici.';
+    if (!espaceSurOrdinateur()) resultat = 'Espace local indisponible ici.';
     else if (a.action === 'lister') {
       const r = await fetch(`${base}?${d}`, { cache: 'no-store' });
       const j = (await r.json()) as { fichiers?: unknown[] };

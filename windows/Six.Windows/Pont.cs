@@ -37,6 +37,7 @@ public sealed class Pont
     public static string Script(Uri app)
     {
         var origine = JsonSerializer.Serialize(app.GetLeftPart(UriPartial.Authority));
+        var espace = JsonSerializer.Serialize(EspaceLocal.Adresse);
         return $$"""
             (() => {
               if (window !== window.top || location.origin !== {{origine}} || 'sixBureau' in window) return;
@@ -58,15 +59,56 @@ public sealed class Pont
                   attentes.set(id, { resoudre, rejeter });
                   wv.postMessage({ canal: 'six', id, commande, args: args === undefined ? null : args });
                 });
+              // Audio de la dictée : le message ne transporte que du JSON, donc du base64 (par morceaux, sans
+              // dépasser la pile).
+              const base64 = (octets) => {
+                let s = '';
+                for (let i = 0; i < octets.length; i += 0x8000)
+                  s += String.fromCharCode.apply(null, octets.subarray(i, i + 0x8000));
+                return btoa(s);
+              };
               const pont = Object.freeze({
                 app: 'windows',
-                version: 0,
+                version: 1,
+                /** Espace de travail local, servi par l'app (EspaceLocal.cs). */
+                espaceLocal: {{espace}},
                 connexion: Object.freeze({
                   ouvrir: (url) => appeler('connexion', { url: String(url) }),
                   premierPlan: () => appeler('premier-plan'),
                 }),
                 reglages: (commande) => appeler('reglages', commande),
                 signaler: () => {},
+                voix: Object.freeze({
+                  disponible: () => appeler('voix-disponible'),
+                  transcrire: (audio, langue) =>
+                    audio instanceof Uint8Array
+                      ? appeler('transcrire', { audio: base64(audio), langue: String(langue) })
+                      : Promise.resolve(null),
+                }),
+                montrerFichier: (chemin) => appeler('montrer-fichier', { chemin: String(chemin) }),
+                ouvrirDossier: (chemin) => appeler('ouvrir-dossier', { chemin: String(chemin) }),
+                choisirDossier: () => appeler('choisir-dossier'),
+                ouvrirElement: (chemin, avec) =>
+                  appeler('ouvrir-element', { chemin: String(chemin), avec: String(avec) }),
+                // WebView2 ne donne le chemin d'un fichier que joint à un message : pas de réponse immédiate.
+                cheminFichier: () => '',
+                cheminFichierAttendu: (fichier) =>
+                  fichier instanceof File
+                    ? new Promise((resoudre, rejeter) => {
+                        const id = suivant++;
+                        attentes.set(id, { resoudre, rejeter });
+                        try {
+                          wv.postMessageWithAdditionalObjects(
+                            { canal: 'six', id, commande: 'chemin-fichier', args: null },
+                            [fichier],
+                          );
+                        } catch {
+                          // Fichier qui n'est pas sur le disque (collé depuis une page, créé par la page) : pas de chemin.
+                          attentes.delete(id);
+                          resoudre('');
+                        }
+                      })
+                    : Promise.resolve(''),
               });
               Object.defineProperty(window, 'sixBureau', { value: pont, writable: false, configurable: false });
             })();
@@ -99,7 +141,10 @@ public sealed class Pont
         object reponse;
         try
         {
-            reponse = new { canal = "six", id, ok = true, resultat = await _executer(commande, args) };
+            var resultat = commande == "chemin-fichier"
+                ? CheminJoint(e)
+                : await _executer(commande, args);
+            reponse = new { canal = "six", id, ok = true, resultat };
         }
         catch (Exception ex)
         {
@@ -107,6 +152,15 @@ public sealed class Pont
         }
         // La page a pu changer pendant l'attente (connexion dans le navigateur, autre site) : jamais de réponse ailleurs.
         if (DeSix(_vue.Source)) _vue.PostWebMessageAsJson(JsonSerializer.Serialize(reponse));
+    }
+
+    /// <summary>Chemin complet du fichier joint au message (glissé, collé ou choisi par la personne), ou "".</summary>
+    private static string CheminJoint(CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        var objets = e.AdditionalObjects;
+        return objets is { Count: 1 } && objets[0] is CoreWebView2File f && Path.IsPathFullyQualified(f.Path)
+            ? f.Path
+            : "";
     }
 
     private bool DeSix(string? adresse) =>

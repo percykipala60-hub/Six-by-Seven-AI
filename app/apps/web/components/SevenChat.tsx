@@ -78,12 +78,12 @@ import {
 } from '@/lib/environnements';
 import { changerVersion, jusquA, nouvelleVersion } from '@/lib/versions';
 import { ActionsMessage } from './ActionsMessage';
-import { CarteEnvironnements, cheminDuFichier, useEtatEspace } from './ChoixEnvironnement';
+import { CarteEnvironnements, cheminDuFichierAttendu, useEtatEspace } from './ChoixEnvironnement';
 import { PlanTaches } from './PlanTaches';
 import { Logo } from './Logo';
 import { PiecesJointes } from './PiecesJointes';
 import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
-import { avecDossier, urlEspace } from '@/lib/recuperer';
+import { avecDossier, espaceSurOrdinateur } from '@/lib/recuperer';
 import { brouillonSite, STYLES_SITE } from '@/lib/styles-site';
 import { CREATIONS_ARTEFACTS } from '@/lib/creation-artefacts';
 import { THEMES } from '@/lib/presentation';
@@ -1626,9 +1626,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     ...(projetId ? { projetId } : {}),
                     ...(appelActif.current ? { vocal: true } : {}),
                     ...(enCloud && env?.cloud ? { cloud: env.cloud } : dossier ? { dossier } : {}),
-                    ...(!enCloud && dossier && urlEspace().startsWith('six-espace:')
-                      ? { pontEspace: true }
-                      : {}),
+                    ...(!enCloud && dossier && espaceSurOrdinateur() ? { pontEspace: true } : {}),
                     ...(lecture.length ? { dossiersLecture: lecture } : {}),
                     navigateurSession: JSON.parse(sessionStorage.getItem(cleAgent()) || '{}')
                       .session,
@@ -2117,7 +2115,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     const nouvelles: Piece[] = [];
     for (const fichier of fichiers) {
       try {
-        const chemin = cheminDuFichier(fichier);
+        const chemin = await cheminDuFichierAttendu(fichier);
         const estVideo =
           fichier.type.startsWith('video/') ||
           /\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(fichier.name);
