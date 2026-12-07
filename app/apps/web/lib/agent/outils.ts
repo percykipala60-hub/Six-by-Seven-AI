@@ -501,6 +501,27 @@ async function lireFichier(espace: string, chemin: unknown): Promise<string> {
 
 // ---------- Web ----------
 
+/** Les 8 groupes de 16 bits d'une adresse IPv6 (forme abrégée « :: » et IPv4 finale comprises), ou null. */
+function groupesIpv6(ip: string): number[] | null {
+  let v = ip.toLowerCase().split('%')[0] ?? '';
+  const ipv4 = /^(.*:)(\d+\.\d+\.\d+\.\d+)$/.exec(v);
+  if (ipv4) {
+    if (isIP(ipv4[2]) !== 4) return null;
+    const [a, b, c, d] = ipv4[2].split('.').map(Number);
+    v = `${ipv4[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const moities = v.split('::');
+  if (moities.length > 2) return null;
+  const lire = (s: string) => (s ? s.split(':') : []);
+  const debut = lire(moities[0] ?? '');
+  const fin = moities.length === 2 ? lire(moities[1] ?? '') : [];
+  const manque = 8 - debut.length - fin.length;
+  if (moities.length === 2 ? manque < 1 : manque !== 0) return null;
+  const tous = [...debut, ...Array<string>(moities.length === 2 ? manque : 0).fill('0'), ...fin];
+  if (tous.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return tous.map((g) => parseInt(g, 16));
+}
+
 /** Adresse IP privée, locale ou réservée : l'agent ne doit jamais atteindre le réseau interne (SSRF). */
 export function ipInterdite(ip: string): boolean {
   if (isIP(ip) === 4) {
@@ -517,10 +538,20 @@ export function ipInterdite(ip: string): boolean {
       (a === 198 && (b === 18 || b === 19))
     );
   }
-  const v = ip.toLowerCase();
-  if (v.startsWith('::ffff:')) return ipInterdite(v.slice(7));
+  const g = groupesIpv6(ip);
+  if (!g) return true; // illisible : refusé par prudence
+  const v4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  // IPv4 cachée dans une IPv6 : ::a.b.c.d, ::ffff:a.b.c.d (Node l'écrit ::ffff:7f00:1), NAT64, 6to4.
+  if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0 || g[5] === 0xffff))
+    return g[5] === 0 && g[6] === 0 && g[7] <= 1 ? true : ipInterdite(v4(g[6], g[7]));
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0))
+    return ipInterdite(v4(g[6], g[7]));
+  if (g[0] === 0x2002) return ipInterdite(v4(g[1], g[2]));
   return (
-    v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80')
+    (g[0] & 0xfe00) === 0xfc00 || // fc00::/7, adresses privées
+    (g[0] & 0xffc0) === 0xfe80 || // fe80::/10, lien local
+    (g[0] & 0xffc0) === 0xfec0 || // fec0::/10, site local (ancien)
+    (g[0] & 0xff00) === 0xff00 // ff00::/8, multidiffusion
   );
 }
 
