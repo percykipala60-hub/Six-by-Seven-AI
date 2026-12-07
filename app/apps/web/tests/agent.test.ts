@@ -37,13 +37,28 @@ describe("outils de l'agent", () => {
       'fd00::1',
       '::ffff:127.0.0.1',
       '0.0.0.0',
+      // Formes que Node produit en normalisant une adresse (URL) : l'IPv4 n'y est plus écrite en clair.
+      '::ffff:7f00:1',
+      '::7f00:1',
+      '::ffff:a9fe:a9fe',
+      '0:0:0:0:0:0:0:1',
+      '64:ff9b::a00:1',
+      '2002:7f00:1::',
+      'fe90::1',
+      'fec0::1',
+      'ff02::1',
+      '::',
     ])
       expect(ipInterdite(ip)).toBe(true);
-    for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700::1111']) expect(ipInterdite(ip)).toBe(false);
+    for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700::1111', '::ffff:808:808', '2002:808:808::'])
+      expect(ipInterdite(ip)).toBe(false);
     for (const u of [
       'http://localhost/admin',
       'http://127.0.0.1:3000/api',
       'http://[::1]/',
+      'http://[::ffff:127.0.0.1]/',
+      'http://[::127.0.0.1]/',
+      'http://[::ffff:169.254.169.254]/latest/meta-data',
       'http://169.254.169.254/latest/meta-data',
       'file:///etc/passwd',
       'https://user:pass@example.com/',

@@ -1034,7 +1034,7 @@ else {
       if (avec === 'defaut') {
         if (
           !dossier &&
-          /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|reg|hta|cpl|jar|appref-ms)$/i.test(
+          /\.(exe|bat|cmd|com|pif|ps1|psm1|psd1|vb|vbs|vbe|js|jse|ws|wsf|wsh|sct|msi|msp|mst|msc|msix|msixbundle|appx|appxbundle|application|scr|lnk|url|scf|inf|reg|hta|chm|cpl|jar|xll|gadget|diagcab|settingcontent-ms|appref-ms)$/i.test(
             cible,
           )
         )

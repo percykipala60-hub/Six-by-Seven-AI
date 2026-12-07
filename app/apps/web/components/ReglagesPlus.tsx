@@ -405,29 +405,36 @@ export function BureauVue() {
           onChange={(on) => void changer({ action: 'eveil', valeur: on })}
         />
       </Groupe>
-      <Groupe
-        titre="Autorisations permanentes"
-        pied="« Toujours autoriser » reste valable d’un lancement à l’autre. L’arrêt d’urgence (Ctrl+Alt+Échap) ou « arrête » les retire aussi."
-      >
-        <LigneInfo
-          icon="shield"
-          label="Contrôle de l’ordinateur"
-          valeur={infos?.autorisations?.global ? 'Toujours autorisé' : 'Demandé à chaque lancement'}
-        />
-        <LigneInfo
-          icon="appareils"
-          label="Applications toujours autorisées"
-          sous={infos?.autorisations?.apps.length ? infos.autorisations.apps.join(', ') : 'Aucune'}
-        />
-        {(infos?.autorisations?.global || Boolean(infos?.autorisations?.apps.length)) && (
-          <Ligne
-            icon="x"
-            danger
-            label="Retirer toutes les autorisations"
-            onClick={() => void changer({ action: 'retirer-autorisations' })}
+      {/* Seulement quand l'app pilote l'ordinateur (app Electron) ; Six pour Windows n'en donne pas encore. */}
+      {infos?.autorisations && (
+        <Groupe
+          titre="Autorisations permanentes"
+          pied="« Toujours autoriser » reste valable d’un lancement à l’autre. L’arrêt d’urgence (Ctrl+Alt+Échap) ou « arrête » les retire aussi."
+        >
+          <LigneInfo
+            icon="shield"
+            label="Contrôle de l’ordinateur"
+            valeur={
+              infos?.autorisations?.global ? 'Toujours autorisé' : 'Demandé à chaque lancement'
+            }
           />
-        )}
-      </Groupe>
+          <LigneInfo
+            icon="appareils"
+            label="Applications toujours autorisées"
+            sous={
+              infos?.autorisations?.apps.length ? infos.autorisations.apps.join(', ') : 'Aucune'
+            }
+          />
+          {(infos?.autorisations?.global || Boolean(infos?.autorisations?.apps.length)) && (
+            <Ligne
+              icon="x"
+              danger
+              label="Retirer toutes les autorisations"
+              onClick={() => void changer({ action: 'retirer-autorisations' })}
+            />
+          )}
+        </Groupe>
+      )}
       <Groupe titre="Raccourcis">
         <LigneInfo label="Ouvrir les réglages" valeur={<kbd>Ctrl ,</kbd>} />
         <LigneInfo label="Envoyer le message" valeur={<kbd>Entrée</kbd>} />

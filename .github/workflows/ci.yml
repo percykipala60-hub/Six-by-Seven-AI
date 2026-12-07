@@ -140,6 +140,19 @@ jobs:
       - run: docker build -f apps/api/Dockerfile -t six-api .
       - run: docker build -f apps/web/Dockerfile -t six-web .
 
+  windows:
+    name: Six pour Windows (construction)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows/Six.Windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build -c Release -r win-x64 -warnaserror
+
   site:
     name: Site (construction)
     runs-on: ubuntu-latest

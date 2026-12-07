@@ -179,6 +179,32 @@ const web = (u) => {
     return false;
   }
 };
+/**
+ * Adresse que l'agent peut ouvrir : page web publique (le serveur l'a déjà vérifié ; refait ici pour ne jamais
+ * laisser l'agent atteindre cet ordinateur ou son réseau local par une adresse écrite en clair).
+ */
+const webPublique = (u) => {
+  if (!web(u)) return false;
+  const { hostname, username, password } = new URL(u);
+  if (username || password) return false;
+  const h = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!h || h === 'localhost' || /\.(localhost|local|internal|lan|home)$/.test(h)) return false;
+  if (require('node:net').isIP(h) === 4) {
+    const [a, b] = h.split('.').map(Number);
+    return !(
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
+  }
+  // IPv6 écrite en clair : le serveur ne propose que des noms de sites ; par prudence, aucune n'est ouverte.
+  return !h.includes(':');
+};
 const fichier = (u) => {
   try {
     return new URL(u).protocol === 'file:';
@@ -853,7 +879,7 @@ function creerNavigateur(ctx) {
       return { x: Math.round(p.x * z), y: Math.round(p.y * z) };
     };
     if (geste === 'ouvrir') {
-      if (!web(c.url)) throw new Error('Adresse refusée : page web publique requise.');
+      if (!webPublique(c.url)) throw new Error('Adresse refusée : page web publique requise.');
       ouvrirDans(vue, c.url);
     } else if (geste === 'cliquer') {
       const { x, y } = await viser(false);
