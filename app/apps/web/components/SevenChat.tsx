@@ -83,7 +83,7 @@ import { PlanTaches } from './PlanTaches';
 import { Logo } from './Logo';
 import { PiecesJointes } from './PiecesJointes';
 import { ArtefactPanneau, Artefacts, type ArtefactOuvert, type FichierApercu } from './Artefacts';
-import { avecDossier, espaceSurOrdinateur } from '@/lib/recuperer';
+import { avecDossier, espaceSurOrdinateur, lireInstructionsDossier } from '@/lib/recuperer';
 import { brouillonSite, STYLES_SITE } from '@/lib/styles-site';
 import { CREATIONS_ARTEFACTS } from '@/lib/creation-artefacts';
 import { THEMES } from '@/lib/presentation';
@@ -1571,6 +1571,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       // App de bureau : Six peut aussi piloter l'ordinateur (accords demandés par l'app, application par application).
       const ordinateurDispo = estBureau() && Boolean(pontOrdinateur()) && !appelActif.current;
       const preferences = lireInstructions();
+      // Cosinus dans un dossier de l'ordinateur : son SIX.md (instructions du projet) part avec la demande.
+      const instructionsDossier =
+        sixtouch && !enCloud && dossier ? await lireInstructionsDossier(dossier) : '';
       // La source de la saisie ne vaut que pour cette demande : la suivante repart du clavier.
       const source = sourceSaisie.current;
       sourceSaisie.current = null;
@@ -1627,6 +1630,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     ...(appelActif.current ? { vocal: true } : {}),
                     ...(enCloud && env?.cloud ? { cloud: env.cloud } : dossier ? { dossier } : {}),
                     ...(!enCloud && dossier && espaceSurOrdinateur() ? { pontEspace: true } : {}),
+                    ...(instructionsDossier ? { instructionsDossier } : {}),
                     ...(lecture.length ? { dossiersLecture: lecture } : {}),
                     navigateurSession: JSON.parse(sessionStorage.getItem(cleAgent()) || '{}')
                       .session,

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { guard, readJson } from '@/lib/http';
 import { utilisateurDeRequete } from '@/lib/supabase-serveur';
 import { modifierTravail, travailDisponible } from '@/lib/travail-serveur';
-import { ProjetSchema, TacheSchema } from '@/lib/travail';
+import { INSTRUCTIONS_VIDES, InstructionsSchema, ProjetSchema, TacheSchema } from '@/lib/travail';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const stockageIndisponible = () =>
@@ -25,6 +25,8 @@ const commande = z.discriminatedUnion('action', [
     id: z.string().uuid(),
     type: z.enum(['projet', 'tache']),
   }),
+  // Instructions du compte (Six, Cosinus pour tous les projets) : remplacées en entier.
+  z.object({ action: z.literal('instructions'), donnees: InstructionsSchema }),
 ]);
 export async function GET(req: Request) {
   const utilisateur = await utilisateurDeRequete(req);
@@ -35,6 +37,15 @@ export async function GET(req: Request) {
     );
   if (!travailDisponible()) return stockageIndisponible();
   try {
+    // ?instructions=1 : seulement les instructions du compte (Réglages, avant chaque message de Cosinus).
+    if (new URL(req.url).searchParams.has('instructions'))
+      return NextResponse.json(
+        await modifierTravail((e) => {
+          const i = e.instructions?.[utilisateur.id];
+          return i ? { six: i.six, cosinus: i.cosinus, maj: i.maj } : INSTRUCTIONS_VIDES;
+        }),
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     return NextResponse.json(
       await modifierTravail((e) => ({
         projets: e.projets.filter((p) => p.proprietaire === utilisateur.id),
@@ -64,6 +75,11 @@ export async function POST(req: Request) {
   const c = parsed.data;
   try {
     const resultat = await modifierTravail((e) => {
+      if (c.action === 'instructions') {
+        const i = { ...c.donnees, maj: new Date().toISOString() };
+        e.instructions = { ...e.instructions, [utilisateur.id]: i };
+        return i;
+      }
       if (c.action === 'projet') {
         const ancien = e.projets.find((p) => p.id === c.id && p.proprietaire === utilisateur.id);
         if (c.id && !ancien) throw new Error('Projet introuvable.');

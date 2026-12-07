@@ -8,7 +8,6 @@ import { lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
 import { FORFAITS, dans, jourEtHeure } from '@/lib/forfaits';
 import { etatNotifications } from '@/lib/autorisations';
 import {
-  INSTRUCTIONS_MAX,
   autoriserNotifications,
   ecrireInstructions,
   ecrirePrefsNotifications,
@@ -18,6 +17,13 @@ import {
   telechargerTexte,
 } from '@/lib/preferences';
 import { LIEN_CONDITIONS, LIEN_CONFIDENTIALITE, LIEN_MENTIONS } from '@/lib/liens';
+import { ecrireInstructionsCompte, lireInstructionsCompte } from '@/lib/instructions-compte';
+import {
+  FICHIER_INSTRUCTIONS,
+  INSTRUCTIONS_COSINUS_MAX,
+  INSTRUCTIONS_SIX_MAX,
+  type Instructions,
+} from '@/lib/travail';
 
 /**
  * Sections des réglages ajoutées sur le modèle des réglages d'un assistant d'IA de bureau (Compte, Facturation,
@@ -131,53 +137,130 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
   );
 }
 
-// ---------- Votre Six : instructions personnelles ----------
+// ---------- Votre Six : instructions de Six et de Cosinus ----------
+/**
+ * Trois niveaux d'instructions : Six (ici), Cosinus pour tous les projets (ici), et chaque projet (son contexte
+ * dans Projets, et le fichier SIX.md de son dossier de travail dans Cosinus).
+ * Connecté : gardées sur le compte, mêmes sur tous les appareils (les instructions déjà écrites sur cet appareil y
+ * sont reprises la première fois). Sans compte : instructions de Six sur cet appareil seulement.
+ */
 export function InstructionsSix() {
-  const [texte, setTexte] = useState('');
-  const [garde, setGarde] = useState('');
+  const [six, setSix] = useState('');
+  const [cosinus, setCosinus] = useState('');
+  const [garde, setGarde] = useState<Instructions>({ six: '', cosinus: '' });
+  const [compte, setCompte] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState('');
   useEffect(() => {
-    const t = lireInstructions();
-    setTexte(t);
-    setGarde(t);
+    let actif = true;
+    const local = lireInstructions();
+    setSix(local);
+    setGarde({ six: local, cosinus: '' });
+    void (async () => {
+      const distant = await lireInstructionsCompte();
+      if (!actif || !distant) return;
+      // Première fois sur le compte : ce qui était écrit sur cet appareil y est repris.
+      if (!distant.six && local) {
+        try {
+          await ecrireInstructionsCompte({ ...distant, six: local });
+          distant.six = local;
+        } catch {
+          /* reprise au prochain enregistrement */
+        }
+      }
+      if (!actif) return;
+      setCompte(true);
+      setSix(distant.six);
+      setCosinus(distant.cosinus);
+      setGarde(distant);
+      ecrireInstructions(distant.six);
+    })();
+    return () => {
+      actif = false;
+    };
   }, []);
-  const change = texte.trim() !== garde.trim();
+  const change = six.trim() !== garde.six.trim() || cosinus.trim() !== garde.cosinus.trim();
+  async function enregistrer() {
+    const i = { six: six.trim(), cosinus: cosinus.trim() };
+    setOccupe(true);
+    setErreur('');
+    try {
+      if (compte) await ecrireInstructionsCompte(i);
+      ecrireInstructions(i.six);
+      setSix(i.six);
+      setCosinus(i.cosinus);
+      setGarde(i);
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Enregistrement impossible. Réessayez.');
+    } finally {
+      setOccupe(false);
+    }
+  }
+  const pied = (
+    <div className="lg-zone-pied">
+      <span className="muted small" role={erreur ? 'alert' : undefined}>
+        {erreur || (compte ? 'Enregistré sur votre compte' : 'Gardé sur cet appareil')}
+      </span>
+      <button type="button" className="lg-ajout" disabled={!change || occupe} onClick={enregistrer}>
+        {occupe ? 'Enregistrement…' : change ? 'Enregistrer' : 'Enregistré'}
+      </button>
+    </div>
+  );
   return (
-    <Groupe
-      titre="Ce que Six doit savoir de vous"
-      pied="Six en tient compte dans le Chat et dans Cosinus. Gardé sur cet appareil, envoyé avec vos messages."
-    >
-      <div className="lg-bloc">
-        <label htmlFor="instructions" className="lg-label">
-          Vos préférences
-        </label>
-        <textarea
-          id="instructions"
-          className="lg-zone"
-          rows={4}
-          maxLength={INSTRUCTIONS_MAX}
-          value={texte}
-          onChange={(e) => setTexte(e.target.value)}
-          placeholder="ex. : réponses courtes et directes ; je suis étudiant en génie électrique à Kinshasa"
-        />
-        <div className="lg-zone-pied">
+    <>
+      <Groupe
+        titre="Ce que Six doit savoir de vous"
+        pied={
+          compte
+            ? 'Six en tient compte dans le Chat et dans Cosinus, sur tous vos appareils.'
+            : 'Six en tient compte dans le Chat et dans Cosinus. Connectez-vous pour les retrouver sur tous vos appareils.'
+        }
+      >
+        <div className="lg-bloc">
+          <label htmlFor="instructions" className="lg-label">
+            Instructions pour Six
+          </label>
+          <textarea
+            id="instructions"
+            className="lg-zone"
+            rows={4}
+            maxLength={INSTRUCTIONS_SIX_MAX}
+            value={six}
+            onChange={(e) => setSix(e.target.value)}
+            placeholder="ex. : réponses courtes et directes ; je suis étudiant en génie électrique à Kinshasa"
+          />
           <span className="muted small">
-            {texte.length} / {INSTRUCTIONS_MAX}
+            {six.length} / {INSTRUCTIONS_SIX_MAX}
           </span>
-          <button
-            type="button"
-            className="lg-ajout"
-            disabled={!change}
-            onClick={() => {
-              ecrireInstructions(texte);
-              setGarde(texte.trim());
-              setTexte(texte.trim());
-            }}
-          >
-            {change ? 'Enregistrer' : 'Enregistré'}
-          </button>
+          {!compte && pied}
         </div>
-      </div>
-    </Groupe>
+      </Groupe>
+      {compte && (
+        <Groupe
+          titre="Instructions de Cosinus"
+          pied={`Pour tous les projets de Cosinus. Chaque projet ajoute les siennes : son contexte (Projets) et le fichier ${FICHIER_INSTRUCTIONS} de son dossier de travail.`}
+        >
+          <div className="lg-bloc">
+            <label htmlFor="instructions-cosinus" className="lg-label">
+              Pour tous les projets
+            </label>
+            <textarea
+              id="instructions-cosinus"
+              className="lg-zone"
+              rows={5}
+              maxLength={INSTRUCTIONS_COSINUS_MAX}
+              value={cosinus}
+              onChange={(e) => setCosinus(e.target.value)}
+              placeholder="ex. : vérifie toujours ton travail avant de dire que c'est fini ; commente le code en français"
+            />
+            <span className="muted small">
+              {cosinus.length} / {INSTRUCTIONS_COSINUS_MAX}
+            </span>
+            {pied}
+          </div>
+        </Groupe>
+      )}
+    </>
   );
 }
 

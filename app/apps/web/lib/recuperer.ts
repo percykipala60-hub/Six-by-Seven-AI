@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { entetesCompte } from './premium-client';
+import { FICHIER_INSTRUCTIONS, INSTRUCTIONS_DOSSIER_MAX } from './travail';
 
 /**
  * Lecture des fichiers de l'explorateur. Les fichiers du Cloud (/api/cloud/…) demandent la session du compte :
@@ -24,6 +25,23 @@ export function urlEspace(): string {
 /** L'espace est servi par l'app de l'ordinateur (Electron ou Windows), pas par un serveur. */
 export function espaceSurOrdinateur(): boolean {
   return urlEspace() !== '/api/sixtouch/espace';
+}
+
+/**
+ * Instructions d'un projet Cosinus écrites dans son dossier de travail (SIX.md à la racine), lues sur l'ordinateur
+ * par l'app de bureau ou le serveur local. '' s'il n'y en a pas ou si l'espace ne répond pas vite.
+ */
+export async function lireInstructionsDossier(dossier: string): Promise<string> {
+  try {
+    const r = await fetch(avecDossier(dossier, { f: FICHIER_INSTRUCTIONS }), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!r.ok) return '';
+    return (await r.text()).trim().slice(0, INSTRUCTIONS_DOSSIER_MAX);
+  } catch {
+    return '';
+  }
 }
 
 export function avecDossier(dossier: string, params: Record<string, string>): string {

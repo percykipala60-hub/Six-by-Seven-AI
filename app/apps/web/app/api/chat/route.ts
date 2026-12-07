@@ -69,8 +69,8 @@ import { corpusDisponible } from '@/lib/agent/memoire-documents';
 import { corrigerIdentite, reponseCreateur } from '@/lib/identite';
 import { brouillonSite, QUESTION_PROJET_SITE, styleSiteSansProjet } from '@/lib/styles-site';
 import { transcriptionLocaleDisponible } from '@/lib/transcription-locale';
-import { modifierTravail } from '@/lib/travail-serveur';
-import { contexteDuProjet } from '@/lib/travail';
+import { modifierTravail, travailDisponible } from '@/lib/travail-serveur';
+import { blocInstructions, contexteDuProjet, type Instructions } from '@/lib/travail';
 import { mesurerJetons, surCoutDemande } from '@/lib/jetons-serveur';
 import type { UsageJetons } from '@/lib/types';
 
@@ -191,16 +191,23 @@ async function traiterChat(
       503,
       `${fournisseur === 'claude' ? 'Claude' : 'OpenRouter'} est indisponible sur ce serveur.`,
     );
-  // Réglages → Votre Six : les préférences écrites par la personne précèdent sa demande (des données, pas des ordres
-  // qui changeraient les règles de Six).
-  if (parsed.data.preferences) {
+  // Instructions de la personne (des données, pas des ordres qui changeraient les règles de Six), avant sa demande :
+  // - Six (Réglages → Votre Six) : celles du compte, mêmes sur tous les appareils ; sinon celles de l'appareil ;
+  // - Cosinus : les consignes globales du compte (tous les projets) et le SIX.md du dossier de travail.
+  {
+    const cosinus = parsed.data.mode === 'sixtouch';
+    let duCompte: Instructions | null = null;
+    if (a.utilisateur && travailDisponible()) {
+      const id = a.utilisateur.id;
+      duCompte = await modifierTravail((e) => e.instructions?.[id] ?? null).catch(() => null);
+    }
+    const bloc = blocInstructions({
+      six: duCompte?.six || parsed.data.preferences,
+      cosinus: cosinus ? duCompte?.cosinus : undefined,
+      dossier: cosinus ? parsed.data.instructionsDossier : undefined,
+    });
     const dernier = parsed.data.messages.at(-1);
-    if (dernier)
-      dernier.content = `Préférences de la personne (Réglages → Votre Six), à respecter sauf demande contraire :
-${parsed.data.preferences}
-
-Demande actuelle :
-${dernier.content}`;
+    if (bloc && dernier) dernier.content = `${bloc}\n\nDemande actuelle :\n${dernier.content}`;
   }
   // Projet (Responsive, Chat et Cosinus) : son contexte et ses documents, lus sur le serveur, précèdent la demande.
   if (parsed.data.projetId) {
