@@ -22,3 +22,6 @@ AuthKey_*.zip
 
 .local-tools/
 app/scripts/maj-auto-locale.log
+
+# Graphe graphify (local, régénérable)
+graphify-out/
