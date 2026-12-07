@@ -6,6 +6,7 @@ Un seul dépôt pour tout le projet :
 |---|---|---|
 | [`site/`](site) | Site de présentation (React, Vite) | https://sixbysevenai.com |
 | [`app/`](app) | Application Six : app web (Next.js), API, apps Android et iOS (Capacitor), jeux | https://app.sixbysevenai.com |
+| [`windows/`](windows) | Six pour Windows, application native (WinUI 3, WebView2) — en construction | — |
 | [`deploy/`](deploy) | Hébergement sur notre serveur (Docker, Caddy, HTTPS) | serveur DigitalOcean, Francfort |
 
 ## Travailler sur une partie

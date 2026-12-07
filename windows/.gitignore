@@ -1,0 +1,6 @@
+# Constructions de Visual Studio / dotnet
+bin/
+obj/
+.vs/
+*.user
+publish/

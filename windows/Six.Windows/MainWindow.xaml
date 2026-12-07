@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Six.Windows.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    Title="Six">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Barre de titre de Windows, prolongée par Six (fond Mica). Les boutons réduire / agrandir / fermer restent
+             ceux de Windows, à droite. -->
+        <Grid x:Name="BarreTitre" Height="40" Padding="12,0,0,0" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Source="ms-appx:///Assets/six.ico" Width="18" Height="18" VerticalAlignment="Center" />
+            <TextBlock
+                x:Name="TitreFenetre"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="Six" />
+        </Grid>
+
+        <controls:WebView2 x:Name="Vue" Grid.Row="1" />
+
+        <!-- Chargement du premier affichage. -->
+        <ProgressRing
+            x:Name="Chargement"
+            Grid.Row="1"
+            Width="40"
+            Height="40"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsActive="True" />
+
+        <!-- Six injoignable (hors ligne, serveur arrêté) ou moteur WebView2 absent. -->
+        <StackPanel
+            x:Name="Erreur"
+            Grid.Row="1"
+            MaxWidth="440"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="12"
+            Visibility="Collapsed">
+            <TextBlock x:Name="ErreurTitre" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="ErreurTexte" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+            <Button
+                x:Name="ErreurBouton"
+                Click="Reessayer_Click"
+                Content="Réessayer"
+                Style="{StaticResource AccentButtonStyle}" />
+        </StackPanel>
+    </Grid>
+</Window>
