@@ -1,6 +1,8 @@
 /**
  * Sur quelle plateforme tourne l'app : une seule app (apps/web) sert partout, emballée différemment.
- * - « bureau » : app de bureau Electron (apps/bureau), qui ajoute window.sixBureau ;
+ * - « bureau » : app pour ordinateur, qui ajoute window.sixBureau : l'app Electron (apps/bureau) ou Six pour
+ *   Windows (windows/, native), qui se signale par sixBureau.app === 'windows' et n'a qu'une partie du pont
+ *   (connexion par le navigateur, réglages) ;
  * - « ios » / « android » : apps téléphone Capacitor (apps/web/ios, apps/web/android) ;
  * - « web » : navigateur ordinaire.
  *
@@ -61,15 +63,29 @@ export async function transcrireSurBureau(audio: Blob, langue: string): Promise<
   );
 }
 
-export function estBureau(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as { sixBureau?: unknown }).sixBureau)
-  );
+function pontOrdinateur(): { app?: unknown } | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const pont = (window as unknown as { sixBureau?: unknown }).sixBureau;
+  return pont && typeof pont === 'object' ? (pont as { app?: unknown }) : undefined;
 }
 
+/**
+ * App de bureau Electron, avec tout ce qu'elle apporte : espace de fichiers local, navigateur intégré à Cosinus,
+ * environnements, pilotage de l'ordinateur. Faux dans Six pour Windows, qui n'a pas encore ces fonctions.
+ */
+export function estBureau(): boolean {
+  const pont = pontOrdinateur();
+  return Boolean(pont) && pont?.app !== 'windows';
+}
+
+/** Six pour Windows (application native, windows/). */
+export function estAppWindows(): boolean {
+  return pontOrdinateur()?.app === 'windows';
+}
+
+/** « bureau » pour toute app d'ordinateur (Electron ou Windows) : réglages de l'app, appareil non mobile. */
 export async function plateforme(): Promise<Plateforme> {
-  if (estBureau()) return 'bureau';
+  if (pontOrdinateur()) return 'bureau';
   try {
     const { Capacitor } = await import('@capacitor/core');
     const p = Capacitor.getPlatform();

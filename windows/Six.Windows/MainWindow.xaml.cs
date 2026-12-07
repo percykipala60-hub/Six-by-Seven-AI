@@ -16,11 +16,12 @@ namespace Six.Windows;
 /// - profil WebView2 propre à Six (%LOCALAPPDATA%\Six\WebView2), connexions gardées d'un lancement à l'autre ;
 /// - la fenêtre ne quitte pas l'origine de Six, sauf le passage par la connexion (voir Navigation) ;
 /// - micro, caméra, notifications et presse-papiers : seulement pour Six, jamais pour un autre site ;
-/// - aucun pont vers l'ordinateur pour l'instant (pas de window.sixBureau) : la page se comporte comme sur le web.
+/// - pont window.sixBureau (Pont.cs) limité à la connexion par le navigateur et aux réglages, pour Six seulement.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
     private readonly Uri _app = Navigation.AdresseApp();
+    private readonly ConnexionNavigateur _connexion = new();
     private bool _premierAffichage = true;
 
     public MainWindow()
@@ -79,8 +80,35 @@ public sealed partial class MainWindow : Window
         c.PermissionRequested += SurDemandeAutorisation;
         c.DocumentTitleChanged += (_, _) => MettreTitre(c.DocumentTitle);
         c.ProcessFailed += SurPanneMoteur;
+        await new Pont(c, _app, ExecuterAsync).InstallerAsync();
 
         c.Navigate(_app.AbsoluteUri);
+    }
+
+    /// <summary>Ce que la page demande par window.sixBureau (déjà vérifié : vient de Six).</summary>
+    private async Task<object?> ExecuterAsync(string commande, System.Text.Json.JsonElement args)
+    {
+        switch (commande)
+        {
+            case "connexion":
+                var url = args.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && args.TryGetProperty("url", out var u) ? u.GetString() : null;
+                return new { url = await _connexion.OuvrirAsync(url) };
+            case "premier-plan":
+                RamenerDevant();
+                return null;
+            case "reglages":
+                return ReglagesOrdinateur.Executer(args);
+            default:
+                throw new InvalidOperationException("Commande inconnue de l'app Windows.");
+        }
+    }
+
+    /// <summary>Lien six:// reçu de Windows (deuxième lancement de l'app par le navigateur).</summary>
+    public void RecevoirLien(string? lien)
+    {
+        _connexion.Recevoir(lien);
+        RamenerDevant();
     }
 
     private void SurDebutNavigation(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs e)
