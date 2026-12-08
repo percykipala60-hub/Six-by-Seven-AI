@@ -124,6 +124,8 @@ export interface ChatMessage {
   etapes?: string[];
   /** Les mêmes étapes au format commun (lib/actions-agent.ts) : lignes compactes, réussite ou échec. */
   actions?: ActionAgent[];
+  /** Pages que Six a ouvertes dans le navigateur de l'app : une carte (aperçu, titre, adresse, « Ouvrir »). */
+  pages?: { url: string; titre?: string; apercu?: string }[];
   fichiers?: string[];
   /** Les mêmes fichiers copiés pour les téléphones du compte (Remote), téléchargeables là-bas. */
   fichiersDistants?: FichierDistant[];

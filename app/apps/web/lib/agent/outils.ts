@@ -47,7 +47,7 @@ export type ContexteOutils = {
   espace: string;
   navigateur?: {
     session?: string;
-    surEtat?: (etat: { session: string; url: string }) => void;
+    surEtat?: (etat: { session: string; url: string; titre?: string }) => void;
     /** Six en ligne dans l'app de bureau : le navigateur de l'app (lib/agent/navigateur-bureau.ts). */
     agir?: (args: Record<string, unknown>) => ReturnType<typeof AgirAgent>;
   };
@@ -637,7 +637,7 @@ async function ouvrirDansNavigateur(nav: NavigateurAgent, url: string) {
           url,
         });
     nav.session = etat.session;
-    nav.surEtat?.({ session: etat.session, url: etat.url });
+    nav.surEtat?.({ session: etat.session, url: etat.url, titre: etat.titre });
     return etat;
   } catch {
     return null;
@@ -746,7 +746,7 @@ export async function executerOutil(
                 await import('@/lib/navigateur-distant')
               ).agirAgent(ctx.navigateur.session, args);
           ctx.navigateur.session = etat.session;
-          ctx.navigateur.surEtat?.({ session: etat.session, url: etat.url });
+          ctx.navigateur.surEtat?.({ session: etat.session, url: etat.url, titre: etat.titre });
           return { resultat: JSON.stringify(etat) };
         } catch (e) {
           return {

@@ -441,7 +441,7 @@ async function traiterChat(
    * Ailleurs (Six en ligne dans un navigateur web) : aucun, plutôt qu'un outil qui échoue à chaque essai.
    */
   const navigateurAgent = (envoyer: (o: unknown) => void) => {
-    const surEtat = (etat: { session: string; url: string }) =>
+    const surEtat = (etat: { session: string; url: string; titre?: string }) =>
       envoyer({ type: 'navigateur', ...etat });
     if (ordinateurPermis && compte)
       return {

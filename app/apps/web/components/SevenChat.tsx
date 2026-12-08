@@ -31,6 +31,7 @@ import { ChoixOrdinateur } from './ChoixOrdinateur';
 import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
 import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
+import { PagesOuvertes, reduireApercu } from './PagesOuvertes';
 import { TexteMis } from './TexteMis';
 import { ajouterActionSix, brancherTerminalSix, ligneAction } from '@/lib/terminal-six';
 import type { ActionAgent } from '@/lib/actions-agent';
@@ -506,6 +507,44 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Cosinus : étapes de l'agent reçues pendant la tâche en cours, et sa liste de tâches (cochée une à une).
   const [etapesEnCours, setEtapesEnCours] = useState<string[]>([]);
   const [actionsEnCours, setActionsEnCours] = useState<ActionAgent[]>([]);
+  // Pages ouvertes par Six pendant la tâche (navigateur de l'app) : une carte chacune sous la réponse.
+  const pagesEnCours = useRef<{ url: string; titre?: string; apercu?: string }[]>([]);
+  const noterPage = (url: string, titre?: string) => {
+    let adresse: URL;
+    try {
+      adresse = new URL(url);
+    } catch {
+      return;
+    }
+    if (adresse.protocol !== 'https:' && adresse.protocol !== 'http:') return;
+    const cle = adresse.origin + adresse.pathname;
+    const liste = pagesEnCours.current.filter((p) => {
+      try {
+        const u = new URL(p.url);
+        return u.origin + u.pathname !== cle;
+      } catch {
+        return false;
+      }
+    });
+    const page: { url: string; titre?: string; apercu?: string } = {
+      url,
+      ...(titre ? { titre } : {}),
+    };
+    pagesEnCours.current = [...liste, page].slice(-6);
+    // Aperçu de la page (image de l'onglet), réduit pour rester léger dans la discussion.
+    const pont = (
+      window as unknown as {
+        sixBureau?: { navigateur?: { capture?: () => Promise<string | null> } };
+      }
+    ).sixBureau;
+    void pont?.navigateur
+      ?.capture?.()
+      .then((image) => (image ? reduireApercu(image) : null))
+      .then((apercu) => {
+        if (apercu) page.apercu = apercu;
+      })
+      .catch(() => {});
+  };
   // Discussion en barre flottante (volet large ou plein écran) : conversation dépliée ou non, réduite en bulle ou non.
   const [chatOuvert, setChatOuvert] = useState(false);
   const [chatReduit, setChatReduit] = useState(false);
@@ -853,6 +892,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             error?: string;
             session?: string;
             url?: string;
+            titre?: string;
             taches?: { texte: string; faite: boolean }[];
             plan?: { texte: string; faite: boolean }[];
             nonRecus?: string[];
@@ -894,6 +934,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             // Six navigue en arrière-plan : le volet ne s'ouvre pas tout seul ; en l'ouvrant, la personne trouve
             // l'onglet de Six déjà là, sur la page où il en est.
             window.dispatchEvent(new Event('six-navigateur-agent'));
+            // Carte « page ouverte » dans la réponse : la dernière page de chaque adresse, avec son aperçu.
+            noterPage(o.url, o.titre);
           }
           if (o.type === 'action' && o.action) {
             const a = o.action;
@@ -1660,6 +1702,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       };
       setEtapesEnCours([]);
       setActionsEnCours([]);
+      pagesEnCours.current = [];
       remoteRef.current?.publier('debut', { texte: affichage ?? texte });
       setPlanEnCours([]);
       let data: ChatResult & {
@@ -1745,6 +1788,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ...(typeof data.modele === 'string' && data.modele ? { modele: data.modele } : {}),
         ...(data.etapes?.length ? { etapes: data.etapes } : {}),
         ...(data.actions?.length ? { actions: data.actions } : {}),
+        ...(pagesEnCours.current.length ? { pages: [...pagesEnCours.current] } : {}),
         ...(data.fichiers?.length ? { fichiers: data.fichiers } : {}),
         ...(data.cloudFichiers ? { cloudFichiers: data.cloudFichiers } : {}),
         ...(data.lieux?.length ? { lieux: data.lieux } : {}),
@@ -2944,6 +2988,23 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 )}
                 {m.pieces && <PiecesJointes pieces={m.pieces} petit />}
                 {m.plan && m.plan.length > 0 && <PlanTaches taches={m.plan} replie />}
+                {m.pages && m.pages.length > 0 && (
+                  <PagesOuvertes
+                    pages={m.pages}
+                    onOuvrir={(url) => {
+                      // Le navigateur de l'app s'ouvre sur cette page (volet de droite).
+                      const nav = (
+                        window as unknown as {
+                          sixBureau?: { navigateur?: { ouvrir?: (u: string) => unknown } };
+                        }
+                      ).sixBureau?.navigateur;
+                      if (nav?.ouvrir && navigateurIntegre()) {
+                        void nav.ouvrir(url);
+                        setVolet('navigateur');
+                      } else window.open(url, '_blank', 'noopener');
+                    }}
+                  />
+                )}
                 {m.actions && m.actions.length > 0 ? (
                   <ActionsAgent actions={m.actions} />
                 ) : (
