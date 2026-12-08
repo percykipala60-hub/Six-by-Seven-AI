@@ -14,6 +14,7 @@ on:
     paths:
       - 'windows/**'
       - 'app/apps/bureau/ordinateur-windows.ps1'
+      - 'app/apps/web/scripts/interface-bureau*'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 
@@ -56,6 +57,22 @@ jobs:
           [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Version invalide : $v"; exit 1; }
           echo "v=$v" >> "$GITHUB_OUTPUT"
 
+      # Interface de Six livrée dans le .exe (s'ouvre même hors ligne) ; les plus récentes se téléchargent ensuite
+      # (interface-bureau.yml, InterfaceMaj.cs).
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Interface embarquée
+        working-directory: app
+        run: |
+          pnpm install --frozen-lockfile
+          node apps/web/scripts/interface-bureau.mjs
+
       - name: Outil Velopack
         run: dotnet tool install -g vpk --version 1.2.161
 
@@ -67,6 +84,7 @@ jobs:
             -p:Version="${v%%-*}" -p:InformationalVersion="$v" -o publier
           # L'app publiée doit emporter ses ressources XAML et le module de contrôle de l'ordinateur.
           test -f publier/Six.pri && test -f publier/ordinateur-windows.ps1 && test -f publier/Six.exe
+          test -f publier/interface/index.html && test -f publier/interface/version-interface.json
 
       # Versions déjà publiées : l'installateur de mise à jour n'envoie que la différence (delta).
       - name: Versions précédentes

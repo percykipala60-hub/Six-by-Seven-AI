@@ -131,7 +131,7 @@ public sealed partial class MainWindow : Window
             CoreWebView2WebResourceRequestSourceKinds.All);
         c.WebResourceRequested += SurRequeteEspace;
         // Interface de Six embarquée dans l'app (Interface.cs) : servie depuis le .exe, l'API reste en ligne.
-        _interface = new Interface(_app);
+        _interface = new Interface(_app, await InterfaceMaj.ChoisirAsync(_app));
         if (_interface.Disponible)
         {
             c.AddWebResourceRequestedFilter(

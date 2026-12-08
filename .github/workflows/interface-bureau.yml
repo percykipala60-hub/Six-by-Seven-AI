@@ -1,0 +1,60 @@
+name: Interface de Six pour Windows
+
+# À chaque mise à jour de main (ce que le serveur met en ligne), construit l'interface de Six servie par l'app Windows
+# (export statique de apps/web, app/apps/web/scripts/interface-bureau.mjs) et la publie dans la version GitHub
+# « interface-bureau » (préversion, à part des installateurs du canal « windows » de Velopack) :
+# fichier interface-<commit>.zip. L'app installée la télécharge quand le serveur passe à ce commit
+# (windows/Six.Windows/InterfaceMaj.cs) : l'interface de l'app suit le site sans nouvel installateur.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: interface-bureau
+  cancel-in-progress: false
+
+jobs:
+  interface:
+    name: Construire et publier l'interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+
+      - name: Export de l'interface
+        run: node apps/web/scripts/interface-bureau.mjs
+
+      - name: Archive
+        run: |
+          test -f apps/web/out-interface/index.html
+          grep -q "${GITHUB_SHA}" apps/web/out-interface/version-interface.json
+          cd apps/web/out-interface && zip -qr "${RUNNER_TEMP}/interface-${GITHUB_SHA}.zip" .
+
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view interface-bureau >/dev/null 2>&1 || gh release create interface-bureau \
+            --prerelease --latest=false --title "Interface de Six pour Windows" \
+            --notes "Interface servie par l'app Windows, une archive par version du site (téléchargée par l'app)."
+          gh release upload interface-bureau "${RUNNER_TEMP}/interface-${GITHUB_SHA}.zip" --clobber
+          # Les 10 dernières archives suffisent : les plus anciennes sont retirées.
+          gh release view interface-bureau --json assets \
+            --jq '.assets | sort_by(.createdAt) | reverse | .[10:] | .[].name' |
+            while read -r ancien; do gh release delete-asset interface-bureau "$ancien" -y; done

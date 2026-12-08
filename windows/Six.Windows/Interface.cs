@@ -3,24 +3,26 @@ using Microsoft.Web.WebView2.Core;
 namespace Six.Windows;
 
 /// <summary>
-/// Interface de Six embarquée dans le .exe (dossier « interface », export de apps/web par
-/// app/apps/web/scripts/interface-bureau.mjs) : les pages, scripts, styles et images de Six viennent de l'app, pas du
+/// Interface de Six servie par l'app (dossier choisi par InterfaceMaj : celle du .exe ou une plus récente téléchargée ;
+/// export de apps/web par app/apps/web/scripts/interface-bureau.mjs) : les pages, scripts, styles et images de Six viennent de l'app, pas du
 /// site. Elles s'ouvrent tout de suite, même sans connexion.
 /// - L'adresse reste celle de Six (même origine) : même connexion au compte, mêmes réglages, pas de CORS.
 /// - Seule l'API (/api/…) et ce qui n'est pas dans l'interface (pages à identifiant /partage/…, /remote/…) passent
 ///   par le réseau.
-/// - Sans dossier « interface » (construction de développement), tout vient du site, comme avant.
+/// - Sans dossier (développement, ou interface pas encore téléchargée), tout vient du site, comme avant.
 /// </summary>
 public sealed class Interface
 {
     private readonly string? _racine;
     private readonly Uri _app;
 
-    public Interface(Uri app)
+    /// <param name="dossier">Interface choisie par InterfaceMaj (null : tout vient du site).</param>
+    public Interface(Uri app, string? dossier)
     {
         _app = app;
-        var d = Path.Combine(AppContext.BaseDirectory, "interface");
-        _racine = File.Exists(Path.Combine(d, "index.html")) ? Path.GetFullPath(d) : null;
+        _racine = dossier is not null && File.Exists(Path.Combine(dossier, "index.html"))
+            ? Path.GetFullPath(dossier).TrimEnd(Path.DirectorySeparatorChar)
+            : null;
     }
 
     public bool Disponible => _racine is not null;
