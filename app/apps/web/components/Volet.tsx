@@ -91,6 +91,18 @@ function lire<T>(cle: string, defaut: T): T {
     return defaut;
   }
 }
+/**
+ * Nombre gardé sur l'appareil (lire() fusionne des objets : un nombre y deviendrait « {} »). Une valeur abîmée
+ * (null, texte, NaN d'une ancienne version) reprend la valeur par défaut.
+ */
+export function lireNombre(cle: string, defaut: number): number {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(cle) ?? 'null');
+    return typeof v === 'number' && Number.isFinite(v) ? v : defaut;
+  } catch {
+    return defaut;
+  }
+}
 function ecrire(cle: string, valeur: unknown) {
   try {
     localStorage.setItem(cle, JSON.stringify(valeur));
@@ -973,7 +985,7 @@ export function Volet({
 
   // ---- Terminal empilé : hauteur réglable (séparateur horizontal), gardée sur l'appareil ----
   const [hauteurTerminal, setHauteurTerminal] = useState(() =>
-    lire<number>(CLE_TERMINAL, HAUTEUR_TERMINAL_DEFAUT),
+    lireNombre(CLE_TERMINAL, HAUTEUR_TERMINAL_DEFAUT),
   );
   const [terminalAgrandi, setTerminalAgrandi] = useState(false);
   const asideRef = useRef<HTMLElement | null>(null);
@@ -982,6 +994,7 @@ export function Volet({
     return Math.round(Math.max(HAUTEUR_TERMINAL_MIN, Math.min(total - HAUTEUR_TERMINAL_MIN, h)));
   };
   const fixerHauteur = (h: number) => {
+    if (!Number.isFinite(h)) return;
     const b = bornerHauteur(h);
     setHauteurTerminal(b);
     ecrire(CLE_TERMINAL, b);
