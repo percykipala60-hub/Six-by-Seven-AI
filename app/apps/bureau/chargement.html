@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'"
+    />
+    <title>Six</title>
+    <style>
+      /* Écran de chargement de l'app de bureau (main.cjs) : logo de Six aux couleurs du dernier thème. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #11141c;
+        color: #e8ecf5;
+        font:
+          14px 'Segoe UI',
+          -apple-system,
+          sans-serif;
+      }
+      body {
+        display: grid;
+        place-items: center;
+      }
+      .boite {
+        display: grid;
+        justify-items: center;
+        gap: 18px;
+      }
+      img {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+      }
+      .barre {
+        width: 120px;
+        height: 3px;
+        border-radius: 3px;
+        overflow: hidden;
+        background: color-mix(in srgb, currentColor 14%, transparent);
+      }
+      .barre::after {
+        content: '';
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 3px;
+        background: currentColor;
+        opacity: 0.55;
+        animation: avance 1.1s ease-in-out infinite;
+      }
+      @keyframes avance {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="boite">
+      <img src="six-512.png" alt="Six" />
+      <div class="barre" aria-label="Chargement"></div>
+    </div>
+    <script>
+      const p = new URLSearchParams(location.search);
+      const ok = (c) => /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(c || '');
+      if (ok(p.get('fond'))) document.documentElement.style.background = p.get('fond');
+      if (ok(p.get('fond'))) document.body.style.background = p.get('fond');
+      if (ok(p.get('texte'))) document.body.style.color = p.get('texte');
+    </script>
+  </body>
+</html>

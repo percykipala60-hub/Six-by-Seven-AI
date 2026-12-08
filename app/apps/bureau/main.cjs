@@ -284,6 +284,18 @@ let eveil = null;
 let etatApp = { volet: null, terminal: false, cosinus: false, connecte: false };
 /** Couleurs du thème de l'app, reprises par la barre et les boutons Windows. */
 let theme = null;
+const fichierTheme = () => path.join(app.getPath('userData'), 'six-theme-fenetre.json');
+/** Couleurs du dernier thème (clair, sombre…), ou null au tout premier lancement. */
+function themeGarde() {
+  try {
+    const t = JSON.parse(readFileSync(fichierTheme(), 'utf8'));
+    return t && typeof t.fond === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(t.fond)
+      ? t
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const web = (u) => {
   try {
@@ -711,6 +723,12 @@ async function lireTheme() {
   const change = JSON.stringify(t) !== JSON.stringify(theme);
   theme = t;
   if (!change) return;
+  // Gardé pour le prochain lancement : l'écran de chargement et la barre prennent tout de suite ces couleurs.
+  try {
+    writeFileSync(fichierTheme(), JSON.stringify(t));
+  } catch {
+    /* couleurs par défaut au prochain lancement */
+  }
   // Les boutons de la fenêtre sont dans la barre de Six : ils prennent ses couleurs (etatBarre).
   void etatBarre();
 }
@@ -896,7 +914,7 @@ function creerFenetre() {
     minWidth: 900,
     minHeight: 600,
     title: 'Six',
-    backgroundColor: '#11141c',
+    backgroundColor: themeGarde()?.fond || '#11141c',
     // Pas de barre Windows : la barre de Six (barre.html) la remplace ; Windows garde ses trois boutons à droite.
     // Sans cadre de Windows (bords, ombre et ancrage gardés) : réduire / agrandir / fermer sont dans la barre de Six.
     titleBarStyle: 'hidden',
@@ -925,7 +943,9 @@ function creerFenetre() {
       webviewTag: false,
     },
   });
-  appli.setBackgroundColor('#11141c');
+  // Dernier thème connu (clair ou sombre) dès l'ouverture : plus de grand écran noir pendant le chargement.
+  if (!theme) theme = themeGarde();
+  appli.setBackgroundColor(theme?.fond || '#11141c');
   fenetre.contentView.addChildView(appli);
   placerAppli();
   fenetre.on('resize', placerAppli);
@@ -1045,7 +1065,25 @@ function creerFenetre() {
   wc.on('did-finish-load', () => void lireTheme());
   // Le thème peut changer dans Réglages > Thème : la barre suit.
   const suiviTheme = setInterval(() => void lireTheme(), 3000);
-  void wc.loadURL(URL_APP);
+  // Écran de chargement local (logo de Six, couleurs du dernier thème) tant que le site arrive : il reste affiché
+  // jusqu'à ce que la page de Six soit prête, même avec une connexion lente.
+  const t = theme ?? {};
+  void wc
+    .loadFile(path.join(__dirname, 'chargement.html'), {
+      query: { fond: String(t.fond || '#11141c'), texte: String(t.texte || '#e8ecf5') },
+    })
+    .catch(() => {})
+    .finally(() => {
+      // L'écran de chargement ne reste pas dans l'historique (« Précédent » n'y revient jamais).
+      wc.once('did-finish-load', () => {
+        try {
+          wc.navigationHistory.clear();
+        } catch {
+          /* historique déjà vide */
+        }
+      });
+      void wc.loadURL(URL_APP);
+    });
   // Fermer = cacher : Six reste dans la zone de notification (sauf « Quitter Six » ou arrêt de Windows).
   fenetre.on('close', (e) => {
     if (quitter) return;

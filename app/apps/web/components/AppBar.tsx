@@ -26,6 +26,7 @@ import {
 import { memoireActive } from '@/lib/memoire';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
+import { entetesCompte } from '@/lib/premium-client';
 import { Suivis } from './Suivis';
 import { useConfirmer } from './Confirmer';
 
@@ -600,7 +601,67 @@ function Rail({
       <Icon name={icon} size={20} stroke={1.75} />
     </Link>
   );
-  const liste = survol ? (apercus[survol.id] ?? null) : null;
+  // Projets et tâches planifiées : lus sur le compte au premier survol, puis gardés pour la visite.
+  const [travail, setTravail] = useState<{
+    projets: { id: string; titre: string }[];
+    taches: { id: string; titre: string }[];
+  } | null>(null);
+  const travailDemande = useRef(false);
+  useEffect(() => {
+    if (!survol || (survol.id !== 'projets' && survol.id !== 'taches') || travailDemande.current)
+      return;
+    travailDemande.current = true;
+    void (async () => {
+      try {
+        const r = await fetch('/api/travail', {
+          headers: await entetesCompte(),
+          cache: 'no-store',
+        });
+        if (!r.ok) return;
+        const d = (await r.json()) as {
+          projets?: { id: string; titre: string }[];
+          taches?: { id: string; titre: string; etat?: string }[];
+        };
+        setTravail({
+          projets: (d.projets ?? []).map((p) => ({ id: p.id, titre: p.titre })),
+          taches: (d.taches ?? [])
+            .filter((t) => t.etat !== 'terminee')
+            .map((t) => ({ id: t.id, titre: t.titre })),
+        });
+      } catch {
+        travailDemande.current = false; // réessayé au prochain survol
+      }
+    })();
+  }, [survol]);
+  const fixes: Partial<Record<Page, { id: string; titre: string; href: string }[]>> = {
+    plugins: [
+      { id: 'tous', titre: 'Tous les plug-ins', href: '/plugins' },
+      { id: 'catalogue', titre: 'Catalogue', href: '/plugins/catalogue' },
+      { id: 'github', titre: 'GitHub', href: '/plugins?connecteur=github-app' },
+      { id: 'supabase', titre: 'Supabase', href: '/plugins?connecteur=supabase' },
+    ],
+    reglages: [
+      ['compte', 'Compte'],
+      ['facturation', 'Facturation'],
+      ['utilisation', 'Utilisation'],
+      ['apparence', 'Apparence'],
+      ['votre-six', 'Votre Six'],
+      ['capacites', 'Capacités'],
+      ['voix', 'Voix et dictée'],
+      ['notifications', 'Notifications'],
+      ['confidentialite', 'Confidentialité'],
+    ].map(([v, titre]) => ({ id: v, titre, href: `/reglages?v=${v}` })),
+    ...(travail
+      ? {
+          projets: travail.projets.map((p) => ({
+            ...p,
+            href: `/projets?projet=${encodeURIComponent(p.id)}`,
+          })),
+          taches: travail.taches.map((t) => ({ ...t, href: '/taches' })),
+        }
+      : {}),
+  };
+  const liste = survol ? (apercus[survol.id] ?? fixes[survol.id] ?? null) : null;
   const nouvelleLabel =
     page === 'seven-ai' || page === 'sixtouch' ? 'Nouvelle discussion' : 'Nouvelle conversation';
   return (
@@ -671,7 +732,13 @@ function Rail({
                 ))}
               </ul>
             ) : (
-              <p className="rail-apercu-vide">Aucune discussion pour l’instant</p>
+              <p className="rail-apercu-vide">
+                {survol.id === 'projets'
+                  ? 'Aucun projet pour l’instant'
+                  : survol.id === 'taches'
+                    ? 'Aucune tâche planifiée'
+                    : 'Aucune discussion pour l’instant'}
+              </p>
             ))}
         </nav>
       )}
