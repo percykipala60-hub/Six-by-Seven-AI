@@ -122,9 +122,9 @@ public sealed class Pont
                   surSix: (rappel) => ecouter('terminal-six', rappel),
                 }),
                 /** Dossier de la discussion ouvert dans Visual Studio Code (bouton VS Code de la barre). */
-                ouvrirVSCode: (dossier) =>
-                  appeler('ouvrir-element', { chemin: String(dossier), avec: 'vscode' }).then(
-                    () => 'ouvert',
+                ouvrirVSCode: () =>
+                  appeler('ouvrir-vscode').then(
+                    (r) => (r === 'ouvert' || r === 'annule' ? r : 'indisponible'),
                     () => 'indisponible',
                   ),
                 montrerFichier: (chemin) => appeler('montrer-fichier', { chemin: String(chemin) }),

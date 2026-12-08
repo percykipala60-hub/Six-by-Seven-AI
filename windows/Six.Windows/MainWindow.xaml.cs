@@ -167,6 +167,8 @@ public sealed partial class MainWindow : Window
                 return await Fichiers.OuvrirDossierAsync(Texte(args, "chemin"));
             case "choisir-dossier":
                 return await _fichiers.ChoisirDossierAsync();
+            case "ouvrir-vscode":
+                return await _fichiers.OuvrirVSCodeAsync();
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
             default:

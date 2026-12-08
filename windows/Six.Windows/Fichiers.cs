@@ -44,6 +44,37 @@ public sealed partial class Fichiers(nint fenetre, EspaceLocal espace)
         return await Launcher.LaunchFolderPathAsync(c);
     }
 
+    /// <summary>
+    /// Bouton VS Code de la barre (comme six:ouvrir-vscode de main.cjs) : la personne choisit le dossier, qui s'ouvre
+    /// dans Visual Studio Code. « ouvert », « annule » ou « indisponible » (VS Code absent, dossier réseau).
+    /// Le dossier n'est pas ajouté à l'espace de travail de Six.
+    /// </summary>
+    public async Task<string> OuvrirVSCodeAsync()
+    {
+        try
+        {
+            var selecteur = new FolderPicker
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                CommitButtonText = "Ouvrir dans VS Code",
+            };
+            selecteur.FileTypeFilter.Add("*");
+            WinRT.Interop.InitializeWithWindow.Initialize(selecteur, fenetre);
+            var dossier = await selecteur.PickSingleFolderAsync();
+            if (dossier is null) return "annule";
+            if (Absolu(dossier.Path) is not { } c || c.StartsWith(@"\\", StringComparison.Ordinal))
+                return "indisponible";
+            var ok = await Launcher.LaunchUriAsync(
+                new Uri("vscode://file/" + c.Replace('\\', '/').TrimEnd('/') + "/"),
+                new LauncherOptions { TreatAsUntrusted = false });
+            return ok ? "ouvert" : "indisponible";
+        }
+        catch
+        {
+            return "indisponible";
+        }
+    }
+
     /// <summary>Sélecteur de dossier de Windows ; le dossier choisi est autorisé pour l'espace local.</summary>
     public async Task<string?> ChoisirDossierAsync()
     {

@@ -19,7 +19,23 @@ export function PontBureau() {
         router.push(d.chemin);
     };
     window.addEventListener('six-bureau', aller);
-    return () => window.removeEventListener('six-bureau', aller);
+    // Espaces de la barre préchargés dès que la page est au repos : le premier clic (Réglages, Chat…) ne
+    // télécharge plus la page à ce moment-là (sinon plusieurs secondes après une mise à jour).
+    let attente: number | undefined;
+    if (typeof (window as { sixBureau?: unknown }).sixBureau === 'object') {
+      const prechargement = () => ESPACES.forEach((chemin) => router.prefetch(chemin));
+      attente =
+        typeof window.requestIdleCallback === 'function'
+          ? window.requestIdleCallback(prechargement, { timeout: 4000 })
+          : window.setTimeout(prechargement, 2000);
+    }
+    return () => {
+      window.removeEventListener('six-bureau', aller);
+      if (attente !== undefined) {
+        if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(attente);
+        else window.clearTimeout(attente);
+      }
+    };
   }, [router]);
   // App de bureau récente : sa barre du haut porte Session, VS Code et les volets ; la page n'affiche plus leurs doubles.
   useEffect(() => {
