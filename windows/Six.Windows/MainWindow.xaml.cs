@@ -30,7 +30,6 @@ public sealed partial class MainWindow : Window
     private ArretUrgence? _arretUrgence;
     private Pont? _pont;
     private readonly Terminaux _terminaux;
-    private bool _premierAffichage = true;
 
     public MainWindow()
     {
@@ -72,6 +71,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(ZoneGlisser);
         PreparerBarre();
+        PreparerHorsLigne();
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard; // boutons de Windows de 32 px, à la hauteur de la barre de Six
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico"));
         AppWindow.Title = "Six";
@@ -372,7 +372,6 @@ public sealed partial class MainWindow : Window
         Chargement.Visibility = Visibility.Collapsed;
         if (e.IsSuccess)
         {
-            _premierAffichage = false;
             Erreur.Visibility = Visibility.Collapsed;
             Vue.Visibility = Visibility.Visible;
             RafraichirBarre();
@@ -381,18 +380,9 @@ public sealed partial class MainWindow : Window
         }
         // Une navigation annulée par nos règles (lien externe) n'est pas une panne.
         if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
-        if (_premierAffichage
-            || e.WebErrorStatus is CoreWebView2WebErrorStatus.Disconnected
-                or CoreWebView2WebErrorStatus.HostNameNotResolved
-                or CoreWebView2WebErrorStatus.CannotConnect
-                or CoreWebView2WebErrorStatus.ConnectionAborted
-                or CoreWebView2WebErrorStatus.Timeout)
-        {
-            MontrerErreur(
-                "Six est injoignable",
-                "Vérifiez la connexion à Internet de l'ordinateur, puis réessayez.",
-                peutReessayer: true);
-        }
+        // Toute autre panne (hors ligne, connexion coupée ou réinitialisée, serveur arrêté…) : l'écran de Six, jamais
+        // la page d'erreur d'Edge, et la page revient toute seule.
+        MontrerHorsLigne();
     }
 
     /// <summary>Lien « nouvel onglet » ou fenêtre surgissante : jamais dans Six, toujours dans le navigateur.</summary>
@@ -459,11 +449,14 @@ public sealed partial class MainWindow : Window
         ErreurTitre.Text = titre;
         ErreurTexte.Text = texte;
         ErreurBouton.Visibility = peutReessayer ? Visibility.Visible : Visibility.Collapsed;
+        ArreterReprise();
+        Erreur.Background = BarreTitre.Background;
         Erreur.Visibility = Visibility.Visible;
     }
 
     private void Reessayer_Click(object sender, RoutedEventArgs e)
     {
+        ArreterReprise();
         Erreur.Visibility = Visibility.Collapsed;
         Chargement.Visibility = Visibility.Visible;
         Chargement.IsActive = true;
