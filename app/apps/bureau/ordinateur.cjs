@@ -9,7 +9,8 @@
  *   passe, et Six lui-même ;
  * - jamais de mot de passe (les champs de mot de passe sont refusés), jamais de clic engageant (acheter, payer,
  *   supprimer, envoyer, publier, confirmer, commander, s'abonner…) : laissés à la personne ;
- * - arrêt d'urgence : Ctrl+Alt+Échap, ou la commande « arreter » ; tout est refusé jusqu'au prochain accord.
+ * - arrêt d'urgence : Ctrl+Alt+Échap, ou la commande « arreter » ; tout est refusé jusqu'au prochain accord, demandé
+ *   même en « Sans restrictions » (l'arrêt n'est jamais levé sans la personne).
  * Seule la page de l'app (même origine) peut envoyer des commandes (vérifié par depuisApp dans main.cjs).
  */
 const path = require('node:path');
@@ -371,11 +372,11 @@ function creerOrdinateur(ctx) {
   const GESTES = new Set(['cliquer', 'remplir', 'taper', 'raccourci', 'ouvrir', 'fermer']);
 
   async function exigerAccordGlobal() {
-    if (arrete && !accordGlobal) arrete = false;
     surveillerArret();
-    if (accordGlobal) return;
-    // « Sans restrictions » choisi par la personne : c'est son accord (arrêt d'urgence et interdits inchangés).
-    if (permanentes.global || conduite === 'sans-restrictions') {
+    if (accordGlobal && !arrete) return;
+    // « Sans restrictions » choisi par la personne : c'est son accord (interdits inchangés). Après un arrêt
+    // d'urgence, la question revient quand même : l'arrêt n'est jamais levé sans la personne.
+    if (!arrete && (permanentes.global || conduite === 'sans-restrictions')) {
       accordGlobal = true;
       return;
     }
@@ -393,6 +394,7 @@ function creerOrdinateur(ctx) {
     );
     if (r === 'non') throw new Error('Contrôle de l’ordinateur refusé par la personne.');
     accordGlobal = true;
+    arrete = false;
     if (r === 'toujours') {
       permanentes.global = true;
       garderPermanentes();
