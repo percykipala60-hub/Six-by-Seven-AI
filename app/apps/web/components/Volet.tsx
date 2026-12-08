@@ -181,7 +181,8 @@ export function BoutonsVolet({
     <div className="volet-boutons outils-volet" role="toolbar" aria-label="Outils">
       {ONGLETS.filter(
         (o) =>
-          (!telephone || o.id === 'fichiers') &&
+          // Sans navigateur (téléphone, site, Six pour Windows) : Fichiers, et le terminal s'il existe ici.
+          (!telephone || o.id === 'fichiers' || o.id === 'terminal') &&
           (!seulement || seulement.includes(o.id)) &&
           // Le terminal n'existe que dans l'app de bureau, et seulement dans Cosinus.
           (o.id !== 'terminal' || (!seulement && terminalDisponible())),
@@ -1445,9 +1446,11 @@ export function Volet({
   );
 
   const navigateur = onglet === 'navigateur' && !telephone;
-  const terminal = onglet === 'terminal' && !telephone;
+  // Le terminal dépend seulement de l'app qui le fournit (Electron, Six pour Windows), pas du navigateur.
+  const terminalIci = terminalDisponible();
+  const terminal = onglet === 'terminal' && terminalIci;
   // Terminal visible : seul dans le volet, ou empilé sous le navigateur ou les fichiers.
-  const avecTerminal = terminal || (empile && !telephone);
+  const avecTerminal = terminal || (Boolean(empile) && terminalIci);
   const terminalSeul = terminal || (avecTerminal && terminalAgrandi);
   return (
     <aside

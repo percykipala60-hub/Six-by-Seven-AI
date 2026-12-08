@@ -28,6 +28,8 @@ public sealed partial class MainWindow : Window
     private readonly Ordinateur _ordinateur;
     private readonly Pastille _pastille;
     private ArretUrgence? _arretUrgence;
+    private Pont? _pont;
+    private readonly Terminaux _terminaux;
     private bool _premierAffichage = true;
 
     public MainWindow()
@@ -41,6 +43,9 @@ public sealed partial class MainWindow : Window
             DemanderConfianceAsync);
         _fichiers = new Fichiers(WinRT.Interop.WindowNative.GetWindowHandle(this), _espace);
         _ = Voix.DemarrerAsync();
+        // Terminal de Cosinus (Terminal.cs) : la sortie de chaque shell part vers la page.
+        _terminaux = new Terminaux(e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("terminal", e)));
+        Closed += (_, _) => _terminaux.Dispose();
         Closed += (_, _) => Voix.Arreter();
         // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
@@ -65,7 +70,7 @@ public sealed partial class MainWindow : Window
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(BarreTitre);
+        SetTitleBar(ZoneGlisser);
         PreparerBarre();
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard; // boutons de Windows de 32 px, à la hauteur de la barre de Six
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico"));
@@ -124,7 +129,8 @@ public sealed partial class MainWindow : Window
             CoreWebView2WebResourceContext.All,
             CoreWebView2WebResourceRequestSourceKinds.All);
         c.WebResourceRequested += SurRequeteEspace;
-        await new Pont(c, _app, ExecuterAsync).InstallerAsync();
+        _pont = new Pont(c, _app, ExecuterAsync);
+        await _pont.InstallerAsync();
 
         c.Navigate(_app.AbsoluteUri);
     }
@@ -143,6 +149,8 @@ public sealed partial class MainWindow : Window
                 return null;
             case "reglages":
                 return ReglagesOrdinateur.Executer(args, _ordinateur);
+            case "terminal":
+                return _terminaux.Piloter(args);
             case "signaler":
                 Signaler(args);
                 _ = SuivreThemeAsync();
@@ -485,8 +493,12 @@ public sealed partial class MainWindow : Window
     {
         if (AppWindow.Presenter is OverlappedPresenter presentoir)
         {
-            presentoir.PreferredMinimumWidth = 480;
-            presentoir.PreferredMinimumHeight = 360;
+            // Taille minimale en pixels de l'écran : 470 × 360 points à l'échelle de Windows (125 %, 150 %…), assez pour
+            // que la barre du haut tienne entière (Précédent, logo, outils et boutons de Windows).
+            var echelle = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(AppWindow.Id)) / 96.0;
+            if (echelle <= 0) echelle = 1;
+            presentoir.PreferredMinimumWidth = (int)Math.Ceiling(470 * echelle);
+            presentoir.PreferredMinimumHeight = (int)Math.Ceiling(360 * echelle);
         }
 
         var etat = EtatFenetre.Lire();
@@ -531,4 +543,7 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
 }

@@ -53,6 +53,21 @@ public sealed class Pont
                 if (m.ok) resoudre(m.resultat);
                 else rejeter(new Error(m.erreur || 'Échec.'));
               });
+              // Événements poussés par l'app (sortie du terminal…) : { canal: 'six-evenement', type, donnees }.
+              const abonnes = new Map();
+              wv.addEventListener('message', (e) => {
+                const m = e.data;
+                if (!m || m.canal !== 'six-evenement' || !abonnes.has(m.type)) return;
+                for (const f of abonnes.get(m.type)) {
+                  try { f(m.donnees); } catch { /* un abonné en erreur n'arrête pas les autres */ }
+                }
+              });
+              const ecouter = (type, rappel) => {
+                if (typeof rappel !== 'function') return () => {};
+                if (!abonnes.has(type)) abonnes.set(type, new Set());
+                abonnes.get(type).add(rappel);
+                return () => abonnes.get(type).delete(rappel);
+              };
               const appeler = (commande, args) =>
                 new Promise((resoudre, rejeter) => {
                   const id = suivant++;
@@ -96,6 +111,22 @@ public sealed class Pont
                       ? appeler('transcrire', { audio: base64(audio), langue: String(langue) })
                       : Promise.resolve(null),
                 }),
+                /** Terminal de Cosinus (Terminal.cs, portage de terminal.cjs) : PowerShell dans le dossier de la discussion. */
+                terminal: Object.freeze({
+                  piloter: (commande) =>
+                    appeler('terminal', commande).then(
+                      (resultat) => ({ ok: true, resultat }),
+                      (e) => ({ ok: false, erreur: e instanceof Error ? e.message : String(e) }),
+                    ),
+                  surEvenement: (rappel) => ecouter('terminal', rappel),
+                  surSix: (rappel) => ecouter('terminal-six', rappel),
+                }),
+                /** Dossier de la discussion ouvert dans Visual Studio Code (bouton VS Code de la barre). */
+                ouvrirVSCode: (dossier) =>
+                  appeler('ouvrir-element', { chemin: String(dossier), avec: 'vscode' }).then(
+                    () => 'ouvert',
+                    () => 'indisponible',
+                  ),
                 montrerFichier: (chemin) => appeler('montrer-fichier', { chemin: String(chemin) }),
                 ouvrirDossier: (chemin) => appeler('ouvrir-dossier', { chemin: String(chemin) }),
                 choisirDossier: () => appeler('choisir-dossier'),
@@ -163,6 +194,13 @@ public sealed class Pont
         }
         // La page a pu changer pendant l'attente (connexion dans le navigateur, autre site) : jamais de réponse ailleurs.
         if (DeSix(_vue.Source)) _vue.PostWebMessageAsJson(JsonSerializer.Serialize(reponse));
+    }
+
+    /// <summary>Événement poussé vers la page (fil de l'interface) ; jamais vers un autre site.</summary>
+    public void Envoyer(string type, object donnees)
+    {
+        if (DeSix(_vue.Source))
+            _vue.PostWebMessageAsJson(JsonSerializer.Serialize(new { canal = "six-evenement", type, donnees }));
     }
 
     /// <summary>Chemin complet du fichier joint au message (glissé, collé ou choisi par la personne), ou "".</summary>

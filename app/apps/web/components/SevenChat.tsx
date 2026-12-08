@@ -2680,7 +2680,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     }
     setErreur('Impossible d’ouvrir le dossier. Vérifiez que Visual Studio Code est installé.');
   };
-  const vscodeDispo = sixtouch && bureau && !enCloud && !telephone && Boolean(ouvrirVSCodeBureau());
+  // App Electron ou Six pour Windows : les deux savent ouvrir le dossier dans VS Code.
+  const vscodeDispo =
+    sixtouch &&
+    (bureau || estAppWindows()) &&
+    !enCloud &&
+    !telephone &&
+    Boolean(ouvrirVSCodeBureau());
   const vscodeRef = useRef(ouvrirDansVSCode);
   vscodeRef.current = ouvrirDansVSCode;
   // App de bureau : VS Code est dans la barre du haut de la fenêtre (sixBureau version 2).

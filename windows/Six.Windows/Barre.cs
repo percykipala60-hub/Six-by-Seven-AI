@@ -1,25 +1,24 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.UI;
-using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Graphics;
 using Windows.UI;
 
 namespace Six.Windows;
 
 /// <summary>
 /// Barre du haut de Six, la même que dans l'app Electron (apps/bureau/barre.html, barre.js, commandeBarre de main.cjs) :
-/// précédent, suivant, recharger, espace (Chat, Cosinus, Responsive), puis Session, VS Code, Fichiers et Réglages.
+/// précédent, suivant, recharger, espace (Chat, Cosinus, Responsive), puis Session, VS Code, Fichiers, Terminal et
+/// Réglages.
 ///
 /// La page dit ce qu'elle a (window.sixBureau.signaler : connecte, cosinus, chat, volet, session, vscode) ; la barre
 /// envoie des commandes fixes à la page (événement « six-bureau »), jamais de code venu d'ailleurs. Le pont annonce la
 /// version 2 : la page cache alors ses propres boutons Session, VS Code et volets, qui sont ici.
 ///
-/// Pas de Navigateur ni de Terminal : l'app Windows ne les a pas encore (ils restent dans l'app Electron).
+/// Pas encore de Navigateur : l'app Windows n'a pas de navigateur intégré (il reste dans l'app Electron).
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -90,6 +89,8 @@ public sealed partial class MainWindow
         BoutonReglages.IsChecked = chemin == "/reglages";
         Montrer(BoutonFichiers, connecte && cosinus);
         BoutonFichiers.IsChecked = TexteEtat("volet") == "fichiers";
+        Montrer(BoutonTerminal, connecte && cosinus);
+        BoutonTerminal.IsChecked = TexteEtat("volet") == "terminal" || Vrai("terminal");
         Montrer(BoutonSession, connecte && (cosinus || chat));
         BoutonSession.IsChecked = Vrai("session");
         Montrer(BoutonVSCode, connecte && cosinus && Vrai("vscode"));
@@ -137,6 +138,12 @@ public sealed partial class MainWindow
         RafraichirBarre();
     }
 
+    private void Terminal_Click(object sender, RoutedEventArgs e)
+    {
+        VersPage(new { type = "volet", onglet = "terminal" });
+        RafraichirBarre();
+    }
+
     private void Session_Click(object sender, RoutedEventArgs e)
     {
         VersPage(new { type = "session" });
@@ -146,29 +153,21 @@ public sealed partial class MainWindow
     private void VSCode_Click(object sender, RoutedEventArgs e) => VersPage(new { type = "vscode" });
 
     /// <summary>
-    /// La barre déplace la fenêtre ; seuls ses boutons reçoivent les clics (zones « passthrough »). La place des boutons
-    /// de Windows (réduire, agrandir, fermer) est laissée libre à droite.
+    /// Place des boutons de Windows (réduire, agrandir, fermer) laissée libre à droite, et barre resserrée quand la
+    /// fenêtre est étroite : le nom de l'espace se retire d'abord, puis Suivant et Recharger. Précédent, le logo et
+    /// les outils restent toujours. Seule la partie vide de la barre (ZoneGlisser) déplace la fenêtre.
     /// </summary>
     private void PlacerZonesCliquables()
     {
         if (Content?.XamlRoot is not { } racine) return;
         var echelle = racine.RasterizationScale;
         PlaceBoutonsWindows.Width = new GridLength(Math.Max(0, AppWindow.TitleBar.RightInset / echelle));
-        var zones = new List<RectInt32>();
-        foreach (var e in new FrameworkElement[]
-                 {
-                     BoutonRetour, BoutonAvant, BoutonRecharger, BoutonEspace,
-                     BoutonSession, BoutonVSCode, BoutonFichiers, BoutonReglages,
-                 })
-        {
-            if (e.Visibility != Visibility.Visible || e.ActualWidth <= 0) continue;
-            var r = e.TransformToVisual(null).TransformBounds(new global::Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
-            zones.Add(new RectInt32(
-                (int)Math.Round(r.X * echelle), (int)Math.Round(r.Y * echelle),
-                (int)Math.Round(r.Width * echelle), (int)Math.Round(r.Height * echelle)));
-        }
-        InputNonClientPointerSource.GetForWindowId(AppWindow.Id)
-            .SetRegionRects(NonClientRegionKind.Passthrough, zones.ToArray());
+        var largeur = BarreTitre.ActualWidth;
+        if (largeur <= 0) return;
+        NomEspace.Visibility = largeur >= 640 ? Visibility.Visible : Visibility.Collapsed;
+        var etroite = largeur < 560;
+        BoutonAvant.Visibility = etroite ? Visibility.Collapsed : Visibility.Visible;
+        BoutonRecharger.Visibility = etroite ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private const string LireTheme = """
@@ -199,6 +198,11 @@ public sealed partial class MainWindow
         if (fond is not { } f) return;
         BarreTitre.Background = new SolidColorBrush(f);
         var sombre = 0.2126 * f.R + 0.7152 * f.G + 0.0722 * f.B < 128;
+        var encre = texte ?? (sombre ? Colors.White : Colors.Black);
+        if (BarreTitre.Resources["FondSurvol"] is SolidColorBrush survol)
+            survol.Color = Color.FromArgb(23, encre.R, encre.G, encre.B);
+        if (BarreTitre.Resources["FondActif"] is SolidColorBrush actif)
+            actif.Color = Color.FromArgb(38, encre.R, encre.G, encre.B);
         if (Content is FrameworkElement racine)
             racine.RequestedTheme = sombre ? ElementTheme.Dark : ElementTheme.Light;
         var tb = AppWindow.TitleBar;
