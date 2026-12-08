@@ -94,7 +94,12 @@
                     CornerRadius="8" VerticalAlignment="Center" ToolTipService.ToolTip="Changer d'espace"
                     AutomationProperties.Name="Changer d'espace">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Image x:Name="LogoEspace" Source="ms-appx:///Assets/six.ico" Width="20" Height="20" />
+                    <Image x:Name="LogoEspace" Width="20" Height="20">
+                        <Image.Source>
+                            <!-- Icône de 512 px réduite (l'.ico donnait sa petite image agrandie, floue). -->
+                            <BitmapImage DecodePixelWidth="80" UriSource="ms-appx:///Assets/six-512.png" />
+                        </Image.Source>
+                    </Image>
                     <TextBlock Text="Six" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
                     <TextBlock x:Name="NomEspace" FontSize="13" VerticalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -171,14 +176,11 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Spacing="14">
-                <Border
-                    Width="64"
-                    Height="64"
-                    HorizontalAlignment="Center"
-                    Background="Black"
-                    CornerRadius="16">
-                    <Image x:Name="ErreurLogo" Width="44" Height="44" />
-                </Border>
+                <Image Width="64" Height="64" HorizontalAlignment="Center">
+                    <Image.Source>
+                        <BitmapImage DecodePixelWidth="256" UriSource="ms-appx:///Assets/six-512.png" />
+                    </Image.Source>
+                </Image>
                 <TextBlock
                     x:Name="ErreurTitre"
                     HorizontalAlignment="Center"

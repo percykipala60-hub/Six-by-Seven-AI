@@ -47,6 +47,7 @@
 
   <ItemGroup>
     <Content Include="Assets\six.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\six-512.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Module bas niveau du contrôle de l'ordinateur, partagé avec l'app Electron (une seule source). -->
     <Content Include="..\..\app\apps\bureau\ordinateur-windows.ps1" Link="ordinateur-windows.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

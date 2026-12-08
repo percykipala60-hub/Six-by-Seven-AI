@@ -1,6 +1,5 @@
 using System.Net.NetworkInformation;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Six.Windows;
 
@@ -19,14 +18,6 @@ public sealed partial class MainWindow
 
     private void PreparerHorsLigne()
     {
-        try
-        {
-            ErreurLogo.Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico")));
-        }
-        catch
-        {
-            /* logo absent : l'écran reste lisible */
-        }
         NetworkChange.NetworkAvailabilityChanged += (_, _) => DispatcherQueue.TryEnqueue(() => _ = SonderAsync());
         _reprise = DispatcherQueue.CreateTimer();
         _reprise.Interval = TimeSpan.FromSeconds(4);
