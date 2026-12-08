@@ -16,6 +16,16 @@ Six ne demande plus aucune autorisation **restreinte** (le 08/12/2026, `drive.me
 | `https://www.googleapis.com/auth/presentations` | sensible         | Créer ou modifier la présentation Google Slides demandée.                  |
 | `https://www.googleapis.com/auth/drive.file`    | non sensible     | Ouvrir les fichiers que Six a créés ou que la personne a ouverts avec lui. |
 
+## Où on en est (08/12/2026)
+
+- [x] Branding rempli (nom, logo, liens, domaines, e-mail du développeur).
+- [x] Propriété de `sixbysevenai.com` prouvée dans Google Search Console (propriété « préfixe d'URL », validée
+      automatiquement par l'enregistrement DNS Google déjà présent : ne pas le supprimer chez Cloudflare).
+- [x] Branding **validé et publié** par Google : le nom et le logo de Six apparaissent sur l'écran de Google.
+- [x] Application « En production », type « Externe ».
+- [ ] Accès aux données : coller la justification ci-dessous dans « Accès aux données », ajouter le lien de la vidéo
+      YouTube, enregistrer, puis « Prepare for verification » dans le Centre de validation.
+
 ## Étapes dans la console Google Cloud (Google Auth Platform)
 
 1. **Branding**
