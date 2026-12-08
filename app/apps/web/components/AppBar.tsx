@@ -391,6 +391,16 @@ export function AppBar({
         onPanneau={() => setOpen(true)}
         onNouvelle={onNouvelle}
         outilPanneau={outilPanneau}
+        apercus={{
+          'seven-ai': chats.filter((c) => c.mode !== 'sixtouch' && !c.archive).map(versRecent),
+          sixtouch: chats.filter((c) => c.mode === 'sixtouch' && !c.archive).map(versRecent),
+          accueil: reponses.map((g) => ({
+            id: g.id,
+            titre: titreReponse(g),
+            href: `/responsive?g=${encodeURIComponent(g.id)}`,
+            actif: false,
+          })),
+        }}
       />
       {demandeEffacer}
       <div
@@ -552,23 +562,45 @@ function Rail({
   onPanneau,
   onNouvelle,
   outilPanneau,
+  apercus,
 }: {
   page: Page;
   onPanneau: () => void;
   onNouvelle?: () => void;
   outilPanneau?: ReactNode;
+  /** Discussions récentes de chaque espace, montrées au survol de son icône (comme le panneau de Codex). */
+  apercus: Partial<Record<Page, { id: string; titre: string; href: string }[]>>;
 }) {
+  // Survol d'une icône : un panneau s'ouvre à sa droite avec son contenu (nom de l'espace et ses discussions
+  // récentes, ou son nom seul) ; il reste ouvert tant que la souris est sur l'icône ou sur le panneau.
+  const [survol, setSurvol] = useState<{ id: Page; label: string; href: string; y: number } | null>(
+    null,
+  );
+  const minuterie = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const garder = () => clearTimeout(minuterie.current);
+  const quitter = () => {
+    clearTimeout(minuterie.current);
+    minuterie.current = setTimeout(() => setSurvol(null), 180);
+  };
+  useEffect(() => () => clearTimeout(minuterie.current), []);
   const lien = (href: string, id: Page, icon: IconName, label: string) => (
     <Link
       href={href}
       className="rail-btn"
       aria-current={id === page ? 'page' : undefined}
       aria-label={label}
-      title={label}
+      onMouseEnter={(e) => {
+        garder();
+        const r = e.currentTarget.getBoundingClientRect();
+        setSurvol({ id, label, href, y: Math.round(r.top) });
+      }}
+      onMouseLeave={quitter}
+      onClick={() => setSurvol(null)}
     >
       <Icon name={icon} size={20} stroke={1.75} />
     </Link>
   );
+  const liste = survol ? (apercus[survol.id] ?? null) : null;
   const nouvelleLabel =
     page === 'seven-ai' || page === 'sixtouch' ? 'Nouvelle discussion' : 'Nouvelle conversation';
   return (
@@ -613,6 +645,36 @@ function Rail({
       {lien('/reglages', 'reglages', 'sliders', 'Réglages')}
       {outilPanneau}
       <Avatar size={32} ancre="haut" />
+      {/* Panneau de survol : la souris peut y passer sans qu'il se ferme (souris seulement ; au clavier, les
+          liens du rail mènent aux mêmes pages). */}
+      {survol && (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+        <nav
+          aria-label={survol.label}
+          className={`rail-apercu${liste ? '' : ' seul'}`}
+          style={{ top: liste ? 8 : survol.y }}
+          onMouseEnter={garder}
+          onMouseLeave={quitter}
+        >
+          <Link href={survol.href} className="rail-apercu-titre" onClick={() => setSurvol(null)}>
+            {survol.label}
+          </Link>
+          {liste &&
+            (liste.length ? (
+              <ul>
+                {liste.slice(0, 14).map((el) => (
+                  <li key={el.id}>
+                    <Link href={el.href} onClick={() => setSurvol(null)}>
+                      {el.titre || 'Discussion'}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rail-apercu-vide">Aucune discussion pour l’instant</p>
+            ))}
+        </nav>
+      )}
     </nav>
   );
 }

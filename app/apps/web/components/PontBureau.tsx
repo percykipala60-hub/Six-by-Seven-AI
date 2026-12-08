@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
+import { forfait as infosForfait } from '@/lib/forfaits';
+import { lireEtatPremium } from '@/lib/premium-client';
 
 /**
  * App de bureau (apps/bureau) : la barre du haut demande d'aller dans un espace (Chat, Cosinus, Responsive,
@@ -41,6 +43,26 @@ export function PontBureau() {
   useEffect(() => {
     const v = (window as unknown as { sixBureau?: { version?: number } }).sixBureau?.version ?? 0;
     if (v >= 2) document.documentElement.dataset.barreOutils = '';
+  }, []);
+  // Menu de l'icône près de l'horloge (app de bureau, comme Claude) : forfait et limites lus ici, à la demande.
+  useEffect(() => {
+    const w = window as unknown as { sixBureau?: unknown; sixEtatForfait?: () => Promise<unknown> };
+    if (!w.sixBureau) return;
+    w.sixEtatForfait = async () => {
+      if (lireCompte().statut !== 'connecte') return { connecte: false };
+      const e = await lireEtatPremium();
+      if (!e) return null;
+      return {
+        connecte: true,
+        forfait: infosForfait(e.premium ? (e.forfait ?? 'plus') : 'gratuit').nom,
+        sansLimite: e.usage?.sansLimite ?? e.veille,
+        session: e.usage?.session ?? null,
+        semaine: e.usage?.semaine ?? null,
+      };
+    };
+    return () => {
+      delete w.sixEtatForfait;
+    };
   }, []);
   // La barre du haut de l'app de bureau cache ses boutons tant que la personne n'est pas connectée.
   useEffect(() => {

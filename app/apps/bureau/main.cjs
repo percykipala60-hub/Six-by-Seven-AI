@@ -146,24 +146,108 @@ function montrerFenetre() {
   fenetre.show();
   fenetre.focus();
 }
+/** Forfait et limites lus dans la page de Six (window.sixEtatForfait, PontBureau.tsx), gardés pour le menu. */
+let etatForfait = null;
+let etatForfaitLu = 0;
+async function lireEtatForfait() {
+  if (!appli) return;
+  const e = await Promise.race([
+    appli.webContents
+      .executeJavaScript('window.sixEtatForfait ? window.sixEtatForfait() : null')
+      .catch(() => null),
+    new Promise((r) => setTimeout(() => r(null), 3000)),
+  ]);
+  if (e && typeof e === 'object') {
+    etatForfait = e;
+    etatForfaitLu = Date.now();
+  }
+}
+/** « 8 déc., 23:50 ». */
+function dateCourte(ms) {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+function ilYA(ms) {
+  const min = Math.floor((Date.now() - ms) / 60_000);
+  if (min < 1) return 'Mis à jour à l’instant';
+  if (min < 60) return `Mis à jour il y a ${min} min`;
+  return `Mis à jour il y a ${Math.floor(min / 60)} h`;
+}
+/** Lignes du forfait, comme le menu de Claude (grisées : à lire, pas à cliquer). */
+function lignesForfait() {
+  const e = etatForfait;
+  const info = (label) => ({ label, enabled: false });
+  if (!e) return [info('Forfait : ouvrez Six pour le lire')];
+  if (!e.connecte) return [info('Non connecté')];
+  const l = [info(`Forfait ${e.forfait}`)];
+  if (e.sansLimite) l.push(info('Sans limite pour le moment'));
+  else {
+    if (e.session)
+      l.push(
+        info(
+          `Limite des 5 heures : ${e.session.part} %${e.session.fin ? ` · remise à zéro le ${dateCourte(e.session.fin)}` : ''}`,
+        ),
+      );
+    if (e.semaine)
+      l.push(
+        info(
+          `Chaque semaine · tous les modèles : ${e.semaine.part} % · remise à zéro le ${dateCourte(e.semaine.fin)}`,
+        ),
+      );
+  }
+  if (etatForfaitLu) l.push(info(ilYA(etatForfaitLu)));
+  return l;
+}
+/** Fenêtre recentrée sur l'écran principal, à sa taille de départ (perdue hors de l'écran, trop petite…). */
+function reinitialiserPosition() {
+  montrerFenetre();
+  if (!fenetre) return;
+  if (fenetre.isMaximized()) fenetre.unmaximize();
+  const zone = screen.getPrimaryDisplay().workArea;
+  const largeur = Math.min(1440, zone.width - 40);
+  const hauteur = Math.min(900, zone.height - 40);
+  fenetre.setBounds({
+    x: zone.x + Math.round((zone.width - largeur) / 2),
+    y: zone.y + Math.round((zone.height - hauteur) / 2),
+    width: largeur,
+    height: hauteur,
+  });
+}
+function menuIcone() {
+  return Menu.buildFromTemplate([
+    { label: 'Ouvrir Six', click: montrerFenetre },
+    { label: 'Réinitialiser la position de la fenêtre', click: reinitialiserPosition },
+    { type: 'separator' },
+    ...lignesForfait(),
+    { type: 'separator' },
+    {
+      label: 'Redémarrer Six',
+      click: () => {
+        quitter = true;
+        app.relaunch();
+        app.quit();
+      },
+    },
+    {
+      label: 'Quitter Six',
+      click: () => {
+        quitter = true;
+        app.quit();
+      },
+    },
+  ]);
+}
 function creerIcone() {
   if (icone) return;
   icone = new Tray(path.join(__dirname, 'icone.ico'));
   icone.setToolTip('Six');
-  icone.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: 'Ouvrir Six', click: montrerFenetre },
-      { type: 'separator' },
-      {
-        label: 'Quitter Six',
-        click: () => {
-          quitter = true;
-          app.quit();
-        },
-      },
-    ]),
-  );
   icone.on('click', montrerFenetre);
+  // Clic droit : le menu, avec le forfait et les limites relus à ce moment (3 s au plus).
+  icone.on('right-click', async () => {
+    await lireEtatForfait();
+    icone?.popUpContextMenu(menuIcone());
+  });
+  void lireEtatForfait();
 }
 /** Première fois que la fenêtre se cache : une bulle dit où Six est resté (une seule fois). */
 function prevenirArrierePlan() {
