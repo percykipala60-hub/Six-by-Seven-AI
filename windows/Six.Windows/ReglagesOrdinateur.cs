@@ -36,11 +36,20 @@ public static class ReglagesOrdinateur
             default:
                 throw new ArgumentException("Réglage inconnu.");
         }
-        return new { version = Version(), demarrage = LanceAuDemarrage(), eveil = _eveil, autorisations = ordinateur.Autorisations() };
+        return new
+        {
+            version = Version(),
+            demarrage = LanceAuDemarrage(),
+            eveil = _eveil,
+            autorisations = ordinateur.Autorisations(),
+            // État des mises à jour (MisesAJour.cs) : « telechargee » = installée à la fermeture de Six.
+            miseAJour = new { etat = MisesAJour.Etat, version = MisesAJour.NouvelleVersion },
+        };
     }
 
     private static string Version()
     {
+        if (MisesAJour.VersionInstallee is { } installee) return $"{installee} (Windows)";
         var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 1, 0);
         return $"{v.Major}.{v.Minor}.{v.Build} (Windows)";
     }
@@ -51,6 +60,19 @@ public static class ReglagesOrdinateur
     {
         using var cle = Registry.CurrentUser.OpenSubKey(CleDemarrage);
         return cle?.GetValue(NomDemarrage) as string == CommandeDemarrage;
+    }
+
+    /// <summary>Désinstallation : Six ne se lance plus au démarrage de Windows.</summary>
+    public static void RetirerDuDemarrage()
+    {
+        try
+        {
+            LancerAuDemarrage(false);
+        }
+        catch (Exception)
+        {
+            // registre inaccessible : rien d'autre à faire
+        }
     }
 
     private static void LancerAuDemarrage(bool oui)

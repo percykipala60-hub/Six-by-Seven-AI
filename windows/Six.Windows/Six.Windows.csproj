@@ -24,6 +24,9 @@
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Sans paquet MSIX, mais avec ses outils : la publication (installateur) emporte alors les ressources XAML
+         (Six.pri, *.xbf), sans quoi l'app publiée se ferme au lancement. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <!-- Par défaut : l'architecture de l'ordinateur qui construit (x64 ou ARM64). -->
@@ -34,8 +37,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <!-- Seulement les parties du Windows App SDK utiles à Six (WinUI, fenêtres, cycle de vie) : le paquet complet
+         ajoute ~45 Mo de bibliothèques d'IA (onnxruntime, DirectML) inutiles à l'installation. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

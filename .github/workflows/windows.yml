@@ -1,0 +1,96 @@
+name: Six pour Windows
+
+# Construit l'installateur de Six pour Windows (windows/Six.Windows) et le publie comme version GitHub, d'où l'app
+# installée se met à jour seule (Velopack, canal « windows », voir windows/Six.Windows/MisesAJour.cs).
+#
+# Publier une version : pousser une étiquette windows-vX.Y.Z (par exemple `git tag windows-v0.1.1 && git push origin
+# windows-v0.1.1`). Avant la toute première, la page en ligne doit déjà reconnaître l'app Windows (voir windows/README.md,
+# « Ordre de mise en ligne »).
+# À la main (Actions > Six pour Windows > Run workflow) : construit l'installateur sans rien publier.
+on:
+  push:
+    tags: ['windows-v*']
+  pull_request:
+    paths:
+      - 'windows/**'
+      - 'app/apps/bureau/ordinateur-windows.ps1'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DEPOT: https://github.com/${{ github.repository }}
+  # vpk vise une version plus ancienne de .NET : il tourne sur celle installée.
+  DOTNET_ROLL_FORWARD: Major
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  installateur:
+    name: Construire (et publier) l'installateur
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" == windows-v* ]]; then
+            v="${GITHUB_REF_NAME#windows-v}"
+            echo "publier=true" >> "$GITHUB_OUTPUT"
+          else
+            v="0.0.0-essai.${GITHUB_RUN_NUMBER}"
+            echo "publier=false" >> "$GITHUB_OUTPUT"
+          fi
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Version invalide : $v"; exit 1; }
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Outil Velopack
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Publier l'app (x64, autonome)
+        shell: bash
+        run: |
+          v="${{ steps.version.outputs.v }}"
+          dotnet publish windows/Six.Windows -c Release -r win-x64 --self-contained \
+            -p:Version="${v%%-*}" -p:InformationalVersion="$v" -o publier
+          # L'app publiée doit emporter ses ressources XAML et le module de contrôle de l'ordinateur.
+          test -f publier/Six.pri && test -f publier/ordinateur-windows.ps1 && test -f publier/Six.exe
+
+      # Versions déjà publiées : l'installateur de mise à jour n'envoie que la différence (delta).
+      - name: Versions précédentes
+        if: steps.version.outputs.publier == 'true'
+        run: vpk download github --repoUrl ${{ env.DEPOT }} --channel windows --token ${{ secrets.GITHUB_TOKEN }} -o versions
+        continue-on-error: true
+
+      - name: Installateur
+        run: >-
+          vpk pack --packId SixWindows --packVersion ${{ steps.version.outputs.v }} --packDir publier
+          --mainExe Six.exe --packTitle "Six pour Windows" --packAuthors "Six by Seven.AI"
+          --icon windows/Six.Windows/Assets/six.ico --channel windows -o versions
+
+      - name: Publier la version GitHub
+        if: steps.version.outputs.publier == 'true'
+        run: >-
+          vpk upload github --repoUrl ${{ env.DEPOT }} --channel windows --publish
+          --releaseName "Six pour Windows ${{ steps.version.outputs.v }}" --tag ${{ github.ref_name }}
+          --token ${{ secrets.GITHUB_TOKEN }} -o versions
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: six-pour-windows-${{ steps.version.outputs.v }}
+          path: |
+            versions/*Setup.exe
+            versions/*Portable.zip
+          retention-days: 14

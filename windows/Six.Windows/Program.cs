@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
+using Velopack;
 
 namespace Six.Windows;
 
@@ -14,6 +15,12 @@ public static class Program
     [STAThread]
     private static int Main()
     {
+        // Installation, mise à jour, désinstallation (Velopack) : à faire avant tout le reste ; ces étapes s'arrêtent
+        // d'elles-mêmes. À la désinstallation, Six ne se lance plus au démarrage de Windows.
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => ReglagesOrdinateur.RetirerDuDemarrage())
+            .Run();
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
         var principale = AppInstance.FindOrRegisterForKey(CleInstance);

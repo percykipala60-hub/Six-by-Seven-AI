@@ -42,6 +42,9 @@ public sealed partial class MainWindow : Window
         _fichiers = new Fichiers(WinRT.Interop.WindowNative.GetWindowHandle(this), _espace);
         _ = Voix.DemarrerAsync();
         Closed += (_, _) => Voix.Arreter();
+        // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
+        _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
+        Closed += (_, _) => MisesAJour.InstallerALaFermeture();
 
         // Contrôle de l'ordinateur par Six (Ordinateur.cs) : pastille pendant qu'il pilote, arrêt d'urgence partout.
         _ordinateur = new Ordinateur(Path.Combine(EtatFenetre.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);

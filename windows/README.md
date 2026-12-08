@@ -100,6 +100,29 @@ Version à distribuer (un dossier autonome, sans .NET à installer) :
 dotnet publish -c Release -r win-x64 -o publish\win-x64
 ```
 
+## Installer et mettre à jour
+
+Installateur et mises à jour par [Velopack](https://velopack.io) : `SixWindows-windows-Setup.exe` installe l'app pour
+la personne seule (sans droits d'administrateur) dans `%LOCALAPPDATA%\SixWindows`, avec le raccourci « Six pour
+Windows » (nom distinct de l'app Electron « Six », qui garde le sien) et une entrée dans Paramètres > Applications.
+L'identifiant est `SixWindows` et non `Six` : `%LOCALAPPDATA%\Six` garde les données de l'app (profil WebView2,
+autorisations) et une désinstallation l'effacerait.
+
+- **Publier une version** : `git tag windows-vX.Y.Z && git push origin windows-vX.Y.Z`. Le workflow
+  `.github/workflows/windows.yml` construit l'installateur (x64, autonome) et le publie comme version GitHub du dépôt
+  (canal `windows`). Sans étiquette (à la main ou sur une demande de fusion), il construit seulement l'installateur
+  (artefact du workflow).
+- **Mises à jour** (`MisesAJour.cs`) : 20 s après le lancement, l'app regarde les versions GitHub ; une nouvelle
+  version est téléchargée sans rien interrompre et installée à la fermeture de Six. Réglages : `miseAJour.etat`.
+- **À la main** : `dotnet publish windows/Six.Windows -c Release -r win-x64 --self-contained -o publier`, puis
+  `vpk pack --packId SixWindows --packVersion X.Y.Z --packDir publier --mainExe Six.exe --packTitle "Six pour
+  Windows" --icon windows/Six.Windows/Assets/six.ico --channel windows` (`dotnet tool install -g vpk` ;
+  `DOTNET_ROLL_FORWARD=Major` si seul .NET 11 est installé).
+- Pas encore signé : Windows SmartScreen avertit au premier lancement de l'installateur (« Informations
+  complémentaires » > « Exécuter quand même ») tant qu'il n'y a pas de certificat de signature de code.
+- `EnableMsixTooling` reste activé dans le projet : sans lui, la publication n'emporte pas les ressources XAML et
+  l'app publiée se ferme au lancement.
+
 ## Fichiers
 
 | Fichier | Rôle |
@@ -118,6 +141,7 @@ dotnet publish -c Release -r win-x64 -o publish\win-x64
 | `Six.Windows/EspaceLocal.cs` | espace de travail local (dossiers de l'ordinateur pour Six en ligne) |
 | `Six.Windows/Ordinateur.cs`, `AideOrdinateur.cs` | contrôle de l'ordinateur : protections, puis module `ordinateur-windows.ps1` |
 | `Six.Windows/Commandes.cs` | commandes PowerShell ou Python lancées par Six |
+| `Six.Windows/MisesAJour.cs` | mises à jour (Velopack, versions GitHub `windows-v*`) |
 | `Six.Windows/Pastille.cs` | pastille « Six utilise votre ordinateur » et arrêt d'urgence Ctrl+Alt+Échap |
 | `Six.Windows/Assets/six.ico` | icône (tirée de `app/apps/web/public/icon-512.png`) |
 
@@ -126,4 +150,4 @@ dotnet publish -c Release -r win-x64 -o publish\win-x64
 1. ~~Compléter le pont : chemin des fichiers joints, dictée locale, fichiers et dossiers, espace de travail local~~ (fait).
 2. Navigateur intégré de Cosinus (un second WebView2 posé sur la zone du volet).
 3. ~~Pilotage de l'ordinateur~~ (fait) ; terminal de Cosinus (`terminal.cjs`) et construction SolidWorks (`cao.cjs`).
-4. Installateur (MSIX signé ou programme d'installation) et mises à jour.
+4. ~~Installateur et mises à jour~~ (fait, Velopack) ; reste la signature de code (certificat) pour SmartScreen.
