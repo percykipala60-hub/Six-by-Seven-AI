@@ -295,14 +295,23 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
         {
           nom: 'naviguer',
           description:
-            'Pilote le navigateur interne de Six. Ouvre une URL, observe le texte et les éléments, clique un identifiant observé, remplit un champ, défile ou revient en arrière. Chaque résultat est une nouvelle observation : anciens identifiants périmés. Ne prétends jamais réussir sans vérifier le résultat.',
+            'Pilote le navigateur interne de Six. Ouvre une URL, observe le texte et les éléments, clique un identifiant observé, remplit un champ (valider « oui » appuie ensuite sur Entrée, pour lancer une recherche), appuie sur une touche (Entrée, Échap pour fermer une fenêtre, Tab, flèches, Page suivante), défile ou revient en arrière. Chaque résultat est une nouvelle observation : anciens identifiants périmés. Ne prétends jamais réussir sans vérifier le résultat.',
           parametres: {
             type: 'object' as const,
             properties: {
               action: {
                 type: 'string' as const,
                 description: 'Action à réaliser',
-                enum: ['ouvrir', 'observer', 'cliquer', 'remplir', 'retour', 'avant', 'defiler'],
+                enum: [
+                  'ouvrir',
+                  'observer',
+                  'cliquer',
+                  'remplir',
+                  'touche',
+                  'retour',
+                  'avant',
+                  'defiler',
+                ],
               },
               url: { type: 'string' as const, description: 'URL publique pour ouvrir' },
               element: {
@@ -310,6 +319,26 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
                 description: 'Identifiant exact de la dernière observation pour cliquer ou remplir',
               },
               texte: { type: 'string' as const, description: 'Texte à saisir' },
+              valider: {
+                type: 'string' as const,
+                description: 'Avec remplir : « oui » appuie sur Entrée après la saisie',
+                enum: ['oui', 'non'],
+              },
+              touche: {
+                type: 'string' as const,
+                description: 'Touche à presser (action touche)',
+                enum: [
+                  'Entree',
+                  'Echap',
+                  'Tab',
+                  'Haut',
+                  'Bas',
+                  'Gauche',
+                  'Droite',
+                  'PageSuivante',
+                  'PagePrecedente',
+                ],
+              },
               direction: {
                 type: 'string' as const,
                 description: 'Direction du défilement',

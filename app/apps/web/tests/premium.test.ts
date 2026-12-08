@@ -9,6 +9,7 @@ vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
 
   // Aucun appel réseau dans les tests : premium et crédits lus comme absents.
   finPremium: async () => null,
+  lirePremium: async () => ({ jusquA: null, forfait: null }),
   listerPaiements: async () => [],
   lireCreditsCompte: async () => ({ solde: 0, actif: true }),
 }));

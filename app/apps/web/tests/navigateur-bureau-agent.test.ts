@@ -76,4 +76,30 @@ describe("Six en ligne pilote le navigateur de l'app de bureau", () => {
     const agir = navigateurDuBureau(async () => 'Action non accomplie : Navigateur indisponible.');
     await expect(agir({ action: 'observer' })).rejects.toThrow('Navigateur indisponible.');
   });
+  it('remplit la recherche puis appuie sur Entrée, et presse une touche autorisée', async () => {
+    const demander = vi.fn(async () => observation);
+    const agir = navigateurDuBureau(demander);
+    await agir({ action: 'observer' });
+    await agir({ action: 'remplir', element: 'c3', texte: 'météo Kinshasa', valider: 'oui' });
+    expect(demander).toHaveBeenLastCalledWith({
+      action: 'navigateur-agent',
+      geste: 'remplir',
+      element: 'c3',
+      texte: 'météo Kinshasa',
+      valider: true,
+    });
+    await agir({ action: 'touche', touche: 'Echap' });
+    expect(demander).toHaveBeenLastCalledWith({
+      action: 'navigateur-agent',
+      geste: 'touche',
+      touche: 'Echap',
+    });
+  });
+
+  it('refuse une touche hors liste (aucun raccourci)', async () => {
+    const demander = vi.fn(async () => observation);
+    const agir = navigateurDuBureau(demander);
+    await expect(agir({ action: 'touche', touche: 'Ctrl+W' })).rejects.toThrow(/non autorisée/);
+    expect(demander).not.toHaveBeenCalled();
+  });
 });

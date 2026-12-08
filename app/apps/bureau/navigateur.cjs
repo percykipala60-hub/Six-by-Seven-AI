@@ -87,7 +87,35 @@ const scriptViser = (id, champ) => `(() => {
   const b = el.getBoundingClientRect();
   return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
 })()`;
-const GESTES_AGENT = ['ouvrir', 'observer', 'cliquer', 'remplir', 'retour', 'avant', 'defiler'];
+const GESTES_AGENT = [
+  'ouvrir',
+  'observer',
+  'cliquer',
+  'remplir',
+  'touche',
+  'retour',
+  'avant',
+  'defiler',
+];
+// Touches que Six peut presser dans la page (noms reçus → codes Electron) ; jamais de raccourci (Ctrl, Alt).
+const TOUCHES_AGENT = {
+  Entree: 'Return',
+  Echap: 'Escape',
+  Tab: 'Tab',
+  Haut: 'Up',
+  Bas: 'Down',
+  Gauche: 'Left',
+  Droite: 'Right',
+  PageSuivante: 'PageDown',
+  PagePrecedente: 'PageUp',
+};
+
+/** Une vraie touche du clavier dans la page (comme la personne l'appuierait). */
+function presser(w, code) {
+  w.sendInputEvent({ type: 'keyDown', keyCode: code });
+  if (code === 'Return') w.sendInputEvent({ type: 'char', keyCode: '\r' });
+  w.sendInputEvent({ type: 'keyUp', keyCode: code });
+}
 
 // Sélection en direct (voir selectionner) : monde isolé propre à Six, et ses scripts.
 const MONDE_SELECTION = 1617;
@@ -889,6 +917,11 @@ function creerNavigateur(ctx) {
     } else if (geste === 'remplir') {
       await viser(true);
       await w.insertText(String(c.texte ?? '').slice(0, 500));
+      if (c.valider === true) presser(w, 'Return');
+    } else if (geste === 'touche') {
+      const code = TOUCHES_AGENT[c.touche];
+      if (!code) throw new Error('Touche non autorisée.');
+      presser(w, code);
     } else if (geste === 'retour') {
       if (w.navigationHistory.canGoBack()) w.navigationHistory.goBack();
     } else if (geste === 'avant') {

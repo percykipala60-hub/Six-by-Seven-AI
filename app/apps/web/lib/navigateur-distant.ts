@@ -552,9 +552,26 @@ async function curseurAuMilieu(page: Page, texte: string) {
   await montrerCurseur(page, p.x, p.y, texte);
 }
 
+/** Touches que Six peut presser dans la page (noms reçus → touches Playwright) ; jamais de raccourci. */
+const TOUCHES_PAGE: Record<string, string> = {
+  Entree: 'Enter',
+  Echap: 'Escape',
+  Tab: 'Tab',
+  Haut: 'ArrowUp',
+  Bas: 'ArrowDown',
+  Gauche: 'ArrowLeft',
+  Droite: 'ArrowRight',
+  PageSuivante: 'PageDown',
+  PagePrecedente: 'PageUp',
+};
+
 export async function agirAgent(session: string | undefined, args: Record<string, unknown>) {
   const action = String(args.action || 'observer');
-  if (!['ouvrir', 'observer', 'cliquer', 'remplir', 'retour', 'avant', 'defiler'].includes(action))
+  if (
+    !['ouvrir', 'observer', 'cliquer', 'remplir', 'touche', 'retour', 'avant', 'defiler'].includes(
+      action,
+    )
+  )
     throw new Error('Action navigateur inconnue.');
   if (action !== 'ouvrir' && (!session || !etat.onglets.has(session)))
     throw new Error('Aucun onglet actif. Ouvrez une URL publique avant de continuer.');
@@ -583,12 +600,18 @@ export async function agirAgent(session: string | undefined, args: Record<string
         throw new Error('Seuls les champs de texte non sensibles sont accessibles.');
       await curseurSurElement(page, repere.element, 'Écrit');
       await repere.element.fill(String(args.texte || '').slice(0, 500), { timeout: 5000 });
+      if (args.valider === 'oui' || args.valider === true)
+        await repere.element.press('Enter', { timeout: 5000 });
     } else {
       if (CLIC_ENGAGEANT.test(repere.nom))
         throw new Error('Action engageante : laisse la personne effectuer ce clic dans le volet.');
       await curseurSurElement(page, repere.element, 'Clique');
       await repere.element.click({ timeout: 5000 });
     }
+  } else if (action === 'touche') {
+    const code = TOUCHES_PAGE[String(args.touche ?? '')];
+    if (!code) throw new Error('Touche non autorisée.');
+    await page.keyboard.press(code);
   } else if (action === 'retour')
     await page.goBack({ waitUntil: 'domcontentloaded', timeout: 15000 });
   else if (action === 'avant')
