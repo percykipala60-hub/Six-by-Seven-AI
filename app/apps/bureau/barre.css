@@ -76,6 +76,18 @@ button {
   opacity: 0.35;
   cursor: default;
 }
+.bouton:active:not(:disabled),
+.espace:active {
+  /* Appui visible, comme dans Claude : fond plus marqué et léger enfoncement. */
+  background: var(--actif);
+  transform: scale(0.94);
+}
+.bouton,
+.espace {
+  transition:
+    background-color 0.12s,
+    transform 0.08s;
+}
 .bouton[aria-pressed='true'] {
   background: var(--actif);
   color: var(--texte);

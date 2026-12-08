@@ -574,7 +574,9 @@ async function lireTheme() {
   theme = t;
   if (!change) return;
   try {
-    if (t.fond && t.texte) fenetre.setTitleBarOverlay({ color: t.fond, symbolColor: t.texte });
+    // Fond transparent (la barre de Six est dessous) : Windows dessine alors le survol et l'appui des boutons
+    // réduire / agrandir / fermer ; avec un fond opaque, Electron les rend invisibles.
+    if (t.texte) fenetre.setTitleBarOverlay({ color: '#00000000', symbolColor: t.texte });
   } catch {
     /* couleur non reconnue par Windows : on garde la précédente */
   }
@@ -693,7 +695,7 @@ function creerFenetre() {
     backgroundColor: '#11141c',
     // Pas de barre Windows : la barre de Six (barre.html) la remplace ; Windows garde ses trois boutons à droite.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#11141c', symbolColor: '#e8ecf5', height: BARRE },
+    titleBarOverlay: { color: '#00000000', symbolColor: '#e8ecf5', height: BARRE },
     webPreferences: {
       preload: path.join(__dirname, 'barre-preload.cjs'),
       sandbox: true,
