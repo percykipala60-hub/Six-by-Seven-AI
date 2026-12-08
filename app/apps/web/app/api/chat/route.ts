@@ -462,7 +462,14 @@ async function traiterChat(
           return p ? resumeCao(p, d) : 'SolidWorks n’a pas pu construire cette pièce ici.';
         },
       };
-    if (!envoyer || !ordinateurPermis || !compte || !lireEnv('ANTHROPIC_API_KEY')) return undefined;
+    if (
+      !envoyer ||
+      !ordinateurPermis ||
+      parsed.data.cao !== true ||
+      !compte ||
+      !lireEnv('ANTHROPIC_API_KEY')
+    )
+      return undefined;
     return {
       modeliser: async (d: string) => {
         let raison = '';

@@ -54,6 +54,7 @@ import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
 import { lirePartage, mettreAJourPartage, partageDeDiscussion, retenirPartage } from '@/lib/cloud';
 import {
+  caoIntegree,
   estBureau,
   navigateurIntegre,
   ouvrirVSCodeBureau,
@@ -1632,6 +1633,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               ...(fournisseurExplicite ? { fournisseur: fournisseurExplicite } : {}),
               ...(preferences ? { preferences } : {}),
               ...(ordinateurDispo ? { ordinateur: true } : {}),
+              ...(ordinateurDispo && caoIntegree() ? { cao: true } : {}),
               ...(!sixtouch && projetId ? { projetId } : {}),
               ...(!sixtouch && appelActif.current ? { vocal: true } : {}),
               ...(navigateurChat

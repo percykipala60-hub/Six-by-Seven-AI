@@ -92,6 +92,14 @@ export function navigateurIntegre(): boolean {
   return Boolean(pont?.navigateur);
 }
 
+/**
+ * L'app construit les pièces SolidWorks par code (cao.cjs de l'app Electron). Six pour Windows ne le fait pas :
+ * là, Six utilise SolidWorks avec le contrôle de l'ordinateur, comme n'importe quelle application.
+ */
+export function caoIntegree(): boolean {
+  return estElectron();
+}
+
 /** Six pour Windows (application native, windows/). */
 export function estAppWindows(): boolean {
   return pontOrdinateur()?.app === 'windows';
