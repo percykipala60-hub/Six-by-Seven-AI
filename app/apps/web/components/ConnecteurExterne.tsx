@@ -34,7 +34,11 @@ export const connecteursExternes = [
     aide: 'Voir vos projets Vercel',
     jetons: 'https://vercel.com/account/tokens',
   },
-  { service: 'drive', nom: 'Google Drive', aide: 'Voir le nom de vos fichiers Drive' },
+  {
+    service: 'drive',
+    nom: 'Google Drive',
+    aide: 'Voir les fichiers que Six a créés dans votre Drive',
+  },
   {
     service: 'gmail',
     nom: 'Gmail, Docs et Slides',

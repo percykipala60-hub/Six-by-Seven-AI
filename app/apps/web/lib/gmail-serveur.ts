@@ -75,7 +75,9 @@ export function debutGmail(
     client_id: client,
     redirect_uri: gmailRetour,
     response_type: 'code',
-    scope: service === 'drive' ? 'https://www.googleapis.com/auth/drive.metadata.readonly' : scope,
+    // Drive : seulement les fichiers créés par Six ou ouverts avec lui (drive.file, autorisation non sensible).
+    // drive.metadata.readonly (toute la liste du Drive) est « restreinte » chez Google : audit de sécurité payant.
+    scope: service === 'drive' ? 'https://www.googleapis.com/auth/drive.file' : scope,
     access_type: 'offline',
     include_granted_scopes: 'true',
     prompt: 'consent',

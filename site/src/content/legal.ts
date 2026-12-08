@@ -13,7 +13,7 @@ export type LegalPage = {
 
 export const legalMeta = {
   eyebrow: "Informations légales",
-  updated: "Dernière mise à jour : 25 novembre 2026",
+  updated: "Dernière mise à jour : 8 décembre 2026",
   otherPages: "Autres documents",
   back: "Retour à l'accueil",
   manageCookies: "Gérer mes cookies",
@@ -184,7 +184,23 @@ export const legalPages: LegalPage[] = [
         ],
       },
       {
-        title: "7. Durée de conservation",
+        title: "7. Comptes Google connectés (Gmail, Docs, Slides, Drive)",
+        body: [
+          "Si vous connectez votre compte Google dans les plug-ins de Six, Six reçoit seulement les autorisations nécessaires à ce que vous lui demandez :",
+          {
+            list: [
+              "Gmail (envoi seulement) : envoyer un e-mail que vous avez demandé et relu, depuis votre adresse. Six ne lit jamais vos e-mails.",
+              "Google Docs et Google Slides : créer ou modifier le document ou la présentation que vous avez demandé.",
+              "Google Drive (fichiers de Six seulement) : voir et ouvrir les fichiers que Six a créés ou que vous avez ouverts avec lui. Six n'a pas accès au reste de votre Drive.",
+              "Votre adresse électronique Google : savoir quel compte est connecté.",
+            ],
+          },
+          "Les données reçues des API Google servent uniquement à faire ce que vous demandez, au moment où vous le demandez. Elles ne sont ni vendues, ni utilisées pour de la publicité, ni pour entraîner des modèles d'intelligence artificielle, et ne sont pas conservées sur nos serveurs au-delà de la tâche. Le jeton d'accès est conservé chiffré pour votre compte ; vous pouvez le retirer à tout moment dans les plug-ins de Six ou sur myaccount.google.com/permissions.",
+          "L'utilisation et le transfert vers toute autre application des informations reçues des API Google respectent les Règles relatives aux données utilisateur des services d'API Google (Google API Services User Data Policy), y compris les exigences d'utilisation limitée (Limited Use).",
+        ],
+      },
+      {
+        title: "8. Durée de conservation",
         body: [
           {
             list: [
@@ -197,26 +213,26 @@ export const legalPages: LegalPage[] = [
         ],
       },
       {
-        title: "8. Prestataires",
+        title: "9. Prestataires",
         body: [
-          "Le service s'appuie sur des prestataires qui traitent uniquement les données nécessaires à leur prestation : hébergement du site et de l'application (DigitalOcean, serveur situé à Francfort), nom de domaine (Cloudflare), comptes (Supabase, Paris), envoi des e-mails de connexion (Resend), intelligence artificielle (Anthropic, OpenAI) et cartes (OpenStreetMap). Vos données ne sont jamais cédées à des tiers à des fins commerciales.",
+          "Le service s'appuie sur des prestataires qui traitent uniquement les données nécessaires à leur prestation : hébergement du site et de l'application (DigitalOcean, serveur situé à Francfort), nom de domaine (Cloudflare), comptes (Supabase, Paris), envoi des e-mails de connexion (Resend), intelligence artificielle (Anthropic, OpenAI), cartes (OpenStreetMap) et, si vous connectez votre compte Google, Google (Gmail, Docs, Slides, Drive). Vos données ne sont jamais cédées à des tiers à des fins commerciales.",
         ],
       },
       {
-        title: "9. Transferts de données",
+        title: "10. Transferts de données",
         body: [
-          "Certains prestataires sont établis aux États-Unis (intelligence artificielle, mesure d'audience du site). Le texte transmis aux prestataires d'intelligence artificielle est masqué dans Responsive ; dans le Chat et Cosinus, il est transmis tel que vous l'écrivez (voir la partie 6).",
+          "Certains prestataires sont établis aux États-Unis (intelligence artificielle, mesure d'audience du site et Google, si vous connectez votre compte Google). Le texte transmis aux prestataires d'intelligence artificielle est masqué dans Responsive ; dans le Chat et Cosinus, il est transmis tel que vous l'écrivez (voir la partie 6).",
         ],
       },
       {
-        title: "10. Sécurité des données",
+        title: "11. Sécurité des données",
         body: [
           "Seven.AI met en œuvre des mesures techniques et organisationnelles appropriées pour protéger vos données : chiffrement des échanges (HTTPS), restriction des accès aux seules personnes habilitées, protection des sauvegardes.",
           "Aucun système n'étant totalement infaillible, Seven.AI s'engage à vous informer dans les meilleurs délais de toute violation de données susceptible de vous concerner.",
         ],
       },
       {
-        title: "11. Vos droits",
+        title: "12. Vos droits",
         body: [
           "Conformément à la réglementation applicable en matière de protection des données personnelles, vous disposez des droits suivants :",
           {
@@ -232,13 +248,13 @@ export const legalPages: LegalPage[] = [
         ],
       },
       {
-        title: "12. Cookies et traceurs",
+        title: "13. Cookies et traceurs",
         body: [
           "Le présent site utilise des cookies strictement nécessaires à son fonctionnement et, sous réserve de votre consentement, des cookies de mesure d'audience et de traduction. Leur fonctionnement est détaillé dans notre politique cookies.",
         ],
       },
       {
-        title: "13. Modification de la présente politique",
+        title: "14. Modification de la présente politique",
         body: [
           "Seven.AI se réserve le droit de modifier la présente politique. Toute modification substantielle vous sera notifiée dans l'application ou sur le présent site avant son entrée en vigueur.",
         ],

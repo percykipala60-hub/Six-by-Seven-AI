@@ -61,7 +61,7 @@ Autres réglages liés : `GMAIL_REDIRECT_URI` (une des adresses ci-dessus), `GMA
 - `app/api/gmail/route.ts` (démarrer, état, ticket, déconnecter) et `app/api/gmail/retour/route.ts` (retour de Google ; trace `[google]` dans les journaux en cas d'échec).
 - `lib/google-serveur.ts` (envoi Gmail, création Docs/Slides), `app/api/google/route.ts` (actions après le clic), `lib/google-outils.ts` (lecture du brouillon, Markdown → Docs/Slides), `lib/google-lien.ts`, `lib/google-client.ts` (relier Google depuis le web, le bureau ou l'app native).
 - `components/CarteGoogle.tsx` (cartes « Brouillon Gmail », Google Docs, Google Slides), `components/ConnecteurExterne.tsx` (Réglages > Plug-ins > Gmail, Docs et Slides), `lib/prompt.ts` (consignes à l'IA : blocs `brouillon-gmail`, `google-doc`, `google-slides`).
-- Google Drive (connecteur plus ancien, lecture des noms de fichiers) : même client, niveau `drive.metadata.readonly`, `app/api/connecteurs/[service]/route.ts`.
+- Google Drive (connecteur) : même client, niveau `drive.file` depuis le 08/12/2026 (avant : `drive.metadata.readonly`, autorisation « restreinte » qui imposait un audit payant) ; `app/api/connecteurs/[service]/route.ts`. Textes de validation : `app/docs/validation-google.md`.
 - Supabase : table `six_gmail` (autorisation chiffrée par compte), `app/setup_gmail_supabase.sql`.
 
 **Pour quitter Google Cloud ou changer de projet** : créer le nouveau projet, réactiver les 4 API, refaire Branding + niveaux d'accès, recréer les deux clients (mêmes adresses de retour), mettre le nouveau client « Six web » dans Supabase, les nouvelles valeurs `GMAIL_*` sur le serveur et en local, redéployer. Les personnes devront relier Google de nouveau (les anciennes autorisations ne passent pas d'un projet à l'autre).
