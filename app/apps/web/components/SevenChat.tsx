@@ -2136,11 +2136,20 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         if (fichier.size > (estVideo ? MAX_VIDEO : MAX_FICHIER))
           throw new Error(`le fichier dépasse ${estVideo ? '500' : '50'} Mo.`);
         const nom = fichier.webkitRelativePath || fichier.name;
-        if (estImage)
-          nouvelles.push({ ...(await lireImage(fichier)), nom, ...(chemin ? { chemin } : {}) });
-        else if (estVideo)
-          nouvelles.push({ ...(await lireVideo(fichier)), nom, ...(chemin ? { chemin } : {}) });
-        else {
+        // Photos et vidéos : comme tout fichier, l'original est gardé dans le stockage privé du compte (50 Mo au
+        // plus) ; Six lit l'aperçu, la personne rouvre l'original depuis la conversation, sur tous ses appareils.
+        if (estImage || estVideo) {
+          const [lue, stockage] = await Promise.all([
+            estImage ? lireImage(fichier) : lireVideo(fichier),
+            televerserPiece(fichier, fichier.name),
+          ]);
+          nouvelles.push({
+            ...lue,
+            nom,
+            ...(chemin ? { chemin } : {}),
+            ...(stockage ? { stockage } : {}),
+          });
+        } else {
           const estPdf = fichier.type === 'application/pdf' || /\.pdf$/i.test(fichier.name);
           const estDocx = /\.docx$/i.test(fichier.name);
           // Tout type de fichier est accept\u00E9. Six lit le texte qu'il peut (PDF, Word, PowerPoint, texte) ; pour les

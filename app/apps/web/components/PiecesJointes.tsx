@@ -31,7 +31,12 @@ export function PiecesJointes({
   enLecture?: number;
 }) {
   // Clic sur une image : elle s'ouvre en grand, par-dessus tout (croix ou Échap pour fermer).
-  const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
+  const [zoom, setZoom] = useState<{
+    src: string;
+    alt: string;
+    stockage?: string;
+    nom?: string;
+  } | null>(null);
   useEffect(() => {
     if (!zoom) return;
     const echap = (e: KeyboardEvent) => {
@@ -61,6 +66,21 @@ export function PiecesJointes({
             />
             {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL) */}
             <img src={zoom.src} alt={zoom.alt} />
+            {zoom.stockage && (
+              <button
+                type="button"
+                className="zoom-original"
+                onClick={() => {
+                  const { stockage, nom } = zoom;
+                  if (stockage)
+                    void import('@/lib/remote-fichiers').then((m) =>
+                      m.ouvrirPiece(stockage, nom ?? 'image'),
+                    );
+                }}
+              >
+                Ouvrir l’original
+              </button>
+            )}
             <button
               type="button"
               className="zoom-fermer"
@@ -85,11 +105,22 @@ export function PiecesJointes({
               <button
                 type="button"
                 className="piece-zoom"
-                aria-label={`Agrandir ${p.nom}`}
-                title="Agrandir"
-                onClick={() =>
-                  p.apercu && setZoom({ src: p.apercu, alt: `${LIBELLE[p.genre]} : ${p.nom}` })
+                aria-label={
+                  p.genre === 'video' && p.stockage ? `Lire ${p.nom}` : `Agrandir ${p.nom}`
                 }
+                title={p.genre === 'video' && p.stockage ? 'Lire la vidéo' : 'Agrandir'}
+                onClick={() => {
+                  // Vidéo gardée dans le compte : elle se lit en entier ; photo : agrandie, avec son original.
+                  const s = p.stockage;
+                  if (p.genre === 'video' && s)
+                    void import('@/lib/remote-fichiers').then((m) => m.ouvrirPiece(s, p.nom));
+                  else if (p.apercu)
+                    setZoom({
+                      src: p.apercu,
+                      alt: `${LIBELLE[p.genre]} : ${p.nom}`,
+                      ...(s ? { stockage: s, nom: p.nom } : {}),
+                    });
+                }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL) */}
                 <img src={p.apercu} alt={`${LIBELLE[p.genre]} : ${p.nom}`} />
