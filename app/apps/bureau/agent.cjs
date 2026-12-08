@@ -140,6 +140,14 @@ function reponsePropre(texte) {
  */
 const EXT_LIVRES =
   'docx|doc|pdf|pptx|xlsx|xls|csv|md|txt|html|png|jpe?g|svg|sldprt|sldasm|slddrw|stl|step|stp|blend|obj|glb|zip';
+/** Programme du SDK de Claude dans le .exe construit (absent avec `electron .` : le SDK le trouve lui-même). */
+function executableSdk() {
+  const r = process.resourcesPath;
+  if (!r) return null;
+  const exe = path.join(r, 'claude', process.platform === 'win32' ? 'claude.exe' : 'claude');
+  return require('node:fs').existsSync(exe) ? exe : null;
+}
+
 function fichiersNommes(texte, dossier, existe = require('node:fs').existsSync) {
   const motif = new RegExp(`[A-Za-z]:[\\\\/][^\\s\`"*<>|]+?\\.(?:${EXT_LIVRES})(?![\\w.])`, 'gi');
   const base = path.resolve(dossier || '.');
@@ -554,6 +562,8 @@ function creerAgent(ctx) {
           ...(reprise ? { resume: reprise } : {}),
           // Aucun réglage de l'ordinateur (ni ceux d'un autre outil) : Six seulement.
           settingSources: [],
+          // Dans le .exe : le programme du SDK est emporté à part (resources/claude, electron-builder.config.cjs).
+          ...(executableSdk() ? { pathToClaudeCodeExecutable: executableSdk() } : {}),
           permissionMode: MODES[conduite] || 'acceptEdits',
           canUseTool: (nom, entree, options) =>
             permission(nom, entree, options, conduite || 'auto'),

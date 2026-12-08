@@ -60,6 +60,9 @@ let espaceLocal = null;
 // Windows : nom de l'app sur ses notifications (en développement, Windows exige le chemin de l'exécutable).
 if (process.platform === 'win32')
   app.setAppUserModelId(app.isPackaged ? 'com.six.app' : process.execPath);
+// Le .exe et `electron .` sont la même app : mêmes données (connexion, profils, environnements, accords), dans le
+// dossier de `electron .` (%APPDATA%\@six\bureau), au lieu d'un dossier « Six » à part pour le .exe.
+if (app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), '@six', 'bureau'));
 const instancePrincipale = app.requestSingleInstanceLock();
 const profils = instancePrincipale ? require('./profils.cjs').preparerProfils(ORIGINE_APP) : null;
 // ---------- Accord du micro ----------
@@ -91,8 +94,25 @@ let moteurVocal = null;
 const URL_VOIX = 'http://127.0.0.1:8765';
 const LANGUES_VOIX = new Set(['fr', 'en', 'es', 'de', 'zh', 'ln', 'sw', 'auto']);
 
+/**
+ * Dossier du projet Six (moteur vocal local dans .local-tools). Lancé avec `electron .` : trois dossiers au-dessus.
+ * Dans le .exe construit sur cet ordinateur : le chemin noté à la construction (resources/racine-projet.json).
+ */
+function racineProjet() {
+  if (!app.isPackaged) return path.resolve(__dirname, '../../..');
+  try {
+    const r = JSON.parse(
+      readFileSync(path.join(process.resourcesPath, 'racine-projet.json'), 'utf8'),
+    ).racine;
+    return typeof r === 'string' && path.isAbsolute(r) ? r : null;
+  } catch {
+    return null;
+  }
+}
+
 async function demarrerMoteurVocal() {
-  const racine = path.resolve(__dirname, '../../..');
+  const racine = racineProjet();
+  if (!racine) return;
   const python = path.join(racine, '.local-tools/voice/Scripts/python.exe');
   if (!existsSync(python)) return;
   try {
