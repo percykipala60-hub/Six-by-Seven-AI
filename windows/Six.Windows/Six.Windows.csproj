@@ -49,6 +49,9 @@
     <Content Include="Assets\six.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\six-512.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Module bas niveau du contrôle de l'ordinateur, partagé avec l'app Electron (une seule source). -->
+    <!-- Interface de Six embarquée (export de apps/web : node app/apps/web/scripts/interface-bureau.mjs). Absente :
+         l'app charge l'interface depuis le site, comme avant. -->
+    <Content Include="..\..\app\apps\web\out-interface\**\*" Link="interface\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\app\apps\bureau\ordinateur-windows.ps1" Link="ordinateur-windows.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

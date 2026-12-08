@@ -19,6 +19,11 @@ const config = {
   agentRules: false, // Next ne génère plus AGENTS.md/CLAUDE.md dans le dossier
   // Build autonome seulement pour Docker (NEXT_OUTPUT=standalone).
   ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone' as const } : {}),
+  // Interface embarquée dans Six pour Windows (scripts/interface-bureau.mjs) : pages et fichiers statiques seulement,
+  // l'API reste sur le serveur.
+  ...(process.env.NEXT_OUTPUT === 'export'
+    ? { output: 'export' as const, distDir: '.next-interface', images: { unoptimized: true } }
+    : {}),
   // Le Chat s'appelait /seven-ai, Cosinus s'appelait SixTouch (/sixtouch) : les anciens liens (raccourcis iPhone,
   // favoris) y mènent toujours.
   async redirects() {

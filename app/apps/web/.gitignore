@@ -5,3 +5,8 @@ node_modules
 next-env.d.ts
 *.tsbuildinfo
 public/ocr
+
+# Interface embarquée de Six pour Windows (scripts/interface-bureau.mjs)
+.next-interface
+out-interface
+.interface-de-cote

@@ -21,6 +21,7 @@ namespace Six.Windows;
 public sealed partial class MainWindow : Window
 {
     private readonly Uri _app = Navigation.AdresseApp();
+    private Interface? _interface;
     private readonly ConnexionNavigateur _connexion = new();
     private readonly EspaceLocal _espace;
     private readonly Fichiers _fichiers;
@@ -129,6 +130,16 @@ public sealed partial class MainWindow : Window
             CoreWebView2WebResourceContext.All,
             CoreWebView2WebResourceRequestSourceKinds.All);
         c.WebResourceRequested += SurRequeteEspace;
+        // Interface de Six embarquée dans l'app (Interface.cs) : servie depuis le .exe, l'API reste en ligne.
+        _interface = new Interface(_app);
+        if (_interface.Disponible)
+        {
+            c.AddWebResourceRequestedFilter(
+                _interface.Filtre,
+                CoreWebView2WebResourceContext.All,
+                CoreWebView2WebResourceRequestSourceKinds.All);
+            c.WebResourceRequested += SurRequeteInterface;
+        }
         _pont = new Pont(c, _app, ExecuterAsync);
         await _pont.InstallerAsync();
 
@@ -183,6 +194,21 @@ public sealed partial class MainWindow : Window
             : null;
 
     /// <summary>Requête de la page vers l'espace de travail local : servie par l'app, jamais par le réseau.</summary>
+    private void SurRequeteInterface(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var r = e.Request;
+        var rsc = r.Headers.Contains("RSC") && r.Headers.GetHeader("RSC") == "1";
+        if (_interface?.Fichier(r.Method, r.Uri, rsc) is not { } fichier) return; // réseau
+        try
+        {
+            e.Response = _interface.Reponse(sender.Environment, fichier);
+        }
+        catch
+        {
+            /* fichier illisible : le réseau prend le relais */
+        }
+    }
+
     private async void SurRequeteEspace(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
         var requete = e.Request;

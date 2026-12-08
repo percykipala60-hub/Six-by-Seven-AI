@@ -1,14 +1,12 @@
-import { TravailPage } from '@/components/Travail';
+import { Suspense } from 'react';
+import { TravailSelonAdresse } from '@/components/Travail';
 export const metadata = { title: 'Tâches planifiées — Six', robots: 'noindex, nofollow' };
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ projet?: string }>;
-}) {
-  const { projet } = await searchParams;
+export default function Page() {
   return (
     <div className="app">
-      <TravailPage onglet="taches" projetId={projet} />
+      <Suspense fallback={null}>
+        <TravailSelonAdresse onglet="taches" />
+      </Suspense>
     </div>
   );
 }

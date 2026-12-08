@@ -2,7 +2,7 @@
 import { cleHistorique } from '@/lib/historique-compte';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { Artefacts } from './Artefacts';
 import { Icon, type IconName } from './Icon';
@@ -76,6 +76,15 @@ const etatTache = (t: Tache) =>
         ? 'En pause'
         : 'Programmée';
 const REPETITION = { unique: 'Une seule fois', '24h': 'Chaque jour', '7j': 'Chaque semaine' };
+
+/**
+ * Projets ou tâches, avec le projet lu dans l'adresse (?projet=…) côté navigateur : la page reste statique, donc aussi
+ * dans l'interface embarquée de Six pour Windows. À placer dans un Suspense.
+ */
+export function TravailSelonAdresse({ onglet }: { onglet: 'projets' | 'taches' }) {
+  const projet = useSearchParams().get('projet') ?? undefined;
+  return <TravailPage key={projet ?? ''} onglet={onglet} projetId={projet} />;
+}
 
 export function TravailPage({
   onglet,
