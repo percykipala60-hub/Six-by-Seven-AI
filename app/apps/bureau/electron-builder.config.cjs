@@ -37,12 +37,44 @@ module.exports = {
     target: [{ target: 'nsis', arch: ['x64'] }],
     icon: path.join(__dirname, '..', '..', '..', 'windows', 'Six.Windows', 'Assets', 'six.ico'),
   },
+  // Installateur comme les autres applications Windows : assistant en français (pour moi seulement ou pour tous,
+  // dossier au choix), Six dans le menu Démarrer (à épingler à la barre des tâches) et sur le Bureau, désinstallation
+  // depuis Paramètres > Applications. Une nouvelle version s'installe par-dessus l'ancienne.
   nsis: {
-    oneClick: true,
-    perMachine: false, // installé pour la personne, sans droits d'administrateur
+    oneClick: false,
+    perMachine: false, // proposé « pour moi seulement » (sans droits d'administrateur) ou « pour tous »
+    allowElevation: true,
+    allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
+    menuCategory: false,
     shortcutName: 'Six',
+    uninstallDisplayName: 'Six',
+    runAfterFinish: true,
+    deleteAppDataOnUninstall: false, // les données (connexion, environnements) restent après une désinstallation
+    installerIcon: path.join(
+      __dirname,
+      '..',
+      '..',
+      '..',
+      'windows',
+      'Six.Windows',
+      'Assets',
+      'six.ico',
+    ),
+    uninstallerIcon: path.join(
+      __dirname,
+      '..',
+      '..',
+      '..',
+      'windows',
+      'Six.Windows',
+      'Assets',
+      'six.ico',
+    ),
+    installerLanguages: ['fr_FR'],
+    language: '1036',
+    multiLanguageInstaller: false,
     artifactName: 'Six-Setup-${version}.${ext}',
   },
 };
