@@ -442,12 +442,18 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   }, []);
   // Terminal empilé sous le navigateur ou les fichiers (deux panneaux à la fois, comme sur ordinateur).
   const [empile, setEmpile] = useState(false);
+  // Le terminal était ouvert avant le panneau du haut : il garde la priorité (la grande part du volet).
+  const [terminalDabord, setTerminalDabord] = useState(false);
   const basculerVolet = useCallback(
     (onglet: OngletVolet) => {
       if (onglet === 'terminal') {
         if (!volet) setVolet('terminal');
         else if (volet === 'terminal') setVolet(null);
-        else setEmpile((e) => !e); // navigateur ou fichiers ouverts : le terminal s'empile dessous
+        else {
+          // navigateur ou fichiers ouverts : le terminal s'empile dessous, à sa hauteur réglée
+          setTerminalDabord(false);
+          setEmpile((e) => !e);
+        }
         return;
       }
       if (volet === onglet) {
@@ -455,7 +461,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         setVolet(empile ? 'terminal' : null);
         setEmpile(false);
       } else {
-        if (volet === 'terminal') setEmpile(true); // le terminal ouvert passe dessous
+        if (volet === 'terminal') {
+          // le terminal ouvert passe dessous mais garde la grande part : le panneau ajouté arrive petit au-dessus
+          setEmpile(true);
+          setTerminalDabord(true);
+        }
         setVolet(onglet);
       }
     },
@@ -472,7 +482,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     brancherTerminalSix();
     const ouvrir = () => {
       if (!volet) setVolet('terminal');
-      else if (volet !== 'terminal') setEmpile(true);
+      else if (volet !== 'terminal') {
+        setTerminalDabord(false);
+        setEmpile(true);
+      }
     };
     window.addEventListener(EVT_COMMANDE_SIX, ouvrir);
     return () => window.removeEventListener(EVT_COMMANDE_SIX, ouvrir);
@@ -2850,6 +2863,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               : undefined
           }
           empile={empile}
+          terminalDabord={terminalDabord}
           onFermerTerminal={() => setEmpile(false)}
           onAnnoter={(description, capture) =>
             // Chaque repère remplace la capture précédente dans la barre (une seule capture, toujours à jour).

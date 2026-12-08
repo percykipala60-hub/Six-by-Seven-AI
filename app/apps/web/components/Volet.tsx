@@ -67,6 +67,8 @@ export const GRAND_VOLET = '(min-width: 768px)';
 const CLE_TERMINAL = 'six-volet-terminal';
 const HAUTEUR_TERMINAL_DEFAUT = 260;
 const HAUTEUR_TERMINAL_MIN = 120;
+/** Panneau ajouté au-dessus d'un terminal déjà ouvert : sa place au départ. */
+const HAUTEUR_PANNEAU_AJOUTE = 220;
 
 type Nav = { pile: string[]; pos: number; visites: string[] };
 
@@ -826,10 +828,13 @@ export function Volet({
   espaceDistant,
   contexte,
   empile = false,
+  terminalDabord = false,
   onFermerTerminal,
 }: {
   /** Terminal ouvert sous le navigateur ou les fichiers (deux panneaux empilés, séparateur réglable). */
   empile?: boolean;
+  /** Le terminal était ouvert avant le panneau du haut : il garde la grande part du volet. */
+  terminalDabord?: boolean;
   onFermerTerminal?: () => void;
   /** Discussion affichée (« chat:… » ou « cosinus:… ») : historique, onglets et session web lui sont propres. */
   contexte: string;
@@ -1466,6 +1471,18 @@ export function Volet({
   // Terminal visible : seul dans le volet, ou empilé sous le navigateur ou les fichiers.
   const avecTerminal = terminal || (Boolean(empile) && terminalIci);
   const terminalSeul = terminal || (avecTerminal && terminalAgrandi);
+  // Deux panneaux empilés : le premier ouvert garde la priorité. Terminal d'abord : il prend tout sauf une petite
+  // place pour le panneau ajouté (non gardée : un réglage au séparateur, lui, est gardé) ; sinon, sa hauteur réglée.
+  const deuxPanneaux = avecTerminal && !terminalSeul;
+  useEffect(() => {
+    if (!deuxPanneaux) return;
+    const total = asideRef.current?.clientHeight ?? window.innerHeight;
+    setHauteurTerminal(
+      terminalDabord
+        ? Math.round(Math.max(HAUTEUR_TERMINAL_MIN, total - HAUTEUR_PANNEAU_AJOUTE))
+        : lireNombre(CLE_TERMINAL, HAUTEUR_TERMINAL_DEFAUT),
+    );
+  }, [deuxPanneaux, terminalDabord]);
   return (
     <aside
       ref={asideRef}
