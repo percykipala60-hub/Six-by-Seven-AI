@@ -1,9 +1,9 @@
-# Contrôle de l'ordinateur par Six (Windows) : reçoit une commande JSON par ligne sur l'entrée standard et répond
+﻿# Contrôle de l'ordinateur par Six (Windows) : reçoit une commande JSON par ligne sur l'entrée standard et répond
 # une ligne JSON. Lancé et surveillé par ordinateur.cjs (app de bureau), qui vérifie les autorisations AVANT
 # d'envoyer une commande. Utilise seulement Windows (UI Automation, user32) : aucune dépendance.
 #
 # Commandes : fenetres | observer {fenetre?} | cliquer {element} | remplir {element, texte} | taper {texte}
-#             | raccourci {touches} | focaliser {fenetre} | ouvrir {chemin} | premier_plan
+#             | raccourci {touches} | focaliser {fenetre} | ouvrir {chemin} | premier_plan | capture
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -234,7 +234,7 @@ function Cliquer($id, $handle) {
   if ($e.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)) { $p.Expand(); return @{ fait = 'déplié' } }
   # Clic de souris : seulement si la fenêtre de travail est réellement devant (sinon on cliquerait ailleurs).
   $h = Fenetre-De-Travail $handle
-  if (-not (Tenter-Devant $h)) { throw 'Cet élément demande un vrai clic, mais la fenêtre n’est pas au premier plan : attends que la personne la libère ou demande-lui.' }
+  if (-not (Tenter-Devant $h)) { throw "Cet élément demande un vrai clic, mais la fenêtre n’est pas au premier plan : attends que la personne la libère ou demande-lui." }
   Clic-Souris $e
   return @{ fait = 'cliqué' }
 }
@@ -257,12 +257,12 @@ function Remplir($id, [string]$texte, $handle) {
     }
   }
   if (Valeur-Arriere-Plan $e $texte $false) { return @{ fait = 'rempli en arrière-plan' } }
-  throw 'Ce champ ne se remplit qu’au clavier et la fenêtre n’est pas au premier plan : rien n’a été tapé.'
+  throw "Ce champ ne se remplit qu’au clavier et la fenêtre n’est pas au premier plan : rien n’a été tapé."
 }
 
 function Taper([string]$texte, $handle) {
   $h = Fenetre-De-Travail $handle
-  if ($h -eq 0) { throw 'Aucune fenêtre de travail : ouvre ou observe d’abord l’application.' }
+  if ($h -eq 0) { throw "Aucune fenêtre de travail : ouvre ou observe d’abord l’application." }
   if (Tenter-Devant $h) {
     $ecrits = Taper-Visible $texte $h
     if ($ecrits -ge $texte.Length) { return @{ fait = 'tapé (sous les yeux de la personne)' } }
@@ -270,7 +270,7 @@ function Taper([string]$texte, $handle) {
   }
   $zone = Zone-De-Texte $h
   if ($zone -and (Valeur-Arriere-Plan $zone $texte $true)) { return @{ fait = 'écrit en arrière-plan' } }
-  throw 'La fenêtre n’est pas au premier plan et n’a pas de zone de texte modifiable en arrière-plan : rien n’a été tapé.'
+  throw "La fenêtre n’est pas au premier plan et n’a pas de zone de texte modifiable en arrière-plan : rien n’a été tapé."
 }
 
 function Raccourci([string]$touches, $handle) {
@@ -286,7 +286,7 @@ function Raccourci([string]$touches, $handle) {
   }
   # Un raccourci ne marche qu'au clavier : seulement si la fenêtre de travail est exactement au premier plan.
   $h = Fenetre-De-Travail $handle
-  if (-not (Tenter-Devant $h)) { throw 'Raccourci impossible : la fenêtre n’est pas au premier plan (la personne utilise une autre application). Rien n’a été tapé.' }
+  if (-not (Tenter-Devant $h)) { throw "Raccourci impossible : la fenêtre n’est pas au premier plan (la personne utilise une autre application). Rien n’a été tapé." }
   [System.Windows.Forms.SendKeys]::SendWait("$prefixe$touche")
   return @{ fait = "raccourci $touches" }
 }
@@ -315,7 +315,11 @@ function Ouvrir([string]$id) {
   Start-Process -FilePath 'explorer.exe' -ArgumentList "shell:AppsFolder\$id"
   for ($i = 0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 250
-    $nouvelle = (Fenetres).fenetres | Where-Object { -not $avant.ContainsKey([string]$_.fenetre) } | Select-Object -First 1
+    # Les fenêtres de Six lui-même (pastille « Six utilise votre ordinateur », demandes d'accord) ne comptent pas :
+    # elles peuvent apparaître pendant le lancement.
+    $nouvelle = (Fenetres).fenetres | Where-Object {
+      -not $avant.ContainsKey([string]$_.fenetre) -and -not ($env:SIX_CHEMIN -and $_.chemin -ieq $env:SIX_CHEMIN)
+    } | Select-Object -First 1
     if ($nouvelle) {
       Tenter-Devant ([int64]$nouvelle.fenetre) | Out-Null
       Start-Sleep -Milliseconds 300
@@ -323,6 +327,30 @@ function Ouvrir([string]$id) {
     }
   }
   return @{ fait = 'lancé (fenêtre pas encore visible)' }
+}
+
+# Capture de l'écran principal, réduite (1024 × 640 au plus) et en JPEG : pour Six pour Windows (l'app Electron
+# capture elle-même avec desktopCapturer).
+function Capture {
+  Add-Type -AssemblyName System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $ecran = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($ecran)
+  try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size) } finally { $g.Dispose() }
+  $echelle = [Math]::Min(1, [Math]::Min(1024 / $b.Width, 640 / $b.Height))
+  $l = [Math]::Max(1, [int]($b.Width * $echelle)); $h = [Math]::Max(1, [int]($b.Height * $echelle))
+  $petite = New-Object System.Drawing.Bitmap $l, $h
+  $g = [System.Drawing.Graphics]::FromImage($petite)
+  try {
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.DrawImage($ecran, 0, 0, $l, $h)
+  } finally { $g.Dispose(); $ecran.Dispose() }
+  $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+  $p = New-Object System.Drawing.Imaging.EncoderParameters 1
+  $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 60L
+  $flux = New-Object System.IO.MemoryStream
+  try { $petite.Save($flux, $codec, $p); $donnees = [Convert]::ToBase64String($flux.ToArray()) } finally { $flux.Dispose(); $petite.Dispose() }
+  return @{ image = 'data:image/jpeg;base64,' + $donnees }
 }
 
 function Premier-Plan {
@@ -352,6 +380,7 @@ while ($true) {
       'raccourci' { $r = Raccourci ([string]$c.touches) $c.fenetre }
       'focaliser' { $r = Focaliser $c.fenetre }
       'premier_plan' { $r = Premier-Plan }
+      'capture' { $r = Capture }
       'ouvrir' { $r = Ouvrir ([string]$c.appid) }
       'applications' { $r = Applications }
       'fermer' { $r = Fermer $c.fenetre }

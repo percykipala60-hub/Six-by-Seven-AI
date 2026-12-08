@@ -18,18 +18,20 @@ remplacera fonction par fonction.
 - écran « Six est injoignable » avec « Réessayer » quand l'ordinateur est hors ligne, et un message clair si
   WebView2 manque.
 
-## Le pont avec la page (`window.sixBureau`, version 1)
+## Le pont avec la page (`window.sixBureau`, version 2)
 
 La page de Six reconnaît l'app Windows à `sixBureau.app === 'windows'` (`app/apps/web/lib/plateforme.ts`) :
 `plateforme()` vaut « bureau » (réglages de l'app, appareil d'ordinateur), mais `estBureau()` reste réservé à l'app
 Electron complète, pour que la page ne propose pas ce que l'app Windows n'a pas encore (navigateur intégré,
-environnements, pilotage de l'ordinateur, terminal). Le reste est détecté fonction par fonction par la page.
+environnements, terminal de Cosinus). Le reste est détecté fonction par fonction par la page (espace local,
+pilotage de l'ordinateur).
 
 | Fonction | Rôle |
 |---|---|
 | `connexion.ouvrir(url)` | connexion Google / Apple dans le navigateur de l'ordinateur (adresse `https://*.supabase.co` seulement), retour par `six://auth?…` |
 | `connexion.premierPlan()` | ramène la fenêtre devant à la fin de la connexion |
-| `reglages({ action })` | `lire`, `demarrage` (lancer au démarrage, clé Run de l'utilisateur), `eveil` (garder l'ordinateur éveillé tant que Six est ouvert) |
+| `reglages({ action })` | `lire`, `demarrage` (lancer au démarrage, clé Run de l'utilisateur), `eveil` (garder l'ordinateur éveillé tant que Six est ouvert), `retirer-autorisations` (contrôle de l'ordinateur) ; la réponse donne aussi `autorisations` |
+| `ordinateur.piloter(commande)` | contrôle de l'ordinateur par l'agent de Six (ci-dessous) ; `{ ok, resultat }` ou `{ ok: false, erreur }` |
 | `voix.disponible()`, `voix.transcrire(audio, langue)` | dictée locale par le moteur de Six (`app/scripts/transcription-locale.py`, `127.0.0.1:8765`), démarré par l'app quand `.local-tools/voice` est présent (`Voix.cs`) |
 | `montrerFichier(chemin)`, `ouvrirDossier(chemin)` | fichier montré dans l'Explorateur, dossier ouvert (chemins absolus qui existent) |
 | `choisirDossier()` | sélecteur de dossier de Windows ; le dossier choisi est autorisé pour l'espace local |
@@ -46,6 +48,24 @@ choisis dans le sélecteur ou autorisés par la personne (« Faire confiance à 
 vrai clic sur « Autoriser » ; « Refuser » a le clavier) sont lus ; jamais en dehors (« .. », liens symboliques,
 éléments cachés refusés). Dossier par défaut : `Documents\Six`. Dossiers autorisés :
 `%LOCALAPPDATA%\Six\dossiers-autorises.json`.
+
+**Contrôle de l'ordinateur** (`Ordinateur.cs`, portage de `app/apps/bureau/ordinateur.cjs`, et `Commandes.cs`,
+portage de `commandes.cjs`) : mêmes actions pour l'agent (fenetres, observer, capture, cliquer, remplir, taper,
+raccourci, focaliser, ouvrir, applications, fermer, attendre, etat, arreter, commande) et mêmes protections. Le
+travail bas niveau est fait par `app/apps/bureau/ordinateur-windows.ps1`, le même module que l'app Electron (copié à
+côté de `Six.exe` à la construction ; il sait aussi faire la capture d'écran).
+- Accord demandé dans la fenêtre de Six (« Refuser » a le clavier ; seul un vrai clic sur « Autoriser cette fois » ou
+  « Toujours autoriser » autorise) : pour l'ordinateur une fois par lancement, puis par application en mode Manuel,
+  et pour chaque commande en mode Manuel. Mode Plan : Six regarde mais n'agit pas.
+- Toujours interdits : sécurité et connexion de Windows, terminaux, gestionnaires de mots de passe, Six lui-même ;
+  champs de mot de passe ; clics engageants (acheter, payer, supprimer, envoyer, publier…) ; commandes dangereuses
+  (formatage, registre, arrêt…).
+- Pastille « Six utilise votre ordinateur » toujours au-dessus pendant qu'il pilote, avec « Arrêter » ; arrêt
+  d'urgence Ctrl+Alt+Échap partout. Un arrêt retire tout, même « Toujours autoriser », et l'accord est redemandé
+  même en mode « Sans restrictions » (plus strict que l'app Electron, qui reprend seule dans ce mode).
+- Différence avec l'app Electron : les commandes du terminal demandent aussi l'accord pour l'ordinateur ; la
+  construction SolidWorks (`cao`) n'est pas encore là. Autorisations permanentes :
+  `%LOCALAPPDATA%\Six\ordinateur-autorisations.json`.
 
 Sécurité : le pont n'existe que dans la page principale sur l'origine de Six ; chaque message est vérifié (origine)
 côté C# ; une réponse n'est jamais envoyée si la page affichée n'est plus sur Six ; le pont est gelé et ne peut pas
@@ -96,11 +116,14 @@ dotnet publish -c Release -r win-x64 -o publish\win-x64
 | `Six.Windows/Fichiers.cs` | Explorateur, sélecteur de dossier, ouvrir un fichier ou un dossier |
 | `Six.Windows/Voix.cs` | dictée locale (moteur de transcription de Six) |
 | `Six.Windows/EspaceLocal.cs` | espace de travail local (dossiers de l'ordinateur pour Six en ligne) |
+| `Six.Windows/Ordinateur.cs`, `AideOrdinateur.cs` | contrôle de l'ordinateur : protections, puis module `ordinateur-windows.ps1` |
+| `Six.Windows/Commandes.cs` | commandes PowerShell ou Python lancées par Six |
+| `Six.Windows/Pastille.cs` | pastille « Six utilise votre ordinateur » et arrêt d'urgence Ctrl+Alt+Échap |
 | `Six.Windows/Assets/six.ico` | icône (tirée de `app/apps/web/public/icon-512.png`) |
 
 ## Suite prévue
 
 1. ~~Compléter le pont : chemin des fichiers joints, dictée locale, fichiers et dossiers, espace de travail local~~ (fait).
 2. Navigateur intégré de Cosinus (un second WebView2 posé sur la zone du volet).
-3. Pilotage de l'ordinateur et terminal (reprise de `ordinateur.cjs`, `terminal.cjs`).
+3. ~~Pilotage de l'ordinateur~~ (fait) ; terminal de Cosinus (`terminal.cjs`) et construction SolidWorks (`cao.cjs`).
 4. Installateur (MSIX signé ou programme d'installation) et mises à jour.

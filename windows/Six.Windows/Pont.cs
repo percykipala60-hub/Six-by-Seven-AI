@@ -69,7 +69,7 @@ public sealed class Pont
               };
               const pont = Object.freeze({
                 app: 'windows',
-                version: 1,
+                version: 2,
                 /** Espace de travail local, servi par l'app (EspaceLocal.cs). */
                 espaceLocal: {{espace}},
                 connexion: Object.freeze({
@@ -77,6 +77,14 @@ public sealed class Pont
                   premierPlan: () => appeler('premier-plan'),
                 }),
                 reglages: (commande) => appeler('reglages', commande),
+                /** Contrôle de l'ordinateur par l'agent de Six (Ordinateur.cs) : { ok, resultat } ou { ok: false, erreur }. */
+                ordinateur: Object.freeze({
+                  piloter: (commande) =>
+                    appeler('ordinateur', commande).then(
+                      (resultat) => ({ ok: true, resultat }),
+                      (e) => ({ ok: false, erreur: e instanceof Error ? e.message : String(e) }),
+                    ),
+                }),
                 signaler: () => {},
                 voix: Object.freeze({
                   disponible: () => appeler('voix-disponible'),

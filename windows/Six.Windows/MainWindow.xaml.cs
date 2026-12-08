@@ -25,6 +25,9 @@ public sealed partial class MainWindow : Window
     private readonly EspaceLocal _espace;
     private readonly Fichiers _fichiers;
     private readonly SemaphoreSlim _uneQuestion = new(1, 1);
+    private readonly Ordinateur _ordinateur;
+    private readonly Pastille _pastille;
+    private ArretUrgence? _arretUrgence;
     private bool _premierAffichage = true;
 
     public MainWindow()
@@ -39,6 +42,23 @@ public sealed partial class MainWindow : Window
         _fichiers = new Fichiers(WinRT.Interop.WindowNative.GetWindowHandle(this), _espace);
         _ = Voix.DemarrerAsync();
         Closed += (_, _) => Voix.Arreter();
+
+        // Contrôle de l'ordinateur par Six (Ordinateur.cs) : pastille pendant qu'il pilote, arrêt d'urgence partout.
+        _ordinateur = new Ordinateur(Path.Combine(EtatFenetre.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);
+        _pastille = new Pastille(DispatcherQueue, ArreterOrdinateur);
+        _ordinateur.Activite += etape => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_pastille.Affichee) _ordinateur.ModeFocus(true);
+            _pastille.Signaler(etape);
+        });
+        _arretUrgence = new ArretUrgence(WinRT.Interop.WindowNative.GetWindowHandle(this), ArreterOrdinateur);
+        Closed += (_, _) =>
+        {
+            _arretUrgence?.Dispose();
+            _arretUrgence = null;
+            _pastille.Fermer();
+            _ordinateur.Dispose();
+        };
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
@@ -115,7 +135,9 @@ public sealed partial class MainWindow : Window
                 RamenerDevant();
                 return null;
             case "reglages":
-                return ReglagesOrdinateur.Executer(args);
+                return ReglagesOrdinateur.Executer(args, _ordinateur);
+            case "ordinateur":
+                return await _ordinateur.PiloterAsync(args);
             case "voix-disponible":
                 return await Voix.DisponibleAsync();
             case "transcrire":
@@ -164,6 +186,90 @@ public sealed partial class MainWindow : Window
         finally
         {
             report.Complete();
+        }
+    }
+
+    /// <summary>Arrêt d'urgence (Ctrl+Alt+Échap ou « Arrêter » sur la pastille) : tout est retiré, il faudra un nouvel accord.</summary>
+    private void ArreterOrdinateur()
+    {
+        _ordinateur.RappelALOrdre();
+        _pastille.MontrerArret();
+    }
+
+    /// <summary>
+    /// Demande d'accord du contrôle de l'ordinateur, dans la fenêtre de Six : « Refuser » (choisi au clavier par
+    /// défaut), « Autoriser cette fois » (jusqu'à la fermeture de Six) et, si possible, « Toujours autoriser ». Comme
+    /// pour les dossiers, seul un vrai clic sur un bouton autorise ; tout le reste vaut « non ».
+    /// </summary>
+    private async Task<string> DemanderAccordAsync(Demande d)
+    {
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            var t = new TaskCompletionSource<Task<string>>();
+            if (!DispatcherQueue.TryEnqueue(() => t.SetResult(DemanderAccordAsync(d)))) return "non";
+            return await await t.Task;
+        }
+        await _uneQuestion.WaitAsync();
+        try
+        {
+            RamenerDevant();
+            var choix = "non";
+            var cadre = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 10 };
+            cadre.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = d.Texte, TextWrapping = TextWrapping.Wrap });
+            var element = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 2 };
+            element.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock
+            {
+                Text = $"{d.Nom}  ·  {d.Badge}",
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            if (!string.IsNullOrEmpty(d.Detail))
+                element.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock
+                {
+                    Text = d.Detail,
+                    FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+                    FontSize = 12,
+                    Opacity = 0.8,
+                    TextWrapping = TextWrapping.Wrap,
+                    IsTextSelectionEnabled = true,
+                });
+            cadre.Children.Add(new Microsoft.UI.Xaml.Controls.Border
+            {
+                Child = element,
+                Padding = new Thickness(12),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+            });
+            var question = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = d.Titre,
+                Content = new Microsoft.UI.Xaml.Controls.ScrollViewer { Content = cadre, MaxHeight = 360 },
+                PrimaryButtonText = "Autoriser cette fois",
+                SecondaryButtonText = d.Permanent ? "Toujours autoriser" : "",
+                CloseButtonText = "Refuser",
+                DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
+            };
+            question.PrimaryButtonClick += (_, _) => choix = "une-fois";
+            question.SecondaryButtonClick += (_, _) => choix = "toujours";
+            question.Opened += (_, _) =>
+            {
+                if (Trouver(question, "CloseButton") is Microsoft.UI.Xaml.Controls.Control refuser)
+                    refuser.Focus(FocusState.Programmatic);
+            };
+            var resultat = await question.ShowAsync();
+            return resultat switch
+            {
+                Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary when choix == "une-fois" => "une-fois",
+                Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary when choix == "toujours" => "toujours",
+                _ => "non",
+            };
+        }
+        finally
+        {
+            _uneQuestion.Release();
         }
     }
 

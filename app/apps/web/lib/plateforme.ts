@@ -70,9 +70,9 @@ function pontOrdinateur(): { app?: unknown } | undefined {
 }
 
 /**
- * App de bureau Electron, avec tout ce qu'elle apporte : navigateur intégré à Cosinus, environnements, pilotage de
- * l'ordinateur, terminal. Faux dans Six pour Windows, qui n'a pas encore ces fonctions (son espace de fichiers local,
- * lui, est détecté par la page à sixBureau.espaceLocal).
+ * App de bureau Electron, avec tout ce qu'elle apporte : navigateur intégré à Cosinus, environnements, terminal.
+ * Faux dans Six pour Windows, qui n'a pas encore ces fonctions ; ce qu'il a est détecté une par une : espace de
+ * fichiers local (sixBureau.espaceLocal) et pilotage de l'ordinateur (sixBureau.ordinateur, voir SevenChat).
  */
 export function estBureau(): boolean {
   const pont = pontOrdinateur();

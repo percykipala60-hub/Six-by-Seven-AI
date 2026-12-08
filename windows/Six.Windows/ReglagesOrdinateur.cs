@@ -6,9 +6,8 @@ using Microsoft.Win32;
 namespace Six.Windows;
 
 /// <summary>
-/// Réglages → Application de bureau : lancer au démarrage, garder l'ordinateur éveillé, version.
-/// Mêmes actions que l'app Electron (six:reglages-bureau) ; pas d'« autorisations » : l'app Windows ne pilote pas
-/// encore l'ordinateur.
+/// Réglages → Application de bureau : lancer au démarrage, garder l'ordinateur éveillé, version, et autorisations
+/// permanentes du contrôle de l'ordinateur (et leur retrait). Mêmes actions que l'app Electron (six:reglages-bureau).
 /// </summary>
 public static class ReglagesOrdinateur
 {
@@ -16,7 +15,7 @@ public static class ReglagesOrdinateur
     private const string NomDemarrage = "Six (Windows)";
     private static bool _eveil;
 
-    public static object Executer(JsonElement commande)
+    public static object Executer(JsonElement commande, Ordinateur ordinateur)
     {
         if (commande.ValueKind != JsonValueKind.Object) throw new ArgumentException("Réglage invalide.");
         var action = commande.TryGetProperty("action", out var a) ? a.GetString() : null;
@@ -31,10 +30,13 @@ public static class ReglagesOrdinateur
             case "eveil":
                 GarderEveille(valeur);
                 break;
+            case "retirer-autorisations":
+                ordinateur.RetirerAutorisations();
+                break;
             default:
                 throw new ArgumentException("Réglage inconnu.");
         }
-        return new { version = Version(), demarrage = LanceAuDemarrage(), eveil = _eveil };
+        return new { version = Version(), demarrage = LanceAuDemarrage(), eveil = _eveil, autorisations = ordinateur.Autorisations() };
     }
 
     private static string Version()

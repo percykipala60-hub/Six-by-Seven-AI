@@ -53,6 +53,7 @@ import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
 import { lirePartage, mettreAJourPartage, partageDeDiscussion, retenirPartage } from '@/lib/cloud';
 import {
+  estAppWindows,
   estBureau,
   ouvrirVSCodeBureau,
   pontVoixBureau,
@@ -1568,8 +1569,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       const fournisseurExplicite = !sixtouch && fournisseur !== 'auto' ? fournisseur : undefined;
       const navigateurChat =
         !sixtouch && !fournisseurExplicite && estBureau() && !appelActif.current;
-      // App de bureau : Six peut aussi piloter l'ordinateur (accords demandés par l'app, application par application).
-      const ordinateurDispo = estBureau() && Boolean(pontOrdinateur()) && !appelActif.current;
+      // App de bureau (Electron) ou Six pour Windows : Six peut aussi piloter l'ordinateur (accords demandés par l'app).
+      const ordinateurDispo =
+        (estBureau() || estAppWindows()) && Boolean(pontOrdinateur()) && !appelActif.current;
       const preferences = lireInstructions();
       // Cosinus dans un dossier de l'ordinateur : son SIX.md (instructions du projet) part avec la demande.
       const instructionsDossier =
