@@ -556,6 +556,7 @@ async function etatBarre() {
     chat: etatApp.chat === true && chemin.startsWith('/chat'),
     logo: `${ORIGINE_APP}/icon.png`,
     theme,
+    agrandie: fenetre.isMaximized(),
   });
 }
 
@@ -573,13 +574,7 @@ async function lireTheme() {
   const change = JSON.stringify(t) !== JSON.stringify(theme);
   theme = t;
   if (!change) return;
-  try {
-    // Fond transparent (la barre de Six est dessous) : Windows dessine alors le survol et l'appui des boutons
-    // réduire / agrandir / fermer ; avec un fond opaque, Electron les rend invisibles.
-    if (t.texte) fenetre.setTitleBarOverlay({ color: '#00000000', symbolColor: t.texte });
-  } catch {
-    /* couleur non reconnue par Windows : on garde la précédente */
-  }
+  // Les boutons de la fenêtre sont dans la barre de Six : ils prennent ses couleurs (etatBarre).
   void etatBarre();
 }
 
@@ -616,6 +611,17 @@ function commandeBarre(evenement, c) {
       break;
     case 'etat':
       void etatBarre();
+      break;
+    // Boutons de la fenêtre dessinés dans la barre (barre.html).
+    case 'reduire':
+      fenetre.minimize();
+      break;
+    case 'agrandir':
+      if (fenetre.isMaximized()) fenetre.unmaximize();
+      else fenetre.maximize();
+      break;
+    case 'fermer':
+      fenetre.close();
       break;
   }
 }
@@ -694,8 +700,8 @@ function creerFenetre() {
     title: 'Six',
     backgroundColor: '#11141c',
     // Pas de barre Windows : la barre de Six (barre.html) la remplace ; Windows garde ses trois boutons à droite.
+    // Sans cadre de Windows (bords, ombre et ancrage gardés) : réduire / agrandir / fermer sont dans la barre de Six.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#e8ecf5', height: BARRE },
     webPreferences: {
       preload: path.join(__dirname, 'barre-preload.cjs'),
       sandbox: true,
@@ -723,6 +729,9 @@ function creerFenetre() {
   fenetre.contentView.addChildView(appli);
   placerAppli();
   fenetre.on('resize', placerAppli);
+  // Bouton agrandir / niveau inférieur de la barre : suit l'état de la fenêtre (double-clic, ancrage, Win+↑…).
+  fenetre.on('maximize', () => void etatBarre());
+  fenetre.on('unmaximize', () => void etatBarre());
   const wc = appli.webContents;
   if (!espaceLocal) {
     espaceLocal = creerEspaceLocal({

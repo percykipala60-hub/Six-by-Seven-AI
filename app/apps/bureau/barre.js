@@ -27,12 +27,19 @@
   $('terminal').addEventListener('click', () =>
     b.commande({ action: 'volet', onglet: 'terminal' }),
   );
+  $('reduire').addEventListener('click', () => b.commande({ action: 'reduire' }));
+  $('agrandir').addEventListener('click', () => b.commande({ action: 'agrandir' }));
+  $('fermer').addEventListener('click', () => b.commande({ action: 'fermer' }));
   $('espace').addEventListener('click', () => {
     const r = $('espace').getBoundingClientRect();
     b.commande({ action: 'menu-espaces', x: Math.round(r.left), y: Math.round(r.bottom + 4) });
   });
 
   b.surEtat((e) => {
+    // Fenêtre agrandie : le bouton devient « Niveau inférieur » (même icône que Windows).
+    $('agrandir').textContent = e.agrandie ? '' : '';
+    $('agrandir').title = e.agrandie ? 'Niveau inférieur' : 'Agrandir';
+    $('agrandir').setAttribute('aria-label', $('agrandir').title);
     $('retour').disabled = !e.retour;
     $('avant').disabled = !e.avant;
     $('nom-espace').textContent = ESPACES[e.chemin] ?? '';

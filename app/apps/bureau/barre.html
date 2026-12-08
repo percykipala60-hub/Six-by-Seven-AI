@@ -102,7 +102,13 @@
           </svg>
         </button>
       </div>
-      <div class="controles" aria-hidden="true"></div>
+      <!-- Boutons de la fenêtre dessinés par Six (comme dans Claude) : survol, appui et fermeture en rouge visibles.
+           Icônes de Windows 11 (police Segoe Fluent Icons). -->
+      <div class="controles">
+        <button id="reduire" class="fenetre" title="Réduire" aria-label="Réduire">&#xE921;</button>
+        <button id="agrandir" class="fenetre" title="Agrandir" aria-label="Agrandir">&#xE922;</button>
+        <button id="fermer" class="fenetre fermer" title="Fermer" aria-label="Fermer">&#xE8BB;</button>
+      </div>
     </header>
     <script src="barre.js"></script>
   </body>

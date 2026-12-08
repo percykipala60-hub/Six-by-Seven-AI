@@ -47,10 +47,35 @@ body {
   height: 100%;
 }
 .controles {
-  /* Place des boutons Windows (réduire, agrandir, fermer) dessinés par le système. */
+  /* Réduire, agrandir, fermer : dessinés par Six, comme les boutons de Windows 11. */
   flex: none;
-  width: 140px;
+  display: flex;
   height: 100%;
+}
+.fenetre {
+  -webkit-app-region: no-drag;
+  width: 46px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif;
+  font-size: 10px;
+  color: var(--texte);
+  transition: background-color 0.1s;
+}
+.fenetre:hover {
+  background: var(--survol);
+}
+.fenetre:active {
+  background: var(--actif);
+}
+.fenetre.fermer:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+.fenetre.fermer:active {
+  background: #c42b1ccc;
+  color: #fff;
 }
 button {
   -webkit-app-region: no-drag;
