@@ -31,6 +31,7 @@ const {
   powerSaveBlocker,
   protocol,
   screen,
+  Tray,
 } = require('electron');
 const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
@@ -130,7 +131,59 @@ async function demarrerMoteurVocal() {
     moteurVocal = null;
   });
 }
+// ---------- Six reste ouvert dans la zone de notification (comme Claude) ----------
+// Fermer la fenêtre la cache : Six continue (tâches en cours, accords, pastille) et revient par son icône près de
+// l'horloge. Seul « Quitter Six » (menu de l'icône) arrête l'app.
+let quitter = false;
+/** @type {Tray | null} */
+let icone = null;
+function montrerFenetre() {
+  if (!fenetre) {
+    creerFenetre();
+    return;
+  }
+  if (fenetre.isMinimized()) fenetre.restore();
+  fenetre.show();
+  fenetre.focus();
+}
+function creerIcone() {
+  if (icone) return;
+  icone = new Tray(path.join(__dirname, 'icone.ico'));
+  icone.setToolTip('Six');
+  icone.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Ouvrir Six', click: montrerFenetre },
+      { type: 'separator' },
+      {
+        label: 'Quitter Six',
+        click: () => {
+          quitter = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  icone.on('click', montrerFenetre);
+}
+/** Première fois que la fenêtre se cache : une bulle dit où Six est resté (une seule fois). */
+function prevenirArrierePlan() {
+  const fichier = path.join(app.getPath('userData'), 'six-arriere-plan.json');
+  if (existsSync(fichier)) return;
+  try {
+    writeFileSync(fichier, JSON.stringify({ prevenu: true }));
+  } catch {
+    /* sans fichier : la bulle reviendra */
+  }
+  icone?.displayBalloon({
+    iconType: 'info',
+    title: 'Six reste ouvert',
+    content:
+      'Six continue en arrière-plan. Retrouvez-le près de l’horloge ; « Quitter Six » l’arrête complètement.',
+  });
+}
+
 app.on('before-quit', () => {
+  quitter = true;
   agent.fermer();
   terminaux.toutFermer();
   moteurVocal?.kill();
@@ -719,6 +772,8 @@ function creerFenetre() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       additionalArguments: ['--six-profils-v1'],
+      // Fenêtre cachée (Six dans la zone de notification) : la page continue ses tâches à pleine vitesse.
+      backgroundThrottling: false,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -846,6 +901,13 @@ function creerFenetre() {
   // Le thème peut changer dans Réglages > Thème : la barre suit.
   const suiviTheme = setInterval(() => void lireTheme(), 3000);
   void wc.loadURL(URL_APP);
+  // Fermer = cacher : Six reste dans la zone de notification (sauf « Quitter Six » ou arrêt de Windows).
+  fenetre.on('close', (e) => {
+    if (quitter) return;
+    e.preventDefault();
+    fenetre?.hide();
+    prevenirArrierePlan();
+  });
   fenetre.on('closed', () => {
     clearInterval(suiviTheme);
     fenetre = null;
@@ -865,10 +927,7 @@ else {
   app.on('second-instance', (_e, argv) => {
     const lien = argv.find((a) => a.toLowerCase().startsWith('six://'));
     if (lien) recevoirLien(lien);
-    else if (fenetre) {
-      if (fenetre.isMinimized()) fenetre.restore();
-      fenetre.focus();
-    }
+    else montrerFenetre();
   });
   app.on('open-url', (e, lien) => {
     e.preventDefault();
@@ -1152,6 +1211,10 @@ else {
       fenetre.setAlwaysOnTop(false);
     });
     creerFenetre();
+    creerIcone();
   });
-  app.on('window-all-closed', () => app.quit());
+  // La fenêtre n'est que cachée : l'app ne s'arrête que par « Quitter Six ».
+  app.on('window-all-closed', () => {
+    if (quitter) app.quit();
+  });
 }

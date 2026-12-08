@@ -21,6 +21,7 @@ module.exports = {
     '*.css',
     '*.js',
     '*.ps1',
+    'icone.ico',
     'package.json',
     '!*.test.cjs',
     '!electron-builder.config.cjs',
