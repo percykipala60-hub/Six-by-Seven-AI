@@ -67,7 +67,8 @@ export function Terminal({
   onFermer?: () => void;
 }) {
   const [onglets, setOnglets] = useState<Onglet[]>([]);
-  const [actif, setActif] = useState<number | null>(null);
+  // Six a déjà lancé des commandes : le terminal s'ouvre sur son onglet « Six ».
+  const [actif, setActif] = useState<number | null>(() => (lireCommandesSix().length ? SIX : null));
   const [saisie, setSaisie] = useState('');
   const [erreur, setErreur] = useState('');
   const historique = useRef<string[]>([]);

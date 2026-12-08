@@ -32,12 +32,7 @@ import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
 import { supabase } from '@/lib/supabase';
 import { ActionsAgent } from './ActionsAgent';
 import { TexteMis } from './TexteMis';
-import {
-  EVT_COMMANDE_SIX,
-  ajouterActionSix,
-  brancherTerminalSix,
-  ligneAction,
-} from '@/lib/terminal-six';
+import { ajouterActionSix, brancherTerminalSix, ligneAction } from '@/lib/terminal-six';
 import type { ActionAgent } from '@/lib/actions-agent';
 import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
 import { demanderFichier, publierEspace, SEPARATEUR } from '@/lib/remote-espace';
@@ -476,21 +471,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setVolet(null);
     setEmpile(false);
   }, [setVolet]);
-  // Six lance une commande (app de bureau, Cosinus) : le terminal interne s'ouvre sur son onglet « Six », empilé sous
-  // le navigateur ou les fichiers s'ils sont ouverts.
+  // Six lance une commande (app de bureau, Cosinus) : elle s'inscrit dans l'onglet « Six » du terminal, sans ouvrir le
+  // volet. Six travaille en arrière-plan ; la personne retrouve tout en ouvrant le terminal.
   useEffect(() => {
-    if (!sixtouch) return;
-    brancherTerminalSix();
-    const ouvrir = () => {
-      if (!volet) setVolet('terminal');
-      else if (volet !== 'terminal') {
-        setTerminalDabord(false);
-        setEmpile(true);
-      }
-    };
-    window.addEventListener(EVT_COMMANDE_SIX, ouvrir);
-    return () => window.removeEventListener(EVT_COMMANDE_SIX, ouvrir);
-  }, [sixtouch, volet, setVolet]);
+    if (sixtouch) brancherTerminalSix();
+  }, [sixtouch]);
   // App de bureau : les boutons Navigateur, Fichiers et Terminal de la barre du haut ouvrent ou ferment le volet de Cosinus,
   // et la barre montre lequel est ouvert.
   useEffect(() => {
@@ -906,8 +891,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           }
           if (o.type === 'navigateur' && o.session && o.url) {
             sessionStorage.setItem(cleAgent(), JSON.stringify({ session: o.session, url: o.url }));
-            // Seule l'app de bureau montre ce que Six fait dans le navigateur.
-            if (navigateurIntegre()) setVoletBrut('navigateur');
+            // Six navigue en arrière-plan : le volet ne s'ouvre pas tout seul ; en l'ouvrant, la personne trouve
+            // l'onglet de Six déjà là, sur la page où il en est.
             window.dispatchEvent(new Event('six-navigateur-agent'));
           }
           if (o.type === 'action' && o.action) {
