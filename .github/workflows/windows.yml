@@ -50,7 +50,7 @@ jobs:
             v="${GITHUB_REF_NAME#windows-v}"
             echo "publier=true" >> "$GITHUB_OUTPUT"
           else
-            v="0.0.0-essai.${GITHUB_RUN_NUMBER}"
+            v="0.0.1-essai.${GITHUB_RUN_NUMBER}"
             echo "publier=false" >> "$GITHUB_OUTPUT"
           fi
           [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Version invalide : $v"; exit 1; }
