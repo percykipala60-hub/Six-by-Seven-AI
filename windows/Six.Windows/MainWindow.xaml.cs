@@ -67,7 +67,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(BarreTitre);
         PreparerBarre();
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard; // boutons de Windows de 32 px, barre de Six de 36 px
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard; // boutons de Windows de 32 px, à la hauteur de la barre de Six
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico"));
         AppWindow.Title = "Six";
 
