@@ -45,6 +45,7 @@ import { Raccourcis } from './Raccourcis';
 import { EVT_PREMIUM } from './Premium';
 import { CloudSix } from './CloudSix';
 import { lireEtatPremium } from '@/lib/premium-client';
+import { forfait as infosForfait } from '@/lib/forfaits';
 import { ouvrirRaccourcisIOS, surIPhoneNatif } from '@/lib/raccourcis-ios';
 import {
   EnteteSousPage,
@@ -823,6 +824,8 @@ export function Settings() {
   const [compte, setCompte] = useState<Compte>({ statut: 'invite', prenom: '' });
   const [recherche, setRecherche] = useState('');
   const [premium, setPremium] = useState(false);
+  // Forfait affiché sous le nom : Plus, Ultra, Ultra+ (ou Gratuit).
+  const [nomForfait, setNomForfait] = useState('Gratuit');
   // Chaque version ne montre que ses réglages : « Siri et raccourcis » dans l'app iPhone, « Bulle et clavier » et
   // « Notifications des apps » dans l'app Android, « Cosinus » (dossier de travail, navigateur) dans l'app de bureau.
   const [iphone, setIphone] = useState(false);
@@ -839,6 +842,7 @@ export function Settings() {
     const lirePremium = () =>
       void lireEtatPremium().then((e) => {
         setPremium(Boolean(e?.premium));
+        setNomForfait(e?.premium ? infosForfait(e.forfait ?? 'plus').nom : 'Gratuit');
       });
     lirePremium();
     window.addEventListener(EVT_PREMIUM, lirePremium);
@@ -1538,7 +1542,7 @@ export function Settings() {
               <span className="lg-profil-nom">{compte.prenom || 'Invité'}</span>
               <span className="lg-sous">
                 {compte.statut === 'connecte'
-                  ? `${compte.identifiant} · ${premium ? 'Premium' : 'Gratuit'}`
+                  ? `${compte.identifiant} · ${nomForfait}`
                   : 'Mode invité, tout reste sur cet appareil'}
               </span>
             </span>

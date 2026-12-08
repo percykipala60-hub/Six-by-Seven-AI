@@ -118,9 +118,30 @@ async function rest(chemin: string, init: RequestInit = {}): Promise<unknown> {
 
 /** Date de fin du premium du compte, ou null s'il n'en a jamais eu. */
 export async function finPremium(userId: string): Promise<Date | null> {
-  const lignes = await rest(`premium?select=jusqu_a&user_id=eq.${encodeURIComponent(userId)}`);
-  const fin = Array.isArray(lignes) ? (lignes[0] as { jusqu_a?: unknown } | undefined) : undefined;
-  return typeof fin?.jusqu_a === 'string' ? new Date(fin.jusqu_a) : null;
+  return (await lirePremium(userId)).jusquA;
+}
+
+/**
+ * Premium du compte : date de fin et forfait enregistré (plus, ultra, ultraplus ; setup_forfaits_supabase.sql).
+ * Base pas encore à jour (colonne forfait absente) : la date seule, le forfait se déduit alors des paiements.
+ */
+export async function lirePremium(
+  userId: string,
+): Promise<{ jusquA: Date | null; forfait: string | null }> {
+  const id = encodeURIComponent(userId);
+  let lignes: unknown;
+  try {
+    lignes = await rest(`premium?select=jusqu_a,forfait&user_id=eq.${id}`);
+  } catch {
+    lignes = await rest(`premium?select=jusqu_a&user_id=eq.${id}`);
+  }
+  const l = Array.isArray(lignes)
+    ? (lignes[0] as { jusqu_a?: unknown; forfait?: unknown } | undefined)
+    : undefined;
+  return {
+    jusquA: typeof l?.jusqu_a === 'string' ? new Date(l.jusqu_a) : null,
+    forfait: typeof l?.forfait === 'string' ? l.forfait : null,
+  };
 }
 
 export type StatutPaiement = 'EN_ATTENTE' | 'REUSSI' | 'ECHOUE';

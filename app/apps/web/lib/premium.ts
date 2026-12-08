@@ -2,7 +2,7 @@ import { clientKey } from './http';
 import { achatsAppleDisponibles } from './achat-apple';
 import {
   adminDisponible,
-  finPremium,
+  lirePremium,
   listerPaiements,
   utilisateurDeRequete,
   type Utilisateur,
@@ -153,16 +153,25 @@ export type Appelant = {
 export async function appelant(req: Request): Promise<Appelant> {
   const utilisateur = await utilisateurDeRequete(req);
   let jusquA: Date | null = null;
+  let forfaitEnregistre: string | null = null;
   if (utilisateur && adminDisponible()) {
     try {
-      jusquA = await finPremium(utilisateur.id);
+      ({ jusquA, forfait: forfaitEnregistre } = await lirePremium(utilisateur.id));
     } catch {
       console.error('[premium] lecture du premium impossible');
     }
   }
   const premium = Boolean(jusquA && jusquA.getTime() > Date.now());
   let forfait: ForfaitId = 'gratuit';
-  if (premium && utilisateur) {
+  // Forfait écrit à côté du premium (setup_forfaits_supabase.sql) : il fait foi. Sinon, celui du dernier paiement.
+  if (
+    premium &&
+    (forfaitEnregistre === 'plus' ||
+      forfaitEnregistre === 'ultra' ||
+      forfaitEnregistre === 'ultraplus')
+  )
+    forfait = forfaitEnregistre;
+  else if (premium && utilisateur) {
     forfait = 'plus';
     try {
       const dernier = (await listerPaiements(utilisateur.id)).find(

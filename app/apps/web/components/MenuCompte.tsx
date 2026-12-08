@@ -9,6 +9,7 @@ import { Icon, type IconName } from './Icon';
 import { useConfirmer } from './Confirmer';
 import { deconnecter, type Compte } from '@/lib/compte';
 import { lireEtatPremium } from '@/lib/premium-client';
+import { forfait as infosForfait } from '@/lib/forfaits';
 import { LIEN_CONDITIONS, LIEN_CONFIDENTIALITE, LIEN_MENTIONS, SITE } from '@/lib/liens';
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -171,7 +172,8 @@ export function MenuCompte({
     // Le forfait n'apparaît que lorsque le paiement est ouvert et que le compte n'est pas déjà Premium.
     void lireEtatPremium().then((e) => {
       setMettreANiveau(Boolean(e && !e.veille && !e.premium));
-      setForfait(e?.premium ? 'Premium' : 'Gratuit');
+      // Le forfait de l'abonné (Plus, Ultra, Ultra+), pas un « Premium » générique.
+      setForfait(e?.premium ? infosForfait(e.forfait ?? 'plus').nom : 'Gratuit');
     });
   }, []);
   useEffect(() => {
