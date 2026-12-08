@@ -6,7 +6,7 @@ import { SKILLS } from '@/lib/skills-cosinus';
 import { lireGithub } from '@/lib/github';
 import { lireEtatSupabase } from '@/lib/supabase-connecteur';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
-import { estBureau } from '@/lib/plateforme';
+import { navigateurIntegre } from '@/lib/plateforme';
 import { Icon, type IconName } from './Icon';
 import { connecteursExternes, LOGOS_CONNECTEURS } from './ConnecteurExterne';
 
@@ -84,7 +84,7 @@ export function CataloguePlugins() {
   const [actifs, setActifs] = useState<Outil[]>([]);
   useEffect(() => {
     let vivant = true;
-    const natifs: Outil[] = estBureau()
+    const natifs: Outil[] = navigateurIntegre()
       ? [
           {
             nom: 'Navigateur de Six',

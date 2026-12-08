@@ -164,7 +164,7 @@ const estRecherche = (url: string) => url.startsWith('https://www.google.com/sea
 export function BoutonsVolet({
   ouvert,
   onBasculer,
-  telephone,
+  sansNavigateur,
   empile,
   seulement,
 }: {
@@ -172,7 +172,8 @@ export function BoutonsVolet({
   onBasculer: (onglet: OngletVolet) => void;
   /** Terminal empilé sous le panneau ouvert (son bouton est alors en relief aussi). */
   empile?: boolean;
-  telephone?: boolean;
+  /** Pas de navigateur intégré (téléphone, site, app sans navigateur) : Fichiers, et le terminal s'il existe. */
+  sansNavigateur?: boolean;
   /** Onglets proposés (le Chat n'a que le navigateur : pas d'espace de travail). */
   seulement?: OngletVolet[];
 }) {
@@ -182,7 +183,7 @@ export function BoutonsVolet({
       {ONGLETS.filter(
         (o) =>
           // Sans navigateur (téléphone, site, Six pour Windows) : Fichiers, et le terminal s'il existe ici.
-          (!telephone || o.id === 'fichiers' || o.id === 'terminal') &&
+          (!sansNavigateur || o.id === 'fichiers' || o.id === 'terminal') &&
           (!seulement || seulement.includes(o.id)) &&
           // Le terminal n'existe que dans l'app de bureau, et seulement dans Cosinus.
           (o.id !== 'terminal' || (!seulement && terminalDisponible())),
@@ -806,7 +807,7 @@ export function Volet({
   onExporter,
   onJoindre,
   onAnnoter,
-  telephone,
+  sansNavigateur,
   dossier = '',
   dossiers = [],
   revele,
@@ -829,8 +830,8 @@ export function Volet({
   onJoindre: (fichiers: File[]) => void;
   /** Texte préparé par l'annotation, à placer dans la saisie du Chat. */
   onAnnoter: (description: string, capture: Capture | null) => void;
-  /** Téléphone : pas de navigateur ; les liens s'ouvrent dans un onglet. */
-  telephone: boolean;
+  /** Pas de navigateur intégré (téléphone, site, app sans navigateur) : les liens s'ouvrent dans un onglet. */
+  sansNavigateur: boolean;
   /** Cosinus : dossier de l'environnement de la discussion (vide : dossier par défaut). */
   dossier?: string;
   /** Tous les dossiers de l'environnement (le premier = dossier de travail), affichables dans l'explorateur. */
@@ -1362,7 +1363,7 @@ export function Volet({
       setInfo('Les fichiers de l’ordinateur s’ouvrent dans l’app Six de bureau.');
       return;
     }
-    if (telephone) {
+    if (sansNavigateur) {
       window.open(u, '_blank', 'noopener,noreferrer');
       return;
     }
@@ -1445,7 +1446,7 @@ export function Volet({
     </div>
   );
 
-  const navigateur = onglet === 'navigateur' && !telephone;
+  const navigateur = onglet === 'navigateur' && !sansNavigateur;
   // Le terminal dépend seulement de l'app qui le fournit (Electron, Six pour Windows), pas du navigateur.
   const terminalIci = terminalDisponible();
   const terminal = onglet === 'terminal' && terminalIci;

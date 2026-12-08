@@ -1,10 +1,16 @@
 /**
  * Sur quelle plateforme tourne l'app : une seule app (apps/web) sert partout, emballée différemment.
- * - « bureau » : app pour ordinateur, qui ajoute window.sixBureau : l'app Electron (apps/bureau) ou Six pour
- *   Windows (windows/, native), qui se signale par sixBureau.app === 'windows' et n'a qu'une partie du pont
- *   (connexion par le navigateur, réglages, dictée locale, fichiers et espace de travail local) ;
- * - « ios » / « android » : apps téléphone Capacitor (apps/web/ios, apps/web/android) ;
- * - « web » : navigateur ordinaire.
+ * - « bureau » : app pour ordinateur, qui ajoute window.sixBureau. Deux apps, jumelles pour la personne :
+ *   l'app Electron (apps/bureau) et Six pour Windows (windows/, native, sixBureau.app === 'windows'). Toutes deux ont
+ *   les environnements (dossiers de l'ordinateur), les fichiers, le terminal, VS Code, la dictée locale et le
+ *   pilotage de l'ordinateur. Ce que l'une n'a pas encore se détecte par la fonction elle-même (navigateurIntegre(),
+ *   terminalDisponible()…), jamais par « Electron ou pas » ;
+ * - « ios » / « android » : apps téléphone Capacitor (apps/web/ios, apps/web/android) : pas de navigateur intégré,
+ *   ni terminal, ni dossiers de l'ordinateur ;
+ * - « web » : navigateur ordinaire : comme le téléphone pour les fonctions, avec la mise en page d'un écran large.
+ *
+ * Téléphone (petit écran) et « sans navigateur intégré » sont deux choses différentes : un écran étroit se lit avec
+ * matchMedia, le navigateur intégré avec navigateurIntegre().
  *
  * Règle (voir docs/plateformes.md) : une fonctionnalité s'écrit une seule fois dans apps/web. Si elle ne doit
  * exister que sur une plateforme, on la garde derrière plateforme() ou estBureau() ; on ne la recopie jamais.
@@ -69,14 +75,21 @@ function pontOrdinateur(): { app?: unknown } | undefined {
   return pont && typeof pont === 'object' ? (pont as { app?: unknown }) : undefined;
 }
 
-/**
- * App de bureau Electron, avec tout ce qu'elle apporte : navigateur intégré à Cosinus, environnements, terminal.
- * Faux dans Six pour Windows, qui n'a pas encore ces fonctions ; ce qu'il a est détecté une par une : espace de
- * fichiers local (sixBureau.espaceLocal) et pilotage de l'ordinateur (sixBureau.ordinateur, voir SevenChat).
- */
+/** App d'ordinateur, Electron ou Six pour Windows : environnements, fichiers et outils de l'ordinateur. */
 export function estBureau(): boolean {
+  return Boolean(pontOrdinateur());
+}
+
+/** App Electron (apps/bureau). */
+export function estElectron(): boolean {
   const pont = pontOrdinateur();
   return Boolean(pont) && pont?.app !== 'windows';
+}
+
+/** Navigateur intégré à Cosinus et au Chat (onglets dans l'app) : seulement là où l'app le fournit. */
+export function navigateurIntegre(): boolean {
+  const pont = pontOrdinateur() as { navigateur?: unknown } | undefined;
+  return Boolean(pont?.navigateur);
 }
 
 /** Six pour Windows (application native, windows/). */

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { lireGithub, connecterGithub, type EtatGithub } from '@/lib/github';
 import { lireEtatSupabase } from '@/lib/supabase-connecteur';
-import { estBureau } from '@/lib/plateforme';
+import { navigateurIntegre } from '@/lib/plateforme';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { SKILLS } from '@/lib/skills-cosinus';
 import styles from './PluginsParametres.module.css';
@@ -73,7 +73,7 @@ export function PluginsParametres() {
   useEffect(() => ecouterCompte(() => setCompte(lireCompte())), []);
   useEffect(() => {
     let actif = true;
-    setBureau(estBureau());
+    setBureau(navigateurIntegre());
     void lireGithub().then((etat) => {
       if (actif) setGithub(etat);
     });

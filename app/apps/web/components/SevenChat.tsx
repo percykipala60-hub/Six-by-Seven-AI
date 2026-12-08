@@ -23,6 +23,7 @@ import { lireInstructions, notifierFinReponse } from '@/lib/preferences';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from './AppBar';
 import { Icon } from './Icon';
+import { terminalDisponible } from './Terminal';
 import { publierFil, publierPieces } from '@/lib/fil-flottant';
 import { useRemote } from './RemoteDiscussion';
 import { useDiscussionDistante } from '@/lib/remote-distant';
@@ -53,8 +54,8 @@ import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
 import { lirePartage, mettreAJourPartage, partageDeDiscussion, retenirPartage } from '@/lib/cloud';
 import {
-  estAppWindows,
   estBureau,
+  navigateurIntegre,
   ouvrirVSCodeBureau,
   pontVoixBureau,
   transcrireSurBureau,
@@ -401,10 +402,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const sixtouch = mode === 'sixtouch';
   // Téléphone : pas de navigateur (trop encombrant), seulement les fichiers.
   const [telephone, setTelephone] = useState(false);
-  // Le navigateur n'existe que dans l'app de bureau (comme Cowork : le web et le téléphone n'ont pas de
-  // navigateur intégré) ; ailleurs, le volet de Cosinus n'a que les fichiers.
+  // App d'ordinateur (Electron ou Six pour Windows) : environnements, fichiers et outils de l'ordinateur. Le web et
+  // le téléphone passent par un ordinateur appairé.
   const [bureau, setBureau] = useState(false);
-  const sansNavigateur = telephone || !bureau;
+  // Navigateur intégré : seulement dans l'app qui le fournit (Electron aujourd'hui), jamais sur le site ni le téléphone.
+  const [navigateurDispo, setNavigateurDispo] = useState(false);
+  const sansNavigateur = telephone || !navigateurDispo;
   // Chat de l'app de bureau : le navigateur interne est là (bouton globe), sans espace de travail.
   const chatNavigateur = !sixtouch && !sansNavigateur;
   // « @ » d'un bloc de code : le code rejoint la barre de saisie (après ce qui y est déjà écrit).
@@ -633,20 +636,23 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     viaOrdinateurRef.current = { actif: viaOrdinateur, env: envOrdinateur };
   });
   useEffect(() => {
-    const surBureau = estBureau();
-    setBureau(surBureau);
+    setBureau(estBureau());
+    const nav = navigateurIntegre();
+    setNavigateurDispo(nav);
+    const terminal = terminalDisponible();
+    // Onglet impossible ici : le navigateur sans navigateur intégré, le terminal sans app qui le fournit.
+    const impossible = (o: OngletVolet | null) =>
+      (o === 'navigateur' && !nav) || (o === 'terminal' && !terminal);
     const mq = window.matchMedia(GRAND_VOLET);
     const lireTaille = () => {
       setTelephone(!mq.matches);
-      if (!mq.matches || !surBureau)
-        setVoletBrut((v) => (v === 'navigateur' || v === 'terminal' ? null : v));
+      if (!mq.matches) setVoletBrut((v) => (v === 'navigateur' || v === 'terminal' ? null : v));
+      else setVoletBrut((v) => (impossible(v) ? null : v));
     };
     lireTaille();
     if (mq.matches && sixtouch) {
       const onglet = lireReglagesVolet().onglet;
-      setVoletBrut(
-        (onglet === 'navigateur' || onglet === 'terminal') && !surBureau ? 'fichiers' : onglet,
-      );
+      setVoletBrut(impossible(onglet) ? 'fichiers' : onglet);
     }
     mq.addEventListener('change', lireTaille);
     return () => mq.removeEventListener('change', lireTaille);
@@ -887,7 +893,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           if (o.type === 'navigateur' && o.session && o.url) {
             sessionStorage.setItem(cleAgent(), JSON.stringify({ session: o.session, url: o.url }));
             // Seule l'app de bureau montre ce que Six fait dans le navigateur.
-            if (estBureau()) setVoletBrut('navigateur');
+            if (navigateurIntegre()) setVoletBrut('navigateur');
             window.dispatchEvent(new Event('six-navigateur-agent'));
           }
           if (o.type === 'action' && o.action) {
@@ -1568,10 +1574,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       // Chat de l'app de bureau : le navigateur interne existe, Six peut le piloter pour une demande web.
       const fournisseurExplicite = !sixtouch && fournisseur !== 'auto' ? fournisseur : undefined;
       const navigateurChat =
-        !sixtouch && !fournisseurExplicite && estBureau() && !appelActif.current;
+        !sixtouch && !fournisseurExplicite && navigateurIntegre() && !appelActif.current;
       // App de bureau (Electron) ou Six pour Windows : Six peut aussi piloter l'ordinateur (accords demandés par l'app).
-      const ordinateurDispo =
-        (estBureau() || estAppWindows()) && Boolean(pontOrdinateur()) && !appelActif.current;
+      const ordinateurDispo = estBureau() && Boolean(pontOrdinateur()) && !appelActif.current;
       const preferences = lireInstructions();
       // Cosinus dans un dossier de l'ordinateur : son SIX.md (instructions du projet) part avec la demande.
       const instructionsDossier =
@@ -2681,12 +2686,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setErreur('Impossible d’ouvrir le dossier. Vérifiez que Visual Studio Code est installé.');
   };
   // App Electron ou Six pour Windows : les deux savent ouvrir le dossier dans VS Code.
-  const vscodeDispo =
-    sixtouch &&
-    (bureau || estAppWindows()) &&
-    !enCloud &&
-    !telephone &&
-    Boolean(ouvrirVSCodeBureau());
+  const vscodeDispo = sixtouch && bureau && !enCloud && !telephone && Boolean(ouvrirVSCodeBureau());
   const vscodeRef = useRef(ouvrirDansVSCode);
   vscodeRef.current = ouvrirDansVSCode;
   // App de bureau : VS Code est dans la barre du haut de la fenêtre (sixBureau version 2).
@@ -2769,7 +2769,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           sixtouch || messages.length ? (
             <div className="seven-outils-ligne">
               {messages.length > 0 && partage}
-              {sixtouch && <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} telephone />}
+              {sixtouch && (
+                <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} sansNavigateur />
+              )}
             </div>
           ) : undefined
         }
@@ -2796,7 +2798,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             <BoutonsVolet
               ouvert={volet}
               onBasculer={basculerVolet}
-              telephone={sansNavigateur}
+              sansNavigateur={sansNavigateur}
               empile={empile}
             />
           )}
@@ -2816,7 +2818,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           messages={messages}
           onExporter={(m) => void exporterMessage(m)}
           onJoindre={(fichiers) => void importerFichiers(fichiers)}
-          telephone={sansNavigateur}
+          sansNavigateur={sansNavigateur}
           dossier={vueFichiers}
           dossiers={enCloud ? [] : (env?.dossiers ?? (dossier ? [dossier] : []))}
           espaceDistant={
