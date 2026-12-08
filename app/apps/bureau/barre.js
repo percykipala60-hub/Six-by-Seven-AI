@@ -13,9 +13,6 @@
   $('retour').addEventListener('click', () => b.commande({ action: 'retour' }));
   $('avant').addEventListener('click', () => b.commande({ action: 'avant' }));
   $('recharger').addEventListener('click', () => b.commande({ action: 'recharger' }));
-  $('reglages').addEventListener('click', () =>
-    b.commande({ action: 'aller', chemin: '/reglages' }),
-  );
   $('navigateur').addEventListener('click', () =>
     b.commande({ action: 'volet', onglet: 'navigateur' }),
   );
@@ -27,6 +24,35 @@
   $('terminal').addEventListener('click', () =>
     b.commande({ action: 'volet', onglet: 'terminal' }),
   );
+  // Bulle de Six au survol (comme dans Claude) au lieu de celle de Windows : le texte du title passe dans
+  // data-bulle, l'app l'affiche sous le bouton, par-dessus la page (fenêtre bulle.html, main.cjs).
+  let minuterie = 0;
+  const cacherBulle = () => {
+    clearTimeout(minuterie);
+    b.commande({ action: 'bulle' });
+  };
+  for (const el of document.querySelectorAll('[title]')) {
+    el.dataset.bulle = el.getAttribute('title');
+    el.removeAttribute('title');
+  }
+  for (const el of document.querySelectorAll('[data-bulle]')) {
+    el.addEventListener('mouseenter', () => {
+      clearTimeout(minuterie);
+      minuterie = setTimeout(() => {
+        const r = el.getBoundingClientRect();
+        b.commande({
+          action: 'bulle',
+          texte: el.dataset.bulle,
+          x: Math.round(r.left + r.width / 2),
+          y: Math.round(r.bottom),
+        });
+      }, 450);
+    });
+    el.addEventListener('mouseleave', cacherBulle);
+    el.addEventListener('mousedown', cacherBulle);
+  }
+  window.addEventListener('blur', cacherBulle);
+
   $('reduire').addEventListener('click', () => b.commande({ action: 'reduire' }));
   $('agrandir').addEventListener('click', () => b.commande({ action: 'agrandir' }));
   $('fermer').addEventListener('click', () => b.commande({ action: 'fermer' }));
@@ -38,14 +64,12 @@
   b.surEtat((e) => {
     // Fenêtre agrandie : le bouton devient « Niveau inférieur » (même icône que Windows).
     $('agrandir').textContent = e.agrandie ? '' : '';
-    $('agrandir').title = e.agrandie ? 'Niveau inférieur' : 'Agrandir';
-    $('agrandir').setAttribute('aria-label', $('agrandir').title);
+    $('agrandir').dataset.bulle = e.agrandie ? 'Niveau inférieur' : 'Agrandir';
+    $('agrandir').setAttribute('aria-label', $('agrandir').dataset.bulle);
     $('retour').disabled = !e.retour;
     $('avant').disabled = !e.avant;
     $('nom-espace').textContent = ESPACES[e.chemin] ?? '';
-    $('reglages').setAttribute('aria-pressed', String(e.chemin === '/reglages'));
-    // Pas connecté (écran de connexion) : aucun bouton d'outil ni de réglages dans la barre.
-    $('reglages').hidden = !e.connecte;
+    // Pas connecté (écran de connexion) : aucun bouton d'outil dans la barre.
     for (const onglet of ['navigateur', 'fichiers', 'terminal']) {
       // Chat : le navigateur aussi (pas d'environnement : ni fichiers ni terminal).
       $(onglet).hidden = !e.connecte || !(e.cosinus || (e.chat && onglet === 'navigateur'));

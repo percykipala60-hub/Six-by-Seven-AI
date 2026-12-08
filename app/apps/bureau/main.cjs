@@ -631,6 +631,64 @@ async function lireTheme() {
   void etatBarre();
 }
 
+// ---------- Bulle d'aide de la barre (bulle.html), comme dans Claude ----------
+// Petite fenêtre transparente posée sous le bouton survolé, par-dessus la page ; elle ne prend ni le focus ni les clics.
+/** @type {BrowserWindow | null} */
+let bulle = null;
+function montrerBulle(texte, x, y) {
+  if (!fenetre || fenetre.isDestroyed()) return;
+  if (typeof texte !== 'string' || !texte) {
+    if (bulle && !bulle.isDestroyed()) bulle.hide();
+    return;
+  }
+  if (!bulle || bulle.isDestroyed()) {
+    bulle = new BrowserWindow({
+      width: 10,
+      height: 30,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      skipTaskbar: true,
+      focusable: false,
+      show: false,
+      hasShadow: false,
+      parent: fenetre,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    });
+    bulle.setIgnoreMouseEvents(true);
+    bulle.webContents.on('will-navigate', (ev) => ev.preventDefault());
+    void bulle.loadFile(path.join(__dirname, 'bulle.html'));
+  }
+  const f = bulle;
+  const poser = async () => {
+    const taille = await f.webContents
+      .executeJavaScript(
+        `(() => { const t = document.getElementById('texte'); t.textContent = ${JSON.stringify(texte.slice(0, 80))}; const r = t.getBoundingClientRect(); return [Math.ceil(r.width) + 2, Math.ceil(r.height) + 2]; })()`,
+      )
+      .catch(() => null);
+    if (!taille || !fenetre || f.isDestroyed()) return;
+    const zone = fenetre.getContentBounds();
+    const largeur = taille[0];
+    // Centrée sous le bouton, sans dépasser le bord droit de la fenêtre (boutons réduire / fermer).
+    const gauche = Math.min(
+      zone.x + borne(x, 0, zone.width) - Math.round(largeur / 2),
+      zone.x + zone.width - largeur - 4,
+    );
+    f.setBounds({
+      x: Math.max(zone.x + 4, gauche),
+      y: zone.y + borne(y, 0, BARRE) + 6,
+      width: largeur,
+      height: taille[1],
+    });
+    f.showInactive();
+  };
+  if (f.webContents.isLoading()) f.webContents.once('did-finish-load', () => void poser());
+  else void poser();
+}
+
 function commandeBarre(evenement, c) {
   if (!fenetre || !appli || evenement.sender !== fenetre.webContents) return;
   if (!c || typeof c !== 'object') return;
@@ -664,6 +722,9 @@ function commandeBarre(evenement, c) {
       break;
     case 'etat':
       void etatBarre();
+      break;
+    case 'bulle':
+      montrerBulle(c.texte, c.x, c.y);
       break;
     // Boutons de la fenêtre dessinés dans la barre (barre.html).
     case 'reduire':

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'"
+    />
+    <title>Six</title>
+    <style>
+      /* Bulle d'aide de la barre du haut (comme dans Claude) : posée par main.cjs sous le bouton survolé. */
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+      }
+      #texte {
+        display: inline-block;
+        padding: 5px 9px;
+        border-radius: 7px;
+        background: #2b2d31;
+        color: #f2f3f5;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+        font:
+          12.5px/1.2 'Segoe UI',
+          -apple-system,
+          sans-serif;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <span id="texte"></span>
+  </body>
+</html>
