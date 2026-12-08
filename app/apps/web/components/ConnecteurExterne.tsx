@@ -99,6 +99,9 @@ async function appeler(
   }
 }
 
+/** Éléments montrés avant « Voir plus ». */
+const VISIBLES = 5;
+
 export function ConnecteurExterne({
   outil,
   surChangement,
@@ -114,6 +117,8 @@ export function ConnecteurExterne({
   const [erreur, setErreur] = useState('');
   const [attente, setAttente] = useState(false);
   const [demande, confirmer] = useConfirmer();
+  // Longue liste (fichiers Drive, dépôts…) : 5 éléments, puis « Voir plus » / « Voir moins ».
+  const [tout, setTout] = useState(false);
 
   useEffect(() => ecouterCompte(() => setCompte(lireCompte())), []);
   const surChangementRef = useRef(surChangement);
@@ -175,9 +180,16 @@ export function ConnecteurExterne({
         ) : etat?.relie ? (
           <>
             <LigneInfo icon="check" label="Connecté" />
-            {etat.ressources?.map((r) => (
+            {(tout ? etat.ressources : etat.ressources?.slice(0, VISIBLES))?.map((r) => (
               <LigneInfo key={r.id} icon="file" label={r.nom} />
             ))}
+            {(etat.ressources?.length ?? 0) > VISIBLES && (
+              <button type="button" className="lien-voir-plus" onClick={() => setTout(!tout)}>
+                {tout
+                  ? 'Voir moins'
+                  : `Voir plus (${(etat.ressources?.length ?? 0) - VISIBLES} de plus)`}
+              </button>
+            )}
             {etat.ressources?.length === 0 && (
               <LigneInfo icon="file" label="Aucun élément accessible." />
             )}
