@@ -1,0 +1,242 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.UI;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics;
+using Windows.UI;
+
+namespace Six.Windows;
+
+/// <summary>
+/// Barre du haut de Six, la même que dans l'app Electron (apps/bureau/barre.html, barre.js, commandeBarre de main.cjs) :
+/// précédent, suivant, recharger, espace (Chat, Cosinus, Responsive), puis Session, VS Code, Fichiers et Réglages.
+///
+/// La page dit ce qu'elle a (window.sixBureau.signaler : connecte, cosinus, chat, volet, session, vscode) ; la barre
+/// envoie des commandes fixes à la page (événement « six-bureau »), jamais de code venu d'ailleurs. Le pont annonce la
+/// version 2 : la page cache alors ses propres boutons Session, VS Code et volets, qui sont ici.
+///
+/// Pas de Navigateur ni de Terminal : l'app Windows ne les a pas encore (ils restent dans l'app Electron).
+/// </summary>
+public sealed partial class MainWindow
+{
+    private static readonly Dictionary<string, string> Espaces = new()
+    {
+        ["/chat"] = "Chat",
+        ["/cosinus"] = "Cosinus",
+        ["/responsive"] = "Responsive",
+        ["/reglages"] = "Réglages",
+    };
+
+    /// <summary>Ce que la page a signalé (fusionné, comme etatApp dans main.cjs).</summary>
+    private readonly Dictionary<string, JsonElement> _etatPage = new();
+
+    private void PreparerBarre()
+    {
+        BarreTitre.SizeChanged += (_, _) => PlacerZonesCliquables();
+        GroupeOutils.SizeChanged += (_, _) => PlacerZonesCliquables();
+        AppWindow.Changed += (_, e) =>
+        {
+            if (e.DidSizeChange || e.DidPresenterChange) PlacerZonesCliquables();
+        };
+    }
+
+    /// <summary>La page a changé quelque chose (pont : signaler).</summary>
+    private void Signaler(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object) return;
+        foreach (var p in e.EnumerateObject())
+            if (p.Name is "connecte" or "cosinus" or "chat" or "volet" or "terminal" or "session" or "vscode")
+                _etatPage[p.Name] = p.Value.Clone();
+        RafraichirBarre();
+    }
+
+    private bool Vrai(string cle) => _etatPage.TryGetValue(cle, out var v) && v.ValueKind == JsonValueKind.True;
+
+    private string? TexteEtat(string cle) =>
+        _etatPage.TryGetValue(cle, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private string CheminPage()
+    {
+        var source = Vue.CoreWebView2?.Source;
+        return Uri.TryCreate(source, UriKind.Absolute, out var u) && Navigation.MemeOrigine(u, _app)
+            ? u.AbsolutePath
+            : "";
+    }
+
+    /// <summary>Boutons montrés et enfoncés d'après la page (même logique que barre.js).</summary>
+    private void RafraichirBarre()
+    {
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(RafraichirBarre);
+            return;
+        }
+        var c = Vue.CoreWebView2;
+        var chemin = CheminPage();
+        var connecte = Vrai("connecte");
+        var cosinus = Vrai("cosinus") && chemin.StartsWith("/cosinus", StringComparison.Ordinal);
+        var chat = Vrai("chat") && chemin.StartsWith("/chat", StringComparison.Ordinal);
+
+        BoutonRetour.IsEnabled = c?.CanGoBack == true;
+        BoutonAvant.IsEnabled = c?.CanGoForward == true;
+        NomEspace.Text = Espaces.TryGetValue(chemin, out var nom) ? "·  " + nom : "";
+
+        // Pas connecté (écran de connexion) : aucun bouton d'outil ni de réglages.
+        Montrer(BoutonReglages, connecte);
+        BoutonReglages.IsChecked = chemin == "/reglages";
+        Montrer(BoutonFichiers, connecte && cosinus);
+        BoutonFichiers.IsChecked = TexteEtat("volet") == "fichiers";
+        Montrer(BoutonSession, connecte && (cosinus || chat));
+        BoutonSession.IsChecked = Vrai("session");
+        Montrer(BoutonVSCode, connecte && cosinus && Vrai("vscode"));
+        if (BoutonVSCode.Visibility == Visibility.Visible && LogoVSCode.Source is null)
+            LogoVSCode.Source = new SvgImageSource(new Uri(_app, "/visual-studio-code.svg"));
+
+        DispatcherQueue.TryEnqueue(PlacerZonesCliquables);
+    }
+
+    private static void Montrer(UIElement e, bool visible) =>
+        e.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Commande fixe vers la page (comme versApp de main.cjs) ; seulement si la page est Six.</summary>
+    private void VersPage(object detail)
+    {
+        var c = Vue.CoreWebView2;
+        if (c is null || CheminPage() == "") return;
+        var json = JsonSerializer.Serialize(detail);
+        _ = c.ExecuteScriptAsync($"window.dispatchEvent(new CustomEvent('six-bureau', {{ detail: {json} }}))");
+    }
+
+    private void Retour_Click(object sender, RoutedEventArgs e) =>
+        _ = Vue.CoreWebView2?.ExecuteScriptAsync("history.back()");
+
+    private void Avant_Click(object sender, RoutedEventArgs e) =>
+        _ = Vue.CoreWebView2?.ExecuteScriptAsync("history.forward()");
+
+    private void Recharger_Click(object sender, RoutedEventArgs e) => Vue.CoreWebView2?.Reload();
+
+    private void Espace_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: string chemin } && Espaces.ContainsKey(chemin))
+            VersPage(new { type = "aller", chemin });
+    }
+
+    private void Reglages_Click(object sender, RoutedEventArgs e)
+    {
+        VersPage(new { type = "aller", chemin = "/reglages" });
+        RafraichirBarre(); // l'état enfoncé suit la page, pas le clic
+    }
+
+    private void Fichiers_Click(object sender, RoutedEventArgs e)
+    {
+        VersPage(new { type = "volet", onglet = "fichiers" });
+        RafraichirBarre();
+    }
+
+    private void Session_Click(object sender, RoutedEventArgs e)
+    {
+        VersPage(new { type = "session" });
+        RafraichirBarre();
+    }
+
+    private void VSCode_Click(object sender, RoutedEventArgs e) => VersPage(new { type = "vscode" });
+
+    /// <summary>
+    /// La barre déplace la fenêtre ; seuls ses boutons reçoivent les clics (zones « passthrough »). La place des boutons
+    /// de Windows (réduire, agrandir, fermer) est laissée libre à droite.
+    /// </summary>
+    private void PlacerZonesCliquables()
+    {
+        if (Content?.XamlRoot is not { } racine) return;
+        var echelle = racine.RasterizationScale;
+        PlaceBoutonsWindows.Width = new GridLength(Math.Max(0, AppWindow.TitleBar.RightInset / echelle));
+        var zones = new List<RectInt32>();
+        foreach (var e in new FrameworkElement[]
+                 {
+                     BoutonRetour, BoutonAvant, BoutonRecharger, BoutonEspace,
+                     BoutonSession, BoutonVSCode, BoutonFichiers, BoutonReglages,
+                 })
+        {
+            if (e.Visibility != Visibility.Visible || e.ActualWidth <= 0) continue;
+            var r = e.TransformToVisual(null).TransformBounds(new global::Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
+            zones.Add(new RectInt32(
+                (int)Math.Round(r.X * echelle), (int)Math.Round(r.Y * echelle),
+                (int)Math.Round(r.Width * echelle), (int)Math.Round(r.Height * echelle)));
+        }
+        InputNonClientPointerSource.GetForWindowId(AppWindow.Id)
+            .SetRegionRects(NonClientRegionKind.Passthrough, zones.ToArray());
+    }
+
+    private const string LireTheme = """
+        (() => {
+          const r = getComputedStyle(document.documentElement);
+          return { fond: r.getPropertyValue('--bg').trim(), texte: r.getPropertyValue('--ink').trim() };
+        })()
+        """;
+
+    /// <summary>Couleurs du thème de Six (clair, sombre, couleur) : la barre et les boutons de Windows les suivent.</summary>
+    private async Task SuivreThemeAsync()
+    {
+        var c = Vue.CoreWebView2;
+        if (c is null || CheminPage() == "") return;
+        string json;
+        try
+        {
+            json = await c.ExecuteScriptAsync(LireTheme);
+        }
+        catch
+        {
+            return;
+        }
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
+        var fond = Couleur(doc.RootElement.GetProperty("fond").GetString());
+        var texte = Couleur(doc.RootElement.GetProperty("texte").GetString());
+        if (fond is not { } f) return;
+        BarreTitre.Background = new SolidColorBrush(f);
+        var sombre = 0.2126 * f.R + 0.7152 * f.G + 0.0722 * f.B < 128;
+        if (Content is FrameworkElement racine)
+            racine.RequestedTheme = sombre ? ElementTheme.Dark : ElementTheme.Light;
+        var tb = AppWindow.TitleBar;
+        var symbole = texte ?? (sombre ? Colors.White : Colors.Black);
+        tb.ButtonForegroundColor = symbole;
+        tb.ButtonHoverForegroundColor = symbole;
+        tb.ButtonBackgroundColor = Colors.Transparent;
+        tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+        tb.ButtonHoverBackgroundColor = Color.FromArgb(28, symbole.R, symbole.G, symbole.B);
+        tb.ButtonPressedBackgroundColor = Color.FromArgb(44, symbole.R, symbole.G, symbole.B);
+    }
+
+    /// <summary>« #11141c », « #fff » ou « rgb(17, 20, 28) » ; null sinon.</summary>
+    internal static Color? Couleur(string? css)
+    {
+        if (string.IsNullOrWhiteSpace(css)) return null;
+        var t = css.Trim();
+        if (t.StartsWith('#'))
+        {
+            var h = t[1..];
+            if (h.Length == 3) h = string.Concat(h.Select(ch => $"{ch}{ch}"));
+            if (h.Length is 6 or 8
+                && uint.TryParse(h[..6], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v))
+                return Color.FromArgb(255, (byte)(v >> 16), (byte)(v >> 8), (byte)v);
+            return null;
+        }
+        if (t.StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
+        {
+            var debut = t.IndexOf('(');
+            var fin = t.IndexOf(')');
+            if (debut < 0 || fin <= debut) return null;
+            var parts = t[(debut + 1)..fin].Split([',', ' ', '/'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 3
+                && byte.TryParse(parts[0], CultureInfo.InvariantCulture, out var r)
+                && byte.TryParse(parts[1], CultureInfo.InvariantCulture, out var g)
+                && byte.TryParse(parts[2], CultureInfo.InvariantCulture, out var b))
+                return Color.FromArgb(255, r, g, b);
+        }
+        return null;
+    }
+}

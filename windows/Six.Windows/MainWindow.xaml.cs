@@ -66,7 +66,8 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(BarreTitre);
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        PreparerBarre();
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard; // boutons de Windows de 32 px, barre de Six de 36 px
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico"));
         AppWindow.Title = "Six";
 
@@ -114,6 +115,9 @@ public sealed partial class MainWindow : Window
         c.NewWindowRequested += SurNouvelleFenetre;
         c.PermissionRequested += SurDemandeAutorisation;
         c.DocumentTitleChanged += (_, _) => MettreTitre(c.DocumentTitle);
+        // Barre du haut (Barre.cs) : précédent / suivant et espace suivent l'historique de la page.
+        c.HistoryChanged += (_, _) => RafraichirBarre();
+        c.SourceChanged += (_, _) => RafraichirBarre();
         c.ProcessFailed += SurPanneMoteur;
         c.AddWebResourceRequestedFilter(
             EspaceLocal.Filtre,
@@ -139,6 +143,10 @@ public sealed partial class MainWindow : Window
                 return null;
             case "reglages":
                 return ReglagesOrdinateur.Executer(args, _ordinateur);
+            case "signaler":
+                Signaler(args);
+                _ = SuivreThemeAsync();
+                return null;
             case "ordinateur":
                 return await _ordinateur.PiloterAsync(args);
             case "voix-disponible":
@@ -357,6 +365,8 @@ public sealed partial class MainWindow : Window
             _premierAffichage = false;
             Erreur.Visibility = Visibility.Collapsed;
             Vue.Visibility = Visibility.Visible;
+            RafraichirBarre();
+            _ = SuivreThemeAsync();
             return;
         }
         // Une navigation annulée par nos règles (lien externe) n'est pas une panne.
@@ -428,7 +438,6 @@ public sealed partial class MainWindow : Window
     private void MettreTitre(string titre)
     {
         var t = string.IsNullOrWhiteSpace(titre) ? "Six" : titre.Trim();
-        TitreFenetre.Text = t;
         AppWindow.Title = t; // barre des tâches et Alt+Tab
     }
 

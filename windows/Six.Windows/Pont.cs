@@ -85,7 +85,10 @@ public sealed class Pont
                       (e) => ({ ok: false, erreur: e instanceof Error ? e.message : String(e) }),
                     ),
                 }),
-                signaler: () => {},
+                /** État de la page pour la barre du haut (Barre.cs) : connecté, espace, volet, session, VS Code. */
+                signaler: (etat) => {
+                  if (etat && typeof etat === 'object') appeler('signaler', etat).catch(() => {});
+                },
                 voix: Object.freeze({
                   disponible: () => appeler('voix-disponible'),
                   transcrire: (audio, langue) =>
