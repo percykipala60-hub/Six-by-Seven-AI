@@ -276,6 +276,13 @@ function demarrerMisesAJour() {
   setTimeout(() => void miseAJour?.verifier(), 8000);
   setInterval(() => void miseAJour?.verifier(), 4 * 3600_000);
 }
+/** Retour sur la fenêtre de Six : nouvelle vérification (au plus une fois par quart d'heure), sans attendre 4 h. */
+let derniereVerification = 0;
+function verifierAuRetour() {
+  if (!miseAJour || Date.now() - derniereVerification < 15 * 60_000) return;
+  derniereVerification = Date.now();
+  void miseAJour.verifier();
+}
 /** Lance l'installateur téléchargé en silence (il remplace la version installée et rouvre Six), puis quitte. */
 function installerMiseAJour() {
   const fichier = miseAJour?.installateur();
@@ -1405,6 +1412,7 @@ function creerFenetre() {
     fenetre?.hide();
     prevenirArrierePlan();
   });
+  fenetre.on('focus', verifierAuRetour);
   // Fenêtre fermée avec une mise à jour prête : elle s'installe en silence (installerSiCache).
   fenetre.on('hide', () => {
     if (miseAJour?.installateur()) installerSiCache();
