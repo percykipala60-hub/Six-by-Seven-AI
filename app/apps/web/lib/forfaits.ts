@@ -103,8 +103,8 @@ export const FORFAITS: Forfait[] = [
     id: 'plus',
     nom: 'Plus',
     accroche: 'Pour travailler avec Six tous les jours',
-    prix: { mois: 15.99, an: 13.59 },
-    lancement: { mois: 12.99 },
+    // 15 $ par mois ; annuel : 20 % de réduction, soit 12 $ par mois (144 $ par an).
+    prix: { mois: 15, an: 12 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
       '8 fois plus d’usage toutes les 5 heures et chaque semaine',
