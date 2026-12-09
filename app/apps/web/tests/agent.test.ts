@@ -84,6 +84,7 @@ describe("outils de l'agent", () => {
     expect(definitionsOutils({ espace: '' }).map((o) => o.nom)).toEqual([
       'chercher_web',
       'chercher_sources',
+      'recherche_approfondie',
       'lire_page',
       'chercher_lieu_rdc',
       'lieux_proches_rdc',

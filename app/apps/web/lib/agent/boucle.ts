@@ -54,7 +54,14 @@ const JETONS_PAR_TOUR_GRAND = 32000;
 const CONSIGNE_PLAN_GRAND =
   '\nPour une tâche longue, tu peux tenir un plan visible par la personne (planifier, puis tache_faite au fur et à mesure).';
 /** Outils dont les résultats peuvent être cités dans un rapport (les anciens documents de la personne : non). */
-const SOURCES_CONNUES = new Set(['chercher_sources', 'lire_page', 'lire_fichier', 'naviguer']);
+const SOURCES_CONNUES = new Set([
+  'chercher_sources',
+  'recherche_approfondie',
+  'chercher_web',
+  'lire_page',
+  'lire_fichier',
+  'naviguer',
+]);
 /** Budget presque épuisé : une dernière étape pour finir proprement, au lieu d'être coupé au milieu. */
 export const CONSIGNE_BUDGET =
   'Le budget de cette tâche est presque épuisé (limite du forfait de la personne). Termine maintenant, en une seule étape et sans nouvelle recherche : si un document est demandé, enregistre-le tout de suite avec ce que tu as déjà (propre et complet, même plus court que prévu), puis réponds en disant clairement ce qui reste à faire.';

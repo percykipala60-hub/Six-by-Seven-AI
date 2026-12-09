@@ -15,6 +15,7 @@ import {
 import { BASES_PAR_TYPE, TYPES_RECHERCHE, chercherSources } from './sources';
 import { chercherMesDocuments } from './memoire-documents';
 import { chercherWeb } from './recherche-web';
+import { rechercheApprofondie } from './recherche-approfondie';
 import { modifierDocument, regenerer } from './edition';
 import { ecrireFiche, fusionner } from './mise-en-forme';
 import { demandeRapportComplet, normaliserRapport, sansRepetitions } from './documents';
@@ -36,7 +37,12 @@ export type OutilDef = {
     type: 'object';
     properties: Record<
       string,
-      { type: 'string' | 'object' | 'number'; description: string; enum?: string[] }
+      {
+        type: 'string' | 'object' | 'number' | 'array';
+        description: string;
+        enum?: string[];
+        items?: { type: 'string' };
+      }
     >;
     required: string[];
   };
@@ -124,6 +130,31 @@ export function definitionsOutils(ctx: ContexteOutils): OutilDef[] {
           },
         },
         required: ['requete'],
+      },
+    },
+    {
+      nom: 'recherche_approfondie',
+      description:
+        "Recherche approfondie sur internet, comme un moteur de réponses : plusieurs recherches en même temps, lecture des meilleures pages, puis des sources numérotées [1], [2]… À utiliser pour les questions qui demandent des faits récents ou vérifiés, une comparaison, ou une explication sourcée. Cite [n] après chaque information tirée d'une source ; n'affirme rien hors des sources. Pour une simple adresse ou une recherche rapide, préfère chercher_web. Fournis 1 à 3 sous-requêtes précises (en anglais pour les sujets techniques) pour couvrir la question sous plusieurs angles.",
+      parametres: {
+        type: 'object',
+        properties: {
+          question: {
+            type: 'string',
+            description: 'La question de la personne, corrigée des fautes',
+          },
+          sous_requetes: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Recherches complémentaires précises (1 à 3)',
+          },
+          fraicheur: {
+            type: 'string',
+            enum: ['jour', 'semaine', 'mois', 'annee'],
+            description: "Limite aux pages récentes, si la question porte sur l'actualité",
+          },
+        },
+        required: ['question'],
       },
     },
     {
@@ -479,6 +510,8 @@ export function libelleEtape(nom: string, args: Record<string, unknown>): string
       return `Six enregistre « ${s('nom')} »`;
     case 'modifier_document':
       return `Six modifie « ${s('chemin')} »${s('partie') ? ` (partie « ${s('partie')} »)` : ''}`;
+    case 'recherche_approfondie':
+      return `Six fait une recherche approfondie : « ${s('question')} »`;
     case 'chercher_sources':
       return `Six cherche des sources (${BASES_PAR_TYPE[(TYPES_RECHERCHE as string[]).includes(String(args.type)) ? (args.type as keyof typeof BASES_PAR_TYPE) : 'academique']}) : « ${s('requete')} »`;
     case 'lire_page':
@@ -900,6 +933,8 @@ export async function executerOutil(
         // contourne pas) : la recherche se fait en coulisses ; les pages lues ensuite s'ouvrent dans le navigateur
         // interne, sous les yeux de la personne (lire_page).
         return { resultat: await chercherWeb(args.requete) };
+      case 'recherche_approfondie':
+        return { resultat: await rechercheApprofondie(args, (url) => lirePage(url)) };
       case 'chercher_sources':
         return { resultat: await chercherSources(args.requete, args.type) };
       case 'chercher_mes_documents':
