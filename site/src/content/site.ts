@@ -4,7 +4,7 @@
 
 export const brand = {
   product: "Six",
-  company: "Seven.AI",
+  company: "Six",
   tagline: "L'IA propose. Tu décides.",
 };
 
@@ -38,7 +38,7 @@ export const app = {
   },
 };
 
-// Coordonnées de Seven.AI : utilisées dans le pied de page et les pages légales.
+// Nos coordonnées : utilisées dans le pied de page et les pages légales.
 export const contact = {
   email: "contact@sixbysevenai.com",
 };
@@ -133,11 +133,11 @@ export const privacy = {
 // Un réseau sans `href` s'affiche grisé : ajoute le lien ici dès qu'il existe.
 export type SocialId = "whatsapp" | "instagram" | "linkedin" | "tiktok" | "facebook";
 export const socials: { id: SocialId; name: string; handle?: string; href?: string }[] = [
-  { id: "whatsapp", name: "WhatsApp", handle: "Chaîne Seven.AI", href: "https://whatsapp.com/channel/0029Vb9blFv4o7qVCCbRPi1Y" },
+  { id: "whatsapp", name: "WhatsApp", handle: "Chaîne Six", href: "https://whatsapp.com/channel/0029Vb9blFv4o7qVCCbRPi1Y" },
   { id: "instagram", name: "Instagram", handle: "@sevenai.dc", href: "https://www.instagram.com/sevenai.dc/" },
-  { id: "linkedin", name: "LinkedIn", handle: "Seven.AI", href: "https://lnkd.in/p/dM_ZkJfP" },
+  { id: "linkedin", name: "LinkedIn", handle: "Six", href: "https://lnkd.in/p/dM_ZkJfP" },
   { id: "tiktok", name: "TikTok", handle: "@sevenai..dc", href: "https://www.tiktok.com/@sevenai..dc" },
-  { id: "facebook", name: "Facebook", handle: "Seven.AI", href: "https://www.facebook.com/profile.php?id=61595213814728" },
+  { id: "facebook", name: "Facebook", handle: "Six", href: "https://www.facebook.com/profile.php?id=61595213814728" },
 ];
 
 // Questions fréquentes : réponses tirées de ce que le site dit déjà, sans promesse nouvelle.
@@ -180,7 +180,7 @@ export const faq = {
 // Mesure d'audience : identifiant de mesure Google Analytics 4 (« G-… »), visible dans Analytics sous
 // Administration > Flux de données > le flux du site. Vide : aucune mesure.
 export const analytics = {
-  gaMeasurementId: "G-C9NW9ZH62Z", // compte Google Analytics « Seven.AI » de sevenai.dc@gmail.com
+  gaMeasurementId: "G-C9NW9ZH62Z", // compte Google Analytics du site
 };
 
 // Bandeau et panneau de consentement aux cookies.
@@ -312,5 +312,5 @@ export const footer = {
   languageLabel: "Langue du site",
   follow: "Rejoignez-nous sur",
   soon: "Bientôt",
-  copyright: "Copyright © 2026 Seven.AI. Tous droits réservés.",
+  copyright: "Copyright © 2026 Six. Tous droits réservés.",
 };

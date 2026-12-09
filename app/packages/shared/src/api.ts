@@ -19,7 +19,7 @@ export type Longueur = z.infer<typeof LongueurSchema>;
  * - auto : le meilleur équilibre (Claude Haiku, ou le serveur local si pas de clé) ;
  * - qualite : le modèle le plus fin (Claude Sonnet) ;
  * - rapide : le plus léger ;
- * - confidentiel : uniquement le serveur de Seven.AI (Ollama), rien ne part chez un tiers.
+ * - confidentiel : uniquement le serveur de Six (Ollama), rien ne part chez un tiers.
  */
 export const MOTEURS = ['auto', 'qualite', 'rapide', 'confidentiel'] as const;
 export const MoteurSchema = z.enum(MOTEURS);

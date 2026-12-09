@@ -1,4 +1,4 @@
-/* Thème de l'app Six : bleu Seven.AI, clair ou sombre (système par défaut, réglable dans Réglages). */
+/* Thème de l'app Six : bleu Six, clair ou sombre (système par défaut, réglable dans Réglages). */
 :root {
   --bg: #f5f6fa;
   --card: #ffffff;
@@ -2609,7 +2609,7 @@ button.avatar::after {
   display: block;
 }
 
-/* Seven AI : la page dédiée à l'assistant intégré de Six. */
+/* Chat : la page dédiée à l'assistant intégré de Six. */
 .seven-screen {
   gap: 0;
   height: 100dvh;
@@ -2707,7 +2707,7 @@ button.avatar::after {
   color: #fff;
   flex: none;
 }
-/* Le vrai logo Seven AI (deux traits + AI), repris du site vitrine. */
+/* Ancien logo de l'espace Chat (plus affiché). */
 .seven-logo-img {
   width: 34px;
   height: auto;
@@ -4214,7 +4214,7 @@ button.avatar::after {
   font-weight: 600;
 }
 
-/* Bouton « effacer la conversation » dans le compositeur de Seven AI. */
+/* Bouton « effacer la conversation » dans le compositeur du Chat. */
 .seven-composer button.seven-effacer {
   background: transparent;
   color: var(--muted);
@@ -4225,7 +4225,7 @@ button.avatar::after {
   background: var(--panel2);
 }
 
-/* Seven AI — compositeur : import de document et message vocal */
+/* Chat — compositeur : import de document et message vocal */
 .seven-composer button.seven-doc,
 .seven-composer button.seven-mic {
   background: transparent;
@@ -4260,7 +4260,7 @@ button.avatar::after {
   pointer-events: none;
 }
 
-/* Seven AI — export PDF : petite action discrète sous chaque réponse */
+/* Chat — export PDF : petite action discrète sous chaque réponse */
 .seven-msg .seven-pdf {
   align-self: center;
   display: grid;
@@ -5728,7 +5728,7 @@ body {
   display: block;
 }
 
-/* Choix d'espace dans la barre du haut : Six (conversation) ou Seven AI (chat).
+/* Choix d'espace dans la barre du haut : Six (conversation) ou le Chat.
    Deux boutons carrés aux traits fins ; seul l'espace ouvert a un fond discret. */
 .choix-mode {
   display: inline-flex;
@@ -5786,7 +5786,7 @@ body {
   padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
 }
 
-/* ---------- Seven AI : discussions dans le menu, barre de saisie fixée en bas ---------- */
+/* ---------- Chat : discussions dans le menu, barre de saisie fixée en bas ---------- */
 .drawer-chats {
   display: flex;
   flex-direction: column;
@@ -5919,7 +5919,7 @@ body {
   opacity: 0.35;
 }
 
-/* Espace « Discuter » : logo Six (le 6) au lieu de la marque Seven AI. */
+/* Espace « Discuter » : logo Six (le 6) au lieu de l'ancienne marque. */
 .six-vide-logo {
   display: block;
   width: 56px;

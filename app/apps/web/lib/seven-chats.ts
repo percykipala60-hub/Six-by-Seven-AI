@@ -7,10 +7,10 @@ import type { ResumeDiscussion } from './memoire-discussion';
 export const CLE_BROUILLON_PROJET = 'six-brouillon-projet';
 
 /**
- * Discussions avec Seven AI, gardées sur l'appareil (jamais envoyées sur le compte).
+ * Discussions du Chat, gardées sur l'appareil (jamais envoyées sur le compte).
  * Comme avant, rien n'est gardé quand la mémoire de Six est coupée.
  * Le menu latéral les liste (« Nouvelle discussion », puis les plus récentes) et l'écran
- * Seven AI ouvre celle demandée par l'adresse (`/chat?c=<id>`).
+ * Le Chat ouvre celle demandée par l'adresse (`/chat?c=<id>`).
  */
 /** Espace de la discussion : « chat » (discussion libre) ou « sixtouch » (travail avec l'agent). */
 export type ModeChat = 'chat' | 'sixtouch';

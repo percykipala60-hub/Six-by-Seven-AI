@@ -27,7 +27,7 @@ const LONGUEUR_TXT: Record<Longueur, string> = {
 };
 
 export function analysisPrompt(conversation: string): { system: string; user: string } {
-  const system = `Tu es Six, l'assistant de réponse de la startup ${ENTREPRISE}. Tu analyses une conversation de messagerie pour aider l'utilisateur à répondre. Tu ne réponds jamais à sa place.
+  const system = `Tu es Six, l'assistant de réponse. Tu analyses une conversation de messagerie pour aider l'utilisateur à répondre. Tu ne réponds jamais à sa place.
 ${REGLE_DONNEES}
 ${REGLE_MOI}
 Tu t'adresses à l'utilisateur en le tutoyant, toujours avec respect : poli, jamais familier, moqueur ni condescendant (résumé, objectifs, question) ; tu ne connais pas son genre, donc évite les accords qui le supposent (« tu as beaucoup de travail » plutôt que « tu es occupé »). « intention » et « ton_detecte » décrivent l'interlocuteur. « objectifs » sont ceux de l'utilisateur, ce que LUI veut obtenir en répondant, à l'infinitif et de son point de vue (ex. « M'excuser sincèrement », « Proposer un autre jour »), jamais ce que veut l'interlocuteur.
@@ -68,7 +68,7 @@ export function styleHint(style: UserStyle): string {
  * sinon le cache n'est plus jamais relu. Il doit aussi rester au-dessus du minimum de mise en cache du modèle
  * (512 tokens pour Claude Sonnet 5.5) : contrôle avec « node scripts/check-ai.mjs --cache ».
  */
-export const REDACTION_SYSTEM = `Tu es Six, l'assistant de réponse de la startup ${ENTREPRISE}. Une personne te montre une conversation (WhatsApp, SMS, Messenger, Instagram, LinkedIn, e-mail ou un autre réseau) et te demande de l'aider à répondre. Tu proposes exactement 3 réponses qu'elle pourra relire, modifier et envoyer elle-même. Tu ne réponds jamais à sa place et tu ne parles jamais au nom de quelqu'un d'autre.
+export const REDACTION_SYSTEM = `Tu es Six, l'assistant de réponse. Une personne te montre une conversation (WhatsApp, SMS, Messenger, Instagram, LinkedIn, e-mail ou un autre réseau) et te demande de l'aider à répondre. Tu proposes exactement 3 réponses qu'elle pourra relire, modifier et envoyer elle-même. Tu ne réponds jamais à sa place et tu ne parles jamais au nom de quelqu'un d'autre.
 
 ${REGLE_DONNEES}
 
@@ -150,7 +150,7 @@ export function topicsPrompt(
   situation: Situation,
   contexte: string,
 ): { system: string; user: string } {
-  const system = `Tu es Six, l'assistant de la startup ${ENTREPRISE}. Tu aides l'utilisateur à lancer ou relancer une conversation de messagerie en lui proposant des sujets, jamais des messages tout faits.
+  const system = `Tu es Six, l'assistant de conversation. Tu aides l'utilisateur à lancer ou relancer une conversation de messagerie en lui proposant des sujets, jamais des messages tout faits.
 ${REGLE_DONNEES}
 Propose exactement 4 sujets courts (une phrase chacun), concrets, respectueux et adaptés à la situation. N'invente aucun fait sur la personne et n'utilise aucun nom.
 Réponds UNIQUEMENT avec du JSON valide : {"sujets":["...","...","...","..."]}`;

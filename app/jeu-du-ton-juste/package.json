@@ -2,7 +2,7 @@
   "name": "jeu-du-ton-juste",
   "private": true,
   "version": "1.0.0",
-  "description": "Le jeu du ton juste (par Six, Seven.AI) — client React et serveur d'évaluation.",
+  "description": "Le jeu du ton juste (par Six) — client React et serveur d'évaluation.",
   "scripts": {
     "installer": "npm install --prefix client && npm install --prefix server",
     "serveur": "npm start --prefix server",

@@ -147,7 +147,7 @@ export function effacerMemoire(): void {
   annoncer();
 }
 
-/** Discussions avec Seven AI (lib/seven-chats, clés recopiées ici pour éviter un import circulaire). */
+/** Discussions du Chat (lib/seven-chats, clés recopiées ici pour éviter un import circulaire). */
 function effacerDiscussionsSeven(): void {
   try {
     localStorage.removeItem(cleHistorique('seven-ai-chats'));

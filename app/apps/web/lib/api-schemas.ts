@@ -39,7 +39,7 @@ export const TopicsBodySchema = z.object({
   contexte: texte(200).optional(),
 });
 
-// Seven AI : historique borné (40 messages) pour rester raisonnable côté coûts. Le contenu d'un
+// Chat : historique borné (40 messages) pour rester raisonnable côté coûts. Le contenu d'un
 // message monte à 20 000 caractères : un document importé (texte ou PDF) peut être long.
 export const CHAT_MAX_MESSAGES = 40;
 export const CHAT_MAX_CONTENT = 20_000;

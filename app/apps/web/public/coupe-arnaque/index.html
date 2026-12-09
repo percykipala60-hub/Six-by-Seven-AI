@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090f1b">
-<meta name="description" content="Coupe l'arnaque : enquête sur des messages piégés ou coupe les arnaques d'un geste. Un jeu Six by Seven.AI.">
+<meta name="description" content="Coupe l'arnaque : enquête sur des messages piégés ou coupe les arnaques d'un geste. Un jeu Six.">
 <title>Coupe l'arnaque</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
 /* Layout : un écran de jeu plein cadre (colonne de téléphone sur ordinateur), interface posée sur le canvas.
-   Univers : la nuit bleu Six by Seven.AI, des bulles de discussion qui volent, une lame de lumière. Thème sombre, volontairement. */
+   Univers : la nuit bleu Six, des bulles de discussion qui volent, une lame de lumière. Thème sombre, volontairement. */
 :root {
   --night: #090f1b;
   --night-2: #121a2f;
@@ -181,12 +181,12 @@ h2 { margin: 28px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.1e
   </div>
 
   <section class="ov menu" id="menu">
-    <span class="brand" translate="no" aria-label="Six by Seven.AI">
+    <span class="brand" translate="no" aria-label="Six">
       <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(66.82 0)">
         <path d="M-35.20 31.00 L-21.18 31.00 L-44.61 89.00 L-58.63 89.00 Z" fill="#4d7cfe"/>
         <path d="M-37.20 11.00 L8.47 11.00 L-11.13 59.50 L-23.18 54.63 L-10.80 24.00 L-37.20 24.00 Z" fill="#f2f5fa"/>
         <circle cx="0.00" cy="64.00" r="18.50" fill="none" stroke="#f2f5fa" stroke-width="15.20"/></g></svg>
-      <b>Six</b><small>by <strong>Seven.AI</strong></small>
+      <b>Six</b>
     </span>
     <button class="ib" id="soundBtn" aria-label="Couper le son"></button>
     <div class="sheet">
@@ -216,7 +216,7 @@ h2 { margin: 28px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.1e
         <div class="row"><div class="k"><b>Six</b><span>Ralenti de 5 secondes, les arnaques s'allument en rouge.</span></div></div>
         <div class="row"><div class="k"><b>❤️ · ❄️ · ⏱</b><span>Une vie en plus, l'écran gelé, ou 5 secondes de plus en Chrono.</span></div></div>
       </div>
-      <p class="foot">Un jeu Six by Seven.AI</p>
+      <p class="foot">Un jeu Six</p>
     </div>
   </section>
 
@@ -1157,7 +1157,7 @@ $("#homeBtn").onclick = toMenu;
 $("#soundBtn").onclick = () => { SAVE.mute = !SAVE.mute; save(); renderMenu(); };
 $("#shareBtn").onclick = () => {
   const head = G.mode === "daily" ? "Défi n°" + dayNumber(today()) + " de « Coupe l'arnaque » : " : G.mode === "chrono" ? "Chrono « Coupe l'arnaque » : " : "« Coupe l'arnaque » : ";
-  const text = "✂️ " + head + fmt(G.score) + " points, " + G.cut + " arnaques coupées.\nTu fais mieux ?\nSix by Seven.AI";
+  const text = "✂️ " + head + fmt(G.score) + " points, " + G.cut + " arnaques coupées.\nTu fais mieux ?\nSix";
   const box = $("#shareBox"), fb = () => { box.value = text; box.hidden = false; box.focus(); box.select(); toast("Sélectionne le texte et copie-le"); };
   try { navigator.clipboard.writeText(text).then(() => toast("Copié. Colle-le dans WhatsApp."), fb); } catch (e) { fb(); }
 };

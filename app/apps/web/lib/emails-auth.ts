@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ENTREPRISE, PRODUIT } from '@/lib/marque';
+import { PRODUIT } from '@/lib/marque';
 
 /**
  * E-mails de connexion de Six, envoyés par l'app elle-même (« Send Email Hook » de Supabase) :
@@ -119,7 +119,7 @@ function page(titre: string, contenu: string, securite: string): string {
     `<p style="margin:28px 0 0;padding-top:20px;border-top:1px solid #e3e7f0;font-size:13px;line-height:1.55;color:#5b6375">${securite}</p>` +
     `</div>` +
     `<p style="max-width:520px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#8a91a3;text-align:center">` +
-    `Cet e-mail a été envoyé automatiquement par ${PRODUIT} (${ENTREPRISE}). Merci de ne pas y répondre.</p>` +
+    `Cet e-mail a été envoyé automatiquement par ${PRODUIT}. Merci de ne pas y répondre.</p>` +
     `</div>`
   );
 }

@@ -1,16 +1,16 @@
 /**
- * Pilotage de Six par ordres dans Seven AI.
+ * Pilotage de Six par ordres dans le Chat.
  *
  * Quand l'utilisateur écrit un ordre (« ouvre les réglages », « lance Kin Rush »,
- * « va dans le jeu du ton juste »), Seven AI reconnaît la destination et Six navigue
- * directement vers la page — sans appel à l'IA, donc même hors-ligne. Seven AI
+ * « va dans le jeu du ton juste »), le Chat reconnaît la destination et Six navigue
+ * directement vers la page — sans appel à l'IA, donc même hors-ligne. Le Chat
  * confirme par un message local, puis l'app exécute.
  */
 
 export interface OrdrePilotage {
   cible: string; // route Next.js de Six
   nom: string; // nom lisible de la destination, pour la confirmation
-  reponse: string; // message de confirmation affiché par Seven AI
+  reponse: string; // message de confirmation affiché par le Chat
 }
 
 interface Destination {
@@ -63,5 +63,5 @@ export function detecterOrdre(texte: string): OrdrePilotage | null {
       return { cible: d.cible, nom: d.nom, reponse: `C'est parti : j'ouvre ${d.nom} dans Six.` };
     }
   }
-  return null; // verbe d'action mais destination inconnue : Seven AI répond normalement
+  return null; // verbe d'action mais destination inconnue : le Chat répond normalement
 }

@@ -128,7 +128,7 @@ function pagesStatiques(): PageStatique[] {
 }
 
 function donneesStructurees(site: string): string {
-  const noms = ["sixbysevenai", "Six by Seven AI", "Six by Seven.AI", "Six"];
+  const noms = ["sixbysevenai", "Six"];
   const donnees = {
     "@context": "https://schema.org",
     "@graph": [
@@ -185,7 +185,7 @@ function pagesHtml(): Plugin {
           : remplacer(html, /<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${url}" />`);
         html = remplacer(html, /<div id="root"><\/div>/, `<div id="root">\n${page.corps}\n</div>`);
         // Accueil : nom du site et de l'entreprise pour Google (données structurées schema.org), pour qu'une
-        // recherche « sixbysevenai » ou « Six by Seven.AI » mène directement à ce site.
+        // recherche « sixbysevenai » ou « Six » mène directement à ce site.
         if (page.path === "/") html = remplacer(html, /<\/head>/, `    ${donneesStructurees(site)}\n  </head>`);
         const fichier =
           page.path === "/" ? join(outDir, "index.html") : page.path === "/404" ? join(outDir, "404.html") : join(outDir, page.path, "index.html");

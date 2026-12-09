@@ -1,5 +1,5 @@
 /* Design tokens : la seule source des couleurs, polices et rayons.
-   Couleurs tirées des planches de logo Six et Seven.AI : bleu nuit, blanc, bleu. */
+   Couleurs tirées des planches de logo de Six : bleu nuit, blanc, bleu. */
 :root {
   /* Marque */
   --navy-950: #090f1b;

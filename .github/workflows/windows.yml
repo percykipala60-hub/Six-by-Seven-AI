@@ -95,7 +95,7 @@ jobs:
       - name: Installateur
         run: >-
           vpk pack --packId SixWindows --packVersion ${{ steps.version.outputs.v }} --packDir publier
-          --mainExe Six.exe --packTitle "Six pour Windows" --packAuthors "Six by Seven.AI"
+          --mainExe Six.exe --packTitle "Six pour Windows" --packAuthors "Six"
           --icon windows/Six.Windows/Assets/six.ico --channel windows -o versions
 
       - name: Publier la version GitHub

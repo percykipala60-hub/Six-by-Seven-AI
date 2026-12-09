@@ -2,7 +2,7 @@
   "name": "six",
   "private": true,
   "version": "0.1.0",
-  "description": "Six — l'IA propose, l'humain décide. Applications mobiles natives par 7 AI.",
+  "description": "Six — l'IA propose, l'humain décide. Applications mobiles natives.",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.13.0",

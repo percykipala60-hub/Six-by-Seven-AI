@@ -130,10 +130,10 @@ function protectReactFromTranslation() {
   };
 }
 
-// Les noms Six et Seven.AI ne se traduisent jamais (Google traduirait « Six » comme le chiffre).
+// Le nom Six ne se traduit jamais (Google traduirait « Six » comme le chiffre).
 // Chaque fois qu'ils apparaissent dans un texte de la page, on les place dans un élément marqué
 // translate="no", que Google Traduction laisse tel quel. Surveille aussi les textes affichés plus tard.
-const BRAND = /\b(Six|Seven\.AI)\b/;
+const BRAND = /\bSix\b/;
 function protectBrandNames() {
   const wrap = (node: Text) => {
     const parent = node.parentElement;
@@ -143,7 +143,7 @@ function protectBrandNames() {
     // Les espaces autour du nom vont dans l'élément protégé : Google Traduction rogne les espaces au bord
     // des passages qu'il traduit, ce qui collait les mots (« ndaniSixAnakupa »).
     // La ponctuation qui suit le nom y va aussi (sinon « Six. Il… » devenait « SixAnakupa… »).
-    const parts = text.split(/(\s?\b(?:Six|Seven\.AI)\b[.,;:!?]?\s?)/);
+    const parts = text.split(/(\s?\bSix\b[.,;:!?]?\s?)/);
     // Une seule enveloppe pour toute la phrase : dans un conteneur en ligne flexible (questions), les
     // morceaux deviendraient sinon des blocs séparés, sur plusieurs lignes.
     const frag = document.createElement("span");

@@ -25,12 +25,12 @@ export const legalPages: LegalPage[] = [
   {
     slug: "conditions-utilisation",
     title: "Conditions d'utilisation",
-    summary: "Les règles qui encadrent l'utilisation de Six, l'assistant édité par Seven.AI.",
+    summary: "Les règles qui encadrent l'utilisation de Six.",
     sections: [
       {
         title: "1. Objet",
         body: [
-          "Les présentes conditions encadrent l'accès et l'utilisation de Six, une application éditée par Seven.AI qui permet de discuter avec une IA (Chat), d'être aidé pour répondre à des messages (Responsive) et de faire réaliser des tâches sur son ordinateur (Cosinus). En créant un compte ou en utilisant Six, tu acceptes ces conditions.",
+          "Les présentes conditions encadrent l'accès et l'utilisation de Six, une application qui permet de discuter avec une IA (Chat), d'être aidé pour répondre à des messages (Responsive) et de faire réaliser des tâches sur son ordinateur (Cosinus). En créant un compte ou en utilisant Six, tu acceptes ces conditions.",
         ],
       },
       {
@@ -82,14 +82,14 @@ export const legalPages: LegalPage[] = [
       {
         title: "8. Propriété intellectuelle",
         body: [
-          "Six, son logo, son interface et ses contenus appartiennent à Seven.AI. Tu peux utiliser librement les réponses que tu choisis d'envoyer.",
+          "Six, son logo, son interface et ses contenus appartiennent à l'éditeur de Six. Tu peux utiliser librement les réponses que tu choisis d'envoyer.",
         ],
       },
       {
         title: "9. Disponibilité et responsabilité",
         body: [
           "Six est fourni en l'état. Nous faisons notre possible pour qu'il soit disponible et fiable, et sauvegardons régulièrement les données, sans pouvoir garantir l'absence d'interruption ou d'erreur.",
-          "Seven.AI ne peut être tenue responsable des conséquences des messages que tu choisis d'envoyer, ni d'une décision prise sur la seule base d'une alerte ou d'une réponse proposée par Six.",
+          "Nous ne pouvons être tenus responsables des conséquences des messages que tu choisis d'envoyer, ni d'une décision prise sur la seule base d'une alerte ou d'une réponse proposée par Six.",
         ],
       },
       {
@@ -114,12 +114,12 @@ export const legalPages: LegalPage[] = [
     slug: "politique-confidentialite",
     title: "Politique de confidentialité",
     summary:
-      "La présente politique décrit les données personnelles collectées par Seven.AI dans le cadre du service Six, les finalités de leur traitement, leur durée de conservation et les droits dont vous disposez.",
+      "La présente politique décrit les données personnelles que nous collectons dans le cadre du service Six, les finalités de leur traitement, leur durée de conservation et les droits dont vous disposez.",
     sections: [
       {
         title: "1. Responsable du traitement",
         body: [
-          "Seven.AI, éditeur de l'application Six, est responsable du traitement des données personnelles décrit dans la présente politique. Seven.AI accorde une importance particulière à la protection de vos données et s'engage à les traiter de manière licite, loyale et transparente.",
+          "L'éditeur de l'application Six (« nous ») est responsable du traitement des données personnelles décrit dans la présente politique. Nous accordons une importance particulière à la protection de vos données et nous nous engageons à les traiter de manière licite, loyale et transparente.",
           `Pour toute question relative à vos données personnelles, vous pouvez nous contacter à l'adresse suivante : ${EMAIL}.`,
         ],
       },
@@ -127,7 +127,7 @@ export const legalPages: LegalPage[] = [
         title: "2. Notre principe et nos engagements",
         body: [
           "Vos données restent sur votre appareil. Elles ne sont copiées sur votre compte que si vous l'autorisez vous-même, et vous pouvez retirer cette autorisation à tout moment.",
-          "Seven.AI s'engage à :",
+          "Nous nous engageons à :",
           {
             list: [
               "ne pas vendre, louer ni échanger vos données personnelles ;",
@@ -153,7 +153,7 @@ export const legalPages: LegalPage[] = [
           {
             list: [
               "La mémoire de Six : habitudes d'écriture résumées en nombres, notes que vous ajoutez sur vos contacts, rappels de suivi. Ce que Six apprend est oublié après 90 jours.",
-              "Lorsque la mémoire est activée : vos conversations terminées avec Six (un court extrait masqué et la réponse retenue) et vos échanges avec Seven AI, jusqu'à ce que vous les effaciez. Ces conversations restent sur l'appareil : elles ne sont pas copiées sur votre compte, même lorsque la copie de la mémoire est activée.",
+              "Lorsque la mémoire est activée : vos conversations terminées avec Six (un court extrait masqué et la réponse retenue) et vos échanges dans le Chat, jusqu'à ce que vous les effaciez. Ces conversations restent sur l'appareil : elles ne sont pas copiées sur votre compte, même lorsque la copie de la mémoire est activée.",
               "Sur Android, si vous l'autorisez : les aperçus des notifications des applications que vous choisissez (25 au plus), dans le stockage privé de l'appareil. Rien n'est envoyé tant que vous ne lancez pas vous-même une analyse.",
             ],
           },
@@ -163,7 +163,7 @@ export const legalPages: LegalPage[] = [
       {
         title: "5. Compte et copie de la mémoire",
         body: [
-          "Un compte est nécessaire pour utiliser Six. Seven.AI traite votre adresse électronique pour l'authentification, ainsi que votre prénom.",
+          "Un compte est nécessaire pour utiliser Six. Nous traitons votre adresse électronique pour l'authentification, ainsi que votre prénom.",
           "Votre mémoire (habitudes d'écriture résumées en nombres, notes sur vos contacts, rappels de suivi) n'est copiée sur votre compte que si vous l'autorisez expressément (Réglages > Compte), pour la retrouver sur vos autres appareils. Vos conversations n'en font pas partie. Si vous retirez cette autorisation, la copie conservée sur le compte est effacée.",
           "Si vous partagez une discussion par lien (Cloud de Six Premium), son texte (questions et réponses, sans pièces jointes ni images) est enregistré sur nos serveurs et peut être lu par toute personne qui a le lien, jusqu'à ce que vous supprimiez le partage ou qu'il expire.",
           "Ces données sont hébergées par Supabase, dans une région située à Paris (Union européenne), avec des règles d'accès qui réservent chaque compte à son titulaire.",
@@ -227,8 +227,8 @@ export const legalPages: LegalPage[] = [
       {
         title: "11. Sécurité des données",
         body: [
-          "Seven.AI met en œuvre des mesures techniques et organisationnelles appropriées pour protéger vos données : chiffrement des échanges (HTTPS), restriction des accès aux seules personnes habilitées, protection des sauvegardes.",
-          "Aucun système n'étant totalement infaillible, Seven.AI s'engage à vous informer dans les meilleurs délais de toute violation de données susceptible de vous concerner.",
+          "Nous mettons en œuvre des mesures techniques et organisationnelles appropriées pour protéger vos données : chiffrement des échanges (HTTPS), restriction des accès aux seules personnes habilitées, protection des sauvegardes.",
+          "Aucun système n'étant totalement infaillible, nous nous engageons à vous informer dans les meilleurs délais de toute violation de données susceptible de vous concerner.",
         ],
       },
       {
@@ -256,7 +256,7 @@ export const legalPages: LegalPage[] = [
       {
         title: "14. Modification de la présente politique",
         body: [
-          "Seven.AI se réserve le droit de modifier la présente politique. Toute modification substantielle vous sera notifiée dans l'application ou sur le présent site avant son entrée en vigueur.",
+          "Nous nous réservons le droit de modifier la présente politique. Toute modification substantielle vous sera notifiée dans l'application ou sur le présent site avant son entrée en vigueur.",
         ],
       },
     ],
@@ -326,7 +326,7 @@ export const legalPages: LegalPage[] = [
         body: [
           {
             list: [
-              "Seven.AI, entreprise individuelle en cours d'immatriculation",
+              "L'éditeur de Six, entreprise individuelle en cours d'immatriculation (nom définitif communiqué à l'immatriculation)",
               "Siège : Kinshasa, République démocratique du Congo",
               `Contact : ${EMAIL}`,
             ],
@@ -335,7 +335,7 @@ export const legalPages: LegalPage[] = [
       },
       {
         title: "Responsable de la publication",
-        body: [`Seven.AI, joignable à l'adresse ${EMAIL}.`],
+        body: [`L'éditeur de Six, joignable à l'adresse ${EMAIL}.`],
       },
       {
         // À mettre à jour si le site change d'hébergeur.
@@ -347,7 +347,7 @@ export const legalPages: LegalPage[] = [
       {
         title: "Propriété intellectuelle",
         body: [
-          "Les marques Six et Seven.AI, leurs logos et l'ensemble des contenus du présent site sont la propriété de Seven.AI. Toute reproduction ou utilisation sans autorisation préalable est interdite.",
+          "La marque Six, son logo et l'ensemble des contenus du présent site sont la propriété de l'éditeur de Six. Toute reproduction ou utilisation sans autorisation préalable est interdite.",
         ],
       },
       {
@@ -394,7 +394,7 @@ export const legalPages: LegalPage[] = [
       {
         title: "Le modèle",
         body: [
-          "Six s'appuie sur des modèles d'IA d'Anthropic et, en secours, d'OpenAI, choisis et encadrés par Seven.AI.",
+          "Six s'appuie sur des modèles d'IA d'Anthropic et, en secours, d'OpenAI, que nous choisissons et encadrons.",
           "Dans Responsive, le modèle ne reçoit que la version masquée de tes conversations. Dans le Chat et Cosinus, il reçoit ce que tu écris tel quel : n'y mets pas de mot de passe, de code ou de données bancaires.",
         ],
       },

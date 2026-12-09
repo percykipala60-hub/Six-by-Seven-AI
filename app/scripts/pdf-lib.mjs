@@ -142,7 +142,7 @@ export function makePdf(outPath, headerTitle, build) {
     ops.push(
       `${COLORS.bleu[0]} ${COLORS.bleu[1]} ${COLORS.bleu[2]} rg ${M.left} ${y - 6} 18 18 re f`,
     );
-    ops.push(`BT /F1 9 Tf 0.1 0.12 0.16 rg ${M.left + 26} ${y} Td (${esc('Six — 7 AI')}) Tj ET`);
+    ops.push(`BT /F1 9 Tf 0.1 0.12 0.16 rg ${M.left + 26} ${y} Td (${esc('Six')}) Tj ET`);
     ops.push(
       `BT /F3 8 Tf 0.45 0.48 0.53 rg ${PAGE_W - M.right - 118} ${y} Td (${esc(headerTitle)}) Tj ET`,
     );

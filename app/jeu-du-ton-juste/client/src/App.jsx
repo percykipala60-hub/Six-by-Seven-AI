@@ -161,7 +161,7 @@ export default function App() {
           />
           <span>
             <span className="app-title">Le jeu du ton juste</span>
-            <span className="app-subtitle">par Six · Seven.AI</span>
+            <span className="app-subtitle">par Six</span>
           </span>
         </button>
         <span className="player-rank" title="Ton rang de joueur">
@@ -198,7 +198,7 @@ export default function App() {
               <h1>Trouve les mots justes</h1>
               <p>
                 15 situations principales, 30 sous-niveaux et 5 quêtes spéciales. Écris ce que tu
-                dirais : Six (l&apos;IA de Seven.AI) note ta réponse sur l&apos;empathie, la clarté,
+                dirais : Six note ta réponse sur l&apos;empathie, la clarté,
                 l&apos;assertivité et le respect. Gagne des étoiles pour débloquer la suite et des
                 points d&apos;indice dans les devinettes et les énigmes bonus.
               </p>

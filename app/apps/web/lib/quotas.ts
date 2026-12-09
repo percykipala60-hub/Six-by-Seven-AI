@@ -1,5 +1,5 @@
 /**
- * Compteurs du jour pour la version gratuite (analyses dans Six, messages dans Seven AI).
+ * Compteurs du jour pour la version gratuite (analyses dans Six, messages dans le Chat).
  * Partagés par Upstash Redis s'il est configuré, sinon gardés en mémoire du serveur (remis à zéro au redémarrage).
  * La clé est hachée : ni l'identifiant du compte ni l'adresse ne sont stockés en clair.
  */

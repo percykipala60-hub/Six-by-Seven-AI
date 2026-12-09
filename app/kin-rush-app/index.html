@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#14161d">
-<meta name="description" content="Kin Rush : course de moto-taxi à travers Kinshasa. Un jeu Six by Seven.AI.">
+<meta name="description" content="Kin Rush : course de moto-taxi à travers Kinshasa. Un jeu Six.">
 <title>Kin Rush</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -285,7 +285,7 @@ select { width: 100%; padding: 10px; border-radius: 10px; background: var(--pane
         <div class="row"><span class="ic">🧠</span><div class="tx"><b>Creuse la tête entre deux courses</b><span>Dans « Défis malins », réponds à des devinettes super difficiles et des énigmes : chaque bonne réponse ajoute des FC à ta banque.</span></div></div>
         <div class="row"><span class="ic">🚧</span><div class="tx"><b>Attention aux pièges</b><span>Mur au bout de la rue, route barrée, voitures qui tournent, chèvres, pousse-pousse et motos en face dans les ruelles.</span></div></div>
       </div>
-      <p class="brand">Un jeu <strong>Six by Seven.AI</strong></p>
+      <p class="brand">Un jeu <strong>Six</strong></p>
     </div>
   </section>
 
@@ -308,7 +308,7 @@ select { width: 100%; padding: 10px; border-radius: 10px; background: var(--pane
     <div class="communes" id="communeList"></div>
     <h2>Monuments de Kin · <span id="monCount"></span></h2>
     <div class="album" id="album"></div>
-    <p class="brand">Un jeu <strong>Six by Seven.AI</strong></p>
+    <p class="brand">Un jeu <strong>Six</strong></p>
   </section>
 
 
@@ -330,7 +330,7 @@ select { width: 100%; padding: 10px; border-radius: 10px; background: var(--pane
       <p class="quiz-expl" id="quizExpl" hidden></p>
       <button class="wide" id="quizNext" hidden>Continuer</button>
     </div>
-    <p class="brand">Un jeu <strong>Six by Seven.AI</strong></p>
+    <p class="brand">Un jeu <strong>Six</strong></p>
   </section>
 
   <!-- Cadeau du jour -->
@@ -3054,7 +3054,7 @@ $("#resumeBtn").onclick = () => setPause(false);
 $("#muteBtn").onclick = toggleMute;
 $("#muteBtn2").onclick = toggleMute;
 $("#shareBtn").onclick = () => {
-  const text = "🏍️ Kin Rush : " + fmt(SAVE.best) + " points (record) et " + SAVE.communes.length + " communes de Kinshasa sur 24.\nTu fais mieux ?\nSix by Seven.AI";
+  const text = "🏍️ Kin Rush : " + fmt(SAVE.best) + " points (record) et " + SAVE.communes.length + " communes de Kinshasa sur 24.\nTu fais mieux ?\nSix";
   const box = $("#shareBox");
   const fallback = () => { box.value = text; box.hidden = false; box.focus(); box.select(); toast("Sélectionne le texte et copie-le"); };
   try { navigator.clipboard.writeText(text).then(() => toast("Copié ! Colle-le dans WhatsApp"), fallback); } catch (e) { fallback(); }

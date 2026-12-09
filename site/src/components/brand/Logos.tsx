@@ -28,32 +28,6 @@ export function SixMark({ size = 32, className, title }: MarkProps) {
   );
 }
 
-export function SevenMark({ size = 32, className, title, withAI = true }: MarkProps & { withAI?: boolean }) {
-  return (
-    <svg
-      viewBox={withAI ? "130 175 450 305" : "130 175 325 305"}
-      height={size}
-      className={className}
-      role={title ? "img" : undefined}
-      aria-label={title}
-      aria-hidden={title ? undefined : true}
-    >
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32">
-        <path d="M148 193H362Q262 310 240 462" stroke="currentColor" />
-        <path d="M437 193Q337 310 315 462" stroke="var(--brand-blue)" />
-      </g>
-      {withAI && (
-        <path
-          fill="var(--brand-blue)"
-          fillRule="evenodd"
-          transform="translate(505 420)"
-          d="M0 55L20 0H32L52 55H40L36 43H16L12 55ZM19.5 33H32.5L26 14.5ZM60 0H72V55H60Z"
-        />
-      )}
-    </svg>
-  );
-}
-
 // Icône d'application : le 6 sur un carré arrondi bleu nuit.
 export function SixAppIcon({ size = 40, className }: { size?: number; className?: string }) {
   return (

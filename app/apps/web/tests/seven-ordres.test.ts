@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detecterOrdre } from '@/lib/seven-ordres';
 
-describe('pilotage de Six par ordres (Seven AI)', () => {
+describe('pilotage de Six par ordres (Chat)', () => {
   it('reconnaît les ordres vers les pages principales', () => {
     expect(detecterOrdre('ouvre les réglages')?.cible).toBe('/reglages');
     expect(detecterOrdre('Lance Kin Rush')?.cible).toBe('/jeu');

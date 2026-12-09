@@ -12,7 +12,7 @@
     <RootNamespace>Six.Windows</RootNamespace>
     <AssemblyName>Six</AssemblyName>
     <Product>Six</Product>
-    <Company>Six by Seven.AI</Company>
+    <Company>Six</Company>
     <Version>0.1.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\six.ico</ApplicationIcon>

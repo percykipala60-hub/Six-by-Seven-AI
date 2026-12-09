@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Six by Seven.AI — application de bureau.
+ * Six — application de bureau.
  *
  * La fenêtre charge Six en ligne par défaut. SIX_URL permet de viser un serveur de développement.
  * Dans Cosinus, le volet « navigateur » est un vrai navigateur Chromium (WebContentsView) posé exactement sur la zone

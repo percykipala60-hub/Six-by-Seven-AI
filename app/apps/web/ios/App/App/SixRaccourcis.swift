@@ -157,8 +157,8 @@ struct AnalyserCaptureIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct OuvrirSevenAIIntent: AppIntent {
-    static var title: LocalizedStringResource = "Parler à Seven AI"
-    static var description = IntentDescription("Ouvre Seven AI, l'assistant de discussion de Six.")
+    static var title: LocalizedStringResource = "Parler à Six"
+    static var description = IntentDescription("Ouvre le Chat de Six.")
     static var openAppWhenRun = true
 
     @MainActor
@@ -199,8 +199,8 @@ struct SixAppShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: OuvrirSevenAIIntent(),
             phrases: [
-                "Ouvre Seven AI dans \(.applicationName)",
-                "Parler à Seven AI avec \(.applicationName)",
+                "Ouvre le Chat dans \(.applicationName)",
+                "Parler à Six avec \(.applicationName)",
             ]
         )
         AppShortcut(

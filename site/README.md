@@ -1,4 +1,4 @@
-# Six by Seven.AI — site
+# Six — site
 
 React + TypeScript, Vite, React Router.
 
@@ -15,7 +15,7 @@ src/
   content/site.ts       tout le texte de l'accueil, les réseaux sociaux, le pied de page
   content/legal.ts      conditions, confidentialité, mentions légales, utilisation de l'IA
   styles/tokens.css     couleurs (tirées des planches de logo), polices, rayons, thème sombre
-  components/brand/     logos Six et Seven.AI en SVG, icônes des réseaux
+  components/brand/     logos de Six en SVG, icônes des réseaux
   components/layout/    navigation, pied de page, gestion du défilement
   components/ui/        boutons, cadre de téléphone, apparition au défilement
   sections/             une section de l'accueil = un composant + son .module.css
@@ -52,4 +52,3 @@ Le contenu de `dist/` est ensuite copié sur le serveur, dans `deploy/site/`.
 
 - `/studio` (en développement seulement) : affiche les modèles de téléphone 3D sous un angle donné, ex. `/studio?c=1&y=165&x=4`.
 
-`site.SIX.html` est l'ancienne version statique, gardée comme référence (non publiée).

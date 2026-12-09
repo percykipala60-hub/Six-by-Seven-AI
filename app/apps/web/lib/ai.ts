@@ -227,7 +227,7 @@ class HttpFailure extends Error {
 }
 
 /**
- * IA locale : le modèle de Seven.AI qui tourne sur l'ordinateur avec Ollama (dossier ia/ du projet), sans clé ni
+ * IA locale : le modèle de Six qui tourne sur l'ordinateur avec Ollama (dossier ia/ du projet), sans clé ni
  * service extérieur. Activée par IA_LOCALE_MODELE (ex. qwen3.5:9b) ; IA_LOCALE_URL vaut http://127.0.0.1:11434 par
  * défaut. API native d'Ollama (/api/chat) : elle accepte les images et permet de couper la « réflexion » du modèle,
  * qui sinon rallonge beaucoup chaque réponse.
@@ -408,7 +408,7 @@ export async function callAI(
 }
 
 /**
- * Appel multi-tours pour le chat Seven AI : le même prompt système, puis l'historique de la
+ * Appel multi-tours pour le Chat : le même prompt système, puis l'historique de la
  * conversation et le nouveau message de l'utilisateur. Mêmes fournisseurs, même bascule,
  * même plafond quotidien que callAI.
  */
