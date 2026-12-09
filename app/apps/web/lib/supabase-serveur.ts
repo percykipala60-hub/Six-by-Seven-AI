@@ -116,6 +116,21 @@ async function rest(chemin: string, init: RequestInit = {}): Promise<unknown> {
   return texte ? (JSON.parse(texte) as unknown) : null;
 }
 
+/** Avis sur Six (page /avis) : une ligne dans la table avis (setup_avis_supabase.sql), écrite par le serveur. */
+export async function enregistrerAvis(a: {
+  user_id: string | null;
+  note: number;
+  message: string;
+  plateforme: 'bureau' | 'web' | 'ios' | 'android';
+  version: string;
+}): Promise<void> {
+  await rest('avis', {
+    method: 'POST',
+    headers: { prefer: 'return=minimal' },
+    body: JSON.stringify(a),
+  });
+}
+
 /** Date de fin du premium du compte, ou null s'il n'en a jamais eu. */
 export async function finPremium(userId: string): Promise<Date | null> {
   return (await lirePremium(userId)).jusquA;

@@ -483,6 +483,21 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (!sixtouch && !chatNavigateur) return;
     const commande = (e: Event) => {
       const d = (e as CustomEvent<{ type?: string; onglet?: string }>).detail;
+      // Barre du haut récente (onglets du volet) : un onglet affiché tel quel, ou le volet replié.
+      if (d?.type === 'volet-replier') {
+        fermerVolet();
+        return;
+      }
+      if (d?.type === 'volet-afficher') {
+        if (
+          d.onglet === 'navigateur' ||
+          (sixtouch && (d.onglet === 'fichiers' || d.onglet === 'terminal'))
+        ) {
+          setEmpile(false);
+          setVolet(d.onglet);
+        }
+        return;
+      }
       if (d?.type !== 'volet') return;
       // Chat : le navigateur seulement (pas d'environnement, donc ni fichiers ni terminal).
       if (d.onglet === 'navigateur') basculerVolet('navigateur');
@@ -491,7 +506,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     };
     window.addEventListener('six-bureau', commande);
     return () => window.removeEventListener('six-bureau', commande);
-  }, [sixtouch, chatNavigateur, basculerVolet]);
+  }, [sixtouch, chatNavigateur, basculerVolet, fermerVolet, setVolet]);
   useEffect(() => {
     const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
       .sixBureau;
@@ -2785,6 +2800,45 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     />
   );
 
+  // Nouvelle discussion (bouton du panneau, ou menu de l'icône de l'app de bureau près de l'horloge).
+  const nouvelleDiscussion = () => {
+    operation.current?.abort();
+    chatId.current = nouvelId();
+    setMessages([]);
+    setSaisie('');
+    setErreur('');
+    setDernierEchec(undefined);
+    setFile([]);
+    documentActif.current = '';
+    setDocumentAReimporter(false);
+    setArtefactOuvert(null);
+    setProjetId('');
+    // Cosinus : une nouvelle discussion reste dans l'environnement en cours.
+    if (sixtouch && env) router.replace(`${base}?e=${encodeURIComponent(env.id)}`);
+    else if (
+      demandee ||
+      projetDemande ||
+      dossierDemande ||
+      envDemande ||
+      modeleSite ||
+      themePptx ||
+      creerArtefact
+    )
+      router.replace(base);
+    champ.current?.focus();
+  };
+  const nouvelleRef = useRef(nouvelleDiscussion);
+  useEffect(() => {
+    nouvelleRef.current = nouvelleDiscussion;
+  });
+  useEffect(() => {
+    const commande = (e: Event) => {
+      if ((e as CustomEvent<{ type?: string }>).detail?.type === 'nouvelle') nouvelleRef.current();
+    };
+    window.addEventListener('six-bureau', commande);
+    return () => window.removeEventListener('six-bureau', commande);
+  }, []);
+
   return (
     <main className="screen seven-screen">
       {demandeAccordSql}
@@ -2792,32 +2846,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         page={sixtouch ? 'sixtouch' : 'seven-ai'}
         titre={sixtouch ? 'Cosinus' : 'Chat'}
         chatActif={messages.length ? chatId.current : undefined}
-        onNouvelle={() => {
-          operation.current?.abort();
-          chatId.current = nouvelId();
-          setMessages([]);
-          setSaisie('');
-          setErreur('');
-          setDernierEchec(undefined);
-          setFile([]);
-          documentActif.current = '';
-          setDocumentAReimporter(false);
-          setArtefactOuvert(null);
-          setProjetId('');
-          // Cosinus : une nouvelle discussion reste dans l'environnement en cours.
-          if (sixtouch && env) router.replace(`${base}?e=${encodeURIComponent(env.id)}`);
-          else if (
-            demandee ||
-            projetDemande ||
-            dossierDemande ||
-            envDemande ||
-            modeleSite ||
-            themePptx ||
-            creerArtefact
-          )
-            router.replace(base);
-          champ.current?.focus();
-        }}
+        onNouvelle={nouvelleDiscussion}
         outils={
           sixtouch || messages.length ? (
             <div className="seven-outils-ligne">

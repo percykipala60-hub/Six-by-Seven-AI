@@ -38,7 +38,23 @@
         <svg class="chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
       </button>
       <div class="vide"></div>
-      <div class="groupe">
+      <!-- Au-dessus du volet de droite (comme dans Claude) : un onglet par panneau ouvert (pages du navigateur,
+           Fichiers, Terminal), puis « + » (nouvel onglet, navigateur, fichiers, terminal, VS Code). À droite, le
+           bouton du volet : le replier (Session, le panneau par défaut, revient avec son bouton) ou le rouvrir. -->
+      <div id="volet-haut" class="volet-haut">
+        <div id="poignee" class="poignee" aria-hidden="true"></div>
+        <div id="onglets" class="onglets" role="tablist" aria-label="Onglets du volet"></div>
+        <button
+          id="outils"
+          class="bouton"
+          title="Ajouter : onglet, navigateur, fichiers, terminal"
+          aria-label="Ajouter un onglet ou un panneau"
+          aria-haspopup="menu"
+          hidden
+        >
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+        <div class="vide-volet"></div>
         <button
           id="session"
           class="bouton volet"
@@ -52,49 +68,13 @@
           </svg>
         </button>
         <button
-          id="vscode"
+          id="panneau"
           class="bouton"
-          title="Ouvrir dans VS Code"
-          aria-label="Ouvrir dans VS Code"
+          title="Ouvrir le volet"
+          aria-label="Ouvrir le volet"
           hidden
         >
-          <img id="vscode-logo" alt="" />
-        </button>
-        <button
-          id="navigateur"
-          class="bouton volet"
-          title="Navigateur"
-          aria-label="Navigateur"
-          aria-pressed="false"
-          hidden
-        >
-          <svg viewBox="0 0 24 24">
-            <path
-              d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.7 3.7 5.7 3.7 9s-1.2 6.3-3.7 9c-2.5-2.7-3.7-5.7-3.7-9S9.5 5.7 12 3z"
-            />
-          </svg>
-        </button>
-        <button
-          id="fichiers"
-          class="bouton volet"
-          title="Fichiers"
-          aria-label="Fichiers"
-          aria-pressed="false"
-          hidden
-        >
-          <svg viewBox="0 0 24 24">
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          </svg>
-        </button>
-        <button
-          id="terminal"
-          class="bouton volet"
-          title="Terminal"
-          aria-label="Terminal"
-          aria-pressed="false"
-          hidden
-        >
-          <svg viewBox="0 0 24 24"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM15 5v14" /></svg>
         </button>
       </div>
       <!-- Boutons de la fenêtre dessinés par Six (comme dans Claude) : survol, appui et fermeture en rouge visibles.

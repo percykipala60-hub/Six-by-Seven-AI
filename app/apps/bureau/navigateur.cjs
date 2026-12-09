@@ -343,7 +343,7 @@ function creerNavigateur(ctx) {
 
   function envoyerOnglets() {
     noterOnglets();
-    versApp('six:navigateur-onglets', {
+    const etat = {
       actif,
       onglets: [...onglets].map(([id, v]) => ({
         id,
@@ -351,7 +351,10 @@ function creerNavigateur(ctx) {
         url: v.webContents.getURL(),
         charge: v.webContents.isLoading(),
       })),
-    });
+    };
+    versApp('six:navigateur-onglets', etat);
+    // Les mêmes onglets dans la barre du haut (au-dessus du volet, comme dans Claude).
+    ctx.surOnglets?.(etat);
   }
 
   function placer() {
@@ -1074,6 +1077,21 @@ function creerNavigateur(ctx) {
     preparerSession,
     piloter,
     depuisCouche,
+    /** Onglets choisis, fermés ou ajoutés depuis la barre du haut (main.cjs vérifie que c'est bien la barre). */
+    ongletBarre: (c) => {
+      if (!onglets.size && c.action !== 'onglet-nouveau') return false;
+      if (c.action === 'onglet-nouveau') choisirOnglet(nouvelOnglet());
+      else if (c.action === 'onglet-choisir' && onglets.has(Number(c.id)))
+        choisirOnglet(Number(c.id));
+      else if (c.action === 'onglet-fermer' && onglets.has(Number(c.id)))
+        fermerOnglet(Number(c.id));
+      else return false;
+      return true;
+    },
+    /** Onglets actuels (barre du haut qui vient de se charger). */
+    renvoyerOnglets: () => {
+      if (onglets.size) envoyerOnglets();
+    },
     /** Nouvelle page de l'app : le navigateur se cache jusqu'à ce que le volet le replace. */
     cacher: () => {
       visible = false;

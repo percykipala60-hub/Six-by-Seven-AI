@@ -214,9 +214,23 @@ function reinitialiserPosition() {
     height: hauteur,
   });
 }
+/** Menu de l'icône : nouvelle discussion dans l'espace ouvert (Chat ou Cosinus), sinon dans Chat. */
+function nouvelleDiscussion() {
+  montrerFenetre();
+  const chemin = cheminApp();
+  if (chemin.startsWith('/chat') || chemin.startsWith('/cosinus')) versApp({ type: 'nouvelle' });
+  else versApp({ type: 'aller', chemin: '/chat' });
+}
+/** Menu de l'icône : la page « Envoyer un avis » (note en étoiles, message facultatif ; table avis de Supabase). */
+function envoyerAvis() {
+  montrerFenetre();
+  versApp({ type: 'aller', chemin: '/avis' });
+}
 function menuIcone() {
   return Menu.buildFromTemplate([
     { label: 'Ouvrir Six', click: montrerFenetre },
+    { label: 'Nouvelle discussion', click: nouvelleDiscussion },
+    { label: 'Envoyer un avis', click: envoyerAvis },
     { label: 'Réinitialiser la position de la fenêtre', click: reinitialiserPosition },
     { type: 'separator' },
     ...lignesForfait(),
@@ -373,7 +387,15 @@ let appli = null;
 /** Ordinateur gardé éveillé (Réglages → Application de bureau) : identifiant du blocage de veille, ou null. */
 let eveil = null;
 /** Ce que l'app signale à la barre (volet ouvert, espace Cosinus). */
-let etatApp = { volet: null, terminal: false, cosinus: false, connecte: false };
+let etatApp = { volet: null, terminal: false, cosinus: false, connecte: false, voletX: null };
+/** Derniers onglets du navigateur, pour la barre du haut. */
+let ongletsBarre = { actif: 0, onglets: [] };
+/**
+ * Panneaux ouverts en onglets au-dessus du volet (navigateur, fichiers, terminal), dans l'ordre d'ouverture, et le
+ * dernier affiché (rouvert par le bouton du volet). Oubliés en quittant Cosinus ou Chat.
+ */
+let panneauxOuverts = [];
+let dernierPanneau = null;
 /** Couleurs du thème de l'app, reprises par la barre et les boutons Windows. */
 let theme = null;
 const fichierTheme = () => path.join(app.getPath('userData'), 'six-theme-fenetre.json');
@@ -456,6 +478,11 @@ const navigateur = creerNavigateur({
   appli: () => appli,
   barre: BARRE,
   depuisApp,
+  // Onglets du navigateur aussi dans la barre du haut (au-dessus du volet de droite).
+  surOnglets: (e) => {
+    ongletsBarre = e;
+    fenetre?.webContents.send('six:barre-onglets', e);
+  },
 });
 
 // Contrôle de l'ordinateur par l'agent de Six (accords, interdits et arrêt d'urgence : ordinateur.cjs).
@@ -791,6 +818,9 @@ async function etatBarre() {
     terminal: etatApp.terminal,
     session: etatApp.session === true,
     vscode: etatApp.vscode === true,
+    voletX: etatApp.volet ? etatApp.voletX : null,
+    panneaux: panneauxOuverts,
+    terminaux: etatApp.terminaux ?? null,
     origine: ORIGINE_APP,
     connecte: etatApp.connecte,
     cosinus: etatApp.cosinus && chemin.startsWith('/cosinus'),
@@ -914,8 +944,47 @@ function commandeBarre(evenement, c) {
     case 'menu-espaces':
       ouvrirMenuEspaces(borne(c.x, 0, 4000), borne(c.y, 0, BARRE + 8));
       break;
+    // Onglets du navigateur posés dans la barre du haut.
+    case 'onglet-choisir':
+    case 'onglet-fermer':
+      navigateur.ongletBarre(c);
+      break;
+    case 'onglet-nouveau':
+      nouvelOngletBarre();
+      break;
+    // Le bouton « + » (après les onglets) : nouvel onglet, navigateur, fichiers, terminal, VS Code.
+    case 'menu-outils':
+      ouvrirMenuOutils(borne(c.x, 0, 4000), borne(c.y, 0, BARRE + 8), c.droite === true);
+      break;
+    // Onglet d'un panneau (Fichiers, Terminal, ou le navigateur) : l'afficher, ou le fermer.
+    case 'panneau-afficher':
+      if (['navigateur', 'fichiers', 'terminal'].includes(c.onglet))
+        versApp({ type: 'volet-afficher', onglet: c.onglet });
+      break;
+    case 'panneau-fermer':
+      fermerPanneau(c.onglet);
+      break;
+    // Un terminal choisi ou fermé dans la barre (la page tient les shells).
+    case 'terminal-choisir':
+    case 'terminal-fermer':
+      if (Number.isInteger(c.id)) versApp({ type: c.action, id: c.id });
+      break;
+    // Bord du volet tiré dans la barre : la page règle sa largeur (gardée au lâcher).
+    case 'volet-largeur':
+      versApp({ type: 'volet-largeur', x: borne(c.x, 0, 8000), fin: c.fin === true });
+      break;
+    // Bouton du volet, à droite : le replier (Session revient), ou le rouvrir sur le dernier panneau.
+    case 'replier':
+      replierVolet();
+      break;
+    case 'deplier':
+      if (dernierPanneau && panneauxOuverts.includes(dernierPanneau))
+        versApp({ type: 'volet-afficher', onglet: dernierPanneau });
+      else ouvrirMenuOutils(borne(c.x, 0, 4000), borne(c.y, 0, BARRE + 8), true);
+      break;
     case 'etat':
       void etatBarre();
+      fenetre.webContents.send('six:barre-onglets', ongletsBarre);
       break;
     case 'bulle':
       montrerBulle(c.texte, c.x, c.y);
@@ -991,6 +1060,157 @@ function choixMenu(evenement, chemin) {
   if (typeof chemin === 'string' && ESPACES.some((e) => e.chemin === chemin))
     versApp({ type: 'aller', chemin });
   menu.close();
+}
+
+// ---------- Menu « + » de la barre (outils.html) : tous les panneaux dans un seul bouton, comme dans Claude ----------
+
+/** @type {BrowserWindow | null} */
+let menuOutils = null;
+const OUTILS_LARGEUR = 260;
+
+/** Liste des terminaux envoyée par la page, vérifiée : { actif, liste: [{ id, nom }] }. */
+function lireTerminaux(t) {
+  if (!t || typeof t !== 'object' || !Array.isArray(t.liste)) return null;
+  const liste = t.liste
+    .filter((o) => o && Number.isInteger(o.id) && typeof o.nom === 'string')
+    .slice(0, 20)
+    .map((o) => ({ id: o.id, nom: o.nom.slice(0, 40) }));
+  return { actif: Number.isInteger(t.actif) ? t.actif : null, liste };
+}
+
+/** Suit les panneaux ouverts (onglets du volet) à chaque état envoyé par la page. */
+function noterPanneaux(avant) {
+  const e = etatApp;
+  // Oubliés seulement en quittant Cosinus et Chat : la page envoie aussi « plus de volet » un court instant à chaque
+  // changement de panneau, ce qui ne doit pas effacer les autres onglets.
+  const chemin = cheminApp();
+  if (!chemin.startsWith('/cosinus') && !chemin.startsWith('/chat')) {
+    panneauxOuverts = [];
+    dernierPanneau = null;
+    etatApp = { ...etatApp, terminaux: null };
+    return;
+  }
+  const ajouter = (p) => {
+    if (!panneauxOuverts.includes(p)) panneauxOuverts = [...panneauxOuverts, p];
+  };
+  if (e.volet) {
+    ajouter(e.volet);
+    dernierPanneau = e.volet;
+  }
+  if (e.terminal) ajouter('terminal');
+  // Volet qui s'ouvre : Session (panneau par défaut) lui laisse la place ; il reviendra au repli.
+  if (!avant && e.volet && e.session) versApp({ type: 'session-fermer' });
+}
+
+/** Volet replié : il se ferme (ses onglets restent pour le rouvrir) et Session, le panneau par défaut, revient. */
+function replierVolet() {
+  versApp({ type: 'volet-replier' });
+  versApp({ type: 'session-ouvrir' });
+}
+
+/** Croix d'un onglet de panneau : le suivant s'affiche, ou le volet se replie s'il n'en reste aucun. */
+function fermerPanneau(p) {
+  if (!panneauxOuverts.includes(p)) return;
+  // L'onglet des terminaux fermé : leurs shells s'arrêtent.
+  if (p === 'terminal') versApp({ type: 'terminal-tout-fermer' });
+  panneauxOuverts = panneauxOuverts.filter((x) => x !== p);
+  if (dernierPanneau === p) dernierPanneau = panneauxOuverts.at(-1) ?? null;
+  if (etatApp.volet === p) {
+    if (dernierPanneau) versApp({ type: 'volet-afficher', onglet: dernierPanneau });
+    else replierVolet();
+  }
+  void etatBarre();
+}
+
+function nouvelOngletBarre() {
+  if (!navigateur.ongletBarre({ action: 'onglet-nouveau' })) return;
+  appli?.webContents.focus();
+  versApp({ type: 'nouvel-onglet' }); // la page met le curseur dans la barre d'adresse
+}
+
+/** Ce que le menu propose, d'après l'espace ouvert : panneaux (cochés s'ils sont déjà en onglet) et VS Code. */
+function elementsOutils() {
+  const chemin = cheminApp();
+  const cosinus = etatApp.cosinus && chemin.startsWith('/cosinus');
+  const chat = etatApp.chat === true && chemin.startsWith('/chat');
+  if (!etatApp.connecte || !(cosinus || chat)) return [];
+  const ouvert = (o) => panneauxOuverts.includes(o);
+  const l = [];
+  if (etatApp.volet === 'navigateur')
+    l.push({ id: 'nouvel-onglet', label: 'Nouvel onglet' }, { separateur: true });
+  l.push({ id: 'navigateur', label: 'Navigateur', coche: ouvert('navigateur') });
+  if (cosinus)
+    l.push(
+      { id: 'fichiers', label: 'Fichiers', coche: ouvert('fichiers') },
+      { id: 'terminal', label: 'Terminal', coche: ouvert('terminal') },
+    );
+  if (cosinus && etatApp.vscode)
+    l.push({ separateur: true }, { id: 'vscode', label: 'Ouvrir dans VS Code' });
+  return l;
+}
+
+/** Petite fenêtre sans bord sous le bouton « + » (ou alignée à droite, sous le bouton du volet) ; se ferme dès qu'on
+ * clique ailleurs. */
+function ouvrirMenuOutils(x, y, alignerADroite) {
+  if (!fenetre) return;
+  if (menuOutils) {
+    menuOutils.close();
+    return;
+  }
+  const elements = elementsOutils();
+  if (!elements.length) return;
+  const hauteur = elements.reduce((h, e) => h + (e.separateur ? 9 : 34), 0) + 2 * 6 + 2 * 6 + 2;
+  const zone = fenetre.getContentBounds();
+  menuOutils = new BrowserWindow({
+    parent: fenetre,
+    x: Math.max(zone.x, zone.x + (alignerADroite ? x - OUTILS_LARGEUR + 6 : x - 6)),
+    y: zone.y + y - 6,
+    width: OUTILS_LARGEUR,
+    height: hauteur,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    show: false,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'outils-preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  const m = menuOutils;
+  m.webContents.on('will-navigate', (e) => e.preventDefault());
+  m.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  m.on('blur', () => m.close());
+  m.on('closed', () => {
+    if (menuOutils === m) menuOutils = null;
+  });
+  m.webContents.once('did-finish-load', () => {
+    m.webContents.send('six:outils-etat', { elements, theme });
+    m.show();
+  });
+  void m.loadFile(path.join(__dirname, 'outils.html'));
+}
+
+function choixOutils(evenement, id) {
+  if (!menuOutils || evenement.sender !== menuOutils.webContents) return;
+  const permis = elementsOutils().some((e) => e.id === id);
+  menuOutils.close();
+  if (!permis) return;
+  if (id === 'nouvel-onglet') nouvelOngletBarre();
+  // Un panneau choisi s'ouvre comme un onglet du volet (ou s'affiche, s'il l'est déjà).
+  else if (id === 'navigateur' || id === 'fichiers' || id === 'terminal') {
+    // Terminal déjà ouvert : un terminal de plus (Terminal 2…), comme dans Claude.
+    if (id === 'terminal' && panneauxOuverts.includes('terminal'))
+      versApp({ type: 'terminal-nouveau' });
+    versApp({ type: 'volet-afficher', onglet: id });
+  } else if (id === 'vscode') versApp({ type: 'vscode' });
 }
 
 function placerAppli() {
@@ -1222,6 +1442,7 @@ else {
     ipcMain.handle('six:flottant', navigateur.depuisCouche);
     ipcMain.handle('six:barre', commandeBarre);
     ipcMain.handle('six:menu', choixMenu);
+    ipcMain.handle('six:outils', choixOutils);
     ipcMain.handle('six:voix-disponible', async (evenement) => {
       if (!depuisApp(evenement)) return false;
       try {
@@ -1277,7 +1498,17 @@ else {
         etatApp = { ...etatApp, session: e.session === true };
       else if ('vscode' in e && Object.keys(e).length === 1)
         etatApp = { ...etatApp, vscode: e.vscode === true };
-      else
+      // Terminaux ouverts (Six, Terminal 1, Terminal 2…) : un onglet chacun dans la barre du haut.
+      else if ('terminaux' in e && Object.keys(e).length === 1)
+        etatApp = { ...etatApp, terminaux: lireTerminaux(e.terminaux) };
+      // Bord gauche du volet de droite (en pixels de la page) : la barre du haut y pose ses onglets.
+      else if ('voletX' in e && Object.keys(e).length === 1)
+        etatApp = {
+          ...etatApp,
+          voletX: Number.isFinite(e.voletX) && e.voletX > 0 ? Math.round(e.voletX) : null,
+        };
+      else {
+        const avant = etatApp.volet;
         etatApp = {
           ...etatApp,
           volet: ['navigateur', 'fichiers', 'terminal'].includes(e.volet) ? e.volet : null,
@@ -1285,6 +1516,8 @@ else {
           cosinus: e.cosinus === true,
           chat: e.chat === true,
         };
+        noterPanneaux(avant);
+      }
       void etatBarre();
     });
     ipcMain.handle('six:profils', (e, action, valeur) => {

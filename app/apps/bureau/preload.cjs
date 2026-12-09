@@ -12,7 +12,8 @@ contextBridge.exposeInMainWorld('sixBureau', {
   /** Espace de travail local servi par l'app de bureau (six-espace://local/api/sixtouch/espace). */
   espaceLocal: 'six-espace://local/api/sixtouch/espace',
   // 2 : la barre du haut porte Session et VS Code (la page cache alors ses doubles).
-  version: 2,
+  // 3 : la barre du haut porte aussi les onglets du volet (la page donne son bord gauche et cache sa rangée).
+  version: 3,
   versionProfils: process.argv.includes('--six-profils-v1') ? 1 : 0,
   profils: process.argv.includes('--six-profils-v1')
     ? Object.fromEntries(

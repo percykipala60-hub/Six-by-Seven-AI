@@ -95,7 +95,11 @@ export function PanneauSession({
   // App de bureau : le bouton « Session » est dans la barre du haut de la fenêtre ; elle l'ouvre et montre son état.
   useEffect(() => {
     const commande = (e: Event) => {
-      if ((e as CustomEvent<{ type?: string }>).detail?.type === 'session') setOuvert((o) => !o);
+      const type = (e as CustomEvent<{ type?: string }>).detail?.type;
+      if (type === 'session') setOuvert((o) => !o);
+      // Barre récente : Session (panneau par défaut) laisse la place au volet, puis revient quand il est replié.
+      else if (type === 'session-ouvrir') setOuvert(true);
+      else if (type === 'session-fermer') setOuvert(false);
     };
     window.addEventListener('six-bureau', commande);
     return () => window.removeEventListener('six-bureau', commande);

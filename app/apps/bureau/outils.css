@@ -1,0 +1,94 @@
+/* Menu « + » de la barre : carte arrondie aux couleurs du thème de Six (envoyées par main.cjs), comme celui de Claude. */
+:root {
+  --fond: #11141c;
+  --texte: #e8ecf5;
+  --doux: #9aa3b5;
+  --marque: #4d7cfe;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  font:
+    13px/1.3 -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  user-select: none;
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  margin: 6px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--texte) 12%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fond) 94%, var(--texte));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  animation: apparait 0.12s ease-out;
+}
+.element {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.element:hover,
+.element:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--texte) 9%, transparent);
+}
+.element:active {
+  background: color-mix(in srgb, var(--texte) 15%, transparent);
+}
+.texte {
+  flex: 1;
+}
+.separateur {
+  height: 1px;
+  margin: 4px 6px;
+  background: color-mix(in srgb, var(--texte) 12%, transparent);
+}
+svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--doux);
+}
+.coche {
+  width: 15px;
+  height: 15px;
+  color: var(--marque);
+}
+@keyframes apparait {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}

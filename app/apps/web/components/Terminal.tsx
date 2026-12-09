@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Icon } from './Icon';
 import {
   EVT_COMMANDE_SIX,
@@ -53,6 +53,119 @@ function invite(cwd: string): string {
   return `PS ${cwd}> `;
 }
 
+// ---------- Terminaux ouverts, gardés au niveau de la page ----------
+// App de bureau récente (pont version 3) : les terminaux sont des onglets de la barre du haut, à côté du navigateur et
+// des fichiers ; ils continuent quand un autre panneau est affiché ou que le volet est replié, et ne s'arrêtent qu'à la
+// fermeture de leur onglet. Avant (version 2), ils s'arrêtaient avec le panneau.
+type EtatTerminaux = { onglets: Onglet[]; actif: number | null; erreur: string };
+let terminaux: EtatTerminaux = { onglets: [], actif: null, erreur: '' };
+const abonnes = new Set<() => void>();
+let branche = false;
+let dossierTerminal = '';
+
+function ongletsEnHaut(): boolean {
+  if (typeof window === 'undefined') return false;
+  const v = (window as unknown as { sixBureau?: { version?: number } }).sixBureau?.version ?? 0;
+  return v >= 3;
+}
+
+function changer(f: (e: EtatTerminaux) => EtatTerminaux) {
+  terminaux = f(terminaux);
+  for (const a of abonnes) a();
+  signalerBarre();
+}
+
+/** Les onglets de terminal pour la barre du haut : « Six » (commandes de Six), puis Terminal 1, Terminal 2… */
+function signalerBarre() {
+  if (!ongletsEnHaut()) return;
+  const pontBureau = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
+    .sixBureau;
+  const n = terminaux.onglets.length;
+  pontBureau?.signaler?.({
+    terminaux: {
+      actif: terminaux.actif,
+      liste: [
+        ...(lireCommandesSix().length ? [{ id: SIX, nom: 'Six' }] : []),
+        ...terminaux.onglets.map((o, i) => ({
+          id: o.id,
+          nom: n > 1 ? `Terminal ${i + 1}` : 'Terminal',
+        })),
+      ],
+    },
+  });
+}
+
+/** Sortie des shells (même quand le panneau est caché) et commandes de la barre du haut : branchées une fois. */
+function brancher() {
+  const p = pont();
+  if (branche || !p) return;
+  branche = true;
+  p.surEvenement((e) =>
+    changer((t) => ({
+      ...t,
+      onglets: t.onglets.map((o) => {
+        if (o.id !== e.id) return o;
+        if (e.type === 'sortie') {
+          const sortie = (o.sortie + nettoyer(e.texte ?? '')).slice(-SORTIE_MAX);
+          return { ...o, sortie };
+        }
+        if (e.type === 'pret') return { ...o, pret: true, fini: false, cwd: e.cwd ?? o.cwd };
+        return { ...o, pret: false, fini: true };
+      }),
+    })),
+  );
+  if (!ongletsEnHaut()) return;
+  ecouterCommandesSix(() => signalerBarre());
+  window.addEventListener(EVT_COMMANDE_SIX, () => changer((t) => ({ ...t, actif: SIX })));
+  window.addEventListener('six-bureau', (ev) => {
+    const d = (ev as CustomEvent<{ type?: string; id?: number }>).detail;
+    if (d?.type === 'terminal-choisir' && typeof d.id === 'number') {
+      const id = d.id;
+      if (id === SIX || terminaux.onglets.some((o) => o.id === id))
+        changer((t) => ({ ...t, actif: id }));
+    } else if (d?.type === 'terminal-fermer' && typeof d.id === 'number') {
+      if (d.id === SIX) effacerCommandesSix();
+      else void fermerTerminal(d.id);
+    } else if (d?.type === 'terminal-nouveau') void ouvrirTerminal(dossierTerminal);
+    else if (d?.type === 'terminal-tout-fermer') toutFermer();
+  });
+}
+
+async function ouvrirTerminal(cwd: string) {
+  const p = pont();
+  if (!p) return;
+  const r = await p.piloter<{ id: number; cwd: string }>({ action: 'ouvrir', cwd });
+  if (!r.ok) {
+    changer((t) => ({ ...t, erreur: r.erreur }));
+    return;
+  }
+  const o = { id: r.resultat.id, cwd: r.resultat.cwd, sortie: '', pret: false, fini: false };
+  changer((t) => ({ onglets: [...t.onglets, o], actif: o.id, erreur: '' }));
+}
+
+async function fermerTerminal(id: number) {
+  const p = pont();
+  if (p) await p.piloter({ action: 'fermer', id });
+  changer((t) => {
+    const reste = t.onglets.filter((o) => o.id !== id);
+    return { ...t, onglets: reste, actif: t.actif === id ? (reste.at(-1)?.id ?? null) : t.actif };
+  });
+}
+
+function toutFermer() {
+  const p = pont();
+  for (const o of terminaux.onglets) void p?.piloter({ action: 'fermer', id: o.id });
+  changer(() => ({ onglets: [], actif: null, erreur: '' }));
+}
+
+const sAbonner = (a: () => void) => {
+  abonnes.add(a);
+  return () => {
+    abonnes.delete(a);
+  };
+};
+const lireTerminaux = () => terminaux;
+
 export function Terminal({
   dossier,
   agrandi = false,
@@ -66,16 +179,17 @@ export function Terminal({
   /** Ferme le panneau du terminal (les shells s'arrêtent). */
   onFermer?: () => void;
 }) {
-  const [onglets, setOnglets] = useState<Onglet[]>([]);
-  // Six a déjà lancé des commandes : le terminal s'ouvre sur son onglet « Six ».
-  const [actif, setActif] = useState<number | null>(() => (lireCommandesSix().length ? SIX : null));
+  const { onglets, actif, erreur } = useSyncExternalStore(sAbonner, lireTerminaux, lireTerminaux);
+  const setActif = (id: number | null) => changer((t) => ({ ...t, actif: id }));
+  const setErreur = (e: string) => changer((t) => ({ ...t, erreur: e }));
+  const setOnglets = (f: (o: Onglet[]) => Onglet[]) =>
+    changer((t) => ({ ...t, onglets: f(t.onglets) }));
+  const enHaut = ongletsEnHaut();
   const [saisie, setSaisie] = useState('');
-  const [erreur, setErreur] = useState('');
   const historique = useRef<string[]>([]);
   const position = useRef(-1);
   const fin = useRef<HTMLDivElement | null>(null);
   const champ = useRef<HTMLInputElement | null>(null);
-  const ouverts = useRef<number[]>([]);
   // Commandes de Six : l'onglet « Six » les montre ; une nouvelle commande le met au premier plan.
   const [six, setSix] = useState(lireCommandesSix);
   useEffect(() => {
@@ -88,51 +202,25 @@ export function Terminal({
       window.removeEventListener(EVT_COMMANDE_SIX, montrer);
     };
   }, []);
-
-  const ouvrir = useCallback(async () => {
-    const p = pont();
-    if (!p) return;
-    const r = await p.piloter<{ id: number; cwd: string }>({ action: 'ouvrir', cwd: dossier });
-    if (!r.ok) {
-      setErreur(r.erreur);
-      return;
-    }
-    setErreur('');
-    ouverts.current.push(r.resultat.id);
-    setOnglets((o) => [
-      ...o,
-      { id: r.resultat.id, cwd: r.resultat.cwd, sortie: '', pret: false, fini: false },
-    ]);
-    setActif(r.resultat.id);
-  }, [dossier]);
-
-  // Sortie des shells, puis un premier terminal à l'ouverture du volet. Les shells se ferment avec le volet.
   useEffect(() => {
-    const p = pont();
-    if (!p) return;
-    const stop = p.surEvenement((e) =>
-      setOnglets((liste) =>
-        liste.map((o) => {
-          if (o.id !== e.id) return o;
-          if (e.type === 'sortie') {
-            const sortie = (o.sortie + nettoyer(e.texte ?? '')).slice(-SORTIE_MAX);
-            return { ...o, sortie };
-          }
-          if (e.type === 'pret') return { ...o, pret: true, fini: false, cwd: e.cwd ?? o.cwd };
-          return { ...o, pret: false, fini: true };
-        }),
-      ),
-    );
-    // Ouvert pour une commande de Six : son onglet suffit (la personne ouvre son propre terminal avec « + »).
-    if (lireCommandesSix().length) setActif(SIX);
-    else void ouvrir();
-    const ids = ouverts.current;
+    dossierTerminal = dossier;
+  }, [dossier]);
+  const ouvrir = () => ouvrirTerminal(dossier);
+
+  // À l'ouverture du panneau : un premier terminal, sauf s'il y en a déjà (gardés au niveau de la page). Ouvert pour
+  // une commande de Six : son onglet suffit (la personne ouvre son propre terminal avec « + »).
+  // Ancienne barre (version 2) : les shells se ferment avec le panneau.
+  useEffect(() => {
+    if (!pont()) return;
+    brancher();
+    if (!terminaux.onglets.length) {
+      if (lireCommandesSix().length) changer((t) => ({ ...t, actif: SIX }));
+      else void ouvrirTerminal(dossierTerminal || dossier);
+    } else signalerBarre();
     return () => {
-      stop();
-      for (const id of ids) void p.piloter({ action: 'fermer', id });
-      ids.length = 0;
+      if (!ongletsEnHaut()) toutFermer();
     };
-    // Un seul démarrage par ouverture du volet ; un changement de dossier ne relance pas les shells ouverts.
+    // Un seul démarrage par ouverture du panneau ; un changement de dossier ne relance pas les shells ouverts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -183,14 +271,7 @@ export function Terminal({
     await p.piloter({ action: 'arreter', id: courant.id });
   }
 
-  async function fermer(id: number) {
-    const p = pont();
-    if (p) await p.piloter({ action: 'fermer', id });
-    ouverts.current = ouverts.current.filter((x) => x !== id);
-    const reste = onglets.filter((o) => o.id !== id);
-    setOnglets(reste);
-    if (actif === id) setActif(reste.at(-1)?.id ?? null);
-  }
+  const fermer = fermerTerminal;
 
   function clavier(e: KeyboardEvent<HTMLInputElement>) {
     const h = historique.current;
@@ -231,7 +312,8 @@ export function Terminal({
   return (
     <div className="terminal">
       <div className="terminal-onglets" role="tablist" aria-label="Terminaux">
-        {six.length > 0 && (
+        {/* Barre du haut récente : ses onglets (Six, Terminal 1…) et son « + » remplacent ceux-ci. */}
+        {!enHaut && six.length > 0 && (
           <div
             className="terminal-onglet terminal-onglet-six"
             data-actif={actif === SIX || undefined}
@@ -251,39 +333,42 @@ export function Terminal({
             </button>
           </div>
         )}
-        {onglets.map((o, i) => (
-          <div key={o.id} className="terminal-onglet" data-actif={o.id === actif || undefined}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={o.id === actif}
-              onClick={() => {
-                setActif(o.id);
-                champ.current?.focus();
-              }}
-            >
-              <Icon name="terminal" size={13} stroke={2} />
-              Terminal{onglets.length > 1 ? ` ${i + 1}` : ''}
-            </button>
-            <button
-              type="button"
-              className="terminal-fermer"
-              aria-label={`Fermer le terminal ${i + 1}`}
-              onClick={() => void fermer(o.id)}
-            >
-              <Icon name="x" size={12} stroke={2} />
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="terminal-ajout"
-          aria-label="Nouveau terminal"
-          title="Nouveau terminal"
-          onClick={() => void ouvrir()}
-        >
-          <Icon name="plus" size={14} stroke={2} />
-        </button>
+        {!enHaut &&
+          onglets.map((o, i) => (
+            <div key={o.id} className="terminal-onglet" data-actif={o.id === actif || undefined}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={o.id === actif}
+                onClick={() => {
+                  setActif(o.id);
+                  champ.current?.focus();
+                }}
+              >
+                <Icon name="terminal" size={13} stroke={2} />
+                Terminal{onglets.length > 1 ? ` ${i + 1}` : ''}
+              </button>
+              <button
+                type="button"
+                className="terminal-fermer"
+                aria-label={`Fermer le terminal ${i + 1}`}
+                onClick={() => void fermer(o.id)}
+              >
+                <Icon name="x" size={12} stroke={2} />
+              </button>
+            </div>
+          ))}
+        {!enHaut && (
+          <button
+            type="button"
+            className="terminal-ajout"
+            aria-label="Nouveau terminal"
+            title="Nouveau terminal"
+            onClick={() => void ouvrir()}
+          >
+            <Icon name="plus" size={14} stroke={2} />
+          </button>
+        )}
         <span className="terminal-espace" />
         {courant && !courant.pret && !courant.fini && (
           <button

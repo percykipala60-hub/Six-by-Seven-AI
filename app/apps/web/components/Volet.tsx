@@ -914,6 +914,25 @@ export function Volet({
     window.addEventListener('pointerup', finir);
     window.addEventListener('pointercancel', finir);
   };
+  // App de bureau : le bord du volet se tire aussi dans la barre du haut (au-dessus des onglets) ; la barre envoie la
+  // position de la souris, le volet suit, et sa largeur est gardée au lâcher.
+  useEffect(() => {
+    const surCommande = (e: Event) => {
+      const d = (e as CustomEvent<{ type?: string; x?: number; fin?: boolean }>).detail;
+      if (d?.type !== 'volet-largeur' || typeof d.x !== 'number') return;
+      const l = borner(window.innerWidth - d.x);
+      avantAgrandi.current = null;
+      if (d.fin) {
+        document.documentElement.classList.remove('volet-glisse');
+        fixerLargeur(l);
+      } else {
+        document.documentElement.classList.add('volet-glisse');
+        appliquer(l);
+      }
+    };
+    window.addEventListener('six-bureau', surCommande);
+    return () => window.removeEventListener('six-bureau', surCommande);
+  });
   const clavierPoignee = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const pas = e.shiftKey ? 80 : 24;
     if (e.key === 'ArrowLeft') fixerLargeur(largeur + pas);
@@ -994,6 +1013,48 @@ export function Volet({
   );
   const [terminalAgrandi, setTerminalAgrandi] = useState(false);
   const asideRef = useRef<HTMLElement | null>(null);
+  // App de bureau (pont version 3 et plus) : la barre du haut porte les onglets du volet, au-dessus de son bord
+  // gauche (comme dans Claude). Le volet lui donne ce bord, à chaque changement de largeur.
+  const [ongletsEnHaut] = useState(() => (pontBureau()?.version ?? 0) >= 3);
+  useEffect(() => {
+    const el = asideRef.current;
+    const pont = (
+      window as unknown as { sixBureau?: { version?: number; signaler?: (e: object) => void } }
+    ).sixBureau;
+    if (!el || !pont?.signaler || (pont.version ?? 0) < 3) return;
+    // Envoyé seulement quand il change. À l'ouverture, le volet se place pendant quelques instants (largeur gardée,
+    // glissement) sans toujours changer de taille : son bord est suivi à chaque image pendant 1,2 s, puis à chaque
+    // changement de taille et à la fin de chaque animation.
+    let dernier = -1;
+    const envoyer = () => {
+      const x = Math.round(el.getBoundingClientRect().left);
+      if (x === dernier) return;
+      dernier = x;
+      pont.signaler?.({ voletX: x });
+    };
+    envoyer();
+    const debut = performance.now();
+    let image = 0;
+    const suivre = () => {
+      envoyer();
+      if (performance.now() - debut < 1200) image = requestAnimationFrame(suivre);
+    };
+    image = requestAnimationFrame(suivre);
+    const suivi = new ResizeObserver(envoyer);
+    suivi.observe(el);
+    suivi.observe(document.documentElement);
+    window.addEventListener('resize', envoyer);
+    el.addEventListener('transitionend', envoyer);
+    el.addEventListener('animationend', envoyer);
+    return () => {
+      cancelAnimationFrame(image);
+      suivi.disconnect();
+      window.removeEventListener('resize', envoyer);
+      el.removeEventListener('transitionend', envoyer);
+      el.removeEventListener('animationend', envoyer);
+      pont.signaler?.({ voletX: null });
+    };
+  }, []);
   const bornerHauteur = (h: number) => {
     const total = asideRef.current?.clientHeight ?? window.innerHeight;
     return Math.round(Math.max(HAUTEUR_TERMINAL_MIN, Math.min(total - HAUTEUR_TERMINAL_MIN, h)));
@@ -1333,6 +1394,16 @@ export function Volet({
     setAnnoterBrut(true);
   };
   const champ = useRef<HTMLInputElement>(null);
+  // « Nouvel onglet » choisi dans la barre du haut de l'app de bureau : le curseur va dans la barre d'adresse.
+  useEffect(() => {
+    const surCommande = (e: Event) => {
+      if ((e as CustomEvent<{ type?: string }>).detail?.type !== 'nouvel-onglet') return;
+      setSaisie('');
+      champ.current?.focus();
+    };
+    window.addEventListener('six-bureau', surCommande);
+    return () => window.removeEventListener('six-bureau', surCommande);
+  }, []);
   const [apercu, setApercu] = useState<Fichier | null>(null);
   // Espace de travail : la liste se recharge après chaque enregistrement ; un message court dit ce qui s'est passé.
   const [versionEspace, setVersionEspace] = useState(0);
@@ -1510,7 +1581,7 @@ export function Volet({
           de seul à empilé, et inversement. */}
       {terminalSeul ? null : navigateur ? (
         <div className="volet-corps volet-nav">
-          {natif && (
+          {natif && !ongletsEnHaut && (
             <OngletsNatifs
               onNouvel={() => {
                 setSaisie('');

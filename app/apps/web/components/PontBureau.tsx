@@ -10,7 +10,7 @@ import { lireEtatPremium } from '@/lib/premium-client';
  * App de bureau (apps/bureau) : la barre du haut demande d'aller dans un espace (Chat, Cosinus, Responsive,
  * Réglages). On y va sans recharger la page. Seules ces adresses sont acceptées.
  */
-const ESPACES = new Set(['/chat', '/cosinus', '/responsive', '/reglages']);
+const ESPACES = new Set(['/chat', '/cosinus', '/responsive', '/reglages', '/avis']);
 
 export function PontBureau() {
   const router = useRouter();
@@ -25,7 +25,8 @@ export function PontBureau() {
     // télécharge plus la page à ce moment-là (sinon plusieurs secondes après une mise à jour).
     let attente: number | undefined;
     if (typeof (window as { sixBureau?: unknown }).sixBureau === 'object') {
-      const prechargement = () => ESPACES.forEach((chemin) => router.prefetch(chemin));
+      const prechargement = () =>
+        ESPACES.forEach((chemin) => chemin !== '/avis' && router.prefetch(chemin));
       attente =
         typeof window.requestIdleCallback === 'function'
           ? window.requestIdleCallback(prechargement, { timeout: 4000 })

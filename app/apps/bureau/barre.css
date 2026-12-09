@@ -169,3 +169,146 @@ svg {
   width: 17px;
   height: 17px;
 }
+
+/* Au-dessus du volet de droite (comme dans Claude) : ses onglets et le bouton « + », à la couleur du volet. */
+.volet-haut {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+  padding: 0 4px;
+}
+.volet-haut.ouvert {
+  /* Collé aux boutons de la fenêtre (sans l'écart de la barre), qui prennent la même couleur. */
+  margin-right: -6px;
+  padding: 0 6px 0 8px;
+  border-left: 1px solid color-mix(in srgb, var(--texte) 10%, transparent);
+  background: color-mix(in srgb, var(--fond) 94%, var(--texte));
+}
+.onglets {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.onglet {
+  position: relative;
+  display: flex;
+  flex: 0 1 190px;
+  align-items: center;
+  min-width: 72px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--doux);
+  transition: background-color 0.12s;
+  -webkit-app-region: no-drag;
+}
+.onglet:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+.onglet.actif {
+  border-color: color-mix(in srgb, var(--texte) 12%, transparent);
+  background: color-mix(in srgb, var(--fond) 80%, var(--texte));
+  color: var(--texte);
+}
+.onglet-nom {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  color: inherit;
+}
+.onglet-nom svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.onglet-texte {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.onglet .charge {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 2px solid color-mix(in srgb, var(--marque) 30%, transparent);
+  border-top-color: var(--marque);
+  border-radius: 50%;
+  animation: tourne 0.8s linear infinite;
+}
+.onglet-fermer {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border-radius: 6px;
+  color: var(--doux);
+  opacity: 0;
+}
+.onglet:hover .onglet-fermer,
+.onglet.actif .onglet-fermer,
+.onglet-fermer:focus-visible {
+  opacity: 1;
+}
+.onglet-fermer:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+.onglet-fermer svg {
+  width: 13px;
+  height: 13px;
+}
+@keyframes tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onglet .charge {
+    animation: none;
+  }
+}
+body.volet-ouvert .controles {
+  background: color-mix(in srgb, var(--fond) 94%, var(--texte));
+}
+.volet-haut {
+  position: relative;
+}
+.vide-volet {
+  flex: 1;
+  min-width: 8px;
+  height: 100%;
+}
+.volet-haut:not(.ouvert) .vide-volet,
+.volet-haut:not(.ouvert) .onglets {
+  display: none;
+}
+/* Bord du volet dans la barre : se tire pour régler sa largeur, comme le bord du volet en dessous. */
+.poignee {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  -webkit-app-region: no-drag;
+}
+.volet-haut:not(.ouvert) .poignee {
+  display: none;
+}
+.volet-haut.ouvert .onglets {
+  flex: 0 1 auto;
+}

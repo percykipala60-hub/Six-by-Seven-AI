@@ -92,6 +92,7 @@ export default tseslint.config(
     files: [
       'apps/bureau/barre.js',
       'apps/bureau/menu.js',
+      'apps/bureau/outils.js',
       'apps/bureau/accord.js',
       'apps/bureau/flottant.js',
       'apps/bureau/compact.js',
