@@ -5,6 +5,7 @@ import {
   SESSION_MS,
   coutDemande,
   economieAnnuelle,
+  prixAnnuel,
   prixForfait,
   semaineEnCours,
 } from '@/lib/forfaits';
@@ -17,13 +18,14 @@ afterEach(() => viderUsage());
 describe('forfaits', () => {
   it('prix : lancement puis prix normal, annuel moins cher', () => {
     const pro = FORFAITS[1];
-    expect(prixForfait(pro, 'mois', true)).toBe(12.99);
-    expect(prixForfait(pro, 'an', true)).toBe(13.59);
+    expect(prixForfait(pro, 'mois', true)).toBe(15);
+    expect(prixForfait(pro, 'an', true)).toBe(12);
     expect(prixForfait(FORFAITS[2], 'an', true)).toBe(38.24);
     expect(prixForfait(FORFAITS[3], 'an', true)).toBe(76.49);
-    expect(prixForfait(pro, 'mois', false)).toBe(15.99);
-    expect(prixForfait(pro, 'an', false)).toBe(13.59);
-    expect(economieAnnuelle(pro, false)).toBe(15);
+    expect(prixForfait(pro, 'mois', false)).toBe(15);
+    expect(prixForfait(pro, 'an', false)).toBe(12);
+    expect(economieAnnuelle(pro, false)).toBe(20);
+    expect(prixAnnuel(pro, false)).toBe(144);
   });
 
   it('coût réel : moteur local gratuit, petit moteur peu cher, grand moteur cher', () => {
