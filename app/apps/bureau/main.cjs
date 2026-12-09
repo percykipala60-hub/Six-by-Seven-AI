@@ -38,6 +38,7 @@ const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
 const { creerAgent } = require('./agent.cjs');
+const { creerMiseAJour, sourceMiseAJour } = require('./mise-a-jour.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
@@ -220,6 +221,7 @@ function menuIcone() {
     { type: 'separator' },
     ...lignesForfait(),
     { type: 'separator' },
+    ...lignesMiseAJour(),
     {
       label: 'Redémarrer Six',
       click: () => {
@@ -236,6 +238,96 @@ function menuIcone() {
       },
     },
   ]);
+}
+// ---------- Mises à jour du .exe (mise-a-jour.cjs) ----------
+// Six regarde s'il existe une version plus récente ; le bouton du volet gauche (et ce menu) la télécharge au clic,
+// puis « Redémarrer » l'installe. Seulement dans le .exe : lancé avec `electron .`, le code est déjà le dernier.
+/** @type {ReturnType<typeof creerMiseAJour> | null} */
+let miseAJour = null;
+/** Lancé par la mise à jour en silence (« --six-cache ») : la fenêtre reste cachée jusqu'au clic sur l'icône. */
+const demarrageCache = process.argv.includes('--six-cache');
+function demarrerMisesAJour() {
+  if (!app.isPackaged || miseAJour) return;
+  // Dossier général de Six (pas celui du compte connecté, qui change avec le profil).
+  const donnees = path.join(app.getPath('appData'), '@six', 'bureau');
+  miseAJour = creerMiseAJour({
+    versionActuelle: app.getVersion(),
+    dossierDonnees: donnees,
+    source: () => sourceMiseAJour(donnees, racineProjet()),
+    surEtat: (e) => {
+      appli?.webContents.send('six:mise-a-jour', e);
+      if (e.etat === 'prete') installerSiCache();
+    },
+  });
+  setTimeout(() => void miseAJour?.verifier(), 8000);
+  setInterval(() => void miseAJour?.verifier(), 4 * 3600_000);
+}
+/** Lance l'installateur téléchargé en silence (il remplace la version installée et rouvre Six), puis quitte. */
+function installerMiseAJour() {
+  const fichier = miseAJour?.installateur();
+  if (!fichier) return false;
+  spawn(fichier, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+  quitter = true;
+  app.quit();
+  return true;
+}
+/** Six n'est pas à l'écran (fenêtre fermée, resté près de l'horloge). */
+const fenetreCachee = () => !fenetre || !fenetre.isVisible();
+/**
+ * Mise à jour prête et Six caché : installée tout de suite, sans rien demander ; Six repart caché près de l'horloge
+ * et la nouvelle version est là à la prochaine ouverture. Jamais pendant une tâche de Six (réessayé une minute
+ * plus tard). Six à l'écran : c'est le bouton « Redémarrer » qui la propose.
+ */
+let attenteInstallation = null;
+function installerSiCache() {
+  clearTimeout(attenteInstallation);
+  attenteInstallation = setTimeout(() => {
+    if (!fenetreCachee() || !miseAJour?.installateur()) return;
+    if (agent.occupe() || compact) return installerSiCache();
+    const fichier = miseAJour.installateur();
+    // PowerShell attend la fin de l'installation, puis relance Six caché (chemins passés à part, jamais dans la
+    // commande).
+    spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-Command',
+        "Start-Process -FilePath $env:SIX_MAJ_INSTALLATEUR -ArgumentList '--updated','/S' -Wait; Start-Process -FilePath $env:SIX_MAJ_APP -ArgumentList '--six-cache'",
+      ],
+      {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: { ...process.env, SIX_MAJ_INSTALLATEUR: fichier, SIX_MAJ_APP: process.execPath },
+      },
+    ).unref();
+    quitter = true;
+    app.quit();
+  }, 60_000);
+}
+function lignesMiseAJour() {
+  const e = miseAJour?.etat();
+  if (!e || e.etat === 'aucune') return [];
+  if (e.etat === 'prete')
+    return [
+      { label: `Redémarrer pour mettre à jour (${e.version})`, click: installerMiseAJour },
+      { type: 'separator' },
+    ];
+  if (e.etat === 'telechargement')
+    return [
+      { label: `Téléchargement de la mise à jour : ${e.progres ?? 0} %`, enabled: false },
+      { type: 'separator' },
+    ];
+  return [
+    {
+      label: `${e.etat === 'erreur' ? 'Réessayer de télécharger' : 'Télécharger la mise à jour'} (${e.version})`,
+      click: () => void miseAJour?.telecharger(),
+    },
+    { type: 'separator' },
+  ];
 }
 function creerIcone() {
   if (icone) return;
@@ -914,6 +1006,8 @@ function creerFenetre() {
     minWidth: 900,
     minHeight: 600,
     title: 'Six',
+    // Relancé après une mise à jour installée en silence : Six reste caché près de l'horloge.
+    show: !demarrageCache,
     backgroundColor: themeGarde()?.fond || '#11141c',
     // Pas de barre Windows : la barre de Six (barre.html) la remplace ; Windows garde ses trois boutons à droite.
     // Sans cadre de Windows (bords, ombre et ancrage gardés) : réduire / agrandir / fermer sont dans la barre de Six.
@@ -1091,6 +1185,10 @@ function creerFenetre() {
     fenetre?.hide();
     prevenirArrierePlan();
   });
+  // Fenêtre fermée avec une mise à jour prête : elle s'installe en silence (installerSiCache).
+  fenetre.on('hide', () => {
+    if (miseAJour?.installateur()) installerSiCache();
+  });
   fenetre.on('closed', () => {
     clearInterval(suiviTheme);
     fenetre = null;
@@ -1158,6 +1256,15 @@ else {
       } catch {
         return null;
       }
+    });
+    // Mises à jour : état (le bouton du volet gauche), téléchargement au clic, redémarrage pour installer.
+    demarrerMisesAJour();
+    ipcMain.handle('six:mise-a-jour', async (evenement, action) => {
+      if (!depuisApp(evenement) || !miseAJour) return null;
+      if (action === 'telecharger') return miseAJour.telecharger();
+      if (action === 'installer') return installerMiseAJour();
+      if (action === 'verifier') return miseAJour.verifier();
+      return miseAJour.etat();
     });
     // L'app signale à la barre l'état de Cosinus (volet ouvert).
     ipcMain.handle('six:app-etat', (evenement, e) => {

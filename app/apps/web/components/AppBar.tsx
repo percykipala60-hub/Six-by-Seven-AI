@@ -28,6 +28,7 @@ import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 import { entetesCompte } from '@/lib/premium-client';
 import { Suivis } from './Suivis';
+import { MiseAJourPanneau, MiseAJourRail } from './MiseAJourBureau';
 import { useConfirmer } from './Confirmer';
 
 type Page =
@@ -519,6 +520,7 @@ export function AppBar({
         />
         <Suivis />
         {outilPanneau}
+        <MiseAJourPanneau />
         <ProfilLigne />
       </div>
     </>
@@ -703,6 +705,7 @@ function Rail({
       {lien('/projets', 'projets', 'projets', 'Projets')}
       {lien('/taches', 'taches', 'horloge', 'Tâches planifiées')}
       <span className="rail-fin" aria-hidden="true" />
+      <MiseAJourRail />
       {lien('/reglages', 'reglages', 'sliders', 'Réglages')}
       {outilPanneau}
       <Avatar size={32} ancre="haut" />

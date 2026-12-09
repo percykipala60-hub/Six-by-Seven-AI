@@ -739,6 +739,8 @@ function creerAgent(ctx) {
     lancer,
     arreter,
     fermer,
+    /** Une tâche du moteur est en cours (la mise à jour en silence attend qu'elle finisse). */
+    occupe: () => taches.size > 0,
     _relais: demarrerRelais,
     _secret: secret,
     _permission: permission,

@@ -35,6 +35,7 @@ const PATHS = {
   reduire: 'M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7',
   up: 'M12 19V5M5 12l7-7 7 7',
   down: 'M12 5v14M19 12l-7 7-7-7',
+  telecharger: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   chevron: 'M9 6l6 6-6 6',
   menu: 'M4 9h16M4 15h16',
   liste: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',

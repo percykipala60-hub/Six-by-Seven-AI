@@ -2571,6 +2571,35 @@ button.avatar::after {
 .drawer-item svg {
   color: var(--muted);
 }
+.drawer-maj {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  margin: 4px 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand) 13%, transparent);
+  color: var(--brand);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.drawer-maj:hover {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+.drawer-maj:disabled {
+  cursor: default;
+}
+.drawer-maj-version {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
 .drawer-item[aria-current='page'] {
   background: color-mix(in srgb, var(--brand) 12%, transparent);
   color: var(--brand);
@@ -5996,6 +6025,31 @@ body {
   }
   .rail-fin {
     flex: 1;
+  }
+  /* Mise à jour de l'app de bureau (MiseAJourBureau.tsx) : couleur de Six, pastille tant qu'elle attend un clic. */
+  .rail-maj {
+    position: relative;
+    color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 13%, transparent);
+  }
+  .rail-maj:hover {
+    color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
+  }
+  .rail-maj:disabled {
+    cursor: default;
+  }
+  .rail-maj.disponible::after,
+  .rail-maj.prete::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--brand);
+    box-shadow: 0 0 0 2px var(--bg);
   }
   /* Survol d'une icône du rail : son contenu dans un panneau à droite (comme le panneau de Codex). */
   .rail-apercu {

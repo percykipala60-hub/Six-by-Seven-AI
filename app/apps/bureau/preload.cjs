@@ -55,6 +55,17 @@ contextBridge.exposeInMainWorld('sixBureau', {
       return '';
     }
   },
+  /** Mises à jour de l'app de bureau : bouton du volet gauche (télécharger au clic, puis redémarrer). */
+  miseAJour: {
+    etat: () => ipcRenderer.invoke('six:mise-a-jour', 'etat'),
+    telecharger: () => ipcRenderer.invoke('six:mise-a-jour', 'telecharger'),
+    installer: () => ipcRenderer.invoke('six:mise-a-jour', 'installer'),
+    surEtat: (rappel) => {
+      const f = (_e, etat) => rappel(etat);
+      ipcRenderer.on('six:mise-a-jour', f);
+      return () => ipcRenderer.removeListener('six:mise-a-jour', f);
+    },
+  },
   /** État de Cosinus pour la barre du haut (volet ouvert). */
   signaler: (etat) => ipcRenderer.invoke('six:app-etat', etat),
   /** Connexion Google ou Apple dans le navigateur de l'ordinateur ; renvoie le lien six://auth du retour. */

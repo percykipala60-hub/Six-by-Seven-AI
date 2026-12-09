@@ -104,6 +104,8 @@ Une application déclarée chez chaque service, toutes avec la **même adresse d
 - [ ] `ALLOWED_ORIGINS` si renseigné.
 - [ ] Puis redéployer (commande habituelle) et vérifier `https://app.NOUVEAU/api/version`.
 
+App de bureau (.exe) : quand ses mises à jour seront en ligne (pour l'instant elles viennent du dossier `app/apps/bureau/dist` du PC), leur adresse (`https://NOUVEAU/bureau/`, dossier qui contient `latest.yml` et `Six-Setup-<version>.exe`) se règle dans `SIX_MAJ_SOURCE` ou dans `six-mise-a-jour.json` (dossier de données de Six), voir `app/apps/bureau/mise-a-jour.cjs`.
+
 Local (`app/apps/web/.env.local`) : `GMAIL_REDIRECT_URI` reste `http://localhost:3000/...` ; changer seulement les clés si les comptes changent.
 
 ---
