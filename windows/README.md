@@ -22,9 +22,9 @@ remplacera fonction par fonction.
 
 La page de Six reconnaît l'app Windows à `sixBureau.app === 'windows'` (`app/apps/web/lib/plateforme.ts`) :
 `plateforme()` vaut « bureau » (réglages de l'app, appareil d'ordinateur), mais `estBureau()` reste réservé à l'app
-Electron complète, pour que la page ne propose pas ce que l'app Windows n'a pas encore (navigateur intégré,
-environnements, terminal de Cosinus). Le reste est détecté fonction par fonction par la page (espace local,
-pilotage de l'ordinateur).
+Electron complète, pour que la page ne propose pas ce que l'app Windows n'a pas encore (environnements, terminal de
+Cosinus, construction SolidWorks). Le reste est détecté fonction par fonction par la page (navigateur intégré, espace
+local, pilotage de l'ordinateur).
 
 | Fonction | Rôle |
 |---|---|
@@ -148,6 +148,8 @@ autorisations) et une désinstallation l'effacerait.
 ## Suite prévue
 
 1. ~~Compléter le pont : chemin des fichiers joints, dictée locale, fichiers et dossiers, espace de travail local~~ (fait).
-2. Navigateur intégré de Cosinus (un second WebView2 posé sur la zone du volet).
+2. ~~Navigateur intégré de Cosinus~~ (fait, `Navigateur.cs`) : un second WebView2 posé sur la zone du volet, avec
+   adresse, précédent / suivant, recharger, capture pour les repères et état. Pas encore : onglets, recherche dans la
+   page, sélection d'éléments, menu, barre flottante, pilotage de la page par Six (« agir ») et profil par discussion.
 3. ~~Pilotage de l'ordinateur~~ (fait) ; terminal de Cosinus (`terminal.cjs`) et construction SolidWorks (`cao.cjs`).
 4. ~~Installateur et mises à jour~~ (fait, Velopack) ; reste la signature de code (certificat) pour SmartScreen.

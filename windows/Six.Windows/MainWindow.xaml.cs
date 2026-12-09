@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private ArretUrgence? _arretUrgence;
     private Pont? _pont;
     private readonly Terminaux _terminaux;
+    private readonly Navigateur _navigateur;
 
     public MainWindow()
     {
@@ -46,6 +47,12 @@ public sealed partial class MainWindow : Window
         // Terminal de Cosinus (Terminal.cs) : la sortie de chaque shell part vers la page.
         _terminaux = new Terminaux(e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("terminal", e)));
         Closed += (_, _) => _terminaux.Dispose();
+        // Navigateur intégré de Cosinus (Navigateur.cs) : dans la zone de la page, sous la barre du haut.
+        _navigateur = new Navigateur(
+            VueNavigateur,
+            Path.Combine(EtatFenetre.Dossier, "WebView2-navigateur"),
+            (type, donnees) => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer(type, donnees)),
+            () => (Vue.ActualWidth, Vue.ActualHeight));
         Closed += (_, _) => Voix.Arreter();
         // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
@@ -162,6 +169,8 @@ public sealed partial class MainWindow : Window
                 return ReglagesOrdinateur.Executer(args, _ordinateur);
             case "terminal":
                 return _terminaux.Piloter(args);
+            case "navigateur":
+                return await _navigateur.PiloterAsync(args);
             case "signaler":
                 Signaler(args);
                 _ = SuivreThemeAsync();

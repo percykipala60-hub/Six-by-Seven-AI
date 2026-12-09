@@ -156,6 +156,9 @@
 
         <controls:WebView2 x:Name="Vue" Grid.Row="1" />
 
+        <!-- Navigateur intégré de Cosinus (Navigateur.cs) : posé sur la zone du volet, caché tant que la page ne l'affiche pas. -->
+        <controls:WebView2 x:Name="VueNavigateur" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" />
+
         <!-- Chargement du premier affichage. -->
         <ProgressRing
             x:Name="Chargement"

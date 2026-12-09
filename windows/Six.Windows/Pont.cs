@@ -74,6 +74,9 @@ public sealed class Pont
                   attentes.set(id, { resoudre, rejeter });
                   wv.postMessage({ canal: 'six', id, commande, args: args === undefined ? null : args });
                 });
+              // Commandes du navigateur : une erreur ne doit pas remonter jusqu'à la page (elle reçoit null).
+              const navigateur = (action, args) =>
+                appeler('navigateur', { action, ...(args ?? {}) }).catch(() => null);
               // Audio de la dictée : le message ne transporte que du JSON, donc du base64 (par morceaux, sans
               // dépasser la pile).
               const base64 = (octets) => {
@@ -92,6 +95,18 @@ public sealed class Pont
                   premierPlan: () => appeler('premier-plan'),
                 }),
                 reglages: (commande) => appeler('reglages', commande),
+                /** Navigateur intégré de Cosinus (Navigateur.cs) : seulement ce que l'app Windows sait faire. */
+                navigateur: Object.freeze({
+                  afficher: (bornes) => navigateur('afficher', { bornes }),
+                  cacher: () => navigateur('cacher'),
+                  capture: () => navigateur('capture'),
+                  ouvrir: (url) => navigateur('ouvrir', { url: String(url) }),
+                  retour: () => navigateur('retour'),
+                  avant: () => navigateur('avant'),
+                  recharger: () => navigateur('recharger'),
+                  etat: () => navigateur('etat'),
+                  surEtat: (rappel) => ecouter('navigateur-etat', rappel),
+                }),
                 /** Contrôle de l'ordinateur par l'agent de Six (Ordinateur.cs) : { ok, resultat } ou { ok: false, erreur }. */
                 ordinateur: Object.freeze({
                   piloter: (commande) =>
