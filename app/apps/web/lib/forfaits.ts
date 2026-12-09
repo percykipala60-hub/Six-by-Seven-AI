@@ -103,8 +103,8 @@ export const FORFAITS: Forfait[] = [
     id: 'plus',
     nom: 'Plus',
     accroche: 'Pour travailler avec Six tous les jours',
-    // 15 $ par mois ; annuel : 20 % de réduction, soit 12 $ par mois (144 $ par an).
-    prix: { mois: 15, an: 12 },
+    // Prix Apple (paliers de 0,99 $) : 14,99 $ par mois ; annuel : 11,99 $ par mois (143,88 $ par an), soit environ -20 %.
+    prix: { mois: 14.99, an: 11.99 },
     inclusTitre: 'Tout Gratuit, plus :',
     avantages: [
       '8 fois plus d’usage toutes les 5 heures et chaque semaine',

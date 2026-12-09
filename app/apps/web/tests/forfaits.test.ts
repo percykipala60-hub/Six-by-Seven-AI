@@ -18,14 +18,14 @@ afterEach(() => viderUsage());
 describe('forfaits', () => {
   it('prix : lancement puis prix normal, annuel moins cher', () => {
     const pro = FORFAITS[1];
-    expect(prixForfait(pro, 'mois', true)).toBe(15);
-    expect(prixForfait(pro, 'an', true)).toBe(12);
+    expect(prixForfait(pro, 'mois', true)).toBe(14.99);
+    expect(prixForfait(pro, 'an', true)).toBe(11.99);
     expect(prixForfait(FORFAITS[2], 'an', true)).toBe(38.24);
     expect(prixForfait(FORFAITS[3], 'an', true)).toBe(76.49);
-    expect(prixForfait(pro, 'mois', false)).toBe(15);
-    expect(prixForfait(pro, 'an', false)).toBe(12);
+    expect(prixForfait(pro, 'mois', false)).toBe(14.99);
+    expect(prixForfait(pro, 'an', false)).toBe(11.99);
     expect(economieAnnuelle(pro, false)).toBe(20);
-    expect(prixAnnuel(pro, false)).toBe(144);
+    expect(prixAnnuel(pro, false)).toBe(143.88);
   });
 
   it('coût réel : moteur local gratuit, petit moteur peu cher, grand moteur cher', () => {
