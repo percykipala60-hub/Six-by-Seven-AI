@@ -36,6 +36,8 @@ const {
 const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
+const { creerTelephone } = require('./telephone.cjs');
+const { creerBlender } = require('./blender.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
 const { creerAgent } = require('./agent.cjs');
 
@@ -374,6 +376,11 @@ const ordinateur = creerOrdinateur({
   // Commandes de Six (début, sortie au fil de l'eau, fin) vers l'onglet « Six » du terminal interne de l'app.
   diffuserCommande: (e) => appli?.webContents.send('six:terminal-six', e),
 });
+
+// Téléphone Android piloté par ADB (telephone.cjs, comme ZEUS) et connexion à Blender (blender.cjs). Chaque geste
+// passe par l'accord de la personne (demanderAccord) ; rien ne part sans elle.
+const telephone = creerTelephone({ demander: demanderAccord });
+const blender = creerBlender({ demander: demanderAccord });
 
 // Moteur d'agent sur l'ordinateur, cerveau en ligne par le serveur de Six (agent.cjs). Le jeton du compte est relu
 // dans la page à chaque appel (toujours à jour, jamais gardé ici).
@@ -1236,6 +1243,27 @@ else {
       if (!depuisApp(evenement)) return { ok: false, erreur: 'Origine refusée.' };
       try {
         return { ok: true, resultat: await terminaux.piloter(c) };
+      } catch (e) {
+        return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
+      }
+    });
+    // Agent de Six : téléphone Android (ADB) et Blender. Réponse { ok, resultat } ou { ok: false, erreur }.
+    ipcMain.handle('six:telephone', async (evenement, c) => {
+      if (!depuisApp(evenement)) return { ok: false, erreur: 'Origine refusée.' };
+      try {
+        return { ok: true, resultat: await telephone.piloter(c) };
+      } catch (e) {
+        return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
+      }
+    });
+    ipcMain.handle('six:blender', async (evenement, c) => {
+      if (!depuisApp(evenement) || !c || typeof c !== 'object')
+        return { ok: false, erreur: 'Origine refusée.' };
+      try {
+        if (c.action === 'disponible') return { ok: true, resultat: blender.disponible() };
+        if (c.action === 'ouvrir') return { ok: true, resultat: await blender.ouvrir(c.chemin) };
+        if (c.action === 'script') return { ok: true, resultat: await blender.executerScript(c) };
+        return { ok: false, erreur: 'Action Blender inconnue.' };
       } catch (e) {
         return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
       }

@@ -108,6 +108,17 @@ contextBridge.exposeInMainWorld('sixBureau', {
   ordinateur: {
     piloter: (commande) => ipcRenderer.invoke('six:ordinateur', commande),
   },
+  /** Téléphone Android (ADB) : lire l'écran, toucher, taper, ouvrir une app (telephone.cjs). */
+  telephone: {
+    piloter: (commande) => ipcRenderer.invoke('six:telephone', commande),
+  },
+  /** Blender : ouvrir un .blend, exécuter un script Python sans fenêtre (blender.cjs). */
+  blender: {
+    disponible: () => ipcRenderer.invoke('six:blender', { action: 'disponible' }),
+    ouvrir: (chemin) => ipcRenderer.invoke('six:blender', { action: 'ouvrir', chemin }),
+    executerScript: (script, fichier) =>
+      ipcRenderer.invoke('six:blender', { action: 'script', script, fichier }),
+  },
   navigateur: {
     /** Discussion affichée (« chat:… » ou « cosinus:… ») : ses propres onglets et son propre profil. */
     contexte: (contexte) => piloter({ action: 'contexte', contexte }),
