@@ -19,7 +19,7 @@ describe('export PDF des discussions avec Six', () => {
           {
             role: 'assistant',
             content:
-              'Six est l’application de Seven.AI qui t’aide à répondre juste à tes conversations.',
+              'Six est l’application de Dayce qui t’aide à répondre juste à tes conversations.',
           },
         ],
         'Conversation de test',

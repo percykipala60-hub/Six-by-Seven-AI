@@ -8,6 +8,6 @@
  * qui ne peuvent pas être renommés sans republier l'app.
  */
 export const PRODUIT = 'Six';
-export const ENTREPRISE = 'Seven.AI';
+export const ENTREPRISE = 'Dayce';
 /** Signature discrète (pied de page, propriétés des documents). */
 export const SIGNATURE = `${PRODUIT} · ${ENTREPRISE}`;
