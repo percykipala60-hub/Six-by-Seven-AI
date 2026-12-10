@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private ArretUrgence? _arretUrgence;
     private Pont? _pont;
     private readonly Terminaux _terminaux;
+    private Navigateur? _navigateur;
 
     public MainWindow()
     {
@@ -140,6 +141,14 @@ public sealed partial class MainWindow : Window
                 CoreWebView2WebResourceRequestSourceKinds.All);
             c.WebResourceRequested += SurRequeteInterface;
         }
+        // Navigateur de Cosinus et du Chat (Navigateur.cs) : même moteur, un profil séparé par discussion.
+        _navigateur = new Navigateur(
+            CalqueNavigateur,
+            Vue,
+            WinRT.Interop.WindowNative.GetWindowHandle(this),
+            () => Vue.CoreWebView2?.Environment,
+            (type, donnees) => _pont?.Envoyer(type, donnees),
+            ConfirmerAsync);
         _pont = new Pont(c, _app, ExecuterAsync);
         await _pont.InstallerAsync();
 
@@ -182,6 +191,8 @@ public sealed partial class MainWindow : Window
                 return await _fichiers.OuvrirVSCodeAsync();
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
+            case "navigateur":
+                return _navigateur is null ? false : await _navigateur.PiloterAsync(args);
             default:
                 throw new InvalidOperationException("Commande inconnue de l'app Windows.");
         }
@@ -369,6 +380,37 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Question oui / non du navigateur (effacer ses données) : « Annuler » a le clavier, seul un clic sur « Effacer » vaut oui.</summary>
+    private async Task<bool> ConfirmerAsync(string titre, string texte)
+    {
+        await _uneQuestion.WaitAsync();
+        try
+        {
+            var oui = false;
+            var question = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = titre,
+                Content = texte,
+                PrimaryButtonText = "Effacer",
+                CloseButtonText = "Annuler",
+                DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
+            };
+            question.PrimaryButtonClick += (_, _) => oui = true;
+            question.Opened += (_, _) =>
+            {
+                if (Trouver(question, "CloseButton") is Microsoft.UI.Xaml.Controls.Control annuler)
+                    annuler.Focus(FocusState.Programmatic);
+            };
+            var r = await question.ShowAsync();
+            return oui && r == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
+        }
+        finally
+        {
+            _uneQuestion.Release();
+        }
+    }
+
     /// <summary>Lien six:// reçu de Windows (deuxième lancement de l'app par le navigateur).</summary>
     public void RecevoirLien(string? lien)
     {
@@ -381,6 +423,8 @@ public sealed partial class MainWindow : Window
         switch (Navigation.Decider(e.Uri, _app))
         {
             case Navigation.Decision.Autoriser:
+                // Nouvelle page de Six : le navigateur se cache jusqu'à ce que le volet le replace.
+                _navigateur?.Cacher();
                 return;
             case Navigation.Decision.NavigateurExterne:
                 e.Cancel = true;
@@ -472,6 +516,7 @@ public sealed partial class MainWindow : Window
         Chargement.IsActive = false;
         Chargement.Visibility = Visibility.Collapsed;
         Vue.Visibility = Visibility.Collapsed;
+        _navigateur?.Cacher();
         ErreurTitre.Text = titre;
         ErreurTexte.Text = texte;
         ErreurBouton.Visibility = peutReessayer ? Visibility.Visible : Visibility.Collapsed;

@@ -131,6 +131,13 @@
                         ToolTipService.ToolTip="Ouvrir dans VS Code" AutomationProperties.Name="Ouvrir dans VS Code" Click="VSCode_Click">
                     <Image x:Name="LogoVSCode" Width="17" Height="17" />
                 </Button>
+                <ToggleButton x:Name="BoutonNavigateur" Style="{StaticResource BoutonBarre}" Visibility="Collapsed"
+                              ToolTipService.ToolTip="Navigateur" AutomationProperties.Name="Navigateur" Click="Navigateur_Click">
+                    <Viewbox Width="17" Height="17"><Canvas Width="24" Height="24">
+                        <Path Style="{StaticResource Icone}"
+                              Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M3,12 L21,12 M12,3 C9,6 9,18 12,21 M12,3 C15,6 15,18 12,21" />
+                    </Canvas></Viewbox>
+                </ToggleButton>
                 <ToggleButton x:Name="BoutonFichiers" Style="{StaticResource BoutonBarre}" Visibility="Collapsed"
                               ToolTipService.ToolTip="Fichiers" AutomationProperties.Name="Fichiers" Click="Fichiers_Click">
                     <Viewbox Width="17" Height="17"><Canvas Width="24" Height="24">
@@ -155,6 +162,10 @@
         </Grid>
 
         <controls:WebView2 x:Name="Vue" Grid.Row="1" />
+
+        <!-- Navigateur de Cosinus et du Chat (Navigateur.cs) : ses onglets sont posés ici, sur la zone du volet que la
+             page indique. Le calque lui-même ne prend aucun clic. -->
+        <Canvas x:Name="CalqueNavigateur" Grid.Row="1" />
 
         <!-- Chargement du premier affichage. -->
         <ProgressRing

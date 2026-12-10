@@ -74,6 +74,7 @@ public sealed class Pont
                   attentes.set(id, { resoudre, rejeter });
                   wv.postMessage({ canal: 'six', id, commande, args: args === undefined ? null : args });
                 });
+              const nav = (commande) => appeler('navigateur', commande);
               // Audio de la dictée : le message ne transporte que du JSON, donc du base64 (par morceaux, sans
               // dépasser la pile).
               const base64 = (octets) => {
@@ -120,6 +121,35 @@ public sealed class Pont
                     ),
                   surEvenement: (rappel) => ecouter('terminal', rappel),
                   surSix: (rappel) => ecouter('terminal-six', rappel),
+                }),
+                /** Navigateur de Cosinus et du Chat (Navigateur.cs, portage de navigateur.cjs) : onglets sur la zone du volet. */
+                navigateur: Object.freeze({
+                  contexte: (contexte) => nav({ action: 'contexte', contexte }),
+                  adopter: (de, vers) => nav({ action: 'contexte-adopter', de, vers }),
+                  afficher: (bornes) => nav({ action: 'afficher', bornes }),
+                  cacher: () => nav({ action: 'cacher' }),
+                  capture: () => nav({ action: 'capture' }),
+                  selectionner: () => nav({ action: 'selectionner' }),
+                  finSelection: () => nav({ action: 'selection-fin' }),
+                  ouvrir: (url) => nav({ action: 'ouvrir', url: String(url) }),
+                  retour: () => nav({ action: 'retour' }),
+                  avant: () => nav({ action: 'avant' }),
+                  recharger: () => nav({ action: 'recharger' }),
+                  etat: () => nav({ action: 'etat' }),
+                  nouvelOnglet: (url) => nav({ action: 'onglet-nouveau', url: url === undefined ? undefined : String(url) }),
+                  choisirOnglet: (id) => nav({ action: 'onglet-choisir', id: Number(id) }),
+                  fermerOnglet: (id) => nav({ action: 'onglet-fermer', id: Number(id) }),
+                  rechercher: (texte, options) =>
+                    nav({ action: 'rechercher', texte: String(texte), suite: options?.suite === true, precedent: options?.precedent === true }),
+                  arreterRecherche: () => nav({ action: 'arreter-recherche' }),
+                  zoom: (sens) => nav({ action: 'zoom', sens: Number(sens) }),
+                  ouvrirFichier: () => nav({ action: 'ouvrir-fichier' }),
+                  menu: (x, y) => nav({ action: 'menu', x: Number(x), y: Number(y) }),
+                  agent: (geste) => nav({ ...(geste && typeof geste === 'object' ? geste : {}), action: 'agent' }),
+                  surOnglets: (rappel) => ecouter('navigateur-onglets', rappel),
+                  surCommande: (rappel) => ecouter('navigateur-commande', rappel),
+                  surRecherche: (rappel) => ecouter('navigateur-recherche', rappel),
+                  surEtat: (rappel) => ecouter('navigateur-etat', rappel),
                 }),
                 /** Dossier de la discussion ouvert dans Visual Studio Code (bouton VS Code de la barre). */
                 ouvrirVSCode: () =>

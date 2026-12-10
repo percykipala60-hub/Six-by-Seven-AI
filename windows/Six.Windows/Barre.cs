@@ -18,7 +18,7 @@ namespace Six.Windows;
 /// envoie des commandes fixes à la page (événement « six-bureau »), jamais de code venu d'ailleurs. Le pont annonce la
 /// version 2 : la page cache alors ses propres boutons Session, VS Code et volets, qui sont ici.
 ///
-/// Pas encore de Navigateur : l'app Windows n'a pas de navigateur intégré (il reste dans l'app Electron).
+/// Navigateur : celui de l'app (Navigateur.cs), dans le volet du Chat et de Cosinus.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -87,6 +87,8 @@ public sealed partial class MainWindow
         // Pas connecté (écran de connexion) : aucun bouton d'outil ni de réglages.
         Montrer(BoutonReglages, connecte);
         BoutonReglages.IsChecked = chemin == "/reglages";
+        Montrer(BoutonNavigateur, connecte && (cosinus || chat));
+        BoutonNavigateur.IsChecked = TexteEtat("volet") == "navigateur";
         Montrer(BoutonFichiers, connecte && cosinus);
         BoutonFichiers.IsChecked = TexteEtat("volet") == "fichiers";
         Montrer(BoutonTerminal, connecte && cosinus);
@@ -130,6 +132,12 @@ public sealed partial class MainWindow
     {
         VersPage(new { type = "aller", chemin = "/reglages" });
         RafraichirBarre(); // l'état enfoncé suit la page, pas le clic
+    }
+
+    private void Navigateur_Click(object sender, RoutedEventArgs e)
+    {
+        VersPage(new { type = "volet", onglet = "navigateur" });
+        RafraichirBarre();
     }
 
     private void Fichiers_Click(object sender, RoutedEventArgs e)

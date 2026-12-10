@@ -2,8 +2,8 @@
  * Sur quelle plateforme tourne l'app : une seule app (apps/web) sert partout, emballée différemment.
  * - « bureau » : app pour ordinateur, qui ajoute window.sixBureau. Deux apps, jumelles pour la personne :
  *   l'app Electron (apps/bureau) et Six pour Windows (windows/, native, sixBureau.app === 'windows'). Toutes deux ont
- *   les environnements (dossiers de l'ordinateur), les fichiers, le terminal, VS Code, la dictée locale et le
- *   pilotage de l'ordinateur. Ce que l'une n'a pas encore se détecte par la fonction elle-même (navigateurIntegre(),
+ *   les environnements (dossiers de l'ordinateur), les fichiers, le terminal, VS Code, la dictée locale, le
+ *   pilotage de l'ordinateur et le navigateur intégré. Ce que l'une n'a pas encore se détecte par la fonction elle-même (navigateurIntegre(),
  *   terminalDisponible()…), jamais par « Electron ou pas » ;
  * - « ios » / « android » : apps téléphone Capacitor (apps/web/ios, apps/web/android) : pas de navigateur intégré,
  *   ni terminal, ni dossiers de l'ordinateur ;

@@ -148,7 +148,7 @@ autorisations) et une désinstallation l'effacerait.
 ## Suite prévue
 
 1. ~~Compléter le pont : chemin des fichiers joints, dictée locale, fichiers et dossiers, espace de travail local~~ (fait).
-2. Navigateur intégré de Cosinus (un second WebView2 posé sur la zone du volet).
+2. ~~Navigateur intégré de Cosinus et du Chat~~ (fait, `Navigateur.cs` : WebView2 posées sur la zone du volet, un profil par discussion) ; restent la barre de saisie flottante et l'afficheur Word / Excel.
 3. ~~Pilotage de l'ordinateur~~ (fait) ; ~~terminal de Cosinus~~ (fait, `Terminal.cs`) ; construction SolidWorks (`cao.cjs`).
 4. ~~Installateur et mises à jour~~ (fait, Velopack) ; reste la signature de code (certificat) pour SmartScreen.
 
@@ -158,7 +158,7 @@ Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 
 | Fonction de l'app Electron | Fichiers Electron | Effet de l'absence dans l'app Windows |
 |---|---|---|
-| Navigateur intégré (onglets, recherche dans la page, zoom, sélection, fenêtre flottante, gestes de l'agent) | `navigateur.cjs`, `preload.cjs` (`navigateur`) | pas de bouton Navigateur ; l'agent ne peut pas agir sur un site sous les yeux de la personne (la recherche sur internet marche, elle se fait sur le serveur) |
+| Barre de saisie flottante par-dessus le site, afficheur Word / Excel du navigateur | `navigateur.cjs` (`flottant`, `montrerDocument`) | le navigateur est là (`Navigateur.cs` : onglets, recherche, zoom, sélection, capture, menu, gestes de l'agent) ; la barre reste sous le site, et Word / Excel / PowerPoint s'ouvrent dans leur application |
 | Agent local (Claude Agent SDK sur l'ordinateur, cerveau en ligne par `/api/relais-agent`) | `agent.cjs` (`agent`) | Cosinus travaille par le serveur et le pont de l'espace local, pas par le moteur local |
 | Construction SolidWorks par code | `cao.cjs`, `executer-cao.ps1` | Six utilise SolidWorks par le contrôle de l'ordinateur seulement |
 | Plusieurs comptes (profils) | `profils.cjs` (`profils`) | un seul compte à la fois |
