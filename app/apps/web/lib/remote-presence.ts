@@ -21,8 +21,31 @@ type Presence = { discussions?: unknown };
 let canal: RealtimeChannel | null = null;
 let pret = false;
 let ouverture: Promise<void> | null = null;
-const annoncees = new Set<string>();
+/**
+ * Gardées pour la fenêtre (sessionStorage) : un rechargement de la page (nouvelle version du site) ne retire pas les
+ * discussions servies ; elles disparaissent seulement quand Six se ferme.
+ */
+const CLE_SESSION = 'six-remote-servies';
+const annoncees = new Set<string>(lireSession());
 const ecouteurs = new Set<(servies: Set<string>) => void>();
+
+function lireSession(): string[] {
+  try {
+    const v: unknown = JSON.parse(globalThis.sessionStorage?.getItem(CLE_SESSION) ?? '[]');
+    return Array.isArray(v) ? v.filter((d): d is string => typeof d === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function ecrireSession() {
+  try {
+    if (annoncees.size) sessionStorage.setItem(CLE_SESSION, JSON.stringify([...annoncees]));
+    else sessionStorage.removeItem(CLE_SESSION);
+  } catch {
+    /* stockage indisponible : la liste reste seulement en mémoire */
+  }
+}
 
 /** Les discussions annoncées dans l'état de présence du canal. */
 export function discussionsAnnoncees(etat: Record<string, Presence[]>): Set<string> {
@@ -78,14 +101,24 @@ function publier() {
 export function servirDiscussion(discussion: string) {
   if (annoncees.has(discussion)) return;
   annoncees.add(discussion);
+  ecrireSession();
   void ouvrir().then(publier);
+}
+
+/** Cette fenêtre annonce-t-elle déjà cette discussion (aussi après un rechargement) ? */
+export function estAnnoncee(discussion: string): boolean {
+  return annoncees.has(discussion);
 }
 
 /** Remote arrêté (ou discussion effacée) : elle n'est plus servie. */
 export function retirerDiscussion(discussion: string) {
   if (!annoncees.delete(discussion)) return;
+  ecrireSession();
   void ouvrir().then(publier);
 }
+
+// Page rechargée avec des discussions déjà servies : elles sont annoncées de nouveau tout de suite.
+if (typeof window !== 'undefined' && annoncees.size) void ouvrir().then(publier);
 
 /** Délai avant de retirer une discussion qui n'est plus annoncée (une reconnexion passagère ne la fait pas clignoter). */
 const GRACE_RETRAIT = 8000;

@@ -10,7 +10,7 @@ import {
   type GenreEvenement,
   type PieceEnvoyee,
 } from '@/lib/remote-direct';
-import { retirerDiscussion, servirDiscussion } from '@/lib/remote-presence';
+import { estAnnoncee, retirerDiscussion, servirDiscussion } from '@/lib/remote-presence';
 
 type Activation = { lien: string; public_lecture: boolean; ecrivains: string[] };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,6 +84,8 @@ export function useRemote({
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [charge, setCharge] = useState(false);
+  // Discussion dont l'état du Remote vient d'être lu (charge seul peut encore valoir pour la précédente).
+  const [chargeDe, setChargeDe] = useState<string | null>(null);
   const [masque, setMasque] = useState(false);
   const courant = useRef({ messages, titre, disponible, recevoir, travail, arreter });
   // Remote privé : la discussion et les actions de Six partent en direct vers les appareils du compte (sans lien).
@@ -99,11 +101,15 @@ export function useRemote({
     if (direct && discussion) {
       servirDiscussion(discussion);
       servie.current = discussion;
-    } else if (charge && discussion && servie.current === discussion) {
+    } else if (
+      charge &&
+      discussion &&
+      (servie.current === discussion || (chargeDe === discussion && estAnnoncee(discussion)))
+    ) {
       retirerDiscussion(discussion);
       servie.current = null;
     }
-  }, [direct, charge, discussion]);
+  }, [direct, charge, chargeDe, discussion]);
   useEffect(() => {
     if (!direct) return;
     const t = setTimeout(() => void direct.etat(titre, travail, messages), 600);
@@ -143,7 +149,10 @@ export function useRemote({
         setRemote(data as Activation);
         setAdresses((data as Activation).ecrivains.join(', '));
       }
-      if (actif) setCharge(true);
+      if (actif) {
+        setCharge(true);
+        setChargeDe(discussion);
+      }
     });
     return () => {
       actif = false;

@@ -39,6 +39,7 @@ const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
 const { lireReglageScripts, creerAgent } = require('./agent.cjs');
 const { creerMiseAJour, sourceMiseAJour, sourceCodeMiseAJour } = require('./mise-a-jour.cjs');
+const { SCRIPT_CALME, creerSiteAJour } = require('./site-a-jour.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
@@ -1484,6 +1485,22 @@ function creerFenetre() {
   for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated'])
     wc.on(ev, () => void etatBarre());
   wc.on('did-finish-load', () => void lireTheme());
+  // Nouvelle version du site mise en ligne : la page se recharge au retour dans l'app, si rien n'est en cours
+  // (site-a-jour.cjs). Seulement pour la page de Six, pas pour l'écran de chargement.
+  const siteAJour = creerSiteAJour({ origine: ORIGINE_APP });
+  wc.on('did-finish-load', () => {
+    if (wc.getURL().startsWith(ORIGINE_APP + '/')) void siteAJour.pageChargee();
+  });
+  const siteAuRetour = () => {
+    if (!wc.getURL().startsWith(ORIGINE_APP + '/')) return;
+    void siteAJour.auRetour({
+      occupe: () => agent.occupe() || terminaux.nombre() > 0,
+      calme: () => wc.executeJavaScript(SCRIPT_CALME, true).catch(() => false),
+      recharger: () => wc.reload(),
+    });
+  };
+  fenetre.on('focus', siteAuRetour);
+  fenetre.on('show', siteAuRetour);
   // Le thème peut changer dans Réglages > Thème : la barre suit.
   const suiviTheme = setInterval(() => void lireTheme(), 3000);
   // Écran de chargement local (logo de Six, couleurs du dernier thème) tant que le site arrive : il reste affiché

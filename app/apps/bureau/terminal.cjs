@@ -188,6 +188,8 @@ function creerTerminaux(envoyer) {
           throw new Error('Action inconnue.');
       }
     },
+    /** Terminaux ouverts (la page ne se recharge pas d'elle-même tant qu'il y en a : leur affichage serait perdu). */
+    nombre: () => terminaux.size,
     /** Fermeture de l'app : aucun shell ne reste derrière. */
     toutFermer() {
       for (const t of terminaux.values()) {
