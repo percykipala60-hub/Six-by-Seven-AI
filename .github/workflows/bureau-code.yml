@@ -55,6 +55,8 @@ jobs:
           } else {
             "deja=non" >> $env:GITHUB_OUTPUT
           }
+          # « gh release view » sans version « bureau-code » (la première fois) répond 1 : ce n'est pas une erreur.
+          exit 0
 
       - name: Dépendances
         if: steps.version.outputs.deja == 'non'
