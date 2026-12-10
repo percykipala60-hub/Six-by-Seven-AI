@@ -47,6 +47,7 @@ public sealed partial class MainWindow : Window
         // Terminal de Cosinus (Terminal.cs) : la sortie de chaque shell part vers la page.
         _terminaux = new Terminaux(e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("terminal", e)));
         Closed += (_, _) => _terminaux.Dispose();
+        Closed += (_, _) => FermerTravailleurs();
         Closed += (_, _) => Voix.Arreter();
         // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
@@ -194,6 +195,8 @@ public sealed partial class MainWindow : Window
                 return await _fichiers.OuvrirVSCodeAsync();
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
+            case "travail-arriere-plan":
+                return TravailArrierePlan(Texte(args, "chemin"));
             case "accord-recu":
             case "accord-reponse":
                 return RecevoirAccord(commande, args);

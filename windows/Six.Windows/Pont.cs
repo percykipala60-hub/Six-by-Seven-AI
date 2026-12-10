@@ -20,22 +20,27 @@ public sealed class Pont
     private readonly Uri _app;
     private readonly Func<string, JsonElement, Task<object?>> _executer;
 
-    public Pont(CoreWebView2 vue, Uri app, Func<string, JsonElement, Task<object?>> executer)
+    private readonly bool _travailleur;
+
+    /// <param name="travailleur">Page cachée qui traite une discussion du téléphone (TravailArrierePlan.cs).</param>
+    public Pont(CoreWebView2 vue, Uri app, Func<string, JsonElement, Task<object?>> executer, bool travailleur = false)
     {
         _vue = vue;
         _app = app;
         _executer = executer;
+        _travailleur = travailleur;
     }
 
     public async Task InstallerAsync()
     {
-        await _vue.AddScriptToExecuteOnDocumentCreatedAsync(Script(_app));
+        await _vue.AddScriptToExecuteOnDocumentCreatedAsync(Script(_app, _travailleur));
         _vue.WebMessageReceived += SurMessage;
     }
 
     /// <summary>Le script posé dans chaque page avant les siens. Exporté pour les tests.</summary>
-    public static string Script(Uri app)
+    public static string Script(Uri app, bool travailleur = false)
     {
+        var estTravailleur = travailleur ? "true" : "false";
         var origine = JsonSerializer.Serialize(app.GetLeftPart(UriPartial.Authority));
         var espace = JsonSerializer.Serialize(EspaceLocal.Adresse);
         return $$"""
@@ -85,6 +90,9 @@ public sealed class Pont
               };
               const pont = Object.freeze({
                 app: 'windows',
+                /** Discussion du téléphone traitée en arrière-plan (page cachée) ; « travailleur » : cette page en est une. */
+                travailArrierePlan: (chemin) => appeler('travail-arriere-plan', { chemin: String(chemin) }),
+                travailleur: {{estTravailleur}},
                 version: 2,
                 /** Espace de travail local, servi par l'app (EspaceLocal.cs). */
                 espaceLocal: {{espace}},
