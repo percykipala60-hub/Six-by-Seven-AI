@@ -3,6 +3,7 @@
 // - Le SDK de Claude (moteur d'agent local) et les scripts PowerShell sont emportés hors de l'archive de l'app,
 //   pour pouvoir être lancés.
 // - La dictée locale reste celle du dossier du projet (.local-tools) : son chemin est noté pour le .exe.
+// - Le paquet de mise à jour « code seul » est aussi préparé dans dist/code (paquet-code.mjs).
 // - Chaque construction est une nouvelle version (0.1.1 → 0.1.2…) : le numéro de package.json monte, et latest.yml
 //   (version, fichier, empreinte) est écrit à côté de l'installateur. Six installé le lit pour proposer la mise à
 //   jour (mise-a-jour.cjs) ; seul le dernier installateur est gardé dans dist/.
@@ -89,3 +90,7 @@ releaseDate: '${new Date().toISOString()}'
 `,
 );
 console.info(`Prêt : dist/${fichier} et dist/latest.yml`);
+
+// Paquet « code seul » (quelques Mo) : le même que GitHub publiera pour cette version (bureau-code.yml), gardé dans
+// dist/code pour les essais.
+execFileSync(process.execPath, [path.join(bureau, 'paquet-code.mjs')], { stdio: 'inherit' });

@@ -18,7 +18,7 @@
  */
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const {
   app,
@@ -38,7 +38,7 @@ const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
 const { creerAgent } = require('./agent.cjs');
-const { creerMiseAJour, sourceMiseAJour } = require('./mise-a-jour.cjs');
+const { creerMiseAJour, sourceMiseAJour, sourceCodeMiseAJour } = require('./mise-a-jour.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
@@ -256,6 +256,8 @@ function menuIcone() {
 // ---------- Mises à jour du .exe (mise-a-jour.cjs) ----------
 // Six regarde s'il existe une version plus récente ; le bouton du volet gauche (et ce menu) la télécharge au clic,
 // puis « Redémarrer » l'installe. Seulement dans le .exe : lancé avec `electron .`, le code est déjà le dernier.
+// D'habitude seul le code de Six change (quelques Mo, depuis GitHub) : appliquer-code.ps1 le remplace une fois Six
+// fermé ; Electron et le SDK restent. Quand le socle change, c'est l'installateur complet.
 /** @type {ReturnType<typeof creerMiseAJour> | null} */
 let miseAJour = null;
 /** Lancé par la mise à jour en silence (« --six-cache ») : la fenêtre reste cachée jusqu'au clic sur l'icône. */
@@ -268,6 +270,13 @@ function demarrerMisesAJour() {
     versionActuelle: app.getVersion(),
     dossierDonnees: donnees,
     source: () => sourceMiseAJour(donnees, racineProjet()),
+    sourceCode: sourceCodeMiseAJour,
+    // Socle installé : ce que le code d'une mise à jour légère doit retrouver tel quel.
+    socle: {
+      electron: process.versions.electron,
+      sdk: require('./package.json').dependencies['@anthropic-ai/claude-agent-sdk'],
+    },
+    codePossible: dossierCodeModifiable,
     surEtat: (e) => {
       appli?.webContents.send('six:mise-a-jour', e);
       if (e.etat === 'prete') installerSiCache();
@@ -283,11 +292,61 @@ function verifierAuRetour() {
   derniereVerification = Date.now();
   void miseAJour.verifier();
 }
-/** Lance l'installateur téléchargé en silence (il remplace la version installée et rouvre Six), puis quitte. */
+/**
+ * Le code de Six peut-il être remplacé ici ? Oui si Six est installé « pour moi seulement » (dossier de l'utilisateur) ;
+ * installé « pour tous » (Program Files), il faut l'installateur complet, qui demande les droits.
+ */
+function dossierCodeModifiable() {
+  const essai = path.join(process.resourcesPath, `.essai-maj-${process.pid}`);
+  try {
+    writeFileSync(essai, '');
+    rmSync(essai, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+/**
+ * Mise à jour du code : appliquer-code.ps1 (copié à côté de l'archive : l'original est dans le dossier remplacé)
+ * attend la fermeture de Six, remplace app.asar et app.asar.unpacked, puis relance Six (caché si `cache`).
+ */
+function lancerMiseAJourCode(archive, cache) {
+  const script = path.join(path.dirname(archive), 'appliquer-code.ps1');
+  copyFileSync(
+    path.join(__dirname, 'appliquer-code.ps1').replace('app.asar', 'app.asar.unpacked'),
+    script,
+  );
+  const args = [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-WindowStyle',
+    'Hidden',
+    '-File',
+    script,
+    '-Processus',
+    String(process.pid),
+    '-Archive',
+    archive,
+    '-Ressources',
+    process.resourcesPath,
+    '-App',
+    process.execPath,
+  ];
+  if (cache) args.push('-Cache');
+  spawn('powershell.exe', args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+/** Installe la mise à jour prête (code seul, ou installateur complet en silence), puis quitte ; Six se rouvre. */
 function installerMiseAJour() {
-  const fichier = miseAJour?.installateur();
-  if (!fichier) return false;
-  spawn(fichier, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+  const pret = miseAJour?.pret();
+  if (!pret) return false;
+  if (pret.type === 'code') lancerMiseAJourCode(pret.fichier, false);
+  else
+    spawn(pret.fichier, ['--updated', '/S', '--force-run'], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
   quitter = true;
   app.quit();
   return true;
@@ -303,9 +362,16 @@ let attenteInstallation = null;
 function installerSiCache() {
   clearTimeout(attenteInstallation);
   attenteInstallation = setTimeout(() => {
-    if (!fenetreCachee() || !miseAJour?.installateur()) return;
+    if (!fenetreCachee() || !miseAJour?.pret()) return;
     if (agent.occupe() || compact) return installerSiCache();
-    const fichier = miseAJour.installateur();
+    const pret = miseAJour.pret();
+    if (pret.type === 'code') {
+      lancerMiseAJourCode(pret.fichier, true);
+      quitter = true;
+      app.quit();
+      return;
+    }
+    const fichier = pret.fichier;
     // PowerShell attend la fin de l'installation, puis relance Six caché (chemins passés à part, jamais dans la
     // commande).
     spawn(
@@ -1415,7 +1481,7 @@ function creerFenetre() {
   fenetre.on('focus', verifierAuRetour);
   // Fenêtre fermée avec une mise à jour prête : elle s'installe en silence (installerSiCache).
   fenetre.on('hide', () => {
-    if (miseAJour?.installateur()) installerSiCache();
+    if (miseAJour?.pret()) installerSiCache();
   });
   fenetre.on('closed', () => {
     clearInterval(suiviTheme);
