@@ -28,6 +28,10 @@ module.exports = {
     '!electron-builder.config.cjs',
     '!construire-exe.mjs',
     '!paquet-code.mjs',
+    // Jamais le programme du SDK dans le code de Six (il est emporté à part, resources/claude) : selon l'installation
+    // de pnpm, le paquet de la plateforme peut se trouver dans node_modules (constaté sur GitHub : 166 Mo).
+    '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**',
+    '!**/node_modules/**/*.exe',
   ],
   // Mises à jour légères (mise-a-jour.cjs, appliquer-code.ps1) : app.asar est remplacé par une version plus récente.
   // Ne jamais activer le fusible d'Electron EnableEmbeddedAsarIntegrityValidation (désactivé par défaut) : avec lui,

@@ -43,6 +43,13 @@ execFileSync(
   },
 );
 
+// Garde-fou : le code de Six pèse quelques Mo. Au-delà, quelque chose de lourd s'est glissé (le programme du SDK,
+// Electron…) : rien n'est publié.
+const TAILLE_MAX = 30 * 1024 * 1024;
+if (statSync(archive).size > TAILLE_MAX)
+  throw new Error(
+    `Paquet de code trop lourd (${(statSync(archive).size / 1048576).toFixed(0)} Mo) : le SDK ou Electron s'y est glissé.`,
+  );
 const contenu = readFileSync(archive);
 const manifeste = {
   version: paquet.version,

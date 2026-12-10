@@ -41,6 +41,20 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
 
+      - name: Retirer un paquet trop lourd
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Un paquet de code pèse quelques Mo ; au-delà de 30 Mo il contient le SDK ou Electron : retiré, avec
+          # derniere.json, pour être reconstruit.
+          $lourds = gh release view bureau-code --json assets --jq '.assets[] | select(.name | startswith("six-code-")) | select(.size > 31457280) | .name' 2>$null
+          foreach ($nom in $lourds) {
+            Write-Output "::warning::Paquet trop lourd retiré : $nom"
+            gh release delete-asset bureau-code $nom -y
+            gh release delete-asset bureau-code derniere.json -y
+          }
+          exit 0
+
       - name: Version déjà publiée ?
         id: version
         env:
