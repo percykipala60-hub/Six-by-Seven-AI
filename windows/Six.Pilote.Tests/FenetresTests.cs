@@ -30,9 +30,9 @@ public class FenetresTests
         var uia = p.ListeFenetresUia().Select(f => (long)f["fenetre"]!).ToHashSet();
         var manquantes = uia.Except(rapide).ToList();
         var details = string.Join(" | ", p.ListeFenetresUia().Where(f => manquantes.Contains((long)f["fenetre"]!)).Select(f => f.ToJsonString()));
-        // En plus d'UI Automation : seulement des fenêtres réduites (UI Automation les compte rarement).
-        var enTrop = rapide.Except(uia).Where(h => liste.First(f => (long)f["fenetre"]! == h)["reduite"] is null).ToList();
-        Assert.True(manquantes.Count == 0 && enTrop.Count == 0,
-            $"rapide={rapide.Count} uia={uia.Count} manquantes=[{string.Join(",", manquantes)}] enTrop=[{string.Join(",", enTrop)}] {details}");
+        // Le contraire n'est pas exigé : la liste directe peut voir plus que UI Automation (fenêtres réduites, fenêtres
+        // de service sur une session sans écran comme celle de la CI) ; une fenêtre en plus n'est jamais un geste.
+        Assert.True(manquantes.Count == 0,
+            $"rapide={rapide.Count} uia={uia.Count} manquantes=[{string.Join(",", manquantes)}] {details}");
     }
 }
