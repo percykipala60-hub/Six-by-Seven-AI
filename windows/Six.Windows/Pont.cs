@@ -170,7 +170,16 @@ public sealed class Pont
                   menu: (x, y) => nav({ action: 'menu', x: Number(x), y: Number(y) }),
                   agent: (geste) => nav({ ...(geste && typeof geste === 'object' ? geste : {}), action: 'agent' }),
                   surOnglets: (rappel) => ecouter('navigateur-onglets', rappel),
-                  surCommande: (rappel) => ecouter('navigateur-commande', rappel),
+                  // Document Word / Excel / PowerPoint : octets reçus en base64, rendus en Uint8Array (comme Electron).
+                  surCommande: (rappel) => ecouter('navigateur-commande', (c) => {
+                    if (c && typeof c.donnees64 === 'string') {
+                      const brut = atob(c.donnees64);
+                      const octets = new Uint8Array(brut.length);
+                      for (let i = 0; i < brut.length; i++) octets[i] = brut.charCodeAt(i);
+                      c = { type: c.type, nom: c.nom, donnees: octets };
+                    }
+                    rappel(c);
+                  }),
                   surRecherche: (rappel) => ecouter('navigateur-recherche', rappel),
                   surEtat: (rappel) => ecouter('navigateur-etat', rappel),
                 }),

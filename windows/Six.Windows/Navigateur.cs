@@ -574,10 +574,29 @@ internal sealed class Navigateur
         // Word, Excel, PowerPoint : dans leur application (pas encore d'afficheur dans l'app Windows).
         if (Bureautique.IsMatch(f.Path))
         {
-            await Launcher.LaunchFileAsync(f);
+            await MontrerDocumentAsync(f.Path);
             return;
         }
         ChoisirOnglet(NouvelOnglet(new Uri(f.Path).AbsoluteUri).Id);
+    }
+
+    /// <summary>
+    /// Word, Excel, PowerPoint : le fichier (choisi par la personne) est confié à l'afficheur de Six, que la page pose
+    /// à la place du site (comme montrerDocument de navigateur.cjs). Trop gros (plus de 60 Mo) : dans son application.
+    /// Les octets voyagent en base64 ; le pont les rend à la page en Uint8Array.
+    /// </summary>
+    private async Task MontrerDocumentAsync(string chemin)
+    {
+        try
+        {
+            if (new FileInfo(chemin).Length > 60L * 1024 * 1024) throw new IOException("trop gros");
+            var octets = await File.ReadAllBytesAsync(chemin);
+            _versPage("navigateur-commande", new { type = "document", nom = Path.GetFileName(chemin), donnees64 = Convert.ToBase64String(octets) });
+        }
+        catch
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(chemin) { UseShellExecute = true }); } catch { /* pas d application pour ce fichier */ }
+        }
     }
 
     /// <summary>Pas de téléchargement silencieux : « Enregistrer sous » demande toujours où enregistrer.</summary>
@@ -1067,6 +1086,12 @@ internal sealed class Navigateur
             {
                 var url = VersAdresse(Texte(c, "url"));
                 if (url.Length == 0) return false;
+                // Fichier Word, Excel, PowerPoint de l'ordinateur : l'afficheur de Six, pas un téléchargement.
+                if (EstFichier(url) && Bureautique.IsMatch(new Uri(url).LocalPath) && File.Exists(new Uri(url).LocalPath))
+                {
+                    await MontrerDocumentAsync(new Uri(url).LocalPath);
+                    return true;
+                }
                 OuvrirDans(o, url);
                 return true;
             }
