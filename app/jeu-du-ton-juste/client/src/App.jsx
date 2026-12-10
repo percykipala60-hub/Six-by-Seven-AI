@@ -198,9 +198,9 @@ export default function App() {
               <h1>Trouve les mots justes</h1>
               <p>
                 15 situations principales, 30 sous-niveaux et 5 quêtes spéciales. Écris ce que tu
-                dirais : Six note ta réponse sur l&apos;empathie, la clarté,
-                l&apos;assertivité et le respect. Gagne des étoiles pour débloquer la suite et des
-                points d&apos;indice dans les devinettes et les énigmes bonus.
+                dirais : Six note ta réponse sur l&apos;empathie, la clarté, l&apos;assertivité et
+                le respect. Gagne des étoiles pour débloquer la suite et des points d&apos;indice
+                dans les devinettes et les énigmes bonus.
               </p>
             </section>
             <LevelMap
