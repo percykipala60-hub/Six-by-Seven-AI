@@ -45,8 +45,11 @@ Ouvrir `https://sixbysevenai.com` (le site) et `https://app.sixbysevenai.com` (S
 ## 5. Mettre à jour
 
 ```bash
-cd ~/six && git pull && cd deploy && docker compose run --rm site && docker compose up -d --build && docker compose restart caddy
+cd ~/six && git pull && cd deploy && docker compose run --rm site && SIX_VERSION=$(git rev-parse HEAD) docker compose up -d --build && docker compose restart caddy
 ```
+
+`SIX_VERSION` est indispensable : sans lui, `/api/version` répond `"commit": null` et l'app de bureau ne sait plus
+si une nouvelle version est en ligne. Depuis `root` : `SIX_VERSION=$(sudo -u six git -C /home/six/six rev-parse HEAD)`.
 
 Sur notre serveur, le dépôt est dans `/home/six/six` (`~/six` de l'utilisateur `six`). Depuis la Web Console
 de DigitalOcean, connectée en `root`, `~/six` n'existe pas : remplacer `cd ~/six` par `cd /home/six/six`, et lancer
