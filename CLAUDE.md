@@ -1,5 +1,6 @@
+- quand je te demande d'ajouter quelque chose verifie s'il n'a pas déjà été fait sur github 
 - Avant de confirmer quoi que ce soit, fait toujours une boucle de vérification
-- lau lieu de relire le projet complet lit le grafify fait du projet que tu vas commencer à mettre à jour au fur et à mesure que le projet évolue
+- au lieu de relire le projet complet lit le grafify fait du projet que tu vas commencer à mettre à jour au fur et à mesure que le projet évolue
   - Le graphe est dans `D:\Six-by-Seven-AI\graphify-out\` (chemin absolu : il n'est pas dans git, donc pas dans les worktrees). Commencer par `GRAPH_REPORT.md`. Après chaque modification, le mettre à jour à cet endroit (`/graphify --update`), pas dans le worktree.
 - à chaque nouvelle modifications réussi, pull up tout sur github, rebuild ou recompile pour testflight,assure toi que partout c'est mis à jour ( app windows native, fichier .exe, app web, version ios voir android)
-- assure toi que tutes les décisions prises sont bonnes et ne vont causer aucun soucis dans le dévéloppement de l'app
+- assure toi que toutes les décisions prises sont bonnes et ne vont causer aucun soucis dans le dévéloppement de l'app
