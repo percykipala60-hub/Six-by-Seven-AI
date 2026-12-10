@@ -579,15 +579,25 @@ function reglageScripts() {
   };
   if (process.platform !== 'win32') return parDefaut;
   try {
+    // reg.exe écrit dans la page de code de la console : UTF-8 demandé (chcp 65001), sinon « Données » serait mal lu.
     const sortie = require('node:child_process').execFileSync(
-      'reg',
-      ['query', 'HKCU\\Software\\Six'],
+      'cmd.exe',
+      ['/d', '/s', '/c', 'chcp 65001 >nul & reg query HKCU\\Software\\Six'],
       { encoding: 'utf8', windowsHide: true, timeout: 3000 },
     );
     return lireReglageScripts(sortie, parDefaut);
   } catch {
     return parDefaut; // pas encore de choix enregistré
   }
+}
+
+/** Change le choix « Scripts de Six » (Réglages de l'app), au même endroit que la page de l'installateur. */
+function ecrireReglageScripts(nom, type, valeur) {
+  require('node:child_process').execFileSync(
+    'reg',
+    ['add', 'HKCU\\Software\\Six', '/v', nom, '/t', type, '/d', valeur, '/f'],
+    { windowsHide: true, timeout: 3000, stdio: 'ignore' },
+  );
 }
 
 // Moteur d'agent sur l'ordinateur, cerveau en ligne par le serveur de Six (agent.cjs). Le jeton du compte est relu
@@ -1649,11 +1659,38 @@ else {
       if (!accord || evenement.sender !== accord.fenetre.webContents) return;
       accord.resoudre(oui === 'toujours' || oui === 'une-fois' ? oui : 'non');
     });
-    // Réglages → Application de bureau : version, lancement au démarrage, ordinateur gardé éveillé.
-    ipcMain.handle('six:reglages-bureau', (evenement, c) => {
+    // Réglages → Application de bureau : version, lancement au démarrage, ordinateur gardé éveillé, scripts de Six.
+    ipcMain.handle('six:reglages-bureau', async (evenement, c) => {
       if (!depuisApp(evenement) || !c || typeof c !== 'object') throw new Error('Origine refusée.');
       if (c.action === 'retirer-autorisations') ordinateur.retirerAutorisations();
       if (c.action === 'demarrage') app.setLoginItemSettings({ openAtLogin: c.valeur === true });
+      if (c.action === 'scripts' && process.platform === 'win32')
+        ecrireReglageScripts('GarderScripts', 'REG_DWORD', c.valeur === true ? '1' : '0');
+      if (c.action === 'scripts-dossier' && fenetre && process.platform === 'win32') {
+        const r = await dialog.showOpenDialog(fenetre, {
+          title: 'Dossier des scripts de Six',
+          buttonLabel: 'Choisir ce dossier',
+          defaultPath: reglageScripts().dossier,
+          properties: ['openDirectory', 'createDirectory'],
+        });
+        // Sans barre oblique finale (reg.exe la lirait comme un guillemet échappé) ; « D:\ » devient « D:\. ».
+        const choisi = r.filePaths[0]?.replace(/[\\/]+$/, '');
+        if (!r.canceled && choisi)
+          ecrireReglageScripts(
+            'DossierScripts',
+            'REG_SZ',
+            /^[a-z]:$/i.test(choisi) ? `${choisi}\\.` : choisi,
+          );
+      }
+      if (c.action === 'scripts-ouvrir') {
+        const { dossier } = reglageScripts();
+        try {
+          require('node:fs').mkdirSync(dossier, { recursive: true });
+          await shell.openPath(dossier);
+        } catch {
+          /* dossier impossible à créer (disque retiré…) : rien à ouvrir */
+        }
+      }
       if (c.action === 'eveil') {
         if (c.valeur === true && eveil === null)
           eveil = powerSaveBlocker.start('prevent-app-suspension');
@@ -1667,6 +1704,7 @@ else {
         demarrage: app.getLoginItemSettings().openAtLogin,
         eveil: eveil !== null,
         autorisations: ordinateur.autorisations(),
+        scripts: reglageScripts(),
       };
     });
     // Terminal de Cosinus : seule la personne y tape (l'agent n'y a pas accès). Réponse { ok, resultat } ou erreur.

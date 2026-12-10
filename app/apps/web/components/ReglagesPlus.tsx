@@ -421,11 +421,56 @@ export function ConfidentialiteVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
 }
 
 // ---------- Application de bureau ----------
+/** Réglages → Application de bureau : garder ou non les scripts de Six, et où (choix de l'installateur). */
+export function GroupeScripts({
+  scripts,
+  changer,
+}: {
+  scripts: { garder: boolean; dossier: string };
+  changer: (c: Record<string, unknown>) => void | Promise<void>;
+}) {
+  return (
+    <Groupe
+      titre="Scripts de Six"
+      pied="Pour créer un document, une image ou une pièce, Six écrit parfois un petit programme. Vous recevez toujours seulement le résultat ; ses scripts ne vont jamais dans votre dossier."
+    >
+      <LigneInterrupteur
+        id="bureau-scripts"
+        label="Garder les scripts de Six"
+        sous={
+          scripts.garder
+            ? 'Gardés dans le dossier ci-dessous, un sous-dossier par tâche'
+            : 'Effacés à la fin de chaque tâche'
+        }
+        checked={scripts.garder}
+        onChange={(on) => void changer({ action: 'scripts', valeur: on })}
+      />
+      {scripts.garder && (
+        <>
+          <Ligne
+            icon="dossier"
+            label="Dossier des scripts"
+            sous={scripts.dossier}
+            onClick={() => void changer({ action: 'scripts-dossier' })}
+          />
+          <Ligne
+            icon="dossier"
+            label="Ouvrir le dossier des scripts"
+            onClick={() => void changer({ action: 'scripts-ouvrir' })}
+          />
+        </>
+      )}
+    </Groupe>
+  );
+}
+
 type InfosBureau = {
   version: string;
   demarrage: boolean;
   eveil: boolean;
   autorisations?: { global: boolean; apps: string[] };
+  /** Scripts de Six (choix de l'installateur, modifiable ici) ; absent dans les anciennes versions de l'app. */
+  scripts?: { garder: boolean; dossier: string };
 };
 type PontBureau = {
   reglages?: (c: Record<string, unknown>) => Promise<InfosBureau>;
@@ -488,6 +533,7 @@ export function BureauVue() {
           onChange={(on) => void changer({ action: 'eveil', valeur: on })}
         />
       </Groupe>
+      {infos?.scripts && <GroupeScripts scripts={infos.scripts} changer={changer} />}
       {/* Seulement quand l'app pilote l'ordinateur (app Electron) ; Six pour Windows n'en donne pas encore. */}
       {infos?.autorisations && (
         <Groupe
