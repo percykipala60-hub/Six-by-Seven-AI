@@ -143,3 +143,24 @@ test('le fichier livré nommé dans la réponse devient une carte (dans le dossi
     'C:/Users/moi/siteg7/plan.pdf',
   ]);
 });
+
+test('fichiersALivrer : le résultat seul, pas les scripts de travail (sauf demande de code)', () => {
+  const { fichiersALivrer } = require('./agent.cjs');
+  const fichiers = new Set([
+    'C:/d/rapport.docx',
+    'C:/d/fabriquer.py',
+    'C:/d/donnees.json',
+    'C:/d/app.ts',
+  ]);
+  // app.ts existait déjà (modifié) : gardé ; fabriquer.py et donnees.json créés pour le travail : retirés.
+  const crees = new Set(['C:/d/rapport.docx', 'C:/d/fabriquer.py', 'C:/d/donnees.json']);
+  assert.deepEqual(fichiersALivrer(fichiers, crees, 'Fais-moi un rapport Word sur les ventes'), [
+    'C:/d/rapport.docx',
+    'C:/d/app.ts',
+  ]);
+  assert.equal(
+    fichiersALivrer(fichiers, crees, 'Écris un script Python qui trie mes photos').length,
+    4,
+  );
+  assert.equal(fichiersALivrer(fichiers, crees, 'donne-moi le code').length, 4);
+});
