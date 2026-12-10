@@ -232,7 +232,12 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   );
 } catch (e) {
-  r.verifier('Parcours sans interruption', false, String(e).split('\n')[0]);
+  // Message complet (journal de Playwright : élément visé, ce qui bloque le clic) et capture de l'écran,
+  // gardée dans playwright-report/ (envoyé avec le run de la CI).
+  r.verifier('Parcours sans interruption', false, String(e?.message ?? e).slice(0, 2000));
+  await page
+    .screenshot({ path: 'playwright-report/parcours-echec.png', fullPage: true })
+    .catch(() => {});
 } finally {
   await browser.close();
   r.fin();

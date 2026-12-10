@@ -97,8 +97,18 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://localhost:3000/ > /dev/null; then
-              pnpm test:e2e
-              exit $?
+              # Le serveur de développement compile chaque page à sa première visite : on les compile avant
+              # les parcours, sinon la compilation tombe pendant un clic (échecs « locator.click: Timeout »).
+              for page in /chat /responsive /reglages /sujets /espace-jeu; do
+                curl --silent --output /dev/null --max-time 120 "http://localhost:3000$page" || true
+              done
+              status=0
+              pnpm test:e2e || status=$?
+              if [ "$status" -ne 0 ]; then
+                echo "--- Fin du journal du serveur ---"
+                tail -n 80 /tmp/six-web.log
+              fi
+              exit $status
             fi
             if ! kill -0 "$server_pid" 2>/dev/null; then
               cat /tmp/six-web.log
