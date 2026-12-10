@@ -157,6 +157,36 @@ function donneesStructurees(site: string): string {
   return `<script type="application/ld+json">${JSON.stringify(donnees).replace(/</g, "\\u003c")}</script>`;
 }
 
+// Politique de sécurité du contenu (CSP) : le navigateur ne charge des scripts, images, polices et connexions
+// que depuis le site lui-même et les services Google qu'il utilise (Analytics après accord, Traduction quand le
+// visiteur change de langue). Écrite dans chaque page au build, à côté du code qui charge ces services.
+// 'unsafe-inline' dans script-src : obligatoire pour Google Traduction, qui exécute du code en ligne qu'aucune
+// empreinte ne peut autoriser (testé le 10/12/2026 : avec des empreintes, la page ne se traduit plus, sans
+// aucun message d'erreur). Le site n'affiche aucun texte venant des visiteurs, ce qui limite ce risque.
+// frame-ancestors ne marche pas dans une balise meta : il est envoyé par Caddy (deploy/Caddyfile).
+// Ajouter un service extérieur au site (vidéo, police, formulaire...) = ajouter son adresse ici, sinon il est bloqué.
+function avecCsp(html: string): string {
+  const ga = "https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
+  const traduction = "https://translate.google.com https://translate.googleapis.com https://translate-pa.googleapis.com";
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' https://*.googletagmanager.com ${traduction}`,
+    // 'unsafe-inline' pour les styles : Google Traduction ajoute ses propres balises <style>.
+    `style-src 'self' 'unsafe-inline' https://translate.googleapis.com https://www.gstatic.com`,
+    `img-src 'self' data: blob: ${ga} ${traduction} https://www.gstatic.com https://www.google.com https://fonts.gstatic.com`,
+    "font-src 'self' https://fonts.gstatic.com",
+    `connect-src 'self' ${ga} ${traduction}`,
+    "worker-src 'self'",
+    "frame-src https://translate.google.com https://translate.googleapis.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+  if (!/<meta charset="UTF-8" \/>/.test(html)) throw new Error("CSP : balise <meta charset> introuvable");
+  return html.replace(/<meta charset="UTF-8" \/>/, `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`);
+}
+
 function pagesHtml(): Plugin {
   const site = siteUrl();
   let outDir = "dist";
@@ -167,7 +197,7 @@ function pagesHtml(): Plugin {
       outDir = resolve(c.root, c.build.outDir);
     },
     closeBundle() {
-      const modele = readFileSync(join(outDir, "index.html"), "utf8");
+      const modele = avecCsp(readFileSync(join(outDir, "index.html"), "utf8"));
       const remplacer = (html: string, avant: RegExp, apres: string) => {
         if (!avant.test(html)) throw new Error(`pages HTML : balise introuvable (${avant})`);
         return html.replace(avant, apres);

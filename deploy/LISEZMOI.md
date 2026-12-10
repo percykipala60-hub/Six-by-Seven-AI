@@ -73,3 +73,6 @@ Revenir à la version précédente : `git checkout <version>` puis la même comm
 - `deploy/.env` contient les secrets : il reste sur le serveur, jamais dans Git.
 - Le pare-feu n'ouvre que SSH, HTTP et HTTPS ; les mises à jour de sécurité s'installent seules.
 - Les journaux de Caddy ne gardent ni les paramètres d'adresse ni les en-têtes ; l'app ne journalise jamais le contenu des messages.
+- Site de présentation : HSTS (un an) et anti-cadre (`frame-ancestors`) envoyés par Caddy ; la politique de contenu
+  (CSP : scripts, images, connexions autorisés) est écrite dans chaque page au build (`site/vite.config.ts`, `avecCsp`).
+  Un nouveau service extérieur ajouté au site doit y être ajouté, sinon le navigateur le bloque.

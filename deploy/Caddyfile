@@ -7,6 +7,12 @@
 	root * /srv/site
 	encode zstd gzip
 	header {
+		# HSTS : le navigateur ne passe plus jamais en http sur ce domaine pendant un an.
+		# Sans includeSubDomains ni preload : app.DOMAINE envoie le sien, et un futur sous-domaine reste libre.
+		Strict-Transport-Security "max-age=31536000"
+		# Le reste de la politique (scripts, images...) est dans la page, écrite au build (site/vite.config.ts) ;
+		# frame-ancestors ne fonctionne que dans l'en-tête.
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 		X-Frame-Options DENY
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -27,6 +33,7 @@
 }
 
 www.{$DOMAINE} {
+	header Strict-Transport-Security "max-age=31536000"
 	redir https://{$DOMAINE}{uri} permanent
 }
 
