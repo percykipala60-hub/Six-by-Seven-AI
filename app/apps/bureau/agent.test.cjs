@@ -1,4 +1,5 @@
 const { test } = require('node:test');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { creerAgent, libelle, environnementPropre } = require('./agent.cjs');
@@ -163,4 +164,35 @@ test('fichiersALivrer : le résultat seul, pas les scripts de travail (sauf dema
     4,
   );
   assert.equal(fichiersALivrer(fichiers, crees, 'donne-moi le code').length, 4);
+});
+
+test('scripts de Six : choix de l’installateur, dossier par tâche, jamais livrés', () => {
+  const { lireReglageScripts, atelierTache, fichiersALivrer } = require('./agent.cjs');
+  const defaut = { garder: true, dossier: 'C:\\Users\\moi\\Documents\\Six\\Scripts de Six' };
+  const sortie =
+    '\r\nHKEY_CURRENT_USER\\Software\\Six\r\n    GarderScripts    REG_DWORD    0x0\r\n    DossierScripts    REG_SZ    D:\\Atelier\r\n';
+  assert.deepEqual(lireReglageScripts(sortie, defaut), { garder: false, dossier: 'D:\\Atelier' });
+  assert.deepEqual(lireReglageScripts(sortie.replace('0x0', '0x1'), defaut), {
+    garder: true,
+    dossier: 'D:\\Atelier',
+  });
+  assert.deepEqual(lireReglageScripts('', defaut), defaut);
+
+  const quand = new Date(2026, 11, 10, 21, 5);
+  const garde = atelierTache(
+    { garder: true, dossier: 'D:\\Atelier' },
+    'abc',
+    'Rapport : ventes/2026 ?',
+    quand,
+  );
+  assert.equal(garde.garder, true);
+  assert.equal(garde.dossier, path.join('D:\\Atelier', '2026-12-10 21h05 Rapport ventes 2026'));
+  const efface = atelierTache({ garder: false, dossier: 'D:\\Atelier' }, 'id/../x', 'Rapport');
+  assert.equal(efface.garder, false);
+  assert.ok(efface.dossier.endsWith(path.join('six-scripts', 'idx')));
+
+  const fichiers = new Set([path.join(garde.dossier, 'faire.py'), 'C:/d/rapport.pdf']);
+  assert.deepEqual(fichiersALivrer(fichiers, new Set(fichiers), 'Un rapport PDF', garde.dossier), [
+    'C:/d/rapport.pdf',
+  ]);
 });

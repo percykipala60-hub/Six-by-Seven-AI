@@ -82,6 +82,8 @@ module.exports = {
       'Assets',
       'six.ico',
     ),
+    // Page « Scripts de Six » (les garder ou non, et où), après le choix du dossier d'installation.
+    include: path.join(__dirname, 'installateur.nsh'),
     installerLanguages: ['fr_FR'],
     language: '1036',
     multiLanguageInstaller: false,

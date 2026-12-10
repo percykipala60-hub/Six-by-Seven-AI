@@ -37,7 +37,7 @@ const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
-const { creerAgent } = require('./agent.cjs');
+const { lireReglageScripts, creerAgent } = require('./agent.cjs');
 const { creerMiseAJour, sourceMiseAJour, sourceCodeMiseAJour } = require('./mise-a-jour.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
@@ -567,10 +567,34 @@ const ordinateur = creerOrdinateur({
   diffuserCommande: (e) => appli?.webContents.send('six:terminal-six', e),
 });
 
+/**
+ * Scripts de Six (les programmes qu'il écrit pour fabriquer un résultat) : les garder ou non, et où, choisi sur la page
+ * « Scripts de Six » de l'installateur (installateur.nsh, HKCU\Software\Six). Relu à chaque tâche. Sans choix (app
+ * lancée avec `electron .`, ancienne installation) : gardés dans Documents\Six\Scripts de Six.
+ */
+function reglageScripts() {
+  const parDefaut = {
+    garder: true,
+    dossier: path.join(app.getPath('documents'), 'Six', 'Scripts de Six'),
+  };
+  if (process.platform !== 'win32') return parDefaut;
+  try {
+    const sortie = require('node:child_process').execFileSync(
+      'reg',
+      ['query', 'HKCU\\Software\\Six'],
+      { encoding: 'utf8', windowsHide: true, timeout: 3000 },
+    );
+    return lireReglageScripts(sortie, parDefaut);
+  } catch {
+    return parDefaut; // pas encore de choix enregistré
+  }
+}
+
 // Moteur d'agent sur l'ordinateur, cerveau en ligne par le serveur de Six (agent.cjs). Le jeton du compte est relu
 // dans la page à chaque appel (toujours à jour, jamais gardé ici).
 const agent = creerAgent({
   origine: ORIGINE_APP,
+  reglageScripts,
   relais: process.env.SIX_RELAIS || '',
   jeton: async () => {
     if (!appli) return '';
