@@ -113,6 +113,19 @@ public sealed class Pont
                       : Promise.resolve(null),
                 }),
                 /** Terminal de Cosinus (Terminal.cs, portage de terminal.cjs) : PowerShell dans le dossier de la discussion. */
+                /** Demandes d'accord affichées dans la conversation (AccordConversation.cs, AccordBureau.tsx). */
+                accord: Object.freeze({
+                  surDemande: (rappel) => ecouter('accord-conversation', rappel),
+                  recu: (id) => appeler('accord-recu', { id: Number(id) }),
+                  repondre: (id, choix) => appeler('accord-reponse', { id: Number(id), choix: String(choix) }),
+                }),
+                /** Mises à jour de l'app (MisesAJour.cs) : bouton du volet (MiseAJourBureau.tsx). */
+                miseAJour: Object.freeze({
+                  etat: () => appeler('mise-a-jour', { action: 'etat' }),
+                  telecharger: () => appeler('mise-a-jour', { action: 'telecharger' }),
+                  installer: () => appeler('mise-a-jour', { action: 'installer' }),
+                  surEtat: (rappel) => ecouter('mise-a-jour', rappel),
+                }),
                 terminal: Object.freeze({
                   piloter: (commande) =>
                     appeler('terminal', commande).then(

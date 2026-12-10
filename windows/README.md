@@ -154,6 +154,8 @@ autorisations) et une désinstallation l'effacerait.
 
 ## Ce que l'app Electron (le .exe « Six ») a et que l'app Windows n'a pas encore (relevé du 10/12)
 
+Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`).
+
 Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 
 | Fonction de l'app Electron | Fichiers Electron | Effet de l'absence dans l'app Windows |
@@ -162,9 +164,6 @@ Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 | Agent local (Claude Agent SDK sur l'ordinateur, cerveau en ligne par `/api/relais-agent`) | `agent.cjs` (`agent`) | Cosinus travaille par le serveur et le pont de l'espace local, pas par le moteur local |
 | Construction SolidWorks par code | `cao.cjs`, `executer-cao.ps1` | Six utilise SolidWorks par le contrôle de l'ordinateur seulement |
 | Plusieurs comptes (profils) | `profils.cjs` (`profils`) | un seul compte à la fois |
-| Accord dans la conversation (« Autoriser » dans la discussion) | `accord.*`, `preload.cjs` (`accord`) | l'accord est demandé dans la fenêtre de l'app seulement |
 | Travail en arrière-plan (fenêtre « travailleur » qui continue une tâche) | `main.cjs` (`travailArrierePlan`) | une tâche s'arrête si on ferme sa fenêtre |
-| Icône dans la zone de notification (menu, forfait, nouvelle discussion, avis) | `main.cjs` (`creerIcone`, `menuIcone`) | pas d'icône près de l'horloge, Six se ferme avec sa fenêtre |
 | Mode compact, bulle et lueur pendant que Six travaille | `compact.*`, `bulle.html`, `lueur.*` | pas de petite fenêtre de suivi ; seule la pastille « Six utilise votre ordinateur » existe |
 | Menus natifs des espaces et des outils | `menu.*`, `outils.*` | menus de la barre plus simples |
-| Mises à jour pilotées par la page (`miseAJour.telecharger`, `installer`, `surEtat`) | `mise-a-jour.cjs` | la page lit l'état (`reglages` → `miseAJour`) mais ne peut pas lancer l'installation tout de suite ; elle se fait à la fermeture |

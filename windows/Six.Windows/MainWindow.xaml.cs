@@ -51,6 +51,7 @@ public sealed partial class MainWindow : Window
         // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
         Closed += (_, _) => MisesAJour.InstallerALaFermeture();
+        MisesAJour.Change += e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("mise-a-jour", e));
 
         // Contrôle de l'ordinateur par Six (Ordinateur.cs) : pastille pendant qu'il pilote, arrêt d'urgence partout.
         _ordinateur = new Ordinateur(Path.Combine(EtatFenetre.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);
@@ -79,7 +80,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Title = "Six";
 
         PlacerFenetre();
-        AppWindow.Closing += (_, _) => RetenirFenetre();
+        // Fermer la fenêtre la cache : Six reste près de l'horloge (ArrierePlan.cs, IconeNotification.cs).
+        PreparerArrierePlan();
+        Closed += (_, _) => RelancerSiDemande(); // en dernier : après tous les autres gestes de fermeture
 
         _ = DemarrerAsync();
     }
@@ -191,6 +194,20 @@ public sealed partial class MainWindow : Window
                 return await _fichiers.OuvrirVSCodeAsync();
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
+            case "accord-recu":
+            case "accord-reponse":
+                return RecevoirAccord(commande, args);
+            case "mise-a-jour":
+                switch (Texte(args, "action"))
+                {
+                    case "telecharger":
+                        _ = MisesAJour.TelechargerAsync();
+                        return MisesAJour.EtatPage();
+                    case "installer":
+                        return MisesAJour.InstallerMaintenant();
+                    default:
+                        return MisesAJour.EtatPage();
+                }
             case "navigateur":
                 return _navigateur is null ? false : await _navigateur.PiloterAsync(args);
             default:
@@ -271,6 +288,7 @@ public sealed partial class MainWindow : Window
         try
         {
             RamenerDevant();
+            if (await AccordDansConversationAsync(d) is { } reponse) return reponse;
             var choix = "non";
             var cadre = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 10 };
             cadre.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = d.Texte, TextWrapping = TextWrapping.Wrap });
@@ -550,6 +568,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Deuxième lancement de l'app : cette fenêtre revient devant (et sort de la barre des tâches).</summary>
     public void RamenerDevant()
     {
+        if (!AppWindow.IsVisible) AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
         SetForegroundWindow(Win32Interop.GetWindowFromWindowId(AppWindow.Id));

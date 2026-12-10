@@ -733,7 +733,7 @@ internal sealed class Navigateur
     }
 
     /// <summary>Script de la page évalué par DevTools, promesse attendue ; valeur JSON (ou null).</summary>
-    private static async Task<JsonElement?> EvaluerAsync(CoreWebView2 c, string script)
+    internal static async Task<JsonElement?> EvaluerAsync(CoreWebView2 c, string script)
     {
         var parametres = JsonSerializer.Serialize(new { expression = script, awaitPromise = true, returnByValue = true });
         var json = await c.CallDevToolsProtocolMethodAsync("Runtime.evaluate", parametres);
