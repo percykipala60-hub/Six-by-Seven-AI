@@ -45,6 +45,7 @@ public static class Voix
             };
             info.Environment["HF_HOME"] = Path.Combine(racine, ".local-tools", "models");
             _processus = Process.Start(info);
+            TacheLiee.Lier(_processus); // s'arrête avec Six, même s'il plante
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
