@@ -151,3 +151,24 @@ autorisations) et une désinstallation l'effacerait.
 2. Navigateur intégré de Cosinus (un second WebView2 posé sur la zone du volet).
 3. ~~Pilotage de l'ordinateur~~ (fait) ; terminal de Cosinus (`terminal.cjs`) et construction SolidWorks (`cao.cjs`).
 4. ~~Installateur et mises à jour~~ (fait, Velopack) ; reste la signature de code (certificat) pour SmartScreen.
+
+## SDK de pilotage de l'ordinateur (`Six.Pilote`)
+
+Notre propre SDK pour lire et actionner les fenêtres de Windows, à la place du module PowerShell
+`ordinateur-windows.ps1` (phase 1 du SDK de Six ; ensuite : protections partagées, puis moteur d'agent).
+
+| Projet | Rôle |
+|---|---|
+| `Six.Pilote` | La bibliothèque : UI Automation (lire les fenêtres, activer, remplir), `SendInput` (clics, frappe Unicode, raccourcis), presse-papiers, capture JPEG (GDI + WIC), applications du menu Démarrer. Appels à Windows générés à la compilation par CsWin32 (Microsoft) : aucune dépendance à l'exécution, code compatible NativeAOT. |
+| `Six.Pilote.Hote` | `six-pilote.exe` : la bibliothèque en programme autonome (un fichier, .NET compris). Même protocole que le module PowerShell : une commande JSON par ligne sur l'entrée, une réponse par ligne sur la sortie. |
+| `Six.Pilote.Tests` | Tests sur une vraie fenêtre d'essai (remplir avec accents et emoji, cliquer, cocher, mot de passe refusé, frappe en arrière-plan, capture, raccourcis, liste des fenêtres comparée à UI Automation). |
+
+- Six pour Windows lance `six-pilote.exe` (publié à côté de `Six.exe`, cible `PubliePilote`) dans son propre
+  processus : si une application pilotée se fige, seul le pilote est bloqué et il est relancé. Le module PowerShell
+  reste livré en secours. Les protections (accords, applications interdites, clics engageants, arrêt d'urgence)
+  restent dans `Ordinateur.cs`, appliquées AVANT chaque commande.
+- L'app Electron (`app/apps/bureau`) garde le module PowerShell.
+- Différences voulues avec le module PowerShell : les fenêtres réduites sont listées (`reduite: true`) ; la liste
+  des fenêtres vient de Windows directement (quelques ms au lieu d'environ 400 ms) ; la frappe est en Unicode, sans
+  passer par la disposition du clavier ; coordonnées en vrais pixels sur les écrans à 125 % ou 150 %.
+- Tests : `dotnet test windows/Six.Pilote.Tests` (ouvre une petite fenêtre quelques secondes).

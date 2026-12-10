@@ -6,8 +6,8 @@ using System.Text.Json.Nodes;
 namespace Six.Windows;
 
 /// <summary>
-/// Le module bas niveau du contrôle de l'ordinateur : ordinateur-windows.ps1, le même que l'app Electron
-/// (apps/bureau, copié à côté de Six.exe à la construction). Une commande JSON par ligne sur son entrée, une réponse
+/// Le module bas niveau du contrôle de l'ordinateur : six-pilote.exe (SDK de pilotage de Six, windows/Six.Pilote), le
+/// même que l'app Electron ; l'ancien ordinateur-windows.ps1 reste en secours (copié à côté de Six.exe). Une commande JSON par ligne sur son entrée, une réponse
 /// JSON par ligne sur sa sortie. Il n'applique aucune protection : Ordinateur.cs vérifie tout AVANT d'envoyer.
 /// </summary>
 public sealed class AideOrdinateur : IDisposable
@@ -20,14 +20,22 @@ public sealed class AideOrdinateur : IDisposable
 
     public static string Script => Path.Combine(AppContext.BaseDirectory, "ordinateur-windows.ps1");
 
+    /// <summary>
+    /// Le SDK de pilotage de Six (windows/Six.Pilote), publié à côté de Six.exe. Lancé dans son propre processus : si
+    /// une application pilotée se fige, seul lui reste bloqué, et il est relancé (le délai de 15 s s'applique).
+    /// </summary>
+    public static string Pilote => Path.Combine(AppContext.BaseDirectory, "six-pilote.exe");
+
     private Process Demarrer()
     {
         lock (_verrou)
         {
             if (_processus is { HasExited: false }) return _processus;
-            if (!File.Exists(Script))
+            // six-pilote.exe ; à défaut, l'ancien module PowerShell (même protocole : une commande JSON par ligne).
+            var pilote = File.Exists(Pilote);
+            if (!pilote && !File.Exists(Script))
                 throw new InvalidOperationException("Module de contrôle de l'ordinateur introuvable : réinstallez Six.");
-            var info = new ProcessStartInfo("powershell.exe")
+            var info = new ProcessStartInfo(pilote ? Pilote : "powershell.exe")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -37,8 +45,9 @@ public sealed class AideOrdinateur : IDisposable
                 StandardInputEncoding = new UTF8Encoding(false),
                 StandardOutputEncoding = Encoding.UTF8,
             };
-            foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Script })
-                info.ArgumentList.Add(a);
+            if (!pilote)
+                foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Script })
+                    info.ArgumentList.Add(a);
             // Le module reconnaît ainsi les fenêtres de Six (la personne regarde Six : il peut passer l'application devant).
             info.Environment["SIX_CHEMIN"] = Environment.ProcessPath ?? "";
             var p = Process.Start(info) ?? throw new InvalidOperationException("Module de contrôle impossible à lancer.");
