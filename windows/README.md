@@ -171,4 +171,10 @@ Notre propre SDK pour lire et actionner les fenêtres de Windows, à la place du
 - Différences voulues avec le module PowerShell : les fenêtres réduites sont listées (`reduite: true`) ; la liste
   des fenêtres vient de Windows directement (quelques ms au lieu d'environ 400 ms) ; la frappe est en Unicode, sans
   passer par la disposition du clavier ; coordonnées en vrais pixels sur les écrans à 125 % ou 150 %.
+- Commandes en plus du module PowerShell (proposées à l'agent seulement dans Six pour Windows, `ordinateurGestes`) :
+  `lire` (tout le texte), `chercher` (dans toute la fenêtre, même hors de l'écran), `attendre_element` (apparition ou
+  disparition), `defiler`, `observer` d'une zone (`element`), `choisir` (liste déroulante, y compris les listes
+  Win32/WinForms par leurs messages), `double_clic`, `clic_droit`, `glisser`. Les menus ouverts sont lus avec la fenêtre ;
+  Chrome, Edge, Electron et Firefox sont relus le temps que leur accessibilité s'ouvre. Protections dans `Ordinateur.cs`
+  (mot de passe, actions engageantes, observation préalable ; défiler, lire, chercher et attendre restent permis en mode Plan).
 - Tests : `dotnet test windows/Six.Pilote.Tests` (ouvre une petite fenêtre quelques secondes).

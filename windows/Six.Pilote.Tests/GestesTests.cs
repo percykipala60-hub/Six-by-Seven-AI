@@ -10,7 +10,12 @@ public sealed class FenetreEssai : IDisposable
     public Form Form = null!;
     public TextBox Champ = null!, MotDePasse = null!;
     public CheckBox Case = null!;
-    public int Clics;
+    public ComboBox Ville = null!;
+    public ListBox Liste = null!;
+    public TextBox Notes = null!;
+    public Label Pret = null!;
+    public int Clics, DoubleClics;
+    public const int LongueurNotes = 3000;
     public long Handle;
     private readonly Thread _fil;
 
@@ -19,13 +24,21 @@ public sealed class FenetreEssai : IDisposable
         var pret = new ManualResetEventSlim();
         _fil = new Thread(() =>
         {
-            Form = new Form { Text = "Six — essai du pilote", Width = 420, Height = 260, StartPosition = FormStartPosition.CenterScreen };
+            Form = new Form { Text = "Six — essai du pilote", Width = 420, Height = 430, StartPosition = FormStartPosition.CenterScreen };
             Champ = new TextBox { Name = "champ", AccessibleName = "Champ", Left = 10, Top = 10, Width = 380 };
             MotDePasse = new TextBox { AccessibleName = "Secret", Left = 10, Top = 40, Width = 380, UseSystemPasswordChar = true };
             var bouton = new Button { Text = "Valider", Left = 10, Top = 70, Width = 120 };
             bouton.Click += (_, _) => Clics++;
             Case = new CheckBox { Text = "Accepter", Left = 150, Top = 70, Width = 120 };
-            Form.Controls.AddRange([Champ, MotDePasse, bouton, Case]);
+            Ville = new ComboBox { AccessibleName = "Ville", Left = 10, Top = 100, Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
+            Ville.Items.AddRange(["Paris", "Kinshasa", "Lyon"]);
+            Liste = new ListBox { AccessibleName = "Liste", Left = 10, Top = 130, Width = 180, Height = 80 };
+            for (var i = 1; i <= 60; i++) Liste.Items.Add($"Élément {i}");
+            Liste.DoubleClick += (_, _) => DoubleClics++;
+            Notes = new TextBox { AccessibleName = "Notes", Left = 200, Top = 100, Width = 190, Height = 110, Multiline = true, ScrollBars = ScrollBars.Vertical };
+            Notes.Text = string.Concat(Enumerable.Range(0, LongueurNotes / 10).Select(i => $"ligne {i,3} "));
+            Pret = new Label { Text = "Prêt", Left = 10, Top = 220, Visible = false };
+            Form.Controls.AddRange([Champ, MotDePasse, bouton, Case, Ville, Liste, Notes, Pret]);
             Form.Shown += (_, _) => { Handle = Form.Handle; pret.Set(); };
             Application.Run(Form);
         });
@@ -116,6 +129,84 @@ public class GestesTests
             var r = Cmd(p, "taper", new { texte = "bonjour", fenetre = h });
             Assert.Contains((string)r["fait"]!, new[] { "tapé (sous les yeux de la personne)", "écrit en arrière-plan" });
             Assert.Contains("bonjour", f.Dans(() => f.Champ.Text));
+        });
+    }
+
+    [Fact]
+    public async Task Lire_chercher_choisir_defiler_attendre_zone()
+    {
+        using var f = new FenetreEssai();
+        await Task.Run(() =>
+        {
+            var p = new Pilote();
+            var h = f.Handle.ToString();
+            var obs = Cmd(p, "observer", new { fenetre = h });
+
+            // Tout le texte, pas seulement les 200 premiers caractères de l'observation.
+            var lu = Cmd(p, "lire", new { element = Repere(obs, "Notes"), fenetre = h });
+            Assert.Equal(FenetreEssai.LongueurNotes, (int)lu["longueur"]!);
+            Assert.Equal(f.Dans(() => f.Notes.Text), (string)lu["texte"]!);
+
+            // Chercher voit au-delà de l'écran (élément 50 de la liste, caché sous le défilement).
+            var trouves = Cmd(p, "chercher", new { texte = "élément 50", fenetre = h });
+            var e50 = ((JsonArray)trouves["elements"]!).Single()!;
+            Assert.Equal("Élément 50", (string)e50["nom"]!);
+            // Les repères de l'observation restent valables après une recherche.
+            Assert.Equal("Ville", (string)Cmd(p, "cible", new { element = Repere(obs, "Ville") })["nom"]!);
+
+            Assert.Equal("choisi : Kinshasa", (string)Cmd(p, "choisir", new { element = Repere(obs, "Ville"), option = "kinsh", fenetre = h })["fait"]!);
+            Thread.Sleep(150);
+            Assert.Equal("Kinshasa", f.Dans(() => (string)f.Ville.SelectedItem!));
+            var ex = Assert.Throws<PiloteException>(() => Cmd(p, "choisir", new { element = Repere(obs, "Ville"), option = "Tokyo", fenetre = h }));
+            Assert.Contains("Paris", ex.Message);
+
+            Assert.StartsWith("défilé", (string)Cmd(p, "defiler", new { element = Repere(obs, "Liste"), sens = "bas", quantite = 2, fenetre = h })["fait"]!);
+            Thread.Sleep(150);
+            Assert.True(f.Dans(() => f.Liste.TopIndex) > 0);
+
+            // Observer une zone : seulement les éléments de la liste.
+            var zone = Cmd(p, "observer", new { fenetre = h, element = Repere(obs, "Liste") });
+            var noms = ((JsonArray)zone["elements"]!).Select(e => (string)e!["nom"]!).ToList();
+            Assert.Contains(noms, n => n.StartsWith("Élément", StringComparison.Ordinal));
+            Assert.DoesNotContain("Valider", noms);
+
+            // Attendre qu'un élément apparaisse (affiché 600 ms plus tard), puis qu'un autre disparaisse.
+            f.Dans(() =>
+            {
+                var t = new System.Windows.Forms.Timer { Interval = 600 };
+                t.Tick += (_, _) => { f.Pret.Visible = true; t.Stop(); };
+                t.Start();
+                return 0;
+            });
+            var att = Cmd(p, "attendre_element", new { texte = "Prêt", secondes = 5, fenetre = h });
+            Assert.Equal("apparu", (string)att["fait"]!);
+            Assert.True((double)att["attendu"]! >= 0.3);
+            Assert.Equal("disparu", (string)Cmd(p, "attendre_element", new { texte = "Introuvable", disparition = true, fenetre = h })["fait"]!);
+            Assert.Equal("pas encore apparu", (string)Cmd(p, "attendre_element", new { texte = "Introuvable", secondes = 1, fenetre = h })["fait"]!);
+        });
+    }
+
+    [Fact]
+    public async Task Double_clic_seulement_si_la_fenetre_est_devant()
+    {
+        using var f = new FenetreEssai();
+        await Task.Run(() =>
+        {
+            var p = new Pilote();
+            var h = f.Handle.ToString();
+            var obs = Cmd(p, "observer", new { fenetre = h });
+            try
+            {
+                Assert.Equal("double-cliqué", (string)Cmd(p, "double_clic", new { element = Repere(obs, "Élément 1"), fenetre = h })["fait"]!);
+                Thread.Sleep(200);
+                Assert.Equal(1, f.DoubleClics);
+            }
+            catch (PiloteException e)
+            {
+                // La personne utilise une autre application : rien n'a été cliqué.
+                Assert.Contains("premier plan", e.Message);
+                Assert.Equal(0, f.DoubleClics);
+            }
         });
     }
 

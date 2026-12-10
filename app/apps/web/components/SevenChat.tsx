@@ -52,6 +52,7 @@ import { BoutonPartager } from './BoutonPartager';
 import { lirePartage, mettreAJourPartage, partageDeDiscussion, retenirPartage } from '@/lib/cloud';
 import {
   caoIntegree,
+  estAppWindows,
   estBureau,
   navigateurIntegre,
   ouvrirVSCodeBureau,
@@ -1701,6 +1702,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               ...(preferences ? { preferences } : {}),
               ...(ordinateurDispo ? { ordinateur: true } : {}),
               ...(ordinateurDispo && caoIntegree() ? { cao: true } : {}),
+              ...(ordinateurDispo && estAppWindows() ? { ordinateurGestes: true } : {}),
               ...(!sixtouch && projetId ? { projetId } : {}),
               ...(!sixtouch && appelActif.current ? { vocal: true } : {}),
               ...(navigateurChat

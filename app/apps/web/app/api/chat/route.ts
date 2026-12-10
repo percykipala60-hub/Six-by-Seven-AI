@@ -508,6 +508,7 @@ async function traiterChat(
       ? {
           demander: (args: Record<string, unknown>) =>
             demanderAuClient(compte, envoyer, args, req.signal),
+          gestes: parsed.data.ordinateurGestes === true,
         }
       : undefined;
   if (

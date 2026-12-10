@@ -76,3 +76,14 @@ GetWindowTextLength
 GetWindowText
 DwmGetWindowAttribute
 DWMWINDOWATTRIBUTE
+IUIAutomationScrollPattern
+IUIAutomationTextPattern
+IUIAutomationTextRange
+GetClassName
+ScrollAmount
+IUIAutomationScrollItemPattern
+PropertyConditionFlags
+SendMessage
+GetParent
+GetDlgCtrlID
+WM_COMMAND

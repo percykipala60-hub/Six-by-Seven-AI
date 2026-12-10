@@ -116,6 +116,92 @@ internal static unsafe class Natif
         Envoyer(entrees);
     }
 
+    private static INPUT Souris(MOUSE_EVENT_FLAGS f, int donnee = 0)
+    {
+        var e = new INPUT { type = INPUT_TYPE.INPUT_MOUSE };
+        e.Anonymous.mi.dwFlags = f;
+        e.Anonymous.mi.mouseData = unchecked((uint)donnee);
+        return e;
+    }
+
+    /// <summary>Clic gauche répété (2 = double-clic, dans le délai de Windows) ou clic droit.</summary>
+    public static void Clics(int x, int y, int fois, bool droit)
+    {
+        PInvoke.SetCursorPos(x, y);
+        var (bas, haut) = droit
+            ? (MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTDOWN, MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTUP)
+            : (MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN, MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP);
+        var entrees = new List<INPUT>();
+        for (var i = 0; i < fois; i++) { entrees.Add(Souris(bas)); entrees.Add(Souris(haut)); }
+        Envoyer([.. entrees]);
+    }
+
+    /// <summary>Glisser-déposer : appui, déplacement progressif (les applications suivent le mouvement), relâche.</summary>
+    public static void Glisser(int x1, int y1, int x2, int y2)
+    {
+        PInvoke.SetCursorPos(x1, y1);
+        Envoyer([Souris(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN)]);
+        try
+        {
+            Thread.Sleep(120);
+            for (var i = 1; i <= 12; i++)
+            {
+                PInvoke.SetCursorPos(x1 + (x2 - x1) * i / 12, y1 + (y2 - y1) * i / 12);
+                Envoyer([Souris(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE)]);
+                Thread.Sleep(25);
+            }
+            Thread.Sleep(120);
+        }
+        finally { Envoyer([Souris(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP)]); }
+    }
+
+    /// <summary>Molette de la souris au point donné : crans positifs = vers le haut (ou la droite si horizontal).</summary>
+    public static void Molette(int x, int y, int crans, bool horizontal)
+    {
+        PInvoke.SetCursorPos(x, y);
+        Envoyer([Souris(horizontal ? MOUSE_EVENT_FLAGS.MOUSEEVENTF_HWHEEL : MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, crans * 120)]);
+    }
+
+    // Listes déroulantes classiques de Windows (Win32, WinForms…) : beaucoup ne montrent pas leurs options à
+    // l'accessibilité. On les lit et on choisit par les messages de la liste elle-même (marche en arrière-plan).
+    private const uint CB_GETCOUNT = 0x146, CB_GETLBTEXT = 0x148, CB_GETLBTEXTLEN = 0x149, CB_SETCURSEL = 0x14E, CBN_SELCHANGE = 1;
+
+    public static bool EstComboClassique(long h) => h != 0 && Classe(h).Contains("combobox", StringComparison.OrdinalIgnoreCase);
+
+    public static List<string> OptionsCombo(long h)
+    {
+        var w = Hwnd(h);
+        var n = (int)PInvoke.SendMessage(w, CB_GETCOUNT, default, default).Value;
+        var options = new List<string>();
+        for (var i = 0; i < n && i < 1000; i++)
+        {
+            var longueur = (int)PInvoke.SendMessage(w, CB_GETLBTEXTLEN, new WPARAM((nuint)i), default).Value;
+            if (longueur < 0) { options.Add(""); continue; }
+            var b = new char[longueur + 1];
+            fixed (char* p = b) PInvoke.SendMessage(w, CB_GETLBTEXT, new WPARAM((nuint)i), new LPARAM((nint)p));
+            options.Add(new string(b, 0, longueur));
+        }
+        return options;
+    }
+
+    /// <summary>Sélectionne l'option et prévient l'application, comme si la personne l'avait choisie.</summary>
+    public static void ChoisirCombo(long h, int index)
+    {
+        var w = Hwnd(h);
+        PInvoke.SendMessage(w, CB_SETCURSEL, new WPARAM((nuint)index), default);
+        var parent = PInvoke.GetParent(w);
+        var id = PInvoke.GetDlgCtrlID(w);
+        PInvoke.SendMessage(parent, PInvoke.WM_COMMAND, new WPARAM((nuint)(((uint)CBN_SELCHANGE << 16) | ((uint)id & 0xFFFF))), new LPARAM((nint)h));
+    }
+
+    /// <summary>Classe Windows de la fenêtre (« Chrome_WidgetWin_1 » pour Chrome, Edge et les apps Electron…).</summary>
+    public static string Classe(long h)
+    {
+        Span<char> b = stackalloc char[256];
+        var n = PInvoke.GetClassName(Hwnd(h), b);
+        return n > 0 ? new string(b[..n]) : "";
+    }
+
     public static INPUT Touche(VIRTUAL_KEY vk, bool relache)
     {
         var e = new INPUT { type = INPUT_TYPE.INPUT_KEYBOARD };
