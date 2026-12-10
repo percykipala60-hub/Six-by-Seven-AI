@@ -27,6 +27,7 @@ import { terminalDisponible } from './Terminal';
 import { publierFil, publierPieces } from '@/lib/fil-flottant';
 import { useRemote } from './RemoteDiscussion';
 import { useDiscussionDistante } from '@/lib/remote-distant';
+import { useDiscussionsServies } from '@/lib/remote-presence';
 import { ChoixOrdinateur } from './ChoixOrdinateur';
 import { envoyerTache, ordinateurAppaire } from '@/lib/ordinateurs';
 import { supabase } from '@/lib/supabase';
@@ -171,6 +172,9 @@ import {
 // Un document importé (texte ou PDF) est envoyé dans le message : on le borne pour
 // rester dans la limite du serveur (20 000 caractères) et raisonnable côté coûts.
 const TAILLE_DOC_MAX = 12_000;
+/** Discussion Remote que l'ordinateur ne sert plus (Six fermé ou déconnecté, Remote arrêté). */
+const INDISPONIBLE =
+  'Cette discussion n’est plus disponible : l’ordinateur qui la partageait a fermé Six, s’est déconnecté ou a arrêté le Remote.';
 const MAX_FICHIER = 50 * 1024 * 1024;
 const MAX_VIDEO = 500 * 1024 * 1024; // lue sur l'appareil, seules quelques images partent
 // Document joint sans question : Six dit en bref ce qu'il a compris, sans reproduire le fichier.
@@ -729,9 +733,26 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (remoteLocal) router.replace(`/cosinus?c=${encodeURIComponent(remoteId)}`);
   }, [remoteLocal, remoteId, router]);
   const distante = useDiscussionDistante(remoteLocal ? '' : remoteId);
-  const distanteRef = useRef(distante);
+  // L'ordinateur qui la partageait ne la sert plus (Six fermé ou déconnecté, Remote arrêté) : elle s'affiche comme
+  // plus disponible et rien n'est envoyé. Quelques secondes de grâce à l'ouverture (présence pas encore reçue).
+  const servies = useDiscussionsServies(Boolean(remoteId) && !remoteLocal);
+  const [graceRemote, setGraceRemote] = useState(true);
   useEffect(() => {
-    distanteRef.current = distante;
+    setGraceRemote(true);
+    if (!remoteId) return;
+    const t = setTimeout(() => setGraceRemote(false), 10_000);
+    return () => clearTimeout(t);
+  }, [remoteId]);
+  const remoteIndisponible =
+    Boolean(remoteId) &&
+    !remoteLocal &&
+    distante.trouvee &&
+    !graceRemote &&
+    servies !== null &&
+    !servies.has(remoteId);
+  const distanteRef = useRef({ ...distante, indisponible: remoteIndisponible });
+  useEffect(() => {
+    distanteRef.current = { ...distante, indisponible: remoteIndisponible };
   });
   // Projet de la discussion : celui où elle est rangée, sinon celui de l'adresse (/chat?projet=…, /cosinus?projet=…).
   const projetDemande = params.get('projet') ?? '';
@@ -1457,6 +1478,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (distanteRef.current.actif) {
       const t = texte.trim();
       if (!t && !jointes.length) return;
+      if (distanteRef.current.indisponible) {
+        setErreur(INDISPONIBLE);
+        return;
+      }
       // Les photos jointes sur le téléphone partent aussi vers l'ordinateur.
       const envoyees: PieceEnvoyee[] = jointes.map((p) => ({
         genre: p.genre,
@@ -3250,6 +3275,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               </svg>
             </div>
           </div>
+        )}
+        {remoteIndisponible && erreur !== INDISPONIBLE && (
+          <p role="status" className="seven-erreur">
+            {INDISPONIBLE}
+          </p>
         )}
         {erreur && (
           <p role="alert" className="seven-erreur">

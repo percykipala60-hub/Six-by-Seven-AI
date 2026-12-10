@@ -14,6 +14,7 @@ import { AvatarContenu } from './AvatarContenu';
 import { MenuCompte, useRaccourciReglages } from './MenuCompte';
 import { effacerChat, ecouterChats, lireChats, type ChatSeven } from '@/lib/seven-chats';
 import { useDiscussionsDistantes } from '@/lib/remote-distant';
+import { useDiscussionsServies } from '@/lib/remote-presence';
 import { effacerDirect } from '@/lib/remote-direct';
 import { supabase } from '@/lib/supabase';
 import { Recents, type ElementRecent } from './Recents';
@@ -231,12 +232,14 @@ export function AppBar({
   // Remote : les discussions des autres appareils du compte s'ajoutent aux Récents (logo Remote) et s'ouvrent dans
   // l'écran de discussion normal (?r=…). Celles de cet appareil y sont déjà.
   const distantes = useDiscussionsDistantes(page === 'sixtouch');
+  // Seulement celles qu'un appareil sert encore (connecté, Remote allumé, discussion ouverte chez lui).
+  const servies = useDiscussionsServies(page === 'sixtouch');
   const locales = new Set(chats.map((c) => c.id));
   const baseRemote = '/cosinus';
   if (page === 'sixtouch')
     recents.unshift(
       ...distantes
-        .filter((d) => !locales.has(d.discussion))
+        .filter((d) => !locales.has(d.discussion) && (!servies || servies.has(d.discussion)))
         .map((d): ElementRecent => ({
           id: 'remote-' + d.discussion,
           titre: d.titre || 'Discussion',

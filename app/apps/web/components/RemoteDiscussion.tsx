@@ -10,6 +10,7 @@ import {
   type GenreEvenement,
   type PieceEnvoyee,
 } from '@/lib/remote-direct';
+import { retirerDiscussion, servirDiscussion } from '@/lib/remote-presence';
 
 type Activation = { lien: string; public_lecture: boolean; ecrivains: string[] };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -90,6 +91,19 @@ export function useRemote({
     () => (remote && !masque && discussion ? publicateurDirect(discussion) : null),
     [remote, masque, discussion],
   );
+  // Les autres appareils du compte montrent cette discussion tant que Six l'a ouverte ici avec le Remote allumé, même
+  // une fois passé à une autre discussion, jusqu'à la fermeture de Six ; arrêter son Remote (ou la masquer) la
+  // retire. Changer de discussion ne retire rien. Voir lib/remote-presence.
+  const servie = useRef<string | null>(null);
+  useEffect(() => {
+    if (direct && discussion) {
+      servirDiscussion(discussion);
+      servie.current = discussion;
+    } else if (charge && discussion && servie.current === discussion) {
+      retirerDiscussion(discussion);
+      servie.current = null;
+    }
+  }, [direct, charge, discussion]);
   useEffect(() => {
     if (!direct) return;
     const t = setTimeout(() => void direct.etat(titre, travail, messages), 600);
