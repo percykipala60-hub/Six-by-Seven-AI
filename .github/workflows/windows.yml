@@ -82,8 +82,9 @@ jobs:
           v="${{ steps.version.outputs.v }}"
           dotnet publish windows/Six.Windows -c Release -r win-x64 --self-contained \
             -p:Version="${v%%-*}" -p:InformationalVersion="$v" -o publier
-          # L'app publiée doit emporter ses ressources XAML et le module de contrôle de l'ordinateur.
-          test -f publier/Six.pri && test -f publier/ordinateur-windows.ps1 && test -f publier/Six.exe
+          # L'app publiée doit emporter ses ressources XAML et le contrôle de l'ordinateur (SDK six-pilote.exe, et
+          # l'ancien module PowerShell en secours).
+          test -f publier/Six.pri && test -f publier/six-pilote.exe && test -f publier/ordinateur-windows.ps1 && test -f publier/Six.exe
           test -f publier/interface/index.html && test -f publier/interface/version-interface.json
 
       # Versions déjà publiées : l'installateur de mise à jour n'envoie que la différence (delta).

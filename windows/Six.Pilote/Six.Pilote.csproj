@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SDK de pilotage de l'ordinateur par Six (Windows) : lire les fenêtres (UI Automation), cliquer, taper,
+       raccourcis, ouvrir une application, capture d'écran. Aucune dépendance à l'exécution : les appels à Windows
+       sont générés à la compilation par CsWin32 (Microsoft). Compatible NativeAOT (Six.Pilote.exe, sans .NET à
+       installer) et utilisable directement par l'app Windows native. N'applique AUCUNE protection : c'est le rôle
+       de l'appelant (Ordinateur.cs, ordinateur.cjs), AVANT chaque commande. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>Six.Pilote</RootNamespace>
+    <CsWin32RunAsBuildTask>true</CsWin32RunAsBuildTask>
+    <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Six.Pilote.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,106 @@
+name: Code de l'app de bureau
+
+# Mises à jour légères de l'app de bureau Six (Electron, app/apps/bureau) : à chaque nouvelle version de
+# app/apps/bureau/package.json sur main (construire-exe.mjs monte la version), construit le code de Six seul
+# (resources/app.asar et app.asar.unpacked, quelques Mo) et le publie dans la version GitHub « bureau-code » :
+# six-code-<version>.zip et derniere.json (empreinte sha512, socle : versions d'Electron et du SDK de Claude).
+# Six installé lit derniere.json (app/apps/bureau/mise-a-jour.cjs) et remplace son code s'il a le même socle.
+# Jamais publiés ici : Electron, le programme du SDK de Claude (claude.exe), l'installateur complet.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/apps/bureau/**"
+      - ".github/workflows/bureau-code.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bureau-code
+  cancel-in-progress: false
+
+jobs:
+  code:
+    name: Construire et publier le code de Six
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Retirer un paquet trop lourd
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Un paquet de code pèse quelques Mo ; au-delà de 30 Mo il contient le SDK ou Electron : retiré, avec
+          # derniere.json, pour être reconstruit.
+          $lourds = gh release view bureau-code --json assets --jq '.assets[] | select(.name | startswith("six-code-")) | select(.size > 31457280) | .name' 2>$null
+          foreach ($nom in $lourds) {
+            Write-Output "::warning::Paquet trop lourd retiré : $nom"
+            gh release delete-asset bureau-code $nom -y
+            gh release delete-asset bureau-code derniere.json -y
+          }
+          exit 0
+
+      - name: Version déjà publiée ?
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = node -p "require('./apps/bureau/package.json').version"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          $existants = gh release view bureau-code --json assets --jq '.assets[].name' 2>$null
+          if ($existants -contains "six-code-$v.zip") {
+            "deja=oui" >> $env:GITHUB_OUTPUT
+            Write-Output "::notice::Code $v déjà publié : rien à faire (montez la version avec construire-exe pour publier)."
+          } else {
+            "deja=non" >> $env:GITHUB_OUTPUT
+          }
+          # « gh release view » sans version « bureau-code » (la première fois) répond 1 : ce n'est pas une erreur.
+          exit 0
+
+      - name: Dépendances
+        if: steps.version.outputs.deja == 'non'
+        run: pnpm install --frozen-lockfile --filter "@six/bureau..."
+
+      - name: Construction du code seul
+        if: steps.version.outputs.deja == 'non'
+        working-directory: app/apps/bureau
+        env:
+          SIX_CODE_SEUL: "1"
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          node_modules/.bin/electron-builder.cmd --win --x64 --dir --config electron-builder.config.cjs
+          node paquet-code.mjs
+          Get-Content dist/code/derniere.json
+
+      - name: Publier
+        if: steps.version.outputs.deja == 'non'
+        working-directory: app/apps/bureau/dist/code
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view bureau-code *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create bureau-code --prerelease --latest=false --title "Code de l'app de bureau Six" `
+              --notes "Mises à jour légères de l'app de bureau (code de Six seul). Lu par l'app installée ; ne pas télécharger à la main."
+          }
+          # Le paquet d'abord, puis derniere.json : l'app ne voit jamais une version dont le paquet manque.
+          gh release upload bureau-code "six-code-${{ steps.version.outputs.version }}.zip" --clobber
+          gh release upload bureau-code derniere.json --clobber
+          # Les 10 derniers paquets suffisent.
+          gh release view bureau-code --json assets --jq '[.assets[] | select(.name | startswith("six-code-"))] | sort_by(.createdAt) | reverse | .[10:] | .[].name' |
+            ForEach-Object { gh release delete-asset bureau-code $_ -y }

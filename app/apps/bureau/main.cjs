@@ -18,7 +18,7 @@
  */
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const {
   app,
@@ -37,8 +37,9 @@ const { creerEspaceLocal } = require('./fichiers.cjs');
 const { creerNavigateur } = require('./navigateur.cjs');
 const { creerOrdinateur } = require('./ordinateur.cjs');
 const { creerTerminaux } = require('./terminal.cjs');
-const { creerAgent } = require('./agent.cjs');
-const { creerMiseAJour, sourceMiseAJour } = require('./mise-a-jour.cjs');
+const { lireReglageScripts, creerAgent } = require('./agent.cjs');
+const { creerMiseAJour, sourceMiseAJour, sourceCodeMiseAJour } = require('./mise-a-jour.cjs');
+const { SCRIPT_CALME, creerSiteAJour } = require('./site-a-jour.cjs');
 
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
@@ -256,6 +257,8 @@ function menuIcone() {
 // ---------- Mises à jour du .exe (mise-a-jour.cjs) ----------
 // Six regarde s'il existe une version plus récente ; le bouton du volet gauche (et ce menu) la télécharge au clic,
 // puis « Redémarrer » l'installe. Seulement dans le .exe : lancé avec `electron .`, le code est déjà le dernier.
+// D'habitude seul le code de Six change (quelques Mo, depuis GitHub) : appliquer-code.ps1 le remplace une fois Six
+// fermé ; Electron et le SDK restent. Quand le socle change, c'est l'installateur complet.
 /** @type {ReturnType<typeof creerMiseAJour> | null} */
 let miseAJour = null;
 /** Lancé par la mise à jour en silence (« --six-cache ») : la fenêtre reste cachée jusqu'au clic sur l'icône. */
@@ -268,6 +271,13 @@ function demarrerMisesAJour() {
     versionActuelle: app.getVersion(),
     dossierDonnees: donnees,
     source: () => sourceMiseAJour(donnees, racineProjet()),
+    sourceCode: sourceCodeMiseAJour,
+    // Socle installé : ce que le code d'une mise à jour légère doit retrouver tel quel.
+    socle: {
+      electron: process.versions.electron,
+      sdk: require('./package.json').dependencies['@anthropic-ai/claude-agent-sdk'],
+    },
+    codePossible: dossierCodeModifiable,
     surEtat: (e) => {
       appli?.webContents.send('six:mise-a-jour', e);
       if (e.etat === 'prete') installerSiCache();
@@ -283,11 +293,61 @@ function verifierAuRetour() {
   derniereVerification = Date.now();
   void miseAJour.verifier();
 }
-/** Lance l'installateur téléchargé en silence (il remplace la version installée et rouvre Six), puis quitte. */
+/**
+ * Le code de Six peut-il être remplacé ici ? Oui si Six est installé « pour moi seulement » (dossier de l'utilisateur) ;
+ * installé « pour tous » (Program Files), il faut l'installateur complet, qui demande les droits.
+ */
+function dossierCodeModifiable() {
+  const essai = path.join(process.resourcesPath, `.essai-maj-${process.pid}`);
+  try {
+    writeFileSync(essai, '');
+    rmSync(essai, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+/**
+ * Mise à jour du code : appliquer-code.ps1 (copié à côté de l'archive : l'original est dans le dossier remplacé)
+ * attend la fermeture de Six, remplace app.asar et app.asar.unpacked, puis relance Six (caché si `cache`).
+ */
+function lancerMiseAJourCode(archive, cache) {
+  const script = path.join(path.dirname(archive), 'appliquer-code.ps1');
+  copyFileSync(
+    path.join(__dirname, 'appliquer-code.ps1').replace('app.asar', 'app.asar.unpacked'),
+    script,
+  );
+  const args = [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-WindowStyle',
+    'Hidden',
+    '-File',
+    script,
+    '-Processus',
+    String(process.pid),
+    '-Archive',
+    archive,
+    '-Ressources',
+    process.resourcesPath,
+    '-App',
+    process.execPath,
+  ];
+  if (cache) args.push('-Cache');
+  spawn('powershell.exe', args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+/** Installe la mise à jour prête (code seul, ou installateur complet en silence), puis quitte ; Six se rouvre. */
 function installerMiseAJour() {
-  const fichier = miseAJour?.installateur();
-  if (!fichier) return false;
-  spawn(fichier, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+  const pret = miseAJour?.pret();
+  if (!pret) return false;
+  if (pret.type === 'code') lancerMiseAJourCode(pret.fichier, false);
+  else
+    spawn(pret.fichier, ['--updated', '/S', '--force-run'], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
   quitter = true;
   app.quit();
   return true;
@@ -303,9 +363,16 @@ let attenteInstallation = null;
 function installerSiCache() {
   clearTimeout(attenteInstallation);
   attenteInstallation = setTimeout(() => {
-    if (!fenetreCachee() || !miseAJour?.installateur()) return;
+    if (!fenetreCachee() || !miseAJour?.pret()) return;
     if (agent.occupe() || compact) return installerSiCache();
-    const fichier = miseAJour.installateur();
+    const pret = miseAJour.pret();
+    if (pret.type === 'code') {
+      lancerMiseAJourCode(pret.fichier, true);
+      quitter = true;
+      app.quit();
+      return;
+    }
+    const fichier = pret.fichier;
     // PowerShell attend la fin de l'installation, puis relance Six caché (chemins passés à part, jamais dans la
     // commande).
     spawn(
@@ -501,10 +568,44 @@ const ordinateur = creerOrdinateur({
   diffuserCommande: (e) => appli?.webContents.send('six:terminal-six', e),
 });
 
+/**
+ * Scripts de Six (les programmes qu'il écrit pour fabriquer un résultat) : les garder ou non, et où, choisi sur la page
+ * « Scripts de Six » de l'installateur (installateur.nsh, HKCU\Software\Six). Relu à chaque tâche. Sans choix (app
+ * lancée avec `electron .`, ancienne installation) : gardés dans Documents\Six\Scripts de Six.
+ */
+function reglageScripts() {
+  const parDefaut = {
+    garder: true,
+    dossier: path.join(app.getPath('documents'), 'Six', 'Scripts de Six'),
+  };
+  if (process.platform !== 'win32') return parDefaut;
+  try {
+    // reg.exe écrit dans la page de code de la console : UTF-8 demandé (chcp 65001), sinon « Données » serait mal lu.
+    const sortie = require('node:child_process').execFileSync(
+      'cmd.exe',
+      ['/d', '/s', '/c', 'chcp 65001 >nul & reg query HKCU\\Software\\Six'],
+      { encoding: 'utf8', windowsHide: true, timeout: 3000 },
+    );
+    return lireReglageScripts(sortie, parDefaut);
+  } catch {
+    return parDefaut; // pas encore de choix enregistré
+  }
+}
+
+/** Change le choix « Scripts de Six » (Réglages de l'app), au même endroit que la page de l'installateur. */
+function ecrireReglageScripts(nom, type, valeur) {
+  require('node:child_process').execFileSync(
+    'reg',
+    ['add', 'HKCU\\Software\\Six', '/v', nom, '/t', type, '/d', valeur, '/f'],
+    { windowsHide: true, timeout: 3000, stdio: 'ignore' },
+  );
+}
+
 // Moteur d'agent sur l'ordinateur, cerveau en ligne par le serveur de Six (agent.cjs). Le jeton du compte est relu
 // dans la page à chaque appel (toujours à jour, jamais gardé ici).
 const agent = creerAgent({
   origine: ORIGINE_APP,
+  reglageScripts,
   relais: process.env.SIX_RELAIS || '',
   jeton: async () => {
     if (!appli) return '';
@@ -1384,6 +1485,22 @@ function creerFenetre() {
   for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated'])
     wc.on(ev, () => void etatBarre());
   wc.on('did-finish-load', () => void lireTheme());
+  // Nouvelle version du site mise en ligne : la page se recharge au retour dans l'app, si rien n'est en cours
+  // (site-a-jour.cjs). Seulement pour la page de Six, pas pour l'écran de chargement.
+  const siteAJour = creerSiteAJour({ origine: ORIGINE_APP });
+  wc.on('did-finish-load', () => {
+    if (wc.getURL().startsWith(ORIGINE_APP + '/')) void siteAJour.pageChargee();
+  });
+  const siteAuRetour = () => {
+    if (!wc.getURL().startsWith(ORIGINE_APP + '/')) return;
+    void siteAJour.auRetour({
+      occupe: () => agent.occupe() || terminaux.nombre() > 0,
+      calme: () => wc.executeJavaScript(SCRIPT_CALME, true).catch(() => false),
+      recharger: () => wc.reload(),
+    });
+  };
+  fenetre.on('focus', siteAuRetour);
+  fenetre.on('show', siteAuRetour);
   // Le thème peut changer dans Réglages > Thème : la barre suit.
   const suiviTheme = setInterval(() => void lireTheme(), 3000);
   // Écran de chargement local (logo de Six, couleurs du dernier thème) tant que le site arrive : il reste affiché
@@ -1415,7 +1532,7 @@ function creerFenetre() {
   fenetre.on('focus', verifierAuRetour);
   // Fenêtre fermée avec une mise à jour prête : elle s'installe en silence (installerSiCache).
   fenetre.on('hide', () => {
-    if (miseAJour?.installateur()) installerSiCache();
+    if (miseAJour?.pret()) installerSiCache();
   });
   fenetre.on('closed', () => {
     clearInterval(suiviTheme);
@@ -1559,11 +1676,38 @@ else {
       if (!accord || evenement.sender !== accord.fenetre.webContents) return;
       accord.resoudre(oui === 'toujours' || oui === 'une-fois' ? oui : 'non');
     });
-    // Réglages → Application de bureau : version, lancement au démarrage, ordinateur gardé éveillé.
-    ipcMain.handle('six:reglages-bureau', (evenement, c) => {
+    // Réglages → Application de bureau : version, lancement au démarrage, ordinateur gardé éveillé, scripts de Six.
+    ipcMain.handle('six:reglages-bureau', async (evenement, c) => {
       if (!depuisApp(evenement) || !c || typeof c !== 'object') throw new Error('Origine refusée.');
       if (c.action === 'retirer-autorisations') ordinateur.retirerAutorisations();
       if (c.action === 'demarrage') app.setLoginItemSettings({ openAtLogin: c.valeur === true });
+      if (c.action === 'scripts' && process.platform === 'win32')
+        ecrireReglageScripts('GarderScripts', 'REG_DWORD', c.valeur === true ? '1' : '0');
+      if (c.action === 'scripts-dossier' && fenetre && process.platform === 'win32') {
+        const r = await dialog.showOpenDialog(fenetre, {
+          title: 'Dossier des scripts de Six',
+          buttonLabel: 'Choisir ce dossier',
+          defaultPath: reglageScripts().dossier,
+          properties: ['openDirectory', 'createDirectory'],
+        });
+        // Sans barre oblique finale (reg.exe la lirait comme un guillemet échappé) ; « D:\ » devient « D:\. ».
+        const choisi = r.filePaths[0]?.replace(/[\\/]+$/, '');
+        if (!r.canceled && choisi)
+          ecrireReglageScripts(
+            'DossierScripts',
+            'REG_SZ',
+            /^[a-z]:$/i.test(choisi) ? `${choisi}\\.` : choisi,
+          );
+      }
+      if (c.action === 'scripts-ouvrir') {
+        const { dossier } = reglageScripts();
+        try {
+          require('node:fs').mkdirSync(dossier, { recursive: true });
+          await shell.openPath(dossier);
+        } catch {
+          /* dossier impossible à créer (disque retiré…) : rien à ouvrir */
+        }
+      }
       if (c.action === 'eveil') {
         if (c.valeur === true && eveil === null)
           eveil = powerSaveBlocker.start('prevent-app-suspension');
@@ -1577,6 +1721,7 @@ else {
         demarrage: app.getLoginItemSettings().openAtLogin,
         eveil: eveil !== null,
         autorisations: ordinateur.autorisations(),
+        scripts: reglageScripts(),
       };
     });
     // Terminal de Cosinus : seule la personne y tape (l'agent n'y a pas accès). Réponse { ok, resultat } ou erreur.

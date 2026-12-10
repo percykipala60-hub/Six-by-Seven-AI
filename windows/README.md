@@ -164,3 +164,30 @@ Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 | Agent local (Claude Agent SDK sur l'ordinateur, cerveau en ligne par `/api/relais-agent`) | `agent.cjs` (`agent`) | Cosinus travaille par le serveur et le pont de l'espace local, pas par le moteur local |
 | Plusieurs comptes (profils) | `profils.cjs` (`profils`) | rien à rattraper pour l'instant : dans l'app Electron aussi, les profils restent coupés (drapeau `--six-profils-v1`) |
 | Bulle d'aide de la barre | `bulle.html` | les boutons de la barre ont l'info-bulle de Windows ; la pastille et la lueur sont là (`Pastille.cs`, `Lueur.cs`) |
+
+## SDK de pilotage de l'ordinateur (`Six.Pilote`)
+
+Notre propre SDK pour lire et actionner les fenêtres de Windows, à la place du module PowerShell
+`ordinateur-windows.ps1` (phase 1 du SDK de Six ; ensuite : protections partagées, puis moteur d'agent).
+
+| Projet | Rôle |
+|---|---|
+| `Six.Pilote` | La bibliothèque : UI Automation (lire les fenêtres, activer, remplir), `SendInput` (clics, frappe Unicode, raccourcis), presse-papiers, capture JPEG (GDI + WIC), applications du menu Démarrer. Appels à Windows générés à la compilation par CsWin32 (Microsoft) : aucune dépendance à l'exécution, code compatible NativeAOT. |
+| `Six.Pilote.Hote` | `six-pilote.exe` : la bibliothèque en programme autonome (un fichier, .NET compris). Même protocole que le module PowerShell : une commande JSON par ligne sur l'entrée, une réponse par ligne sur la sortie. |
+| `Six.Pilote.Tests` | Tests sur une vraie fenêtre d'essai (remplir avec accents et emoji, cliquer, cocher, mot de passe refusé, frappe en arrière-plan, capture, raccourcis, liste des fenêtres comparée à UI Automation). |
+
+- Six pour Windows lance `six-pilote.exe` (publié à côté de `Six.exe`, cible `PubliePilote`) dans son propre
+  processus : si une application pilotée se fige, seul le pilote est bloqué et il est relancé. Le module PowerShell
+  reste livré en secours. Les protections (accords, applications interdites, clics engageants, arrêt d'urgence)
+  restent dans `Ordinateur.cs`, appliquées AVANT chaque commande.
+- L'app Electron (`app/apps/bureau`) garde le module PowerShell.
+- Différences voulues avec le module PowerShell : les fenêtres réduites sont listées (`reduite: true`) ; la liste
+  des fenêtres vient de Windows directement (quelques ms au lieu d'environ 400 ms) ; la frappe est en Unicode, sans
+  passer par la disposition du clavier ; coordonnées en vrais pixels sur les écrans à 125 % ou 150 %.
+- Commandes en plus du module PowerShell (proposées à l'agent seulement dans Six pour Windows, `ordinateurGestes`) :
+  `lire` (tout le texte), `chercher` (dans toute la fenêtre, même hors de l'écran), `attendre_element` (apparition ou
+  disparition), `defiler`, `observer` d'une zone (`element`), `choisir` (liste déroulante, y compris les listes
+  Win32/WinForms par leurs messages), `double_clic`, `clic_droit`, `glisser`. Les menus ouverts sont lus avec la fenêtre ;
+  Chrome, Edge, Electron et Firefox sont relus le temps que leur accessibilité s'ouvre. Protections dans `Ordinateur.cs`
+  (mot de passe, actions engageantes, observation préalable ; défiler, lire, chercher et attendre restent permis en mode Plan).
+- Tests : `dotnet test windows/Six.Pilote.Tests` (ouvre une petite fenêtre quelques secondes).

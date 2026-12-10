@@ -162,6 +162,8 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet build -c Release -r win-x64 -warnaserror
+      # SDK de pilotage de l'ordinateur (windows/Six.Pilote) : tests sur une vraie fenêtre d'essai.
+      - run: dotnet test ../Six.Pilote.Tests -c Release
 
   site:
     name: Site (construction)

@@ -55,4 +55,13 @@
     <Content Include="..\..\app\apps\bureau\ordinateur-windows.ps1" Link="ordinateur-windows.ps1" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\app\apps\bureau\executer-cao.ps1" Link="executer-cao.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- SDK de pilotage de l'ordinateur (six-pilote.exe, windows/Six.Pilote) publié à côté de Six.exe, à la construction
+       comme à la publication (chemins absolus : sinon il serait publié dans le dossier de son propre projet). -->
+  <Target Name="PubliePilote" AfterTargets="Build">
+    <MSBuild Projects="..\Six.Pilote.Hote\Six.Pilote.Hote.csproj" Targets="Restore" Properties="RuntimeIdentifier=$(RuntimeIdentifier);_SixRestauration=1" />
+    <MSBuild Projects="..\Six.Pilote.Hote\Six.Pilote.Hote.csproj" Targets="Publish" Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$(TargetDir)" />
+  </Target>
+  <Target Name="PubliePiloteAvecSix" AfterTargets="Publish">
+    <MSBuild Projects="..\Six.Pilote.Hote\Six.Pilote.Hote.csproj" Targets="Publish" Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))" />
+  </Target>
 </Project>
