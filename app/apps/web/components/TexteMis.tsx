@@ -29,7 +29,14 @@ export function enLigne(t: string, cle = ''): ReactNode[] {
     else if (m[2] !== undefined) out.push(<code key={id}>{m[2]}</code>);
     else if (LIEN.test(m[4]))
       out.push(
-        <a key={id} href={m[4]} target="_blank" rel="noopener noreferrer">
+        <a
+          key={id}
+          href={m[4]}
+          target="_blank"
+          rel="noopener noreferrer"
+          // Citation d'une source (« [3] » d'une recherche) : une petite pastille, comme dans un moteur de réponse.
+          {...(/^\d{1,2}$/.test(m[3]) ? { className: 'tm-citation', title: m[4] } : {})}
+        >
           {m[3]}
         </a>,
       );

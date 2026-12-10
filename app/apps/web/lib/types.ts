@@ -1,3 +1,4 @@
+import type { SourceWeb } from './agent/sources-web';
 import type { ActionAgent } from './actions-agent';
 import type { LieuCarte } from './carte-rdc';
 export const MAX_CHARS = 2000;
@@ -134,6 +135,8 @@ export interface ChatMessage {
   cloudFichiers?: string;
   /** Chat : lieux trouvés dans OpenStreetMap, montrés sur une carte sous la réponse. Affichage seulement. */
   lieux?: LieuCarte[];
+  /** Recherche sur internet : sources citées [n] dans la réponse, en cartes sous la réponse. Affichage seulement. */
+  sources?: SourceWeb[];
   /** Cosinus : la liste de tâches de l'agent, cochées une à une (lib/agent/plan.ts). */
   plan?: { texte: string; faite: boolean }[];
   /** Épinglé comme un chapitre (repère dans la discussion et dans le panneau de session). */
@@ -151,4 +154,5 @@ export interface ChatResult {
   usage?: UsageJetons;
   modele?: string;
   lieux?: LieuCarte[];
+  sources?: SourceWeb[];
 }

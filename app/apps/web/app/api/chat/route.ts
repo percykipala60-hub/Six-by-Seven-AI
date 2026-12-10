@@ -1,4 +1,4 @@
-import { demandeEnPlusieursEtapes } from '@/lib/routeur-regles';
+import { demandeEnPlusieursEtapes, demandeRecherche } from '@/lib/routeur-regles';
 import { fixerReglagesModele } from '@/lib/reglages-modele-serveur';
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
 import { fixerSpecialite, interpreterEtClasser, specialiteCourante } from '@/lib/routeur';
@@ -510,18 +510,28 @@ async function traiterChat(
             demanderAuClient(compte, envoyer, args, req.signal),
         }
       : undefined;
+  // Question qui demande de s'informer sur internet (recherche demandée, information récente, sources) : Six cherche,
+  // lit plusieurs pages en même temps et cite ses sources [n], comme un moteur de réponse. Sur toutes les versions de
+  // l'app (web, iPhone, Android, Six pour Windows), pas seulement dans l'app de bureau qui a un navigateur interne :
+  // les recherches et les lectures de pages se font alors sur le serveur.
+  const rechercheEnLigne =
+    parsed.data.mode !== 'sixtouch' &&
+    !sansMoyenDAgir &&
+    (specialiteCourante() === 'recherche' || demandeRecherche(questionBrute));
   if (
     parsed.data.mode !== 'sixtouch' &&
     !fournisseur &&
-    parsed.data.navigateur === true &&
     parsed.data.vocal !== true &&
     !process.env.VERCEL &&
     agentDisponible() &&
-    (!petit ||
-      demandeNavigation(questionBrute) ||
-      specialiteCourante() === 'recherche' ||
-      plusieursEtapes ||
-      (ordinateurPermis && (demandeOrdinateur(questionBrute) || concernePiece(questionBrute))))
+    ((parsed.data.navigateur === true &&
+      (!petit ||
+        demandeNavigation(questionBrute) ||
+        specialiteCourante() === 'recherche' ||
+        plusieursEtapes ||
+        (ordinateurPermis &&
+          (demandeOrdinateur(questionBrute) || concernePiece(questionBrute))))) ||
+      rechercheEnLigne)
   ) {
     const messages = parsed.data.messages;
     const encodeur = new TextEncoder();
@@ -538,6 +548,7 @@ async function traiterChat(
             question: derniereQuestion,
             images: parsed.data.images,
             premium: a.illimite,
+            recherche: rechercheEnLigne,
             ctx: {
               espace: '', // le Chat n'a pas d'espace de travail
               // Le Chat génère (pièces, documents…) et agit dans le navigateur interne, jamais sur l'ordinateur : ça,
@@ -558,6 +569,7 @@ async function traiterChat(
             reponse: corrigerIdentite(r.reponse),
             etapes: r.etapes,
             actions: r.actions,
+            ...(r.sources?.length ? { sources: r.sources } : {}),
             usage: lireUsage(),
             modele: lireModele(),
           });
@@ -647,6 +659,7 @@ async function traiterChat(
             question: derniere.content,
             skill: parsed.data.skill,
             capacites: parsed.data.capacites,
+            recherche: demandeRecherche(derniere.content),
             images: parsed.data.images,
             premium: a.illimite,
             ctx: {
@@ -708,6 +721,7 @@ async function traiterChat(
             fichiers: r.fichiers,
             cloudFichiers: cloud?.env.id,
             plan: r.plan,
+            ...(r.sources?.length ? { sources: r.sources } : {}),
             usage: lireUsage(),
             modele: lireModele(),
           });
