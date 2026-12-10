@@ -59,7 +59,7 @@ jobs:
 
       # Interface de Six livrée dans le .exe (s'ouvre même hors ligne) ; les plus récentes se téléchargent ensuite
       # (interface-bureau.yml, InterfaceMaj.cs).
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: app/package.json
       - uses: actions/setup-node@v4
