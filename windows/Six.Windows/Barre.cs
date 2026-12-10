@@ -128,6 +128,36 @@ public sealed partial class MainWindow
             VersPage(new { type = "aller", chemin });
     }
 
+    /// <summary>Espaces du menu, comme menu.html de l'app Electron : nom, rôle, icône (Segoe Fluent Icons).</summary>
+    private static readonly (string Chemin, string Nom, string Role, string Icone)[] MenuDesEspaces =
+    [
+        ("/chat", "Chat", "Discuter librement avec Six", ""),
+        ("/cosinus", "Cosinus", "Six travaille pour vous : rapports, recherches, fichiers", ""),
+        ("/responsive", "Responsive", "Comprendre une conversation et y répondre", ""),
+    ];
+
+    /// <summary>Menu des espaces rempli à l'ouverture : l'espace ouvert est coché, le rôle de chacun en info-bulle.</summary>
+    private void MenuEspaces_Opening(object? sender, object e)
+    {
+        MenuEspaces.Items.Clear();
+        var actuel = CheminPage();
+        foreach (var (chemin, nom, role, icone) in MenuDesEspaces)
+        {
+            var element = new RadioMenuFlyoutItem
+            {
+                Text = nom,
+                Tag = chemin,
+                GroupName = "espaces",
+                IsChecked = actuel.StartsWith(chemin, StringComparison.Ordinal),
+                Icon = new FontIcon { Glyph = icone },
+            };
+            ToolTipService.SetToolTip(element, role);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(element, role);
+            element.Click += Espace_Click;
+            MenuEspaces.Items.Add(element);
+        }
+    }
+
     private void Reglages_Click(object sender, RoutedEventArgs e)
     {
         VersPage(new { type = "aller", chemin = "/reglages" });

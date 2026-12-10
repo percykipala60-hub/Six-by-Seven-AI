@@ -108,11 +108,8 @@
                     </Canvas></Viewbox>
                 </StackPanel>
                 <Button.Flyout>
-                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                        <MenuFlyoutItem Text="Chat" Tag="/chat" Click="Espace_Click" />
-                        <MenuFlyoutItem Text="Cosinus" Tag="/cosinus" Click="Espace_Click" />
-                        <MenuFlyoutItem Text="Responsive" Tag="/responsive" Click="Espace_Click" />
-                    </MenuFlyout>
+                    <!-- Rempli à l'ouverture (Barre.cs, MenuEspaces_Opening) : icône, rôle, coche de l'espace ouvert. -->
+                    <MenuFlyout x:Name="MenuEspaces" Placement="BottomEdgeAlignedLeft" Opening="MenuEspaces_Opening" />
                 </Button.Flyout>
             </Button>
 

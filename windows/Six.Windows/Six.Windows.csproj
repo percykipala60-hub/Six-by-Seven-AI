@@ -53,5 +53,6 @@
          l'app charge l'interface depuis le site, comme avant. -->
     <Content Include="..\..\app\apps\web\out-interface\**\*" Link="interface\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\app\apps\bureau\ordinateur-windows.ps1" Link="ordinateur-windows.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\app\apps\bureau\executer-cao.ps1" Link="executer-cao.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

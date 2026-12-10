@@ -44,6 +44,8 @@ public sealed partial class Ordinateur : IDisposable
     private readonly AideOrdinateur _aide = new();
     private readonly string _stockage;
     private readonly Func<Demande, Task<string>> _demander;
+    /// <summary>Pièces SolidWorks construites par code (Cao.cs), accords gardés à part.</summary>
+    private readonly Cao _cao;
     private bool _accordGlobal;
     private bool _arrete;
     private readonly HashSet<string> _autorisees = new(StringComparer.OrdinalIgnoreCase);
@@ -70,6 +72,7 @@ public sealed partial class Ordinateur : IDisposable
     {
         _stockage = stockage;
         _demander = demander;
+        _cao = new Cao(Path.ChangeExtension(stockage, null) + "-cao.json", demander);
         try
         {
             var d = JsonNode.Parse(File.ReadAllText(stockage));
@@ -112,6 +115,7 @@ public sealed partial class Ordinateur : IDisposable
         _globalPermanent = false;
         _appsPermanentes.Clear();
         GarderPermanentes();
+        _cao.Oublier();
         ModeFocus(false);
     }
 
@@ -340,8 +344,12 @@ public sealed partial class Ordinateur : IDisposable
             return await Commandes.ExecuterAsync(c, _conduite, _demander);
         }
         if (action == "cao")
-            throw new InvalidOperationException(
-                "La construction SolidWorks n'est pas encore dans Six pour Windows : utilise l'app de bureau Six (Electron).");
+        {
+            if (_arrete)
+                throw new InvalidOperationException("Six a été arrêté : la personne doit d’abord lui redonner son accord.");
+            Activite?.Invoke("Pièce dans SolidWorks");
+            return await _cao.ConstruireAsync(c);
+        }
         if (!Actions.Contains(action)) throw new InvalidOperationException("Action inconnue.");
         if (action == "etat")
             return new JsonObject

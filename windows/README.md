@@ -149,12 +149,12 @@ autorisations) et une désinstallation l'effacerait.
 
 1. ~~Compléter le pont : chemin des fichiers joints, dictée locale, fichiers et dossiers, espace de travail local~~ (fait).
 2. ~~Navigateur intégré de Cosinus et du Chat~~ (fait, `Navigateur.cs` : WebView2 posées sur la zone du volet, un profil par discussion) ; restent la barre de saisie flottante et l'afficheur Word / Excel.
-3. ~~Pilotage de l'ordinateur~~ (fait) ; ~~terminal de Cosinus~~ (fait, `Terminal.cs`) ; construction SolidWorks (`cao.cjs`).
+3. ~~Pilotage de l'ordinateur~~ (fait) ; ~~terminal de Cosinus~~ (fait, `Terminal.cs`) ; ~~construction SolidWorks~~ (fait, `Cao.cs`).
 4. ~~Installateur et mises à jour~~ (fait, Velopack) ; reste la signature de code (certificat) pour SmartScreen.
 
 ## Ce que l'app Electron (le .exe « Six ») a et que l'app Windows n'a pas encore (relevé du 10/12)
 
-Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`).
+Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`), pièces SolidWorks par code (`Cao.cs`, même `executer-cao.ps1`), menu des espaces avec icône, rôle et coche (`Barre.cs`).
 
 Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 
@@ -162,8 +162,6 @@ Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 |---|---|---|
 | Barre de saisie flottante par-dessus le site, afficheur Word / Excel du navigateur | `navigateur.cjs` (`flottant`, `montrerDocument`) | le navigateur est là (`Navigateur.cs` : onglets, recherche, zoom, sélection, capture, menu, gestes de l'agent) ; la barre reste sous le site, et Word / Excel / PowerPoint s'ouvrent dans leur application |
 | Agent local (Claude Agent SDK sur l'ordinateur, cerveau en ligne par `/api/relais-agent`) | `agent.cjs` (`agent`) | Cosinus travaille par le serveur et le pont de l'espace local, pas par le moteur local |
-| Construction SolidWorks par code | `cao.cjs`, `executer-cao.ps1` | Six utilise SolidWorks par le contrôle de l'ordinateur seulement |
 | Plusieurs comptes (profils) | `profils.cjs` (`profils`) | un seul compte à la fois |
 | Travail en arrière-plan (fenêtre « travailleur » qui continue une tâche) | `main.cjs` (`travailArrierePlan`) | une tâche s'arrête si on ferme sa fenêtre |
 | Mode compact, bulle et lueur pendant que Six travaille | `compact.*`, `bulle.html`, `lueur.*` | pas de petite fenêtre de suivi ; seule la pastille « Six utilise votre ordinateur » existe |
-| Menus natifs des espaces et des outils | `menu.*`, `outils.*` | menus de la barre plus simples |

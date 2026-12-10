@@ -113,6 +113,8 @@ public sealed class Pont
                       : Promise.resolve(null),
                 }),
                 /** Terminal de Cosinus (Terminal.cs, portage de terminal.cjs) : PowerShell dans le dossier de la discussion. */
+                /** L'app construit les pièces SolidWorks par code (Cao.cs) : la page propose l'outil « pièce ». */
+                cao: true,
                 /** Demandes d'accord affichées dans la conversation (AccordConversation.cs, AccordBureau.tsx). */
                 accord: Object.freeze({
                   surDemande: (rappel) => ecouter('accord-conversation', rappel),
