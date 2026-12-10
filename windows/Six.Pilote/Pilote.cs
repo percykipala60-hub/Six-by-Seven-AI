@@ -16,9 +16,13 @@ public sealed class PiloteException(string message) : Exception(message);
 /// Pilotage de l'ordinateur par Six (Windows) : mêmes commandes, mêmes réponses et mêmes messages que
 /// app/apps/bureau/ordinateur-windows.ps1, qu'il remplace.
 ///
-/// Commandes : fenetres | observer {fenetre?} | cible {element} | cliquer {element} | remplir {element, texte}
+/// Commandes : fenetres | observer {fenetre?, element?} | cible {element} | cliquer {element} | remplir {element, texte}
 ///             | taper {texte} | raccourci {touches} | focaliser {fenetre} | premier_plan | capture
 ///             | ouvrir {appid} | applications | fermer {fenetre}
+/// Ajoutées par Six.Pilote (pas dans le module PowerShell) :
+///             lire {element?} | chercher {texte, type?} | attendre_element {texte, secondes?, disparition?}
+///             | defiler {element?, sens, quantite?} | double_clic {element} | clic_droit {element}
+///             | glisser {element, vers} | choisir {element, option}
 ///
 /// N'applique AUCUNE protection (accords, applications interdites, clics engageants) : l'appelant vérifie tout AVANT
 /// d'envoyer une commande. Une seule règle est gardée ici, parce qu'elle tient au clavier lui-même : jamais de
@@ -43,6 +47,7 @@ public sealed unsafe class Pilote
     private readonly IUIAutomation _uia;
     private readonly string _cheminSix;
     private Dictionary<string, IUIAutomationElement> _reperes = [];
+    private int _prochain;
     private IUIAutomationElement? _fenetre;
 
     /// <param name="cheminSix">Chemin de l'exécutable de Six : quand la personne regarde Six, le pilote peut passer
@@ -64,7 +69,7 @@ public sealed unsafe class Pilote
         return action switch
         {
             "fenetres" => Fenetres(),
-            "observer" => Observer(Long(c["fenetre"])),
+            "observer" => Observer(Long(c["fenetre"]), Chaine(c["element"])),
             "cible" => Cible(Chaine(c["element"])),
             "cliquer" => Cliquer(Chaine(c["element"]), Long(c["fenetre"])),
             "remplir" => Remplir(Chaine(c["element"]), Chaine(c["texte"]), Long(c["fenetre"])),
@@ -76,6 +81,14 @@ public sealed unsafe class Pilote
             "ouvrir" => Ouvrir(Chaine(c["appid"])),
             "applications" => ListerApplications(),
             "fermer" => Fermer(Long(c["fenetre"])),
+            "lire" => Lire(Chaine(c["element"]), Long(c["fenetre"])),
+            "chercher" => Chercher(Chaine(c["texte"]), Chaine(c["type"]), Long(c["fenetre"])),
+            "attendre_element" => AttendreElement(Chaine(c["texte"]), Nombre(c["secondes"], 10), Booleen(c["disparition"]), Long(c["fenetre"])),
+            "defiler" => Defiler(Chaine(c["element"]), Chaine(c["sens"]), (int)Nombre(c["quantite"], 1), Long(c["fenetre"])),
+            "double_clic" => ClicSouris(Chaine(c["element"]), 2, false, Long(c["fenetre"])),
+            "clic_droit" => ClicSouris(Chaine(c["element"]), 1, true, Long(c["fenetre"])),
+            "glisser" => Glisser(Chaine(c["element"]), Chaine(c["vers"]), Long(c["fenetre"])),
+            "choisir" => Choisir(Chaine(c["element"]), Chaine(c["option"]), Long(c["fenetre"])),
             _ => throw new PiloteException($"Action inconnue : {action}"),
         };
     }
@@ -164,22 +177,68 @@ public sealed unsafe class Pilote
 
     // ---------- Observer : les éléments utiles de la fenêtre, avec un repère court (e1, e2…) ----------
 
-    public JsonObject Observer(long handle)
+    // Chrome, Edge, les apps Electron (Teams, Spotify, VS Code…) et Firefox n'ouvrent leur accessibilité qu'au premier
+    // lecteur qui la demande : la première lecture ne voit presque rien. On relit alors, le temps qu'elle s'ouvre.
+    private static readonly HashSet<string> ClassesWeb = ["Chrome_WidgetWin_1", "Chrome_WidgetWin_0", "MozillaWindowClass"];
+
+    /// <param name="element">Repère de la dernière observation : n'observe que cette zone (liste, panneau, menu…).</param>
+    public JsonObject Observer(long handle, string element = "")
     {
         var f = Cible(handle);
+        var zone = element.Length > 0 ? Repere(element) : null;
+        var web = zone is null && ClassesWeb.Contains(Natif.Classe(Handle(f)));
+        var elements = LireZone(f, zone);
+        // Peu d'éléments : on relit (au plus 3 fois) tant que le nombre augmente ; sinon la page est simplement petite.
+        for (var essai = 0; web && elements.Count < 25 && essai < 3; essai++)
+        {
+            var avant = elements.Count;
+            Thread.Sleep(350);
+            elements = LireZone(f, zone);
+            if (essai > 0 && elements.Count <= avant) break;
+        }
+        var d = Decrire(f);
+        d["elements"] = elements;
+        d["tronque"] = elements.Count >= ElementsMax;
+        if (zone is not null) d["zone"] = element;
+        return d;
+    }
+
+    private JsonArray LireZone(IUIAutomationElement f, IUIAutomationElement? zone)
+    {
         _fenetre = f;
         _reperes = [];
+        _prochain = 0;
+        var elements = new JsonArray();
+        if (zone is not null) { Parcourir(zone, elements); return elements; }
+        // Menus ouverts (menu contextuel, liste déroulante) : des fenêtres à part, que la personne a sous les yeux. Lus en
+        // premier, pour que Six voie ce qu'il vient d'ouvrir.
+        try
+        {
+            var pid = f.get_CurrentProcessId();
+            var menus = _uia.GetRootElement().FindAll(TreeScope.TreeScope_Children, _uia.CreatePropertyCondition(
+                UIA_PROPERTY_ID.UIA_ControlTypePropertyId, ComVariant.Create((int)UIA_CONTROLTYPE_ID.UIA_MenuControlTypeId)));
+            for (var i = 0; i < menus.get_Length(); i++)
+            {
+                var m = menus.GetElement(i);
+                if (m.get_CurrentProcessId() == pid) Parcourir(m, elements);
+            }
+        }
+        catch (COMException) { }
+        Parcourir(f, elements);
+        return elements;
+    }
+
+    private void Parcourir(IUIAutomationElement racine, JsonArray elements)
+    {
         var marcheur = _uia.get_ControlViewWalker();
         var file = new Queue<(IUIAutomationElement e, int prof)>();
-        file.Enqueue((f, 0));
-        var elements = new JsonArray();
-        var n = 0;
-        while (file.Count > 0 && n < ElementsMax)
+        file.Enqueue((racine, 0));
+        while (file.Count > 0 && elements.Count < ElementsMax)
         {
             var (e, prof) = file.Dequeue();
             IUIAutomationElement? enfant = null;
             try { enfant = marcheur.GetFirstChildElement(e); } catch (COMException) { }
-            while (enfant is not null && n < ElementsMax)
+            while (enfant is not null && elements.Count < ElementsMax)
             {
                 try
                 {
@@ -187,32 +246,7 @@ public sealed unsafe class Pilote
                     {
                         var type = TypeDe(enfant);
                         var nom = Texte(enfant.get_CurrentName());
-                        if (nom.Length > 0 || TypesUtiles.Contains(type))
-                        {
-                            n++;
-                            var id = $"e{n}";
-                            _reperes[id] = enfant;
-                            var motDePasse = (bool)enfant.get_CurrentIsPassword();
-                            var valeur = "";
-                            if (!motDePasse && Motif<IUIAutomationValuePattern>(enfant, UIA_PATTERN_ID.UIA_ValuePatternId) is { } vp)
-                            {
-                                valeur = Texte(vp.get_CurrentValue());
-                                if (valeur.Length > 200) valeur = valeur[..200] + "…";
-                            }
-                            var r = enfant.get_CurrentBoundingRectangle();
-                            elements.Add((JsonNode)new JsonObject
-                            {
-                                ["id"] = id,
-                                ["type"] = type,
-                                ["nom"] = nom,
-                                ["valeur"] = valeur,
-                                ["actif"] = (bool)enfant.get_CurrentIsEnabled(),
-                                ["motDePasse"] = motDePasse,
-                                ["focus"] = (bool)enfant.get_CurrentHasKeyboardFocus(),
-                                ["x"] = (r.left + r.right) / 2,
-                                ["y"] = (r.top + r.bottom) / 2,
-                            });
-                        }
+                        if (nom.Length > 0 || TypesUtiles.Contains(type)) elements.Add((JsonNode)Noter(enfant, type, nom));
                         if (prof < ProfondeurMax) file.Enqueue((enfant, prof + 1));
                     }
                 }
@@ -221,10 +255,33 @@ public sealed unsafe class Pilote
                 catch (COMException) { enfant = null; }
             }
         }
-        var d = Decrire(f);
-        d["elements"] = elements;
-        d["tronque"] = n >= ElementsMax;
-        return d;
+    }
+
+    /// <summary>Donne un repère (e1, e2…) à l'élément et le décrit.</summary>
+    private JsonObject Noter(IUIAutomationElement e, string type, string nom)
+    {
+        var id = $"e{++_prochain}";
+        _reperes[id] = e;
+        var motDePasse = (bool)e.get_CurrentIsPassword();
+        var valeur = "";
+        if (!motDePasse && Motif<IUIAutomationValuePattern>(e, UIA_PATTERN_ID.UIA_ValuePatternId) is { } vp)
+        {
+            valeur = Texte(vp.get_CurrentValue());
+            if (valeur.Length > 200) valeur = valeur[..200] + "…";
+        }
+        var r = e.get_CurrentBoundingRectangle();
+        return new JsonObject
+        {
+            ["id"] = id,
+            ["type"] = type,
+            ["nom"] = nom,
+            ["valeur"] = valeur,
+            ["actif"] = (bool)e.get_CurrentIsEnabled(),
+            ["motDePasse"] = motDePasse,
+            ["focus"] = (bool)e.get_CurrentHasKeyboardFocus(),
+            ["x"] = (r.left + r.right) / 2,
+            ["y"] = (r.top + r.bottom) / 2,
+        };
     }
 
     private IUIAutomationElement Repere(string id) =>
@@ -342,7 +399,7 @@ public sealed unsafe class Pilote
     }
 
     // Zone de texte principale de la fenêtre (pour écrire en arrière-plan) : premier Document ou Edit modifiable.
-    private IUIAutomationElement? ZoneDeTexte(long h)
+    private IUIAutomationElement? ZoneDeTexte(long h, bool lectureSeule = false)
     {
         var f = _uia.ElementFromHandle(Natif.Hwnd(h));
         var condition = _uia.CreateOrCondition(
@@ -356,7 +413,8 @@ public sealed unsafe class Pilote
             {
                 var e = tous.GetElement(i);
                 if (e.get_CurrentIsPassword()) continue;
-                if (Motif<IUIAutomationValuePattern>(e, UIA_PATTERN_ID.UIA_ValuePatternId) is { } p && !p.get_CurrentIsReadOnly()) return e;
+                if (lectureSeule && Motif<IUIAutomationTextPattern>(e, UIA_PATTERN_ID.UIA_TextPatternId) is not null) return e;
+                if (Motif<IUIAutomationValuePattern>(e, UIA_PATTERN_ID.UIA_ValuePatternId) is { } p && (lectureSeule || !p.get_CurrentIsReadOnly())) return e;
             }
             catch (COMException) { }
         }
@@ -387,8 +445,8 @@ public sealed unsafe class Pilote
         var h = FenetreDeTravail(handle);
         if (!TenterDevant(h))
             throw new PiloteException("Cet élément demande un vrai clic, mais la fenêtre n’est pas au premier plan : attends que la personne la libère ou demande-lui.");
-        var r = e.get_CurrentBoundingRectangle();
-        Natif.Clic((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        var (cx, cy) = Centre(e);
+        Natif.Clic(cx, cy);
         AttendreTraitement(h);
         return Fait("cliqué");
     }
@@ -540,6 +598,281 @@ public sealed unsafe class Pilote
         return Fait("lancé (fenêtre pas encore visible)");
     }
 
+    // ---------- Lire, chercher, attendre ----------
+
+    public const int TexteMax = 20_000;
+
+    /// <summary>Tout le texte d'un élément (ou du document principal de la fenêtre), pas seulement 200 caractères.</summary>
+    public JsonObject Lire(string id, long handle)
+    {
+        var h = FenetreDeTravail(handle);
+        if (h == 0) h = Natif.Devant();
+        var e = id.Length > 0 ? Repere(id) : ZoneDeTexte(h, lectureSeule: true) ?? Cible(h);
+        if (e.get_CurrentIsPassword()) throw new PiloteException("Champ de mot de passe : son contenu n’est jamais lu.");
+        string texte;
+        if (Motif<IUIAutomationTextPattern>(e, UIA_PATTERN_ID.UIA_TextPatternId) is { } tp)
+            texte = Texte(tp.get_DocumentRange().GetText(TexteMax + 1));
+        else if (Motif<IUIAutomationValuePattern>(e, UIA_PATTERN_ID.UIA_ValuePatternId) is { } vp)
+            texte = Texte(vp.get_CurrentValue());
+        else
+            texte = Texte(e.get_CurrentName());
+        var tronque = texte.Length > TexteMax;
+        return new JsonObject
+        {
+            ["texte"] = tronque ? texte[..TexteMax] : texte,
+            ["longueur"] = texte.Length,
+            ["tronque"] = tronque,
+        };
+    }
+
+    public const int TrouvesMax = 40;
+
+    private IUIAutomationCondition ConditionNom(string texte) => _uia.CreatePropertyConditionEx(
+        UIA_PROPERTY_ID.UIA_NamePropertyId, ComVariant.Create(texte),
+        PropertyConditionFlags.PropertyConditionFlags_IgnoreCase | PropertyConditionFlags.PropertyConditionFlags_MatchSubstring);
+
+    /// <summary>
+    /// Cherche dans TOUTE la fenêtre (au-delà des 200 éléments d'une observation, y compris hors de l'écran) les éléments
+    /// dont le nom contient le texte. Les repères trouvés s'ajoutent à ceux de la dernière observation.
+    /// </summary>
+    public JsonObject Chercher(string texte, string type, long handle)
+    {
+        if (texte.Trim().Length == 0) throw new PiloteException("Indique le texte à chercher.");
+        var f = Cible(FenetreDeTravail(handle));
+        if (_fenetre is null || Handle(_fenetre) != Handle(f)) { _fenetre = f; _reperes = []; _prochain = 0; }
+        var tous = f.FindAll(TreeScope.TreeScope_Descendants, ConditionNom(texte.Trim()));
+        var trouves = new JsonArray();
+        var n = tous.get_Length();
+        for (var i = 0; i < n && trouves.Count < TrouvesMax; i++)
+        {
+            try
+            {
+                var e = tous.GetElement(i);
+                var t = TypeDe(e);
+                if (type.Length > 0 && !string.Equals(t, type, StringComparison.OrdinalIgnoreCase)) continue;
+                var o = Noter(e, t, Texte(e.get_CurrentName()));
+                if (e.get_CurrentIsOffscreen()) o["horsEcran"] = true;
+                trouves.Add((JsonNode)o);
+            }
+            catch (COMException) { }
+        }
+        return new JsonObject { ["elements"] = trouves, ["total"] = n };
+    }
+
+    /// <summary>Attend (jusqu'à 30 s) qu'un élément dont le nom contient le texte apparaisse, ou disparaisse.</summary>
+    public JsonObject AttendreElement(string texte, double secondes, bool disparition, long handle)
+    {
+        if (texte.Trim().Length == 0) throw new PiloteException("Indique le texte à attendre.");
+        var f = Cible(FenetreDeTravail(handle));
+        var condition = ConditionNom(texte.Trim());
+        var limite = DateTime.UtcNow.AddSeconds(Math.Clamp(secondes, 1, 30));
+        var debut = DateTime.UtcNow;
+        while (true)
+        {
+            IUIAutomationElement? e = null;
+            try { e = f.FindFirst(TreeScope.TreeScope_Descendants, condition); } catch (COMException) { }
+            if ((e is not null) != disparition)
+            {
+                var r = new JsonObject
+                {
+                    ["fait"] = disparition ? "disparu" : "apparu",
+                    ["attendu"] = Math.Round((DateTime.UtcNow - debut).TotalSeconds, 1),
+                };
+                if (e is not null)
+                {
+                    if (_fenetre is null || Handle(_fenetre) != Handle(f)) { _fenetre = f; _reperes = []; _prochain = 0; }
+                    r["element"] = Noter(e, TypeDe(e), Texte(e.get_CurrentName()));
+                }
+                return r;
+            }
+            if (DateTime.UtcNow >= limite)
+                return new JsonObject
+                {
+                    ["fait"] = disparition ? "toujours là" : "pas encore apparu",
+                    ["attendu"] = Math.Round((DateTime.UtcNow - debut).TotalSeconds, 1),
+                };
+            Thread.Sleep(300);
+        }
+    }
+
+    // ---------- Défiler, gestes de souris, listes ----------
+
+    /// <summary>Défile un élément (ou la zone défilable de la fenêtre) : par l'application si possible, sinon à la molette.</summary>
+    public JsonObject Defiler(string id, string sens, int quantite, long handle)
+    {
+        var (horizontal, plus) = sens.Trim().ToLowerInvariant() switch
+        {
+            "bas" or "down" => (false, true),
+            "haut" or "up" => (false, false),
+            "droite" or "right" => (true, true),
+            "gauche" or "left" => (true, false),
+            _ => throw new PiloteException("Sens inconnu : haut, bas, gauche ou droite."),
+        };
+        quantite = Math.Clamp(quantite, 1, 20);
+        var h = FenetreDeTravail(handle);
+        var depart = id.Length > 0 ? Repere(id) : null;
+        var zone = depart is not null ? Defilable(depart) : ZoneDefilable(h);
+        if (zone is not null && Motif<IUIAutomationScrollPattern>(zone, UIA_PATTERN_ID.UIA_ScrollPatternId) is { } sp
+            && (horizontal ? (bool)sp.get_CurrentHorizontallyScrollable() : (bool)sp.get_CurrentVerticallyScrollable()))
+        {
+            var pas = plus ? ScrollAmount.ScrollAmount_LargeIncrement : ScrollAmount.ScrollAmount_LargeDecrement;
+            for (var i = 0; i < quantite; i++)
+            {
+                try
+                {
+                    if (horizontal) sp.Scroll(pas, ScrollAmount.ScrollAmount_NoAmount);
+                    else sp.Scroll(ScrollAmount.ScrollAmount_NoAmount, pas);
+                }
+                catch (COMException) { break; } // déjà au bout
+            }
+            var position = horizontal ? sp.get_CurrentHorizontalScrollPercent() : sp.get_CurrentVerticalScrollPercent();
+            var r = Fait("défilé");
+            if (position >= 0) r["position"] = $"{Math.Round(position)} %";
+            return r;
+        }
+        // Pas de défilement par l'application (beaucoup de pages web, de documents) : la molette, devant la personne.
+        if (!TenterDevant(h))
+            throw new PiloteException("Cette zone ne défile qu’à la molette, et la fenêtre n’est pas au premier plan : rien n’a bougé.");
+        var cadre = (depart ?? Cible(h)).get_CurrentBoundingRectangle();
+        Natif.Molette((cadre.left + cadre.right) / 2, (cadre.top + cadre.bottom) / 2, (plus ? -3 : 3) * quantite * (horizontal ? -1 : 1), horizontal);
+        AttendreTraitement(h);
+        return Fait("défilé (molette)");
+    }
+
+    private IUIAutomationElement? Defilable(IUIAutomationElement e)
+    {
+        var marcheur = _uia.get_ControlViewWalker();
+        for (var i = 0; i < 12 && e is not null; i++)
+        {
+            if (Motif<IUIAutomationScrollPattern>(e, UIA_PATTERN_ID.UIA_ScrollPatternId) is not null) return e;
+            try { e = marcheur.GetParentElement(e); } catch (COMException) { return null; }
+        }
+        return null;
+    }
+
+    private IUIAutomationElement? ZoneDefilable(long h)
+    {
+        try
+        {
+            return Cible(h).FindFirst(TreeScope.TreeScope_Subtree, _uia.CreatePropertyCondition(
+                UIA_PROPERTY_ID.UIA_IsScrollPatternAvailablePropertyId, ComVariant.Create(true)));
+        }
+        catch (COMException) { return null; }
+    }
+
+    /// <summary>Amène l'élément à l'écran (liste, page) avant un geste de souris.</summary>
+    private static void Montrer(IUIAutomationElement e)
+    {
+        try
+        {
+            if (e.get_CurrentIsOffscreen() && Motif<IUIAutomationScrollItemPattern>(e, UIA_PATTERN_ID.UIA_ScrollItemPatternId) is { } si)
+            {
+                si.ScrollIntoView();
+                Thread.Sleep(150);
+            }
+        }
+        catch (COMException) { }
+    }
+
+    private (int x, int y) Centre(IUIAutomationElement e)
+    {
+        Montrer(e);
+        var r = e.get_CurrentBoundingRectangle();
+        if (r.right <= r.left || r.bottom <= r.top) throw new PiloteException("Cet élément n’est pas visible à l’écran : observe de nouveau.");
+        return ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    }
+
+    /// <summary>Double-clic ou clic droit : seulement à la souris, donc seulement si la fenêtre est devant.</summary>
+    public JsonObject ClicSouris(string id, int fois, bool droit, long handle)
+    {
+        var e = Repere(id);
+        var h = FenetreDeTravail(handle);
+        if (!TenterDevant(h))
+            throw new PiloteException("Ce geste se fait à la souris, et la fenêtre n’est pas au premier plan : attends que la personne la libère ou demande-lui.");
+        var (x, y) = Centre(e);
+        Natif.Clics(x, y, fois, droit);
+        AttendreTraitement(h);
+        if (droit) Thread.Sleep(200); // le menu contextuel s'ouvre : « observer » le montrera
+        return Fait(droit ? "clic droit (observe pour voir le menu)" : "double-cliqué");
+    }
+
+    public JsonObject Glisser(string id, string vers, long handle)
+    {
+        var source = Repere(id);
+        var cible = Repere(vers);
+        var h = FenetreDeTravail(handle);
+        if (!TenterDevant(h))
+            throw new PiloteException("Glisser se fait à la souris, et la fenêtre n’est pas au premier plan : attends que la personne la libère ou demande-lui.");
+        var (x1, y1) = Centre(source);
+        var (x2, y2) = Centre(cible);
+        Natif.Glisser(x1, y1, x2, y2);
+        AttendreTraitement(h);
+        return Fait("glissé-déposé");
+    }
+
+    /// <summary>Choisit une option dans une liste déroulante ou une liste, par l'application (marche en arrière-plan).</summary>
+    public JsonObject Choisir(string id, string option, long handle)
+    {
+        var liste = Repere(id);
+        option = option.Trim();
+        if (option.Length == 0) throw new PiloteException("Indique l’option à choisir.");
+        long hListe = 0;
+        try { hListe = Handle(liste); } catch (COMException) { }
+        if (Natif.EstComboClassique(hListe))
+        {
+            var options = Natif.OptionsCombo(hListe);
+            var index = options.FindIndex(o => string.Equals(o.Trim(), option, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) index = options.FindIndex(o => o.Contains(option, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+                throw new PiloteException($"Option introuvable : « {option} ». Options : "
+                    + string.Join(", ", options.Where(o => o.Length > 0).Distinct().Take(30)) + ".");
+            Natif.ChoisirCombo(hListe, index);
+            return Fait($"choisi : {options[index]}");
+        }
+        var ec = Motif<IUIAutomationExpandCollapsePattern>(liste, UIA_PATTERN_ID.UIA_ExpandCollapsePatternId);
+        try { ec?.Expand(); Thread.Sleep(250); } catch (COMException) { }
+        try
+        {
+            var items = new List<IUIAutomationElement>();
+            Ajouter(items, liste);
+            // Certaines listes (Chrome, WinUI) s'ouvrent dans une fenêtre à part de la même application.
+            if (items.Count == 0)
+            {
+                var pid = liste.get_CurrentProcessId();
+                var racines = _uia.GetRootElement().FindAll(TreeScope.TreeScope_Children, _uia.CreateTrueCondition());
+                for (var i = 0; i < racines.get_Length() && items.Count == 0; i++)
+                {
+                    var r = racines.GetElement(i);
+                    try { if (r.get_CurrentProcessId() == pid && Handle(r) != FenetreDeTravail(handle)) Ajouter(items, r); } catch (COMException) { }
+                }
+            }
+            var noms = items.Select(e => (e, nom: Texte(e.get_CurrentName()))).ToList();
+            var choix = noms.FirstOrDefault(n => string.Equals(n.nom.Trim(), option, StringComparison.OrdinalIgnoreCase)).e
+                ?? noms.FirstOrDefault(n => n.nom.Contains(option, StringComparison.OrdinalIgnoreCase)).e;
+            if (choix is null)
+                throw new PiloteException($"Option introuvable : « {option} ». Options : "
+                    + string.Join(", ", noms.Select(n => n.nom).Where(n => n.Length > 0).Distinct().Take(30)) + ".");
+            if (Motif<IUIAutomationSelectionItemPattern>(choix, UIA_PATTERN_ID.UIA_SelectionItemPatternId) is { } s) s.Select();
+            else if (Motif<IUIAutomationInvokePattern>(choix, UIA_PATTERN_ID.UIA_InvokePatternId) is { } inv) inv.Invoke();
+            else throw new PiloteException("Cette option ne se choisit pas par l’application : déplie la liste et clique-la.");
+            return Fait($"choisi : {Texte(choix.get_CurrentName())}");
+        }
+        finally
+        {
+            try { if (ec is not null && ec.get_CurrentExpandCollapseState() != ExpandCollapseState.ExpandCollapseState_Collapsed) ec.Collapse(); }
+            catch (COMException) { }
+        }
+    }
+
+    private void Ajouter(List<IUIAutomationElement> items, IUIAutomationElement racine)
+    {
+        var condition = _uia.CreateOrCondition(
+            _uia.CreatePropertyCondition(UIA_PROPERTY_ID.UIA_ControlTypePropertyId, ComVariant.Create((int)UIA_CONTROLTYPE_ID.UIA_ListItemControlTypeId)),
+            _uia.CreatePropertyCondition(UIA_PROPERTY_ID.UIA_ControlTypePropertyId, ComVariant.Create((int)UIA_CONTROLTYPE_ID.UIA_MenuItemControlTypeId)));
+        var tous = racine.FindAll(TreeScope.TreeScope_Descendants, condition);
+        for (var i = 0; i < tous.get_Length() && items.Count < 500; i++) items.Add(tous.GetElement(i));
+    }
+
     // ---------- Outils ----------
 
     private static JsonObject Fait(string texte) => new() { ["fait"] = texte };
@@ -568,6 +901,17 @@ public sealed unsafe class Pilote
     }
 
     private static string Chaine(JsonNode? n) => n is null ? "" : n.GetValueKind() == System.Text.Json.JsonValueKind.String ? (string)n! : n.ToJsonString();
+
+    private static bool Booleen(JsonNode? n) => n is JsonValue v
+        && ((v.TryGetValue<bool>(out var b) && b) || (v.TryGetValue<string>(out var t) && (string.Equals(t, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(t, "oui", StringComparison.OrdinalIgnoreCase))));
+
+    private static double Nombre(JsonNode? n, double defaut) => n switch
+    {
+        JsonValue v when v.TryGetValue<double>(out var d) => d,
+        JsonValue v when v.TryGetValue<string>(out var t)
+            && double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) => d,
+        _ => defaut,
+    };
 
     private static long Long(JsonNode? n)
     {

@@ -38,8 +38,12 @@ public sealed partial class Ordinateur : IDisposable
     [
         "fenetres", "observer", "capture", "cliquer", "remplir", "taper", "raccourci", "focaliser", "ouvrir",
         "applications", "fermer", "arreter", "etat", "attendre",
+        // SDK six-pilote seulement (pas le module PowerShell de secours) :
+        "lire", "chercher", "attendre_element", "defiler", "double_clic", "clic_droit", "glisser", "choisir",
     ];
-    private static readonly HashSet<string> Gestes = ["cliquer", "remplir", "taper", "raccourci", "ouvrir", "fermer"];
+    // Ce qui agit sur l'application (refusé en mode Plan). Défiler, lire, chercher et attendre ne font que regarder.
+    private static readonly HashSet<string> Gestes =
+        ["cliquer", "remplir", "taper", "raccourci", "ouvrir", "fermer", "double_clic", "clic_droit", "glisser", "choisir"];
 
     private readonly AideOrdinateur _aide = new();
     private readonly string _stockage;
@@ -258,6 +262,17 @@ public sealed partial class Ordinateur : IDisposable
         return f;
     }
 
+    /// <summary>Le repère vient de la dernière observation de la fenêtre de travail, et n'est pas un mot de passe.</summary>
+    private async Task<JsonObject> ExigerObservationAsync(JsonObject f, string element)
+    {
+        if (_derniere is null || _derniere != S(f["app"]).ToLowerInvariant())
+            throw new InvalidOperationException("Observe d'abord la fenêtre de travail (les repères viennent de la dernière observation).");
+        var cible = await Envoyer("cible", AideOrdinateur.DelaiMs, ("element", element)) as JsonObject ?? new JsonObject();
+        if (cible["motDePasse"] is JsonValue mv && mv.TryGetValue<bool>(out var mdp) && mdp)
+            throw new InvalidOperationException("Champ de mot de passe : laisse la personne le remplir.");
+        return cible;
+    }
+
     private async Task DevantAsync()
     {
         if (_fenetreActive is null) return;
@@ -418,8 +433,11 @@ public sealed partial class Ordinateur : IDisposable
                 await ExigerApplicationAsync(S(f["app"]), S(f["chemin"]));
                 _fenetreActive = S(f["fenetre"]);
                 await DevantAsync();
-                var r = await Envoyer("observer", AideOrdinateur.DelaiMs, ("fenetre", f["fenetre"]?.DeepClone())) as JsonObject
-                    ?? new JsonObject();
+                // Observer une zone (repère de la dernière observation) : seulement dans la fenêtre déjà observée.
+                if (c["element"] is not null && (_derniere is null || _derniere != S(f["app"]).ToLowerInvariant()))
+                    throw new InvalidOperationException("Observe d'abord toute la fenêtre avant d'en observer une zone.");
+                var r = await Envoyer("observer", AideOrdinateur.DelaiMs, ("fenetre", f["fenetre"]?.DeepClone()),
+                    ("element", c["element"] is { } z ? S(z) : null)) as JsonObject ?? new JsonObject();
                 _derniere = S(r["app"]).ToLowerInvariant();
                 // Les valeurs des champs de mot de passe ne sont jamais lues ; on les signale seulement.
                 if (r["elements"] is JsonArray elements)
@@ -458,6 +476,47 @@ public sealed partial class Ordinateur : IDisposable
                 return await Envoyer("remplir", AideOrdinateur.DelaiMs,
                     ("element", element), ("texte", texte.Length > 2000 ? texte[..2000] : texte),
                     ("fenetre", f["fenetre"]?.DeepClone()));
+            }
+            case "lire":
+            case "chercher":
+            case "attendre_element":
+            case "defiler":
+            {
+                var f = await FenetreDeTravailAsync();
+                var element = c["element"] is { } el ? S(el) : null;
+                if (element is not null) await ExigerObservationAsync(f, element);
+                var secondes = Math.Clamp(c["secondes"] is JsonValue sv && sv.TryGetValue<double>(out var sec) ? sec : 10, 1, 30);
+                var r = await Envoyer(action, AideOrdinateur.DelaiMs + (action == "attendre_element" ? (int)(secondes * 1000) : 0),
+                    ("fenetre", f["fenetre"]?.DeepClone()), ("element", element), ("texte", c["texte"]?.DeepClone()),
+                    ("type", c["type"]?.DeepClone()), ("secondes", secondes), ("disparition", c["disparition"]?.DeepClone()),
+                    ("sens", c["sens"]?.DeepClone()), ("quantite", c["quantite"]?.DeepClone())) as JsonObject ?? new JsonObject();
+                // Les repères trouvés par « chercher » ou « attendre_element » servent ensuite à cliquer ou remplir.
+                if (action is "chercher" or "attendre_element") _derniere = S(f["app"]).ToLowerInvariant();
+                if (r["elements"] is JsonArray trouves)
+                    foreach (var e in trouves.OfType<JsonObject>())
+                        if (e["motDePasse"] is JsonValue mv && mv.TryGetValue<bool>(out var mdp) && mdp) e["valeur"] = "";
+                return r;
+            }
+            case "double_clic":
+            case "clic_droit":
+            case "glisser":
+            case "choisir":
+            {
+                var f = await FenetreDeTravailAsync();
+                var element = S(c["element"]);
+                var cible = await ExigerObservationAsync(f, element);
+                if (action != "clic_droit" && Engageant().IsMatch(S(cible["nom"])))
+                    throw new InvalidOperationException($"Action engageante (« {S(cible["nom"])} ») : laisse la personne le faire elle-même.");
+                if (action == "glisser")
+                {
+                    var vers = await ExigerObservationAsync(f, S(c["vers"]));
+                    if (Engageant().IsMatch(S(vers["nom"])))
+                        throw new InvalidOperationException($"Action engageante (« {S(vers["nom"])} ») : laisse la personne le faire elle-même.");
+                }
+                if (action == "choisir" && Engageant().IsMatch(S(c["option"])))
+                    throw new InvalidOperationException($"Choix engageant (« {S(c["option"])} ») : laisse la personne le faire elle-même.");
+                return await Envoyer(action, AideOrdinateur.DelaiMs, ("element", element), ("fenetre", f["fenetre"]?.DeepClone()),
+                    ("vers", c["vers"]?.DeepClone()), ("option", c["option"]?.DeepClone()));
             }
             case "taper":
             {

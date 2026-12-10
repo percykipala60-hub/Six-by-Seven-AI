@@ -108,6 +108,11 @@ export const ChatBodySchema = z.object({
   /** App de bureau : Six peut piloter l'ordinateur (l'app demande l'accord de la personne pour chaque application). */
   ordinateur: z.boolean().optional(),
   /**
+   * Six pour Windows (SDK six-pilote) : gestes en plus (lire, chercher, attendre un élément, défiler, double-clic,
+   * clic droit, glisser, choisir dans une liste). L'app Electron ne les a pas.
+   */
+  ordinateurGestes: z.boolean().optional(),
+  /**
    * L'app construit elle-même les pièces SolidWorks par code (app Electron, cao.cjs). Sinon (Six pour Windows) :
    * pas d'outil « pièce », Six ouvre et utilise SolidWorks avec le contrôle de l'ordinateur, comme toute application.
    */
