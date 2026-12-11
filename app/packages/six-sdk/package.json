@@ -1,0 +1,22 @@
+{
+  "name": "@six/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SDK d'agent de Six : la même interface que le SDK d'agent de Claude (query, tool, createSdkMcpServer), avec le cerveau au choix (Claude, Qwen local, GPT, DeepSeek…).",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

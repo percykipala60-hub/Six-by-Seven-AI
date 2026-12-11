@@ -143,6 +143,16 @@ function reponsePropre(texte) {
 const EXT_LIVRES =
   'docx|doc|pdf|pptx|xlsx|xls|csv|md|txt|html|png|jpe?g|svg|sldprt|sldasm|slddrw|stl|step|stp|blend|obj|glb|zip';
 /** Programme du SDK de Claude dans le .exe construit (absent avec `electron .` : le SDK le trouve lui-même). */
+/**
+ * Moteur d'agent : le SDK de Claude (par défaut), ou le SDK de Six (packages/six-sdk, même interface) avec Claude
+ * par notre relais (« six ») ou une IA locale par Ollama (« six-local », sans internet ni forfait). Réglé par
+ * SIX_MOTEUR en attendant un réglage dans l'app, le temps de comparer les deux sur de vraies tâches.
+ */
+function moteurChoisi() {
+  const m = String(process.env.SIX_MOTEUR || '').trim();
+  return m === 'six' || m === 'six-local' ? m : 'claude';
+}
+
 function executableSdk() {
   const r = process.resourcesPath;
   if (!r) return null;
@@ -540,8 +550,11 @@ function creerAgent(ctx) {
       throw new Error('Tâche invalide.');
     if (typeof dossier !== 'string' || !path.isAbsolute(dossier))
       throw new Error('Dossier invalide.');
-    const { query, createSdkMcpServer, tool } = await import('@anthropic-ai/claude-agent-sdk');
-    const p = await demarrerRelais();
+    const moteur = moteurChoisi();
+    const { query, createSdkMcpServer, tool } = await import(
+      moteur === 'claude' ? '@anthropic-ai/claude-agent-sdk' : '@six/sdk'
+    );
+    const p = moteur === 'six-local' ? 0 : await demarrerRelais();
     // Outils propres à Six, dans le moteur : l'ordinateur (mêmes accords, interdits et arrêt d'urgence que l'agent en
     // ligne, appliqués par ordinateur.cjs).
     let outilsSix = null;
@@ -648,6 +661,15 @@ function creerAgent(ctx) {
           tools: OUTILS_DE_BASE,
           disallowedTools: OUTILS_ECARTES,
           ...(outilsSix ? { mcpServers: { six: outilsSix } } : {}),
+          // SDK de Six avec l'IA locale : Ollama sur l'ordinateur (format OpenAI), modèle SIX_MODELE_LOCAL.
+          ...(moteur === 'six-local'
+            ? {
+                fournisseur: 'openai',
+                baseUrl: process.env.SIX_OLLAMA || 'http://127.0.0.1:11434/v1',
+                model: process.env.SIX_MODELE_LOCAL || 'qwen3.5:9b',
+                maxBudgetUsd: undefined,
+              }
+            : {}),
           env: {
             ...environnementPropre(),
             ANTHROPIC_BASE_URL: `http://127.0.0.1:${p}`,

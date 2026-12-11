@@ -1,0 +1,380 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { z } from 'zod';
+import { query, tool, createSdkMcpServer } from '../src/index.js';
+import { versOpenAI, depuisOpenAI } from '../src/fournisseurs/openai.js';
+import { globVersRegex } from '../src/outils/fichiers.js';
+import { alleger } from '../src/query.js';
+
+/** Cerveau simulé : rejoue une suite de réponses et garde ce qu'il a reçu. */
+function cerveau(reponses) {
+  const recus = [];
+  let i = 0;
+  return {
+    nom: 'simule',
+    recus,
+    async appeler(d) {
+      recus.push(structuredClone(d.messages));
+      const r = reponses[i++];
+      if (!r) throw new Error('plus de réponses');
+      const contenu = typeof r === 'function' ? r(d) : r;
+      return {
+        id: `m${i}`,
+        contenu,
+        usage: { input_tokens: 100, output_tokens: 10 },
+        arret: contenu.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn',
+        modele: 'simule-1',
+      };
+    },
+  };
+}
+const appel = (id, name, input) => ({ type: 'tool_use', id, name, input });
+const texte = (t) => ({ type: 'text', text: t });
+
+async function dossierTemp() {
+  return fs.mkdtemp(path.join(os.tmpdir(), 'six-sdk-'));
+}
+async function tout(q) {
+  const l = [];
+  for await (const m of q) l.push(m);
+  return l;
+}
+
+test('boucle complète : écrire, lire, modifier, puis répondre (messages au format du SDK de Claude)', async () => {
+  const d = await dossierTemp();
+  const f = path.join(d, 'note.txt');
+  const c = cerveau([
+    [
+      texte('Je crée le fichier.'),
+      appel('a1', 'Write', { file_path: f, content: 'bonjour monde\n' }),
+    ],
+    [appel('a2', 'Read', { file_path: f })],
+    [appel('a3', 'Edit', { file_path: f, old_string: 'monde', new_string: 'Six' })],
+    [texte('C’est fait : note.txt dit « bonjour Six ».')],
+  ]);
+  const ms = await tout(
+    query({
+      prompt: 'Écris bonjour',
+      options: { cwd: d, fournisseur: c, permissionMode: 'acceptEdits', sessionsDir: d },
+    }),
+  );
+  assert.equal(await fs.readFile(f, 'utf8'), 'bonjour Six\n');
+  assert.equal(ms[0].type, 'system');
+  assert.equal(ms[0].subtype, 'init');
+  assert.ok(ms[0].session_id);
+  assert.ok(ms[0].tools.includes('Read'));
+  const fin = ms.at(-1);
+  assert.equal(fin.type, 'result');
+  assert.equal(fin.subtype, 'success');
+  assert.equal(fin.result, 'C’est fait : note.txt dit « bonjour Six ».');
+  assert.equal(fin.num_turns, 4);
+  assert.equal(fin.usage.input_tokens, 400);
+  const resultats = ms.filter((m) => m.type === 'user').flatMap((m) => m.message.content);
+  assert.equal(resultats.length, 3);
+  assert.ok(resultats.every((r) => r.type === 'tool_result' && !r.is_error));
+  assert.match(String(resultats[1].content), /1\tbonjour monde/);
+});
+
+test('Edit refusé sans lecture préalable, et old_string non unique', async () => {
+  const d = await dossierTemp();
+  const f = path.join(d, 'a.txt');
+  await fs.writeFile(f, 'x x');
+  const c = cerveau([
+    [appel('a1', 'Edit', { file_path: f, old_string: 'x', new_string: 'y' })],
+    [appel('a2', 'Read', { file_path: f })],
+    [appel('a3', 'Edit', { file_path: f, old_string: 'x', new_string: 'y' })],
+    [texte('ok')],
+  ]);
+  const ms = await tout(
+    query({
+      prompt: 'p',
+      options: { cwd: d, fournisseur: c, permissionMode: 'acceptEdits', sessionsDir: d },
+    }),
+  );
+  const r = ms.filter((m) => m.type === 'user').flatMap((m) => m.message.content);
+  assert.ok(r[0].is_error && /Lis d'abord/.test(r[0].content));
+  assert.ok(r[2].is_error && /2 fois/.test(r[2].content));
+  assert.equal(await fs.readFile(f, 'utf8'), 'x x');
+});
+
+test('accords : mode plan, hors du dossier (blockedPath), refus, « toujours »', async () => {
+  const d = await dossierTemp();
+  const ailleurs = await dossierTemp();
+  // Mode plan : rien ne s'écrit.
+  let c = cerveau([
+    [appel('a1', 'Write', { file_path: path.join(d, 'p.txt'), content: 'x' })],
+    [texte('plan')],
+  ]);
+  let ms = await tout(
+    query({
+      prompt: 'p',
+      options: { cwd: d, fournisseur: c, permissionMode: 'plan', sessionsDir: d },
+    }),
+  );
+  assert.match(ms.find((m) => m.type === 'user').message.content[0].content, /Mode plan/);
+  // Hors du dossier : l'application est consultée avec blockedPath, et refuse.
+  const vus = [];
+  c = cerveau([
+    [appel('a1', 'Write', { file_path: path.join(ailleurs, 'h.txt'), content: 'x' })],
+    [texte('fin')],
+  ]);
+  ms = await tout(
+    query({
+      prompt: 'p',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        permissionMode: 'acceptEdits',
+        sessionsDir: d,
+        canUseTool: async (nom, entree, opt) => {
+          vus.push({ nom, bloque: opt.blockedPath });
+          return { behavior: 'deny', message: 'non merci' };
+        },
+      },
+    }),
+  );
+  assert.deepEqual(vus, [{ nom: 'Write', bloque: path.join(ailleurs, 'h.txt') }]);
+  assert.equal(ms.find((m) => m.type === 'user').message.content[0].content, 'non merci');
+  // « Toujours » : la deuxième commande ne redemande pas.
+  let demandes = 0;
+  c = cerveau([
+    [
+      appel('a1', 'PowerShell', { command: 'echo un' }),
+      appel('a0', 'Bash', { command: 'echo un' }),
+    ],
+    [appel('a2', 'PowerShell', { command: 'echo deux' })],
+    [texte('fin')],
+  ]);
+  await tout(
+    query({
+      prompt: 'p',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        sessionsDir: d,
+        tools: ['PowerShell'],
+        canUseTool: async (nom, entree, opt) => {
+          demandes++;
+          return { behavior: 'allow', updatedInput: entree, updatedPermissions: opt.suggestions };
+        },
+      },
+    }),
+  );
+  if (process.platform === 'win32') assert.equal(demandes, 1);
+});
+
+test(
+  'commande PowerShell : sortie, code de sortie, arrêt de la tâche',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const d = await dossierTemp();
+    const c = cerveau([
+      [appel('a1', 'PowerShell', { command: "Write-Output 'Données é'; exit 3" })],
+      [texte('fin')],
+    ]);
+    const ms = await tout(
+      query({
+        prompt: 'p',
+        options: { cwd: d, fournisseur: c, permissionMode: 'bypassPermissions', sessionsDir: d },
+      }),
+    );
+    const r = ms.find((m) => m.type === 'user').message.content[0];
+    assert.ok(r.is_error);
+    assert.match(r.content, /Données é/);
+    assert.match(r.content, /code de sortie 3/);
+    // Arrêt : une longue commande est coupée tout de suite.
+    const arret = new AbortController();
+    const c2 = cerveau([
+      [appel('a1', 'PowerShell', { command: 'Start-Sleep -Seconds 60' })],
+      [texte('fin')],
+    ]);
+    const t0 = Date.now();
+    setTimeout(() => arret.abort(), 1500);
+    await assert.rejects(
+      tout(
+        query({
+          prompt: 'p',
+          options: {
+            cwd: d,
+            fournisseur: c2,
+            permissionMode: 'bypassPermissions',
+            abortController: arret,
+            sessionsDir: d,
+          },
+        }),
+      ),
+    );
+    assert.ok(Date.now() - t0 < 15_000);
+  },
+);
+
+test('outil de l’application (tool + createSdkMcpServer, schéma zod) et validation', async () => {
+  const d = await dossierTemp();
+  const recu = [];
+  const serveur = createSdkMcpServer({
+    name: 'six',
+    tools: [
+      tool(
+        'ordinateur',
+        'Pilote l’ordinateur',
+        { action: z.enum(['capture', 'cliquer']), x: z.number().optional() },
+        async (a) => {
+          recu.push(a);
+          return { content: [{ type: 'text', text: `fait : ${a.action}` }] };
+        },
+      ),
+    ],
+  });
+  const c = cerveau([
+    (dd) => {
+      const t = dd.outils.find((o) => o.nom === 'mcp__six__ordinateur');
+      assert.ok(t);
+      assert.deepEqual(t.schema.properties.action.enum, ['capture', 'cliquer']);
+      return [
+        appel('a1', 'mcp__six__ordinateur', { action: 'voler' }),
+        appel('a2', 'mcp__six__ordinateur', { action: 'capture' }),
+      ];
+    },
+    [texte('fin')],
+  ]);
+  const ms = await tout(
+    query({
+      prompt: 'p',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        sessionsDir: d,
+        mcpServers: { six: serveur },
+        canUseTool: async (n, e) => ({ behavior: 'allow', updatedInput: e }),
+      },
+    }),
+  );
+  const r = ms.find((m) => m.type === 'user').message.content;
+  assert.ok(r[0].is_error);
+  assert.deepEqual(r[1].content, [{ type: 'text', text: 'fait : capture' }]);
+  assert.deepEqual(recu, [{ action: 'capture' }]);
+});
+
+test('reprise de session (resume) : la conversation continue', async () => {
+  const d = await dossierTemp();
+  const c1 = cerveau([[texte('Je retiens : bleu.')]]);
+  const ms1 = await tout(
+    query({ prompt: 'Ma couleur est bleu', options: { cwd: d, fournisseur: c1, sessionsDir: d } }),
+  );
+  const id = ms1[0].session_id;
+  const c2 = cerveau([[texte('Bleu.')]]);
+  const ms2 = await tout(
+    query({
+      prompt: 'Quelle couleur ?',
+      options: { cwd: d, fournisseur: c2, sessionsDir: d, resume: id },
+    }),
+  );
+  assert.equal(ms2[0].session_id, id);
+  assert.equal(c2.recus[0].length, 3); // question 1, réponse 1, question 2
+});
+
+test('plafonds : nombre d’étapes et budget', async () => {
+  const d = await dossierTemp();
+  const boucle = () => [appel(`a${Math.random()}`, 'Glob', { pattern: '*' })];
+  let ms = await tout(
+    query({
+      prompt: 'p',
+      options: {
+        cwd: d,
+        fournisseur: cerveau([boucle, boucle, boucle]),
+        maxTurns: 2,
+        sessionsDir: d,
+      },
+    }),
+  );
+  assert.equal(ms.at(-1).subtype, 'error_max_turns');
+  ms = await tout(
+    query({
+      prompt: 'p',
+      options: {
+        cwd: d,
+        fournisseur: cerveau([boucle, boucle]),
+        maxBudgetUsd: 0.0001,
+        prix: { entree: 10, sortie: 10 },
+        sessionsDir: d,
+      },
+    }),
+  );
+  assert.equal(ms.at(-1).subtype, 'error_max_budget_usd');
+});
+
+test('format OpenAI : conversation traduite à l’aller et au retour', () => {
+  const m = versOpenAI('consigne', [
+    { role: 'user', content: [texte('fais-le')] },
+    {
+      role: 'assistant',
+      content: [texte('je lis'), appel('c1', 'Read', { file_path: 'C:\\a.txt' })],
+    },
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'c1',
+          content: [{ type: 'image', source: { media_type: 'image/png', data: 'AAA' } }],
+        },
+      ],
+    },
+  ]);
+  assert.equal(m[0].role, 'system');
+  assert.equal(m[2].tool_calls[0].function.name, 'Read');
+  assert.equal(m[3].role, 'tool');
+  assert.equal(m[3].tool_call_id, 'c1');
+  assert.equal(m[4].role, 'user');
+  assert.equal(m[4].content[0].type, 'image_url');
+  const r = depuisOpenAI({
+    choices: [
+      {
+        message: {
+          content: 'ok',
+          tool_calls: [{ id: 'x', function: { name: 'Glob', arguments: '{"pattern":"*.md"}' } }],
+        },
+        finish_reason: 'tool_calls',
+      },
+    ],
+    usage: { prompt_tokens: 5, completion_tokens: 2 },
+  });
+  assert.equal(r.arret, 'tool_use');
+  assert.deepEqual(r.contenu[1], {
+    type: 'tool_use',
+    id: 'x',
+    name: 'Glob',
+    input: { pattern: '*.md' },
+  });
+});
+
+test('glob et allègement des longues conversations', () => {
+  assert.ok(globVersRegex('**/*.docx').test('a/b/c.docx'));
+  assert.ok(globVersRegex('**/*.docx').test('c.docx'));
+  assert.ok(globVersRegex('src/*.{js,ts}').test('src/x.ts'));
+  assert.ok(!globVersRegex('src/*.js').test('src/a/x.js'));
+  const long = 'x'.repeat(2000);
+  const ms = [
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: '1', content: long }] },
+    ...Array.from({ length: 8 }, () => ({ role: 'assistant', content: [texte('.')] })),
+  ];
+  const a = alleger(ms);
+  assert.ok(a[0].content[0].content.length < 500);
+  assert.equal(ms[0].content[0].content.length, 2000);
+});
+
+test('fin sans texte : le cerveau est relancé une fois pour sa réponse finale', async () => {
+  const d = await dossierTemp();
+  const c = cerveau([
+    [texte('Je commence.'), appel('a1', 'Glob', { pattern: '*' })],
+    [{ type: 'thinking', thinking: 'fini' }],
+    [texte('Il n’y a aucun fichier.')],
+  ]);
+  const ms = await tout(
+    query({ prompt: 'p', options: { cwd: d, fournisseur: c, sessionsDir: d } }),
+  );
+  assert.equal(ms.at(-1).result, 'Il n’y a aucun fichier.');
+});
