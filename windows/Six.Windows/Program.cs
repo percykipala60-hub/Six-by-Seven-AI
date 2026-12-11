@@ -21,6 +21,10 @@ public static class Program
             .OnBeforeUninstallFastCallback(_ => ReglagesOrdinateur.RetirerDuDemarrage())
             .Run();
 
+        // Lancé depuis une app qui virtualise ses fichiers (l'app Claude…) : Six se relance hors d'elle, sinon il aurait
+        // un second profil, sans la connexion ni les autorisations (HorsVirtualisation.cs).
+        if (HorsVirtualisation.RelancerSiVirtualise()) return 0;
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
         var principale = AppInstance.FindOrRegisterForKey(CleInstance);

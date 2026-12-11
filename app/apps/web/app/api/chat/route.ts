@@ -1,4 +1,4 @@
-import { demandeEnPlusieursEtapes, demandeRecherche } from '@/lib/routeur-regles';
+import { demandeEnPlusieursEtapes, demandeRechercheDiscussion } from '@/lib/routeur-regles';
 import { fixerReglagesModele } from '@/lib/reglages-modele-serveur';
 import { demandeNavigation } from '@/lib/agent/demande-navigation';
 import { fixerSpecialite, interpreterEtClasser, specialiteCourante } from '@/lib/routeur';
@@ -518,7 +518,7 @@ async function traiterChat(
   const rechercheEnLigne =
     parsed.data.mode !== 'sixtouch' &&
     !sansMoyenDAgir &&
-    (specialiteCourante() === 'recherche' || demandeRecherche(questionBrute));
+    (specialiteCourante() === 'recherche' || demandeRechercheDiscussion(parsed.data.messages));
   if (
     parsed.data.mode !== 'sixtouch' &&
     !fournisseur &&
@@ -660,7 +660,7 @@ async function traiterChat(
             question: derniere.content,
             skill: parsed.data.skill,
             capacites: parsed.data.capacites,
-            recherche: demandeRecherche(derniere.content),
+            recherche: demandeRechercheDiscussion(messages),
             images: parsed.data.images,
             premium: a.illimite,
             ctx: {

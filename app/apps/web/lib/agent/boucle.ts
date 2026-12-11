@@ -85,7 +85,8 @@ Recherche poussée (nous sommes le ${date}) : la réponse doit venir d'internet,
 2. Puis, dans un même tour, lis avec lire_page 3 à 5 pages parmi les plus fiables et les plus récentes (sources officielles, presse reconnue, publications, sites spécialisés), de sites différents. Si une page ne répond pas, lis-en une autre.
 3. Croise les sources : si elles se contredisent ou si une information est ancienne, dis-le. Ne complète jamais avec ce que tu crois savoir.
 4. Réponds d'abord directement en une ou deux phrases, puis détaille (titres courts, listes, tableau pour une comparaison). Date ce qui change avec le temps.
-5. Chaque fait, chiffre ou date est suivi de sa citation [n], n étant le numéro de la source donné par les outils (ex. « 6 500 € [2][5] »). N'invente jamais un numéro ni une adresse, et n'écris pas de liste des sources à la fin : l'app les affiche.`;
+5. Chaque fait, chiffre ou date est suivi de sa citation [n], n étant le numéro de la source donné par les outils (ex. « 6 500 € [2][5] »). N'invente jamais un numéro ni une adresse, et n'écris pas de liste des sources à la fin : l'app les affiche.
+6. Sujet large ou vague (« la médecine », « tout ») : ne demande pas de préciser et ne propose pas de menu. Fais une vue d'ensemble sourcée (définition, grandes parties, chiffres clés, actualité), puis propose en une seule phrase finale d'approfondir une partie.`;
 
 /** Outils du plan de travail (lib/agent/plan.ts), gérés par la boucle elle-même. */
 export const OUTILS_PLAN: OutilDef[] = [
