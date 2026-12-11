@@ -14,6 +14,9 @@ remplacera fonction par fonction.
   (Supabase, Google, Apple) et GitHub ; tout autre lien s'ouvre dans le navigateur de l'ordinateur ;
 - micro, caméra, notifications, presse-papiers : accordés à Six seulement, jamais à un autre site ;
 - une seule fenêtre : relancer Six ramène la fenêtre ouverte au premier plan ;
+- lancé depuis une app empaquetée qui virtualise ses fichiers (l'app Claude…), Six se relance par l'Explorateur
+  (`HorsVirtualisation.cs`) : sinon il écrirait dans une copie de `%LOCALAPPDATA%\Six` propre à cette app, avec un
+  second profil (autre compte connecté, autorisations à refaire) ;
 - taille et position retrouvées au lancement suivant (`%LOCALAPPDATA%\Six\fenetre.json`) ;
 - écran « Six est injoignable » avec « Réessayer » quand l'ordinateur est hors ligne, et un message clair si
   WebView2 manque.

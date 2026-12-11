@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { creerRegistreSources, lierCitations, sourcesDeLaReponse } from '@/lib/agent/sources-web';
-import { demandeRecherche } from '@/lib/routeur-regles';
+import { demandeRecherche, demandeRechercheDiscussion } from '@/lib/routeur-regles';
 
 const RECHERCHE = `Résultats web pour « prix panneau solaire » (lis les meilleures pages avec lire_page) :
 - Prix 2026 : coût au kWc — https://www.conso-energie.fr/prix/
@@ -73,10 +73,46 @@ describe('demandeRecherche', () => {
     'Qui a gagné l’élection présidentielle ?',
     'Donne-moi des sources sur le paludisme',
     'Recherche approfondie : énergie solaire en Afrique',
+    'la médecine',
+    'le paludisme',
+    'Kinshasa',
+    'C’est quoi la photosynthèse ?',
+    'Explique-moi le fonctionnement du cœur',
+    'Qui a inventé le téléphone ?',
+    'Pourquoi le ciel est bleu ?',
   ])('« %s » demande une recherche', (q) => expect(demandeRecherche(q)).toBe(true));
 
-  it.each(['Bonjour !', 'Écris-moi un poème sur la mer', 'Crée-moi un site pour mon restaurant'])(
-    '« %s » se passe d’internet',
-    (q) => expect(demandeRecherche(q)).toBe(false),
-  );
+  it.each([
+    'Bonjour !',
+    'Écris-moi un poème sur la mer',
+    'Crée-moi un site pour mon restaurant',
+    'merci beaucoup',
+    'Comment ça va ?',
+    'Comment tu t’appelles ?',
+    'Ouvre mon dossier Documents',
+    'Combien font 12 x 7 ?',
+    'Traduis bonjour en anglais',
+    'Explique-moi mon code',
+  ])('« %s » se passe d’internet', (q) => expect(demandeRecherche(q)).toBe(false));
+});
+
+describe('demandeRechercheDiscussion', () => {
+  const u = (content: string) => ({ role: 'user', content });
+  const a = (content: string) => ({ role: 'assistant', content });
+
+  it('une réponse courte poursuit la demande d’information précédente', () => {
+    expect(
+      demandeRechercheDiscussion([u('la médecine'), a('Tu veux quoi exactement ?'), u('tout')]),
+    ).toBe(true);
+    expect(demandeRechercheDiscussion([u('le paludisme'), a('Quel aspect ?'), u('le 2')])).toBe(
+      true,
+    );
+  });
+
+  it('une réponse courte après une conversation reste sans recherche', () => {
+    expect(demandeRechercheDiscussion([u('Bonjour !'), a('Bonjour !'), u('merci')])).toBe(false);
+    expect(demandeRechercheDiscussion([u('Écris-moi un poème'), a('Voici…'), u('encore')])).toBe(
+      false,
+    );
+  });
 });
