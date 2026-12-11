@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   lirePremium: async () => ({ jusquA: null, forfait: null }),
   listerPaiements: async () => [],
   lireCreditsCompte: async () => ({ solde: 0, actif: true }),
+  ...(await import('./faux-usage-forfait')).fauxUsageForfait,
 }));
 
 const VARIABLES = [
@@ -84,6 +85,7 @@ describe('route d’analyse', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service');
     const { consommer, viderUsage } = await import('@/lib/usage-forfait');
     viderUsage();
+    (await import('./faux-usage-forfait')).viderFauxUsage();
     expect((await demande()).status).toBe(200); // mode démonstration, sans clé d'IA
     // Session gratuite presque pleine : l'analyse suivante la remplit.
     await consommer('u:test-user', LIMITES.gratuit.session - COUT_ANALYSE - 1);

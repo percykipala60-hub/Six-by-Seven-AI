@@ -3,10 +3,12 @@ import { autoriserDemande, noterUsage, MESSAGE_ADRESSE } from '@/lib/credits';
 import { viderUsage } from '@/lib/usage-forfait';
 import { LIMITES, COMPTES_GRATUITS_PAR_ADRESSE } from '@/lib/forfaits';
 import type { Appelant } from '@/lib/premium';
+import { viderFauxUsage } from './faux-usage-forfait';
 
 vi.mock('@/lib/supabase-serveur', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   lireCreditsCompte: async () => ({ solde: 0, actif: true }),
+  ...(await import('./faux-usage-forfait')).fauxUsageForfait,
 }));
 
 const compte = (id: string, adresse = '41.243.0.1'): Appelant => ({
@@ -24,6 +26,7 @@ beforeEach(() => {
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service');
   vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
   viderUsage();
+  viderFauxUsage();
 });
 afterEach(() => vi.unstubAllEnvs());
 

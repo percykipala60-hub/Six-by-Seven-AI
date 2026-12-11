@@ -35,7 +35,9 @@ contextBridge.exposeInMainWorld('sixBureau', {
     : undefined,
   voix: {
     disponible: () => ipcRenderer.invoke('six:voix-disponible'),
-    transcrire: (audio, langue) => ipcRenderer.invoke('six:transcrire', audio, langue),
+    /** rapide : aperçu pendant la dictée (moins précis, bien plus vite). */
+    transcrire: (audio, langue, rapide) =>
+      ipcRenderer.invoke('six:transcrire', audio, langue, rapide === true),
   },
   /** Volet Fichiers : montre un fichier dans l'Explorateur de Windows (ou le Finder). */
   montrerFichier: (chemin) => ipcRenderer.invoke('six:montrer-fichier', chemin),

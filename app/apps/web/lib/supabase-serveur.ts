@@ -116,6 +116,47 @@ async function rest(chemin: string, init: RequestInit = {}): Promise<unknown> {
   return texte ? (JSON.parse(texte) as unknown) : null;
 }
 
+/** Compteur du forfait (setup_usage_forfait_supabase.sql) : clé hachée, null s'il n'existe pas encore. */
+export async function lireUsageForfait(cle: string): Promise<{
+  session_debut: number | null;
+  session_somme: number;
+  semaine_index: number;
+  semaine_somme: number;
+} | null> {
+  const lignes = await rest(
+    `usage_forfait?select=session_debut,session_somme,semaine_index,semaine_somme&cle=eq.${encodeURIComponent(cle)}`,
+  );
+  const l = Array.isArray(lignes) ? (lignes[0] as Record<string, unknown> | undefined) : undefined;
+  if (!l) return null;
+  return {
+    session_debut:
+      l.session_debut === null || l.session_debut === undefined ? null : Number(l.session_debut),
+    session_somme: Number(l.session_somme) || 0,
+    semaine_index: Number(l.semaine_index) || 0,
+    semaine_somme: Number(l.semaine_somme) || 0,
+  };
+}
+
+/** Ajoute une dépense au compteur du forfait, de façon atomique (fonction usage_forfait_ajouter). */
+export async function ajouterUsageForfait(a: {
+  cle: string;
+  maintenant: number;
+  cout: number;
+  sessionMs: number;
+  semaine: number;
+}): Promise<void> {
+  await rest('rpc/usage_forfait_ajouter', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_cle: a.cle,
+      p_maintenant: a.maintenant,
+      p_cout: a.cout,
+      p_session_ms: a.sessionMs,
+      p_semaine: a.semaine,
+    }),
+  });
+}
+
 /** Avis sur Six (page /avis) : une ligne dans la table avis (setup_avis_supabase.sql), écrite par le serveur. */
 export async function enregistrerAvis(a: {
   user_id: string | null;

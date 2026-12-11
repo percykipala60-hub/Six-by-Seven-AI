@@ -1086,6 +1086,16 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     return () => clearTimeout(minuteur);
   }, [messages, occupe]);
   const verrouMicro = useRef(false);
+  // Dictée : un résultat (transcription finale, correction) qui arrive après un envoi, une annulation ou une nouvelle
+  // dictée est ignoré, au lieu de réécrire la barre. Chaque dictée garde le numéro du moment où elle a commencé.
+  const generationDictee = useRef(0);
+  /** Le micro est relâché tout de suite : la dictée en attente ne touchera plus la barre. */
+  function oublierDicteeEnAttente() {
+    generationDictee.current++;
+    operationMicro.current?.abort();
+    setMicOccupe(false);
+    setCorrectionDictee(false);
+  }
   const [memOn, setMemOn] = useState(false); // mémoire de Six active (gate de conservation de l'historique)
   const [enregistre, setEnregistre] = useState(false); // micro en cours d'enregistrement
   const [correctionDictee, setCorrectionDictee] = useState(false); // la dictée se réécrit proprement
@@ -1453,6 +1463,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     reprise?: { index: number; pieces?: PieceAffichee[] },
   ) {
     if (enregistre && !depuisFile) return;
+    // Message parti : une dictée ou une correction encore en route ne réécrira pas la barre.
+    if (!depuisFile) oublierDicteeEnAttente();
     // Téléphone et web : la tâche part vers l'ordinateur appairé ; on suit ensuite sa discussion (Remote).
     if (viaOrdinateurRef.current.actif && !distanteRef.current.actif) {
       const t = texte.trim();
@@ -2307,7 +2319,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       operationMicro.current.abort();
       return;
     }
+    // Transcription finale encore en cours (moteur de l'ordinateur) : le micro se coupe tout de suite, le texte de
+    // l'aperçu reste dans la barre.
+    if (micOccupe && estBureau()) {
+      oublierDicteeEnAttente();
+      return;
+    }
     if (micOccupe || verrouMicro.current) return;
+    const generation = ++generationDictee.current;
     setErreur('');
     verrouMicro.current = true;
     if ((await plateforme()) !== 'web') {
@@ -2329,7 +2348,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       }
       // Le texte dicté reste dans la barre : la personne le relit, puis l'envoie avec la flèche.
       // Sur téléphone, le clavier ne remonte pas tout seul (03/12 : il montait et descendait à chaque dictée).
-      if (texte.trim()) {
+      if (texte.trim() && generation === generationDictee.current) {
         const dit = texte.trim();
         setSaisie(avant + dit);
         if (window.matchMedia('(pointer: fine)').matches) champ.current?.focus();
@@ -2380,7 +2399,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         setMicOccupe(false);
       }
       // Le texte dicté arrive dans la barre : la personne le relit, puis l'envoie avec la flèche.
-      if (texte.trim()) {
+      if (texte.trim() && generation === generationDictee.current) {
         const dit = texte.trim();
         setSaisie((avant) => (avant.trim() ? `${avant.trimEnd()} ${dit}` : dit));
         champ.current?.focus();
@@ -2431,7 +2450,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           setErreur('Je n’ai reçu aucun son. Réessayez en parlant après le clic.');
           return;
         }
-        void envoyerVocal(blob, envoiApresVocal.current);
+        void envoyerVocal(blob, envoiApresVocal.current, generation);
       };
       envoiApresVocal.current = false;
       saisieAvantVocal.current = champ.current?.value ?? '';
@@ -2465,7 +2484,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       form.append('audio', audio);
       form.append('langue', langue);
       const res =
-        (await transcrireSurBureau(audio, langue)) ??
+        (await transcrireSurBureau(audio, langue, true)) ??
         (await fetch('/api/chat/transcription', {
           method: 'POST',
           headers: await entetesCompte(),
@@ -2488,7 +2507,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     }
   }
 
-  async function envoyerVocal(blob: Blob, envoyerApres = false) {
+  async function envoyerVocal(
+    blob: Blob,
+    envoyerApres = false,
+    generation = generationDictee.current,
+  ) {
+    const perimee = () => generation !== generationDictee.current;
     setMicOccupe(true);
     setErreur('');
     let texte = '';
@@ -2526,8 +2550,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           e instanceof Error ? e.message : 'Transcription impossible. Réessayez ou écrivez.',
         );
     } finally {
-      setMicOccupe(false);
+      if (!perimee()) setMicOccupe(false);
     }
+    // Envoyé, annulé ou nouvelle dictée entre-temps : ce texte ne réécrit pas la barre.
+    if (perimee()) return;
     if (!texte || estPhraseFantome(texte)) {
       setSaisie(saisieAvantVocal.current);
       return;
@@ -2551,6 +2577,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
    */
   function corrigerALaFin(dit: string) {
     const source = sourceSaisie.current;
+    const generation = generationDictee.current;
     if (dit.split(/\s+/).length < 3) return;
     setCorrectionDictee(true);
     void (async () => {
@@ -2562,12 +2589,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         });
         const j = (await res.json().catch(() => ({}))) as { texte?: string; corrige?: boolean };
         const propre = j.texte;
-        if (res.ok && j.corrige && propre)
+        if (res.ok && j.corrige && propre && generation === generationDictee.current)
           setSaisie((s) => (s.includes(dit) ? s.replace(dit, propre) : s));
       } catch {
         /* hors ligne : la dictée reste telle quelle */
       } finally {
-        setCorrectionDictee(false);
+        if (generation === generationDictee.current) setCorrectionDictee(false);
       }
     })();
   }

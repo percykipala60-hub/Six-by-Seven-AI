@@ -618,7 +618,7 @@ const agent = creerAgent({
   demanderAccord: (d) => demanderAccord(d),
   envoyer: (id, evenement) => {
     if (evenement && (evenement.type === 'fin' || evenement.type === 'erreur')) fermerCompact(id);
-    else if (evenement && evenement.type === 'etape' && compact?.id === id)
+    else if (evenement && evenement.type === 'etape' && compact?.ids.has(id))
       etatCompact({ etape: evenement.texte });
     appli?.webContents.send('six:agent', { id, evenement });
   },
@@ -634,7 +634,8 @@ const agent = creerAgent({
 
 // ---------- Pastille « Six utilise votre ordinateur » (compact.html) ----------
 // Toujours au-dessus, en haut au centre de l'écran, sans prendre le focus (Six travaille dans une autre fenêtre).
-/** @type {{ id: string, fenetre: BrowserWindow } | null} */
+/** Tâches qui utilisent l'ordinateur en ce moment (plusieurs à la fois possible) : la pastille reste tant qu'il y en a. */
+/** @type {{ ids: Set<string>, fenetre: BrowserWindow } | null} */
 let compact = null;
 
 function etatCompact(e) {
@@ -693,7 +694,7 @@ function fermerLueur() {
 
 function ouvrirCompact(id) {
   if (compact && !compact.fenetre.isDestroyed()) {
-    compact.id = id;
+    compact.ids.add(id);
     return;
   }
   const { workArea } = screen.getPrimaryDisplay();
@@ -731,7 +732,7 @@ function ouvrirCompact(id) {
   f.on('closed', () => {
     if (compact?.fenetre === f) compact = null;
   });
-  compact = { id, fenetre: f };
+  compact = { ids: new Set([id]), fenetre: f };
   // Mode focus : la fenêtre où Six travaille reste devant tant qu'il pilote (seul Six peut passer devant).
   ordinateur.modeFocus(true);
   ouvrirLueur();
@@ -739,12 +740,51 @@ function ouvrirCompact(id) {
 }
 
 function fermerCompact(id) {
-  if (!compact || (id && compact.id !== id)) return;
+  if (!compact) return;
+  if (id) {
+    compact.ids.delete(id);
+    if (compact.ids.size) return; // une autre tâche utilise encore l'ordinateur
+  }
   const f = compact.fenetre;
   compact = null;
   ordinateur.modeFocus(false);
   fermerLueur();
   if (!f.isDestroyed()) f.close();
+}
+
+// Six en ligne (Cosinus, agent du serveur) pilote l'ordinateur par la page : la pastille et la lueur s'affichent aussi,
+// comme pour le moteur local. La page ne signale pas la fin de la tâche : elles se ferment après 30 s sans geste, ou
+// tout de suite à « arrêter ». Voir l'écran, cliquer, taper, ouvrir ou fermer une app comptent ; pas les simples
+// lectures (état, liste des applications et des fenêtres).
+const PILOTAGE_EN_LIGNE = 'six-en-ligne';
+const GESTES_A_MONTRER = new Set([
+  'observer',
+  'capture',
+  'cliquer',
+  'remplir',
+  'taper',
+  'raccourci',
+  'ouvrir',
+  'fermer',
+  'focaliser',
+]);
+/** @type {NodeJS.Timeout | null} */
+let finPilotageEnLigne = null;
+function surPilotageEnLigne(c) {
+  const action = c && typeof c === 'object' ? c.action : '';
+  if (action === 'arreter') {
+    if (finPilotageEnLigne) clearTimeout(finPilotageEnLigne);
+    finPilotageEnLigne = null;
+    fermerCompact(PILOTAGE_EN_LIGNE);
+    return;
+  }
+  if (!GESTES_A_MONTRER.has(action)) return;
+  ouvrirCompact(PILOTAGE_EN_LIGNE);
+  if (finPilotageEnLigne) clearTimeout(finPilotageEnLigne);
+  finPilotageEnLigne = setTimeout(() => {
+    finPilotageEnLigne = null;
+    fermerCompact(PILOTAGE_EN_LIGNE);
+  }, 30_000);
 }
 
 // ---------- Demande d'accord (accord.html) ----------
@@ -1580,7 +1620,7 @@ else {
         return false;
       }
     });
-    ipcMain.handle('six:transcrire', async (evenement, audio, langue) => {
+    ipcMain.handle('six:transcrire', async (evenement, audio, langue, rapide) => {
       if (
         !depuisApp(evenement) ||
         !(audio instanceof Uint8Array) ||
@@ -1590,12 +1630,15 @@ else {
       )
         return null;
       try {
-        const res = await fetch(`${URL_VOIX}/transcribe?langue=${langue}`, {
-          method: 'POST',
-          body: audio,
-          signal: AbortSignal.timeout(120000),
-          redirect: 'error',
-        });
+        const res = await fetch(
+          `${URL_VOIX}/transcribe?langue=${langue}${rapide ? '&rapide=1' : ''}`,
+          {
+            method: 'POST',
+            body: audio,
+            signal: AbortSignal.timeout(120000),
+            redirect: 'error',
+          },
+        );
         if (!res.ok) return null;
         const r = await res.json();
         return typeof r.texte === 'string' ? { texte: r.texte, langue: r.langue } : null;
@@ -1665,10 +1708,9 @@ else {
     // Pastille : « Arrêter » coupe la tâche du moteur et le contrôle de l'ordinateur (il faudra un nouvel accord).
     ipcMain.handle('six:compact-arreter', (evenement) => {
       if (!compact || evenement.sender !== compact.fenetre.webContents) return false;
-      const id = compact.id;
-      agent.arreter(id);
+      for (const id of compact.ids) agent.arreter(id);
       void ordinateur.piloter({ action: 'arreter' }).catch(() => {});
-      fermerCompact(id);
+      fermerCompact();
       fenetre?.show();
       return true;
     });
@@ -1736,6 +1778,7 @@ else {
     // Agent de Six : contrôle de l'ordinateur. Réponse { ok, resultat } ou { ok: false, erreur } (lisible par l'agent).
     ipcMain.handle('six:ordinateur', async (evenement, c) => {
       if (!depuisApp(evenement)) return { ok: false, erreur: 'Origine refusée.' };
+      surPilotageEnLigne(c);
       try {
         return { ok: true, resultat: await ordinateur.piloter(c) };
       } catch (e) {

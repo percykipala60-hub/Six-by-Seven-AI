@@ -20,6 +20,12 @@ def charger():
 
 
 model = charger()
+# Aperçu pendant la dictée : le petit modèle « base » (déjà là, en secours) transcrit ~8 fois plus vite sur le
+# processeur ; le texte final reste celui du grand modèle, et la correction de fin de dictée le remet au propre.
+try:
+    modele_apercu = WhisperModel(os.environ.get('SIX_WHISPER_APERCU', 'base'), device='cpu', compute_type='int8')
+except Exception:
+    modele_apercu = model
 LANGUES = {'fr', 'en', 'es', 'de', 'zh', 'ln', 'sw'}
 # Langue retenue quand la détection hésite : celle de la personne (le français de Six).
 LANGUE_PAR_DEFAUT = os.environ.get('SIX_LANGUE_VOIX', 'fr')
@@ -69,17 +75,21 @@ class Transcription(BaseHTTPRequestHandler):
             self.connection.settimeout(30)
             audio = self.rfile.read(size)
             demandee = parse_qs(adresse.query).get('langue', ['fr'])[0]
+            # Aperçu pendant la dictée : recherche simple (beam 1), plusieurs fois plus rapide sur le processeur. Le
+            # texte final garde une recherche plus large, puis la correction de fin de dictée le remet au propre.
+            rapide = parse_qs(adresse.query).get('rapide', ['0'])[0] == '1'
             langue = demandee if demandee in LANGUES else None
             if langue is None:
                 # « auto » : la détection (faite tout de suite, le texte n'est pas encore décodé) ne choisit
                 # qu'entre les langues de Six ; si elle hésite, c'est la langue par défaut.
                 _, info = model.transcribe(io.BytesIO(audio), vad_filter=True)
                 langue = choisir_langue(info.all_language_probs)
-            segments, _ = model.transcribe(
+            segments, _ = (modele_apercu if rapide else model).transcribe(
                 io.BytesIO(audio),
                 language=langue,
                 vad_filter=True,
-                beam_size=5,
+                beam_size=1 if rapide else 3,
+                condition_on_previous_text=not rapide,
                 initial_prompt=AMORCES.get(langue, 'Six'),
             )
             self.repondre(200, {'texte': ' '.join(s.text.strip() for s in segments).strip(),

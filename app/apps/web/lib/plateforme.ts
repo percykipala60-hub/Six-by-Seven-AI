@@ -22,6 +22,7 @@ type PontVoix = {
   transcrire: (
     audio: Uint8Array,
     langue: string,
+    rapide?: boolean,
   ) => Promise<{ texte: string; langue?: string } | null>;
 };
 
@@ -51,14 +52,18 @@ export function pontVoixBureau(): PontVoix | undefined {
     : undefined;
 }
 
-export async function transcrireSurBureau(audio: Blob, langue: string): Promise<Response | null> {
+export async function transcrireSurBureau(
+  audio: Blob,
+  langue: string,
+  rapide = false,
+): Promise<Response | null> {
   const pont = pontVoixBureau();
   if (!pont) return null;
   try {
     if (audio.size > 10 * 1024 * 1024) {
       return Response.json({ error: 'Le message vocal dépasse 10 Mo.' }, { status: 413 });
     }
-    const r = await pont.transcrire(new Uint8Array(await audio.arrayBuffer()), langue);
+    const r = await pont.transcrire(new Uint8Array(await audio.arrayBuffer()), langue, rapide);
     if (r) return Response.json(r);
   } catch {
     /* Le moteur local est indisponible. */

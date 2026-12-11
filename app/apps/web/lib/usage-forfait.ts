@@ -10,10 +10,12 @@ import {
   type EtatUsage,
   type ForfaitId,
 } from './forfaits';
+import { adminDisponible, ajouterUsageForfait, lireUsageForfait } from './supabase-serveur';
 
 /**
  * Compteurs de session (5 h après le premier message) et de semaine (jour fixe par compte), en millièmes de
- * dollar de coût réel. Partagés par Upstash Redis s'il est configuré, sinon gardés en mémoire du serveur.
+ * dollar de coût réel. Gardés par Upstash Redis s'il est configuré, sinon dans Supabase (table usage_forfait,
+ * setup_usage_forfait_supabase.sql), sinon en mémoire du serveur (développement : remis à zéro au redémarrage).
  * La clé est hachée : ni l'identifiant du compte ni l'adresse ne sont stockés en clair.
  */
 
@@ -32,6 +34,8 @@ async function cles(cleAppelant: string, maintenant: number) {
   const h = await hacher(`${env('RATE_LIMIT_HASH_SECRET') || 'six-quotas'}:${cleAppelant}`);
   const semaine = semaineEnCours(decalageSemaine(h), maintenant);
   return {
+    hache: h,
+    indexSemaine: semaine.index,
     session: `six:usage:session:${h}`,
     semaine: `six:usage:semaine:${semaine.index}:${h}`,
     finSemaine: semaine.fin,
@@ -80,6 +84,10 @@ async function lire(cleAppelant: string, maintenant = Date.now()): Promise<Lectu
     const [d, s] = (r[0] as (string | null)[] | null) ?? [];
     if (d) session = { debut: Number(d), somme: Number(s) || 0 };
     semaine = Number(r[1] ?? 0) || 0;
+  } else if (adminDisponible()) {
+    const l = await lireUsageForfait(k.hache);
+    if (l?.session_debut) session = { debut: l.session_debut, somme: l.session_somme };
+    semaine = l && l.semaine_index === k.indexSemaine ? l.semaine_somme : 0;
   } else {
     session = sessions.get(k.session) ?? null;
     semaine = semaines.get(k.semaine) ?? 0;
@@ -111,6 +119,16 @@ export async function consommer(
       ],
     ]);
     if (r) return;
+    if (adminDisponible()) {
+      await ajouterUsageForfait({
+        cle: k.hache,
+        maintenant,
+        cout: Math.round(cout * 1000) / 1000,
+        sessionMs: SESSION_MS,
+        semaine: k.indexSemaine,
+      });
+      return;
+    }
     const s = sessions.get(k.session);
     sessions.set(
       k.session,
