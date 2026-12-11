@@ -154,13 +154,12 @@ autorisations) et une désinstallation l'effacerait.
 
 ## Ce que l'app Electron (le .exe « Six ») a et que l'app Windows n'a pas encore (relevé du 10/12)
 
-Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`), pièces SolidWorks par code (`Cao.cs`, même `executer-cao.ps1`), menu des espaces avec icône, rôle et coche (`Barre.cs`), travail en arrière-plan des discussions du téléphone (`TravailArrierePlan.cs`), lueur sur les bords de l'écran pendant que Six pilote l'ordinateur (`Lueur.cs`), afficheur Word / Excel / PowerPoint du navigateur (`Navigateur.cs`, `MontrerDocumentAsync`), barre de saisie posée par-dessus le site (`NavigateurFlottant.cs`, mêmes `flottant.html/js/css` ; sous Windows un panneau opaque compact découpé à son rectangle, car WinUI ne laisse pas voir une WebView2 à travers une autre).
+Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`), pièces SolidWorks par code (`Cao.cs`, même `executer-cao.ps1`), menu des espaces avec icône, rôle et coche (`Barre.cs`), travail en arrière-plan des discussions du téléphone (`TravailArrierePlan.cs`), lueur sur les bords de l'écran pendant que Six pilote l'ordinateur (`Lueur.cs`), afficheur Word / Excel / PowerPoint du navigateur (`Navigateur.cs`, `MontrerDocumentAsync`), barre de saisie posée par-dessus le site (`NavigateurFlottant.cs`, mêmes `flottant.html/js/css` ; sous Windows un panneau opaque compact découpé à son rectangle, car WinUI ne laisse pas voir une WebView2 à travers une autre), moteur d'agent sur l'ordinateur (`AgentLocal.cs` et `windows/agent/hote-agent.cjs` : le même `agent.cjs` dans un processus Node lié à Six ; Node et le SDK figé par `windows/agent/package-lock.json` sont ajoutés à l'installateur par `windows.yml`, environ 440 Mo avant compression, comme l'installateur Electron).
 
 Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 
 | Fonction de l'app Electron | Fichiers Electron | Effet de l'absence dans l'app Windows |
 |---|---|---|
-| Agent local (Claude Agent SDK sur l'ordinateur, cerveau en ligne par `/api/relais-agent`) | `agent.cjs` (`agent`) | Cosinus travaille par le serveur et le pont de l'espace local, pas par le moteur local |
 | Plusieurs comptes (profils) | `profils.cjs` (`profils`) | rien à rattraper pour l'instant : dans l'app Electron aussi, les profils restent coupés (drapeau `--six-profils-v1`) |
 | Bulle d'aide de la barre | `bulle.html` | les boutons de la barre ont l'info-bulle de Windows ; la pastille et la lueur sont là (`Pastille.cs`, `Lueur.cs`) |
 

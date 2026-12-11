@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => _terminaux.Dispose();
         Closed += (_, _) => FermerTravailleurs();
         Closed += (_, _) => Voix.Arreter();
+        Closed += (_, _) => FermerMoteur();
         // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
         Closed += (_, _) => MisesAJour.InstallerALaFermeture();
@@ -195,6 +196,8 @@ public sealed partial class MainWindow : Window
                 return await _fichiers.OuvrirVSCodeAsync();
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
+            case "agent":
+                return await AgentAsync(args);
             case "travail-arriere-plan":
                 return TravailArrierePlan(Texte(args, "chemin"));
             case "accord-recu":

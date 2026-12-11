@@ -14,6 +14,8 @@ on:
     paths:
       - 'windows/**'
       - 'app/apps/bureau/ordinateur-windows.ps1'
+      - 'app/apps/bureau/agent.cjs'
+      - 'app/apps/bureau/flottant.*'
       - 'app/apps/web/scripts/interface-bureau*'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
@@ -86,6 +88,18 @@ jobs:
           # l'ancien module PowerShell en secours).
           test -f publier/Six.pri && test -f publier/six-pilote.exe && test -f publier/ordinateur-windows.ps1 && test -f publier/Six.exe
           test -f publier/interface/index.html && test -f publier/interface/version-interface.json
+
+      # Moteur d'agent sur l'ordinateur (AgentLocal.cs) : Node (celui installé ci-dessus, version officielle) et les
+      # dépendances figées de windows/agent (SDK de Claude pour Windows x64), comme dans l'installateur Electron.
+      - name: Moteur d'agent (Node et SDK)
+        shell: bash
+        run: |
+          cp "$(command -v node)" publier/agent/node.exe
+          npm ci --omit=dev --no-audit --no-fund --prefix windows/agent
+          cp -r windows/agent/node_modules publier/agent/node_modules
+          test -f publier/agent/hote-agent.cjs && test -f publier/agent/agent.cjs
+          test -f publier/agent/node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/claude.exe
+          publier/agent/node.exe --check publier/agent/hote-agent.cjs
 
       # Versions déjà publiées : l'installateur de mise à jour n'envoie que la différence (delta).
       - name: Versions précédentes

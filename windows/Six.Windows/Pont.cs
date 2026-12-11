@@ -101,6 +101,16 @@ public sealed class Pont
                   premierPlan: () => appeler('premier-plan'),
                 }),
                 reglages: (commande) => appeler('reglages', commande),
+                /** Moteur d'agent sur l'ordinateur (AgentLocal.cs, même agent.cjs qu'Electron) ; sans moteur : disponible = non. */
+                agent: Object.freeze({
+                  disponible: () => appeler('agent', { action: 'disponible' }).catch(() => ({ ok: false })),
+                  lancer: (demande) =>
+                    appeler('agent', { ...(demande && typeof demande === 'object' ? demande : {}), action: 'lancer' }).catch(
+                      (e) => ({ ok: false, erreur: e instanceof Error ? e.message : String(e) }),
+                    ),
+                  arreter: (id) => appeler('agent', { action: 'arreter', id: String(id) }).catch(() => ({ ok: false })),
+                  surEvenement: (rappel) => ecouter('agent', rappel),
+                }),
                 /** Contrôle de l'ordinateur par l'agent de Six (Ordinateur.cs) : { ok, resultat } ou { ok: false, erreur }. */
                 ordinateur: Object.freeze({
                   piloter: (commande) =>
