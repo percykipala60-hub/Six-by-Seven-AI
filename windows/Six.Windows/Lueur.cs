@@ -1,0 +1,84 @@
+using System.Runtime.InteropServices;
+
+namespace Six.Windows;
+
+/// <summary>
+/// Lueur de la couleur de Six sur les bords de l'écran principal pendant que Six pilote l'ordinateur, comme
+/// lueur.html de l'app Electron : des bandes fines toujours au-dessus, qui laissent passer tous les clics, ne prennent
+/// jamais le focus et n'apparaissent pas dans les captures d'écran (Six ne se voit pas lui-même).
+/// Trois bandes par bord, de plus en plus larges et transparentes, pour un dégradé simple.
+/// </summary>
+internal sealed class Lueur
+{
+    private static readonly (int Epaisseur, byte Alpha)[] Couches = [(3, 150), (8, 70), (16, 30)];
+    private const uint Couleur = 0x00FE7C4D; // #4d7cfe en COLORREF (0x00BBGGRR)
+    private static readonly WndProc Procedure = DefWindowProc;
+    private static bool _classe;
+    private readonly List<nint> _bandes = new();
+
+    public void Montrer()
+    {
+        if (_bandes.Count > 0) return;
+        var instance = GetModuleHandle(null);
+        if (!_classe)
+        {
+            var c = new WndClassEx
+            {
+                cbSize = (uint)Marshal.SizeOf<WndClassEx>(),
+                lpfnWndProc = Marshal.GetFunctionPointerForDelegate(Procedure),
+                hInstance = instance,
+                hbrBackground = CreateSolidBrush(Couleur),
+                lpszClassName = "SixLueur",
+            };
+            _classe = RegisterClassEx(ref c) != 0;
+        }
+        var l = GetSystemMetrics(0);
+        var h = GetSystemMetrics(1);
+        foreach (var (e, alpha) in Couches)
+        {
+            foreach (var (x, y, w, hh) in new[] { (0, 0, l, e), (0, h - e, l, e), (0, 0, e, h), (l - e, 0, e, h) })
+            {
+                var f = CreateWindowEx(
+                    0x80000 /* LAYERED */ | 0x20 /* TRANSPARENT */ | 0x8 /* TOPMOST */ | 0x80 /* TOOLWINDOW */ | 0x8000000 /* NOACTIVATE */,
+                    "SixLueur", "", 0x80000000 /* POPUP */, x, y, w, hh, 0, 0, instance, 0);
+                if (f == 0) continue;
+                SetLayeredWindowAttributes(f, 0, alpha, 2 /* LWA_ALPHA */);
+                SetWindowDisplayAffinity(f, 0x11 /* WDA_EXCLUDEFROMCAPTURE */);
+                ShowWindow(f, 4 /* SW_SHOWNOACTIVATE */);
+                _bandes.Add(f);
+            }
+        }
+    }
+
+    public void Cacher()
+    {
+        foreach (var f in _bandes) DestroyWindow(f);
+        _bandes.Clear();
+    }
+
+    private delegate nint WndProc(nint h, uint m, nint w, nint l);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WndClassEx
+    {
+        public uint cbSize, style;
+        public nint lpfnWndProc;
+        public int cbClsExtra, cbWndExtra;
+        public nint hInstance, hIcon, hCursor, hbrBackground;
+        public string? lpszMenuName;
+        public string lpszClassName;
+        public nint hIconSm;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WndClassEx c);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint CreateWindowEx(uint ex, string classe, string nom, uint style, int x, int y, int l, int h, nint parent, nint menu, nint instance, nint param);
+    [DllImport("user32.dll")] private static extern nint DefWindowProc(nint h, uint m, nint w, nint l);
+    [DllImport("user32.dll")] private static extern bool DestroyWindow(nint h);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint h, int c);
+    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(nint h, uint cle, byte alpha, uint drapeaux);
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(nint h, uint affinite);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int i);
+    [DllImport("gdi32.dll")] private static extern nint CreateSolidBrush(uint couleur);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? nom);
+}

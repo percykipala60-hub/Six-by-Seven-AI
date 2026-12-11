@@ -110,6 +110,9 @@ public sealed partial class EspaceLocal
         lock (_verrou) return _autorises.Contains(Cle(dossier));
     }
 
+    /// <summary>Dossier de travail permis (déjà autorisé, ou accordé maintenant par la personne), comme espaceLocal.racine.</summary>
+    public Task<string?> RacinePermiseAsync(string? d) => RacineAsync(d);
+
     private async Task<string?> RacineAsync(string? d)
     {
         if (string.IsNullOrEmpty(d))

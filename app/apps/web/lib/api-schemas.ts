@@ -113,7 +113,7 @@ export const ChatBodySchema = z.object({
    */
   ordinateurGestes: z.boolean().optional(),
   /**
-   * L'app construit elle-même les pièces SolidWorks par code (app Electron, cao.cjs). Sinon (Six pour Windows) :
+   * L'app construit elle-même les pièces SolidWorks par code (app Electron, cao.cjs ; Six pour Windows, Cao.cs). Sinon :
    * pas d'outil « pièce », Six ouvre et utilise SolidWorks avec le contrôle de l'ordinateur, comme toute application.
    */
   cao: z.boolean().optional(),

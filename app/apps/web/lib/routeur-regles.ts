@@ -98,6 +98,26 @@ export function classer(question: string): Specialite {
   return 'conversation';
 }
 
+/** Chercher, se renseigner, vérifier, citer des sources : demandé en toutes lettres. */
+const RECHERCHE_DEMANDEE =
+  /(?<![\wÀ-ÿ])(cherche[rz]?|recherche[rz]?|renseigne[- ]toi|informe[- ]toi|trouve[- ]moi|fais une recherche|v[ée]rifie (?:sur|en ligne|sur internet)|sources?|r[ée]f[ée]rences?|sur internet|sur le web|en ligne|google|wikip[ée]dia|recherche approfondie|recherche pouss[ée]e)(?![\wÀ-ÿ])/i;
+/** Ce qui change avec le temps : un modèle seul répondrait de mémoire, souvent périmée. */
+const INFO_RECENTE =
+  /(?<![\wÀ-ÿ])(actualit[ée]s?|nouvelles|derni[eè]re?s? (?:nouvelles|infos?|informations|version|mise à jour|sortie|r[ée]sultats?)|r[ée]cent(?:e|es|s)?|r[ée]cemment|aujourd['’]hui|hier|cette semaine|ce mois-ci|cette ann[ée]e|en ce moment|actuellement|actuel(?:le)?|20(?:2[4-9]|3\d)|m[ée]t[ée]o|cours (?:du|de l['’]|de la|des)|bourse|taux de change|prix|tarifs?|co[uû]te|combien co[uû]te|score|r[ée]sultats? (?:du|des|de l['’]) (?:match|[ée]lection|bac)|[ée]lections?|qui a gagn[ée]|date de sortie|sorti(?:e)? quand|horaires?|ouvert le|meilleur(?:e|s|es)? [\wÀ-ÿ]+ (?:de |en |pour )?20\d\d|comparatif|compar(?:e|er|aison) (?:les|des|entre)|avis (?:sur|clients?)|versus|\bvs\.?)(?![\wÀ-ÿ])/i;
+/** Créer un site ou une page (style de site) : ce n'est pas une recherche. */
+const CREER_SITE =
+  /(?<![\wÀ-ÿ])(cr[ée]e|fais|fait|construis|g[ée]n[èe]re|code)[- ](?:moi )?(?:un|une|le|la|mon|ma) (?:site|page|landing)/i;
+
+/**
+ * La réponse demande de s'informer sur internet (recherche demandée, information récente ou qui change, sources à
+ * citer) : Six cherche et lit des pages avant de répondre, et cite ses sources, sur toutes les versions de l'app.
+ */
+export function demandeRecherche(question: string): boolean {
+  const q = question.trim();
+  if (q.length < 6 || CREER_SITE.test(q)) return false;
+  return RECHERCHE_DEMANDEE.test(q) || INFO_RECENTE.test(q);
+}
+
 /** Rapport demandé sans format : un document Word, envoyé dans la discussion. « Va sur Word… » = l'ordinateur. */
 export function formatsParDefaut(
   question: string,

@@ -141,6 +141,8 @@ import {
 } from '@/lib/api-schemas';
 import { detecterOrdre } from '@/lib/seven-ordres';
 import type { ChatMessage, ChatResult, PieceAffichee, UsageJetons } from '@/lib/types';
+import { lierCitations, type SourceWeb } from '@/lib/agent/sources-web';
+import { SourcesWeb } from './SourcesWeb';
 import {
   ICONE_PIECE,
   IMAGES_MAX,
@@ -933,6 +935,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             taches?: { texte: string; faite: boolean }[];
             plan?: { texte: string; faite: boolean }[];
             nonRecus?: string[];
+            sources?: SourceWeb[];
           };
           if (o.type === 'plan' && Array.isArray(o.taches)) {
             setPlanEnCours(o.taches);
@@ -1011,6 +1014,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               fichiers: o.fichiers,
               cloudFichiers: o.cloudFichiers,
               plan: o.plan,
+              sources: o.sources,
             };
         }
       }
@@ -1834,6 +1838,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ...(data.fichiers?.length ? { fichiers: data.fichiers } : {}),
         ...(data.cloudFichiers ? { cloudFichiers: data.cloudFichiers } : {}),
         ...(data.lieux?.length ? { lieux: data.lieux } : {}),
+        ...(data.sources?.length ? { sources: data.sources } : {}),
         ...(data.plan?.length ? { plan: data.plan } : {}),
       };
       // Un fichier vient d'être enregistré par l'agent : l'onglet Fichiers se met à jour.
@@ -3113,9 +3118,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 ) : (
                   <div className="seven-bulle">
                     {i === animee && m.role === 'assistant' ? (
-                      <TexteProgressif texte={texte} onPas={suivreFin} />
+                      <TexteProgressif texte={lierCitations(texte, m.sources)} onPas={suivreFin} />
                     ) : m.role === 'assistant' ? (
-                      <TexteMis texte={texte} />
+                      <TexteMis texte={lierCitations(texte, m.sources)} />
                     ) : (
                       texte
                     )}
@@ -3207,6 +3212,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 )}
                 {m.role === 'assistant' && m.lieux && m.lieux.length > 0 && (
                   <CarteLieux lieux={m.lieux} />
+                )}
+                {m.role === 'assistant' && m.sources && m.sources.length > 0 && (
+                  <SourcesWeb sources={m.sources} />
                 )}
               </div>
             </Fragment>

@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private ArretUrgence? _arretUrgence;
     private Pont? _pont;
     private readonly Terminaux _terminaux;
+    private Navigateur? _navigateur;
 
     public MainWindow()
     {
@@ -46,10 +47,13 @@ public sealed partial class MainWindow : Window
         // Terminal de Cosinus (Terminal.cs) : la sortie de chaque shell part vers la page.
         _terminaux = new Terminaux(e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("terminal", e)));
         Closed += (_, _) => _terminaux.Dispose();
+        Closed += (_, _) => FermerTravailleurs();
         Closed += (_, _) => Voix.Arreter();
+        Closed += (_, _) => FermerMoteur();
         // Mises à jour (MisesAJour.cs) : regardées un peu après le lancement, installées à la fermeture.
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => MisesAJour.VerifierAsync()).Unwrap();
         Closed += (_, _) => MisesAJour.InstallerALaFermeture();
+        MisesAJour.Change += e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("mise-a-jour", e));
 
         // Contrôle de l'ordinateur par Six (Ordinateur.cs) : pastille pendant qu'il pilote, arrêt d'urgence partout.
         _ordinateur = new Ordinateur(Path.Combine(EtatFenetre.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);
@@ -78,7 +82,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Title = "Six";
 
         PlacerFenetre();
-        AppWindow.Closing += (_, _) => RetenirFenetre();
+        // Fermer la fenêtre la cache : Six reste près de l'horloge (ArrierePlan.cs, IconeNotification.cs).
+        PreparerArrierePlan();
+        Closed += (_, _) => RelancerSiDemande(); // en dernier : après tous les autres gestes de fermeture
 
         _ = DemarrerAsync();
     }
@@ -140,6 +146,14 @@ public sealed partial class MainWindow : Window
                 CoreWebView2WebResourceRequestSourceKinds.All);
             c.WebResourceRequested += SurRequeteInterface;
         }
+        // Navigateur de Cosinus et du Chat (Navigateur.cs) : même moteur, un profil séparé par discussion.
+        _navigateur = new Navigateur(
+            CalqueNavigateur,
+            Vue,
+            WinRT.Interop.WindowNative.GetWindowHandle(this),
+            () => Vue.CoreWebView2?.Environment,
+            (type, donnees) => _pont?.Envoyer(type, donnees),
+            ConfirmerAsync);
         _pont = new Pont(c, _app, ExecuterAsync);
         await _pont.InstallerAsync();
 
@@ -182,6 +196,26 @@ public sealed partial class MainWindow : Window
                 return await _fichiers.OuvrirVSCodeAsync();
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
+            case "agent":
+                return await AgentAsync(args);
+            case "travail-arriere-plan":
+                return TravailArrierePlan(Texte(args, "chemin"));
+            case "accord-recu":
+            case "accord-reponse":
+                return RecevoirAccord(commande, args);
+            case "mise-a-jour":
+                switch (Texte(args, "action"))
+                {
+                    case "telecharger":
+                        _ = MisesAJour.TelechargerAsync();
+                        return MisesAJour.EtatPage();
+                    case "installer":
+                        return MisesAJour.InstallerMaintenant();
+                    default:
+                        return MisesAJour.EtatPage();
+                }
+            case "navigateur":
+                return _navigateur is null ? false : await _navigateur.PiloterAsync(args);
             default:
                 throw new InvalidOperationException("Commande inconnue de l'app Windows.");
         }
@@ -260,6 +294,7 @@ public sealed partial class MainWindow : Window
         try
         {
             RamenerDevant();
+            if (await AccordDansConversationAsync(d) is { } reponse) return reponse;
             var choix = "non";
             var cadre = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 10 };
             cadre.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = d.Texte, TextWrapping = TextWrapping.Wrap });
@@ -369,6 +404,37 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Question oui / non du navigateur (effacer ses données) : « Annuler » a le clavier, seul un clic sur « Effacer » vaut oui.</summary>
+    private async Task<bool> ConfirmerAsync(string titre, string texte)
+    {
+        await _uneQuestion.WaitAsync();
+        try
+        {
+            var oui = false;
+            var question = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = titre,
+                Content = texte,
+                PrimaryButtonText = "Effacer",
+                CloseButtonText = "Annuler",
+                DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
+            };
+            question.PrimaryButtonClick += (_, _) => oui = true;
+            question.Opened += (_, _) =>
+            {
+                if (Trouver(question, "CloseButton") is Microsoft.UI.Xaml.Controls.Control annuler)
+                    annuler.Focus(FocusState.Programmatic);
+            };
+            var r = await question.ShowAsync();
+            return oui && r == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
+        }
+        finally
+        {
+            _uneQuestion.Release();
+        }
+    }
+
     /// <summary>Lien six:// reçu de Windows (deuxième lancement de l'app par le navigateur).</summary>
     public void RecevoirLien(string? lien)
     {
@@ -381,6 +447,8 @@ public sealed partial class MainWindow : Window
         switch (Navigation.Decider(e.Uri, _app))
         {
             case Navigation.Decision.Autoriser:
+                // Nouvelle page de Six : le navigateur se cache jusqu'à ce que le volet le replace.
+                _navigateur?.Cacher();
                 return;
             case Navigation.Decision.NavigateurExterne:
                 e.Cancel = true;
@@ -472,6 +540,7 @@ public sealed partial class MainWindow : Window
         Chargement.IsActive = false;
         Chargement.Visibility = Visibility.Collapsed;
         Vue.Visibility = Visibility.Collapsed;
+        _navigateur?.Cacher();
         ErreurTitre.Text = titre;
         ErreurTexte.Text = texte;
         ErreurBouton.Visibility = peutReessayer ? Visibility.Visible : Visibility.Collapsed;
@@ -505,6 +574,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Deuxième lancement de l'app : cette fenêtre revient devant (et sort de la barre des tâches).</summary>
     public void RamenerDevant()
     {
+        if (!AppWindow.IsVisible) AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
         SetForegroundWindow(Win32Interop.GetWindowFromWindowId(AppWindow.Id));

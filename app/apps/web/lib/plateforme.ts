@@ -2,8 +2,8 @@
  * Sur quelle plateforme tourne l'app : une seule app (apps/web) sert partout, emballée différemment.
  * - « bureau » : app pour ordinateur, qui ajoute window.sixBureau. Deux apps, jumelles pour la personne :
  *   l'app Electron (apps/bureau) et Six pour Windows (windows/, native, sixBureau.app === 'windows'). Toutes deux ont
- *   les environnements (dossiers de l'ordinateur), les fichiers, le terminal, VS Code, la dictée locale et le
- *   pilotage de l'ordinateur. Ce que l'une n'a pas encore se détecte par la fonction elle-même (navigateurIntegre(),
+ *   les environnements (dossiers de l'ordinateur), les fichiers, le terminal, VS Code, la dictée locale, le
+ *   pilotage de l'ordinateur et le navigateur intégré. Ce que l'une n'a pas encore se détecte par la fonction elle-même (navigateurIntegre(),
  *   terminalDisponible()…), jamais par « Electron ou pas » ;
  * - « ios » / « android » : apps téléphone Capacitor (apps/web/ios, apps/web/android) : pas de navigateur intégré,
  *   ni terminal, ni dossiers de l'ordinateur ;
@@ -93,11 +93,13 @@ export function navigateurIntegre(): boolean {
 }
 
 /**
- * L'app construit les pièces SolidWorks par code (cao.cjs de l'app Electron). Six pour Windows ne le fait pas :
- * là, Six utilise SolidWorks avec le contrôle de l'ordinateur, comme n'importe quelle application.
+ * L'app construit les pièces SolidWorks par code (cao.cjs de l'app Electron, Cao.cs de Six pour Windows, qui le
+ * signale par sixBureau.cao). Une app Windows plus ancienne ne le fait pas : là, Six utilise SolidWorks avec le
+ * contrôle de l'ordinateur, comme n'importe quelle application.
  */
 export function caoIntegree(): boolean {
-  return estElectron();
+  const pont = pontOrdinateur() as { cao?: unknown } | undefined;
+  return estElectron() || pont?.cao === true;
 }
 
 /** Six pour Windows (application native, windows/). */

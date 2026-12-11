@@ -196,7 +196,7 @@ export function BoutonsVolet({
     <div className="volet-boutons outils-volet" role="toolbar" aria-label="Outils">
       {ONGLETS.filter(
         (o) =>
-          // Sans navigateur (téléphone, site, Six pour Windows) : Fichiers, et le terminal s'il existe ici.
+          // Sans navigateur intégré (téléphone, site) : Fichiers, et le terminal s'il existe ici.
           (!sansNavigateur || o.id === 'fichiers' || o.id === 'terminal') &&
           (!seulement || seulement.includes(o.id)) &&
           // Le terminal n'existe que dans l'app de bureau, et seulement dans Cosinus.

@@ -30,6 +30,7 @@ import { specialitesPour } from './specialites';
 import { compacter, SEUIL_GRAND, seuilPetit, tailleContexte } from './compactage';
 import { cocherSuivante, creerPlan, resumePlan, type Tache } from './plan';
 import type { AppelOutil, ImageAgent, MessageAgent } from './types';
+import { creerRegistreSources, sourcesDeLaReponse, type SourceWeb } from './sources-web';
 import {
   CAPACITES_DEFAUT,
   consignesCapacites,
@@ -69,7 +70,22 @@ export type ResultatAgent = {
   actions: ActionAgent[];
   fichiers: string[];
   plan: Tache[];
+  /** Recherche sur internet : les sources citées dans la réponse ([n]), montrées en cartes sous la réponse. */
+  sources?: SourceWeb[];
 };
+
+/**
+ * Recherche poussée, comme un moteur de réponse (Perplexity) : plusieurs recherches, plusieurs pages lues en même
+ * temps, des faits croisés et chaque fait cité [n] avec le numéro donné par les outils.
+ */
+const CONSIGNE_RECHERCHE = (date: string) => `
+
+Recherche poussée (nous sommes le ${date}) : la réponse doit venir d'internet, pas de ta mémoire.
+1. Dans un même tour, lance 2 à 4 recherches chercher_web complémentaires (formulations différentes ; une en anglais si le sujet s'y prête ; l'année pour ce qui change vite).
+2. Puis, dans un même tour, lis avec lire_page 3 à 5 pages parmi les plus fiables et les plus récentes (sources officielles, presse reconnue, publications, sites spécialisés), de sites différents. Si une page ne répond pas, lis-en une autre.
+3. Croise les sources : si elles se contredisent ou si une information est ancienne, dis-le. Ne complète jamais avec ce que tu crois savoir.
+4. Réponds d'abord directement en une ou deux phrases, puis détaille (titres courts, listes, tableau pour une comparaison). Date ce qui change avec le temps.
+5. Chaque fait, chiffre ou date est suivi de sa citation [n], n étant le numéro de la source donné par les outils (ex. « 6 500 € [2][5] »). N'invente jamais un numéro ni une adresse, et n'écris pas de liste des sources à la fin : l'app les affiche.`;
 
 /** Outils du plan de travail (lib/agent/plan.ts), gérés par la boucle elle-même. */
 export const OUTILS_PLAN: OutilDef[] = [
@@ -314,6 +330,7 @@ export async function executerAgent({
   annulation,
   skill = 'auto',
   capacites = CAPACITES_DEFAUT,
+  recherche = false,
   arrivees,
   budget,
 }: {
@@ -338,12 +355,15 @@ export async function executerAgent({
   skill?: ChoixSkill;
   /** Réglages → Capacités : outils retirés et consignes ajoutées quand une capacité est coupée. */
   capacites?: Capacites;
+  /** Recherche poussée sur internet, sources citées [n] (CONSIGNE_RECHERCHE). */
+  recherche?: boolean;
 }): Promise<ResultatAgent> {
   capacites = normaliserCapacites(capacites);
   // Petit modèle local : béquilles gardées. Claude ou autre grand modèle : il décide seul, sans relances ni contrôles.
   const petit = modelePetit();
   const toursMax = petit ? TOURS_MAX : TOURS_MAX_GRAND;
   const retires = outilsRetires(capacites);
+  const rechercheActive = recherche && !retires.has('chercher_web');
   // Mode Plan (choisi sous la barre de saisie) : Six lit et prépare un plan, sans rien modifier ni lancer.
   if (reglagesCourants().conduite === 'plan') OUTILS_HORS_PLAN.forEach((n) => retires.add(n));
   // « Ne l'enregistre pas » : on retire l'outil d'enregistrement pour cette tâche, au lieu de compter sur le modèle
@@ -425,6 +445,15 @@ export async function executerAgent({
     (petit ? CONSIGNE_PLAN + CONSIGNE_RELAIS : CONSIGNE_PLAN_GRAND) +
     (retires.has('chercher_sources') || !petit ? '' : CONSIGNE_S_INFORMER) +
     consigneSouvenirs(souvenirs) +
+    (rechercheActive
+      ? CONSIGNE_RECHERCHE(
+          new Date().toLocaleDateString('fr-FR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }),
+        )
+      : '') +
     (ctxTache.ordinateur ? CONSIGNE_ORDINATEUR : '') +
     consignesCapacites(capacites) +
     consignesReglages() +
@@ -464,6 +493,15 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
   ];
   const etapes: string[] = [];
   const actions: ActionAgent[] = [];
+  // Sources web numérotées pour toute la tâche : l'agent cite [n], l'app montre les sources sous la réponse.
+  const registre = creerRegistreSources();
+  /**
+   * Recherches et lectures de pages par le serveur (pas dans le navigateur de l'app, que la personne regarde) : elles
+   * partent toutes en même temps, au lieu d'attendre l'une après l'autre.
+   */
+  const enParallele = (nom: string) =>
+    !ctxTache.navigateur &&
+    (nom === 'chercher_web' || nom === 'lire_page' || nom === 'chercher_sources');
   const noter = (nom: string, args: Record<string, unknown>, texte: string, resultat: string) => {
     const action = actionDe(nom, args, texte, resultat);
     actions.push(action);
@@ -524,20 +562,24 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       texte.trim().length > 80
     )
       await retenir(question, texte.trim(), [...new Set(lues)]);
+    const brute = site
+      ? ajouterPhotoRestaurant(texte.trim(), question)
+      : // La réponse garde sa mise en forme (gras, listes, tableaux) : l'app l'affiche
+        // (components/TexteMis.tsx). Seuls les titres de niveau 1 et 2, trop gros pour une réponse, deviennent du gras.
+        titresDiscrets(
+          petit
+            ? await verifierReponse({ question, reponse: texte, preuves, fichiers, premium })
+            : texte,
+        );
+    // Citations [n] vérifiées : seules celles qui renvoient à une vraie source restent.
+    const { reponse, sources } = sourcesDeLaReponse(brute, registre);
     return {
-      reponse: site
-        ? ajouterPhotoRestaurant(texte.trim(), question)
-        : // La réponse garde sa mise en forme (gras, listes, tableaux) : l'app l'affiche
-          // (components/TexteMis.tsx). Seuls les titres de niveau 1 et 2, trop gros pour une réponse, deviennent du gras.
-          titresDiscrets(
-            petit
-              ? await verifierReponse({ question, reponse: texte, preuves, fichiers, premium })
-              : texte,
-          ),
+      reponse,
       etapes,
       actions,
       fichiers,
       plan,
+      ...(sources.length ? { sources } : {}),
     };
   };
   let relance = false;
@@ -592,7 +634,10 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       const texte = libelleEtape(appel.nom, appel.args);
       etapes.push(texte);
       surEtape(texte);
-      const { resultat } = await executerOutil(appel.nom, appel.args, ctxTache);
+      const resultat = registre.numeroter(
+        appel.nom,
+        (await executerOutil(appel.nom, appel.args, ctxTache)).resultat,
+      );
       noter(appel.nom, appel.args, texte, resultat);
       preuves.push(`${appel.nom} : ${resultat}`);
       messages.push({ role: 'tool', id: appel.id, nom: appel.nom, content: resultat });
@@ -739,6 +784,12 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       actions.push(note);
       surAction?.(note);
     }
+    // Lancées d'avance, ensemble ; chacune est reprise à sa place dans la boucle ci-dessous (mêmes contrôles).
+    const davance = new Map<string, ReturnType<typeof executerOutil>>();
+    if (!petit)
+      for (const a of appels)
+        if (enParallele(a.nom) && outils.some((o) => o.nom === a.nom))
+          davance.set(a.id, executerOutil(a.nom, a.args, ctxTache));
     for (const a of appels) {
       const resultatPlan = outilPlan(a);
       if (resultatPlan !== null) {
@@ -768,13 +819,14 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       }
       // Pas plus de RECHERCHES_MAX recherches par tâche : au-delà, Six répond avec ce qu'il a (sinon il peut boucler).
       utilisations.set(a.nom, (utilisations.get(a.nom) ?? 0) + 1);
-      const { resultat, fichiers: crees } =
+      const { resultat: brut, fichiers: crees } =
         petit && a.nom === 'chercher_sources' && (utilisations.get(a.nom) ?? 0) > RECHERCHES_MAX
           ? {
               resultat: `Tu as déjà fait ${RECHERCHES_MAX} recherches : n'en fais plus. Réponds maintenant avec les sources déjà trouvées (dis ce qui manque s'il le faut).`,
               fichiers: undefined,
             }
-          : await executerOutil(a.nom, a.args, ctxTache);
+          : await (davance.get(a.id) ?? executerOutil(a.nom, a.args, ctxTache));
+      const resultat = registre.numeroter(a.nom, brut);
       if (crees) fichiers.push(...crees);
       noter(a.nom, a.args, texte, resultat);
       preuves.push(`${a.nom} : ${resultat}`);

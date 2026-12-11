@@ -16972,6 +16972,118 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
   background: color-mix(in srgb, var(--ink) 16%, transparent);
 }
 
+/* Recherche sur internet : citations [n] dans la réponse (TexteMis) et sources en cartes (components/SourcesWeb.tsx). */
+.tm a.tm-citation {
+  display: inline-block;
+  min-width: 1.35em;
+  margin: 0 1px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--muted);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+  text-decoration: none;
+  vertical-align: 0.18em;
+}
+.tm a.tm-citation:hover,
+.tm a.tm-citation:focus-visible {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  color: var(--ink);
+}
+.sources-web {
+  margin: 10px 0 12px;
+  max-width: 640px;
+}
+.sources-web-titre {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sources-web-titre span {
+  margin-left: 4px;
+  font-weight: 400;
+}
+.sources-web-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.source-web {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 74px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--bg));
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.source-web:hover,
+.source-web:focus-visible {
+  background: color-mix(in srgb, var(--ink) 7%, var(--bg));
+}
+.source-web-titre {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.source-web-site {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.source-web-initiale {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+.source-web-hote {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.source-web-n {
+  flex: none;
+  font-weight: 600;
+}
+.source-web-plus {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* Liste d'un plug-in connecté (fichiers Drive, dépôts…) : « Voir plus » / « Voir moins » (ConnecteurExterne). */
 .lien-voir-plus {
   display: block;

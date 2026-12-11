@@ -20,22 +20,27 @@ public sealed class Pont
     private readonly Uri _app;
     private readonly Func<string, JsonElement, Task<object?>> _executer;
 
-    public Pont(CoreWebView2 vue, Uri app, Func<string, JsonElement, Task<object?>> executer)
+    private readonly bool _travailleur;
+
+    /// <param name="travailleur">Page cachée qui traite une discussion du téléphone (TravailArrierePlan.cs).</param>
+    public Pont(CoreWebView2 vue, Uri app, Func<string, JsonElement, Task<object?>> executer, bool travailleur = false)
     {
         _vue = vue;
         _app = app;
         _executer = executer;
+        _travailleur = travailleur;
     }
 
     public async Task InstallerAsync()
     {
-        await _vue.AddScriptToExecuteOnDocumentCreatedAsync(Script(_app));
+        await _vue.AddScriptToExecuteOnDocumentCreatedAsync(Script(_app, _travailleur));
         _vue.WebMessageReceived += SurMessage;
     }
 
     /// <summary>Le script posé dans chaque page avant les siens. Exporté pour les tests.</summary>
-    public static string Script(Uri app)
+    public static string Script(Uri app, bool travailleur = false)
     {
+        var estTravailleur = travailleur ? "true" : "false";
         var origine = JsonSerializer.Serialize(app.GetLeftPart(UriPartial.Authority));
         var espace = JsonSerializer.Serialize(EspaceLocal.Adresse);
         return $$"""
@@ -74,6 +79,7 @@ public sealed class Pont
                   attentes.set(id, { resoudre, rejeter });
                   wv.postMessage({ canal: 'six', id, commande, args: args === undefined ? null : args });
                 });
+              const nav = (commande) => appeler('navigateur', commande);
               // Audio de la dictée : le message ne transporte que du JSON, donc du base64 (par morceaux, sans
               // dépasser la pile).
               const base64 = (octets) => {
@@ -84,6 +90,9 @@ public sealed class Pont
               };
               const pont = Object.freeze({
                 app: 'windows',
+                /** Discussion du téléphone traitée en arrière-plan (page cachée) ; « travailleur » : cette page en est une. */
+                travailArrierePlan: (chemin) => appeler('travail-arriere-plan', { chemin: String(chemin) }),
+                travailleur: {{estTravailleur}},
                 version: 2,
                 /** Espace de travail local, servi par l'app (EspaceLocal.cs). */
                 espaceLocal: {{espace}},
@@ -92,6 +101,16 @@ public sealed class Pont
                   premierPlan: () => appeler('premier-plan'),
                 }),
                 reglages: (commande) => appeler('reglages', commande),
+                /** Moteur d'agent sur l'ordinateur (AgentLocal.cs, même agent.cjs qu'Electron) ; sans moteur : disponible = non. */
+                agent: Object.freeze({
+                  disponible: () => appeler('agent', { action: 'disponible' }).catch(() => ({ ok: false })),
+                  lancer: (demande) =>
+                    appeler('agent', { ...(demande && typeof demande === 'object' ? demande : {}), action: 'lancer' }).catch(
+                      (e) => ({ ok: false, erreur: e instanceof Error ? e.message : String(e) }),
+                    ),
+                  arreter: (id) => appeler('agent', { action: 'arreter', id: String(id) }).catch(() => ({ ok: false })),
+                  surEvenement: (rappel) => ecouter('agent', rappel),
+                }),
                 /** Contrôle de l'ordinateur par l'agent de Six (Ordinateur.cs) : { ok, resultat } ou { ok: false, erreur }. */
                 ordinateur: Object.freeze({
                   piloter: (commande) =>
@@ -112,6 +131,21 @@ public sealed class Pont
                       : Promise.resolve(null),
                 }),
                 /** Terminal de Cosinus (Terminal.cs, portage de terminal.cjs) : PowerShell dans le dossier de la discussion. */
+                /** L'app construit les pièces SolidWorks par code (Cao.cs) : la page propose l'outil « pièce ». */
+                cao: true,
+                /** Demandes d'accord affichées dans la conversation (AccordConversation.cs, AccordBureau.tsx). */
+                accord: Object.freeze({
+                  surDemande: (rappel) => ecouter('accord-conversation', rappel),
+                  recu: (id) => appeler('accord-recu', { id: Number(id) }),
+                  repondre: (id, choix) => appeler('accord-reponse', { id: Number(id), choix: String(choix) }),
+                }),
+                /** Mises à jour de l'app (MisesAJour.cs) : bouton du volet (MiseAJourBureau.tsx). */
+                miseAJour: Object.freeze({
+                  etat: () => appeler('mise-a-jour', { action: 'etat' }),
+                  telecharger: () => appeler('mise-a-jour', { action: 'telecharger' }),
+                  installer: () => appeler('mise-a-jour', { action: 'installer' }),
+                  surEtat: (rappel) => ecouter('mise-a-jour', rappel),
+                }),
                 terminal: Object.freeze({
                   piloter: (commande) =>
                     appeler('terminal', commande).then(
@@ -120,6 +154,56 @@ public sealed class Pont
                     ),
                   surEvenement: (rappel) => ecouter('terminal', rappel),
                   surSix: (rappel) => ecouter('terminal-six', rappel),
+                }),
+                /** Navigateur de Cosinus et du Chat (Navigateur.cs, portage de navigateur.cjs) : onglets sur la zone du volet. */
+                navigateur: Object.freeze({
+                  contexte: (contexte) => nav({ action: 'contexte', contexte }),
+                  adopter: (de, vers) => nav({ action: 'contexte-adopter', de, vers }),
+                  afficher: (bornes) => nav({ action: 'afficher', bornes }),
+                  cacher: () => nav({ action: 'cacher' }),
+                  capture: () => nav({ action: 'capture' }),
+                  selectionner: () => nav({ action: 'selectionner' }),
+                  finSelection: () => nav({ action: 'selection-fin' }),
+                  ouvrir: (url) => nav({ action: 'ouvrir', url: String(url) }),
+                  retour: () => nav({ action: 'retour' }),
+                  avant: () => nav({ action: 'avant' }),
+                  recharger: () => nav({ action: 'recharger' }),
+                  etat: () => nav({ action: 'etat' }),
+                  nouvelOnglet: (url) => nav({ action: 'onglet-nouveau', url: url === undefined ? undefined : String(url) }),
+                  choisirOnglet: (id) => nav({ action: 'onglet-choisir', id: Number(id) }),
+                  fermerOnglet: (id) => nav({ action: 'onglet-fermer', id: Number(id) }),
+                  rechercher: (texte, options) =>
+                    nav({ action: 'rechercher', texte: String(texte), suite: options?.suite === true, precedent: options?.precedent === true }),
+                  arreterRecherche: () => nav({ action: 'arreter-recherche' }),
+                  zoom: (sens) => nav({ action: 'zoom', sens: Number(sens) }),
+                  ouvrirFichier: () => nav({ action: 'ouvrir-fichier' }),
+                  menu: (x, y) => nav({ action: 'menu', x: Number(x), y: Number(y) }),
+                  agent: (geste) => nav({ ...(geste && typeof geste === 'object' ? geste : {}), action: 'agent' }),
+                  surOnglets: (rappel) => ecouter('navigateur-onglets', rappel),
+                  // Document Word / Excel / PowerPoint : octets reçus en base64, rendus en Uint8Array (comme Electron).
+                  surCommande: (rappel) => ecouter('navigateur-commande', (c) => {
+                    if (c && typeof c.donnees64 === 'string') {
+                      const brut = atob(c.donnees64);
+                      const octets = new Uint8Array(brut.length);
+                      for (let i = 0; i < brut.length; i++) octets[i] = brut.charCodeAt(i);
+                      c = { type: c.type, nom: c.nom, donnees: octets };
+                    }
+                    rappel(c);
+                  }),
+                  surRecherche: (rappel) => ecouter('navigateur-recherche', rappel),
+                  // Barre de saisie posée par-dessus le site (NavigateurFlottant.cs), comme la couche flottant.html d'Electron.
+                  flottant: (bornes, etat) => nav({ action: 'flottant', bornes, etat }),
+                  cacherFlottant: () => nav({ action: 'flottant-cacher' }),
+                  surFlottant: (rappel) => ecouter('navigateur-flottant', (m) => {
+                    if (m && typeof m.donnees64 === 'string') {
+                      const brut = atob(m.donnees64);
+                      const octets = new Uint8Array(brut.length);
+                      for (let i = 0; i < brut.length; i++) octets[i] = brut.charCodeAt(i);
+                      m = { type: m.type, nom: m.nom, mime: m.mime, donnees: octets };
+                    }
+                    rappel(m);
+                  }),
+                  surEtat: (rappel) => ecouter('navigateur-etat', rappel),
                 }),
                 /** Dossier de la discussion ouvert dans Visual Studio Code (bouton VS Code de la barre). */
                 ouvrirVSCode: () =>

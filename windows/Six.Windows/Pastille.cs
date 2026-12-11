@@ -23,6 +23,8 @@ public sealed class Pastille
     private Window? _fenetre;
     private TextBlock? _etape;
     private Button? _bouton;
+    /// <summary>Lueur sur les bords de l'écran, affichée avec la pastille (Lueur.cs).</summary>
+    private readonly Lueur _lueur = new();
 
     public Pastille(DispatcherQueue file, Action arreter)
     {
@@ -79,6 +81,7 @@ public sealed class Pastille
 
     private void Ouvrir()
     {
+        _lueur.Montrer();
         var titre = new TextBlock { Text = "Six utilise votre ordinateur", FontWeight = FontWeights.SemiBold, FontSize = 14 };
         _etape = new TextBlock { Text = "Ctrl + Alt + Échap pour l'arrêter", FontSize = 12, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
         _bouton = new Button { Content = "Arrêter", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
@@ -135,6 +138,7 @@ public sealed class Pastille
     public void Fermer()
     {
         _minuterie.Stop();
+        _lueur.Cacher();
         var f = _fenetre;
         _fenetre = null;
         _etape = null;
