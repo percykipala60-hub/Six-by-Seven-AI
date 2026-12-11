@@ -181,6 +181,18 @@ public sealed class Pont
                     rappel(c);
                   }),
                   surRecherche: (rappel) => ecouter('navigateur-recherche', rappel),
+                  // Barre de saisie posée par-dessus le site (NavigateurFlottant.cs), comme la couche flottant.html d'Electron.
+                  flottant: (bornes, etat) => nav({ action: 'flottant', bornes, etat }),
+                  cacherFlottant: () => nav({ action: 'flottant-cacher' }),
+                  surFlottant: (rappel) => ecouter('navigateur-flottant', (m) => {
+                    if (m && typeof m.donnees64 === 'string') {
+                      const brut = atob(m.donnees64);
+                      const octets = new Uint8Array(brut.length);
+                      for (let i = 0; i < brut.length; i++) octets[i] = brut.charCodeAt(i);
+                      m = { type: m.type, nom: m.nom, mime: m.mime, donnees: octets };
+                    }
+                    rappel(m);
+                  }),
                   surEtat: (rappel) => ecouter('navigateur-etat', rappel),
                 }),
                 /** Dossier de la discussion ouvert dans Visual Studio Code (bouton VS Code de la barre). */

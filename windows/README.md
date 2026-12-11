@@ -148,19 +148,18 @@ autorisations) et une désinstallation l'effacerait.
 ## Suite prévue
 
 1. ~~Compléter le pont : chemin des fichiers joints, dictée locale, fichiers et dossiers, espace de travail local~~ (fait).
-2. ~~Navigateur intégré de Cosinus et du Chat~~ (fait, `Navigateur.cs` : WebView2 posées sur la zone du volet, un profil par discussion) ; restent la barre de saisie flottante et l'afficheur Word / Excel.
+2. ~~Navigateur intégré de Cosinus et du Chat~~ (fait, `Navigateur.cs` : WebView2 posées sur la zone du volet, un profil par discussion) ; barre de saisie flottante et afficheur Word / Excel faits aussi.
 3. ~~Pilotage de l'ordinateur~~ (fait) ; ~~terminal de Cosinus~~ (fait, `Terminal.cs`) ; ~~construction SolidWorks~~ (fait, `Cao.cs`).
 4. ~~Installateur et mises à jour~~ (fait, Velopack) ; reste la signature de code (certificat) pour SmartScreen.
 
 ## Ce que l'app Electron (le .exe « Six ») a et que l'app Windows n'a pas encore (relevé du 10/12)
 
-Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`), pièces SolidWorks par code (`Cao.cs`, même `executer-cao.ps1`), menu des espaces avec icône, rôle et coche (`Barre.cs`), travail en arrière-plan des discussions du téléphone (`TravailArrierePlan.cs`), lueur sur les bords de l'écran pendant que Six pilote l'ordinateur (`Lueur.cs`), afficheur Word / Excel / PowerPoint du navigateur (`Navigateur.cs`, `MontrerDocumentAsync`).
+Depuis rattrapé : navigateur intégré (`Navigateur.cs`), mises à jour pilotées par la page (`MisesAJour.cs`), icône près de l'horloge et Six qui reste ouvert quand on ferme sa fenêtre (`IconeNotification.cs`, `ArrierePlan.cs`), accord dans la conversation (`AccordConversation.cs`), pièces SolidWorks par code (`Cao.cs`, même `executer-cao.ps1`), menu des espaces avec icône, rôle et coche (`Barre.cs`), travail en arrière-plan des discussions du téléphone (`TravailArrierePlan.cs`), lueur sur les bords de l'écran pendant que Six pilote l'ordinateur (`Lueur.cs`), afficheur Word / Excel / PowerPoint du navigateur (`Navigateur.cs`, `MontrerDocumentAsync`), barre de saisie posée par-dessus le site (`NavigateurFlottant.cs`, mêmes `flottant.html/js/css` ; sous Windows un panneau opaque compact découpé à son rectangle, car WinUI ne laisse pas voir une WebView2 à travers une autre).
 
 Comparaison de `app/apps/bureau` (preload.cjs, main.cjs) avec ce dossier :
 
 | Fonction de l'app Electron | Fichiers Electron | Effet de l'absence dans l'app Windows |
 |---|---|---|
-| Barre de saisie flottante par-dessus le site | `navigateur.cjs` (`flottant`) | la barre de saisie reste sous le site, dans le volet |
 | Agent local (Claude Agent SDK sur l'ordinateur, cerveau en ligne par `/api/relais-agent`) | `agent.cjs` (`agent`) | Cosinus travaille par le serveur et le pont de l'espace local, pas par le moteur local |
 | Plusieurs comptes (profils) | `profils.cjs` (`profils`) | rien à rattraper pour l'instant : dans l'app Electron aussi, les profils restent coupés (drapeau `--six-profils-v1`) |
 | Bulle d'aide de la barre | `bulle.html` | les boutons de la barre ont l'info-bulle de Windows ; la pastille et la lueur sont là (`Pastille.cs`, `Lueur.cs`) |

@@ -33,10 +33,9 @@ namespace Six.Windows;
 ///
 /// Différences : WebView2 n'a pas de « monde isolé » pour les scripts de Six (ils tournent dans la page, qui pourrait
 /// voir les repères) et son zoom de page n'est pas accessible depuis WinUI : le zoom passe par le CSS de la page. La
-/// barre de saisie posée par-dessus le site (« flottant ») et l'afficheur de Word/Excel ne sont pas encore là : la
-/// page s'en passe (fonctions absentes du pont).
+/// barre de saisie posée par-dessus le site est dans NavigateurFlottant.cs ; l'afficheur de Word/Excel est celui de la page.
 /// </summary>
-internal sealed class Navigateur
+internal sealed partial class Navigateur
 {
     private const int OngletsMax = 12;
     private const int GroupesMax = 6;
@@ -429,6 +428,7 @@ internal sealed class Navigateur
 
     private void Placer()
     {
+        PlacerCouche();
         foreach (var (id, o) in _onglets)
         {
             var montrer = _visible && id == _actif && _bornes.Width > 0 && _bornes.Height > 0;
@@ -1057,6 +1057,7 @@ internal sealed class Navigateur
             Adopter(de, vers);
             return true;
         }
+        if (action is "flottant" or "flottant-cacher") return PiloterCouche(action, c);
         if (_onglets.Count == 0) _actif = NouvelOnglet().Id;
         var o = Actif;
         if (o is null) return false;

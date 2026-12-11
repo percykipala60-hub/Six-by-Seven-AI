@@ -54,6 +54,8 @@
     <Content Include="..\..\app\apps\web\out-interface\**\*" Link="interface\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\app\apps\bureau\ordinateur-windows.ps1" Link="ordinateur-windows.ps1" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\app\apps\bureau\executer-cao.ps1" Link="executer-cao.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Barre de saisie posée par-dessus le site : mêmes fichiers que l'app Electron (NavigateurFlottant.cs). -->
+    <Content Include="..\..\app\apps\bureau\flottant.html;..\..\app\apps\bureau\flottant.js;..\..\app\apps\bureau\flottant.css" Link="flottant\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- SDK de pilotage de l'ordinateur (six-pilote.exe, windows/Six.Pilote) publié à côté de Six.exe, à la construction
        comme à la publication (chemins absolus : sinon il serait publié dans le dossier de son propre projet). -->
