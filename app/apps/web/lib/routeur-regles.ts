@@ -115,7 +115,77 @@ const CREER_SITE =
 export function demandeRecherche(question: string): boolean {
   const q = question.trim();
   if (q.length < 6 || CREER_SITE.test(q)) return false;
-  return RECHERCHE_DEMANDEE.test(q) || INFO_RECENTE.test(q);
+  return (
+    RECHERCHE_DEMANDEE.test(q) || INFO_RECENTE.test(q) || questionDeConnaissance(q) || sujetSeul(q)
+  );
+}
+
+/** Parler à Six lui-même, ou à la personne : pas une question sur le monde. */
+const SUR_SIX_OU_SOI =
+  /(?<![\wÀ-ÿ])(tu|toi|te|t['’]|ton|ta|tes|vous|je|j['’]|moi|mon|ma|mes|six)(?![\wÀ-ÿ])/i;
+/** Écrire, inventer, transformer un texte : le modèle seul suffit. */
+const CREATION =
+  /(?<![\wÀ-ÿ])([ée]cri[st]|[ée]crire|r[ée]dige|po[eè]me|histoire (?:dr[ôo]le|courte|pour)|blague|invente|imagine|traduis|traduire|corrige|reformule|r[ée]sume|code|programme|fonction|script|lettre de motivation|cv)(?![\wÀ-ÿ])/i;
+/** Mots de conversation : « ok », « merci », « tout », « le 2 »… ne sont pas des sujets. */
+const PAROLES =
+  /^(?:(?:comment )?(?:ça|ca) va(?: bien)?|quoi de neuf|bonne (?:nuit|journ[ée]e|soir[ée]e)|à (?:demain|plus|bient[ôo]t)|salut|bonjour|bonsoir|coucou|hello|hey|merci(?: beaucoup)?|ok(?:ay)?|d['’]accord|oui|non|si|cool|super|g[ée]nial|parfait|top|bien|tr[eè]s bien|bravo|tout|rien|aucun|les deux|tous|toutes|continue|vas-y|go|stop|encore|pourquoi pas|(?:le |la |l['’])?(?:num[ée]ro )?\d+|[a-z]\)?)[\s.!?…]*$/i;
+
+/** Question de connaissance sur le monde (« c'est quoi… », « explique… », « qui a inventé… ») : sources à l'appui. */
+function questionDeConnaissance(q: string): boolean {
+  return (
+    CULTURE.test(q) &&
+    q.length > 12 &&
+    !PAROLES.test(q) &&
+    !personnel(q) &&
+    !CREATION.test(q) &&
+    !CALCUL.test(q)
+  );
+}
+
+/** « Explique-moi », « dis-nous » restent des questions sur le monde ; « mon dossier », « tu sais » non. */
+function personnel(q: string): boolean {
+  return SUR_SIX_OU_SOI.test(q.replace(/-(?:moi|nous|m['’])(?![\wÀ-ÿ])/gi, ''));
+}
+
+/**
+ * Un sujet tout seul (« la médecine », « le paludisme », « Kinshasa ») : comme dans un moteur de réponse, Six fait le
+ * tour du sujet avec ses sources au lieu de demander de préciser.
+ */
+function sujetSeul(q: string): boolean {
+  const mots = q
+    .replace(/[?!.…]+$/, '')
+    .split(/\s+/)
+    .filter(Boolean);
+  return (
+    mots.length >= 1 &&
+    mots.length <= 5 &&
+    q.length >= 6 &&
+    !PAROLES.test(q) &&
+    !personnel(q) &&
+    !CREATION.test(q) &&
+    classer(q) !== 'calcul' &&
+    !/^(?:fais|fait|cr[ée]e|ouvre|lance|ferme|va|vas|clique|tape|envoie|range|calcule|montre|donne|aide)(?![\wÀ-ÿ])/i.test(
+      q,
+    )
+  );
+}
+
+/**
+ * Sur toute la discussion : la dernière demande, ou une réponse courte (« tout », « le 2 », « oui ») qui poursuit une
+ * demande d'information juste avant. Évite qu'une simple réponse à « tu veux quoi exactement ? » parte sans sources.
+ */
+export function demandeRechercheDiscussion(messages: { role: string; content: string }[]): boolean {
+  const questions = messages.filter((m) => m.role === 'user').map((m) => m.content.trim());
+  const derniere = questions.at(-1) ?? '';
+  if (demandeRecherche(derniere)) return true;
+  const precedente = questions.at(-2);
+  return (
+    precedente !== undefined &&
+    derniere.length <= 40 &&
+    (PAROLES.test(derniere) || derniere.split(/\s+/).length <= 4) &&
+    !CREATION.test(derniere) &&
+    demandeRecherche(precedente)
+  );
 }
 
 /** Rapport demandé sans format : un document Word, envoyé dans la discussion. « Va sur Word… » = l'ordinateur. */
