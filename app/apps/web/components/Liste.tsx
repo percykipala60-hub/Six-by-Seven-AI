@@ -175,11 +175,25 @@ export function BoutonTexte({
 }
 
 /** En-tête d'une sous-page : bouton retour rond, puis le titre. */
-export function EnteteSousPage({ titre, onRetour }: { titre: string; onRetour: () => void }) {
+export function EnteteSousPage({
+  titre,
+  onRetour,
+  feuille = false,
+}: {
+  titre: string;
+  onRetour: () => void;
+  /** En haut d'une grande feuille (téléphone) : une croix dans un rond, le titre centré. */
+  feuille?: boolean;
+}) {
   return (
-    <header className="lg-entete">
-      <button type="button" className="lg-retour" onClick={onRetour} aria-label="Retour">
-        <Icon name="back" size={20} stroke={2} />
+    <header className={`lg-entete${feuille ? ' lg-entete-feuille' : ''}`}>
+      <button
+        type="button"
+        className="lg-retour"
+        onClick={onRetour}
+        aria-label={feuille ? 'Fermer' : 'Retour'}
+      >
+        <Icon name={feuille ? 'x' : 'back'} size={20} stroke={2} />
       </button>
       {titre && <h1>{titre}</h1>}
     </header>

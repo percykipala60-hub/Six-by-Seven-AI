@@ -226,7 +226,7 @@ export function AppBar({
         onConfirmer: () => effacerConversationGardee(g.id),
       }),
   });
-  // Téléphone (12/12, comme l'app Claude) : une seule liste « Récents », tous les espaces mélangés du plus récent au
+  // Téléphone (12/12) : une seule liste « Récents », tous les espaces mélangés du plus récent au
   // plus ancien ; le symbole dit d'où vient chacun. Grand écran : les récents de l'espace ouvert.
   const recentsMelanges = (): ElementRecent[] =>
     [
@@ -456,7 +456,7 @@ export function AppBar({
         <div className="drawer-head">
           <Logo small />
           <span className="word">Six</span>
-          {/* Téléphone : la recherche est une loupe en haut (comme l'app Claude), pas une ligne de la liste. */}
+          {/* Téléphone : la recherche est une loupe en haut, pas une ligne de la liste. */}
           {!grand && (
             <button
               type="button"

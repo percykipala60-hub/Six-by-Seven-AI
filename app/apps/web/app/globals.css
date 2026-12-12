@@ -18139,7 +18139,7 @@ button.jauge-quota.jauge-quota-rond:hover {
   }
 }
 
-/* ---------- Menu du téléphone (12/12, sur le modèle de l'app Claude) : « Six » en titre, une loupe et la fermeture
+/* ---------- Menu du téléphone (12/12) : « Six » en titre, une loupe et la fermeture
    en ronds de verre ; liste courte ; puis tous les récents mélangés, le symbole de l'espace devant chacun. ---------- */
 .drawer-telephone .drawer-grand-seulement {
   display: none;
@@ -18176,7 +18176,7 @@ button.jauge-quota.jauge-quota-rond:hover {
 .drawer-telephone .recent-lien {
   -webkit-tap-highlight-color: transparent;
 }
-/* Téléphone : « Nouvelle discussion » devient une pastille en bas à droite (comme « New session » dans l'app Claude),
+/* Téléphone : « Nouvelle discussion » devient une pastille en bas à droite,
    à côté de la photo de profil, qui ne garde que l'avatar. */
 .drawer-telephone .drawer-item.drawer-new {
   /* Fixe : elle ne défile pas avec la liste ; collée au bord droit du menu (ouvert, il n'a plus de transformation). */
@@ -18215,4 +18215,102 @@ button.jauge-quota.jauge-quota-rond:hover {
 .drawer-telephone .recents,
 .drawer-telephone > :last-child {
   margin-bottom: 0;
+}
+
+/* ---------- Téléphone : un réglage s'ouvre en grande feuille (12/12), à la manière de Six :
+   verre dépoli, poignée en haut (tirer vers le bas ferme), croix dans un rond de verre, titre centré et fin. ---------- */
+.lg-feuille-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: rgb(0 0 0 / 0.45);
+  animation: lg-voile-entre 0.2s ease-out;
+}
+.lg-feuille {
+  position: relative;
+  flex: none;
+  height: calc(100% - 44px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 120px),
+    color-mix(in srgb, var(--card) 92%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 -12px 40px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(26px) saturate(150%);
+  animation: lg-feuille-monte 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Poignée : la marque de Six sur ses feuilles. */
+.lg-feuille::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 38px;
+  height: 5px;
+  margin-left: -19px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.lg-entete-feuille {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
+  justify-content: center;
+  margin: -18px -16px 4px;
+  padding: 18px 16px 8px;
+  background: inherit;
+}
+.lg-entete-feuille .lg-retour {
+  position: absolute;
+  left: 14px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02)),
+    color-mix(in srgb, var(--ink) 6%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+.lg-entete-feuille h1 {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+@keyframes lg-feuille-monte {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes lg-voile-entre {
+  from {
+    background: rgb(0 0 0 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-feuille,
+  .lg-feuille-voile {
+    animation: none;
+  }
+}
+/* « Nouvelle discussion » du menu : en verre, à la manière de Six. */
+.drawer-telephone .drawer-item.drawer-new {
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03)),
+    color-mix(in srgb, var(--card) 70%, transparent);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 10px 26px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+.drawer-telephone .drawer-item.drawer-new svg {
+  color: var(--brand);
 }

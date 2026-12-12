@@ -873,6 +873,8 @@ export function Settings() {
     };
   }, []);
 
+  /** Départ du doigt quand on tire une feuille de réglage vers le bas (téléphone). */
+  const tireFeuille = useRef<number | null>(null);
   function ouvrir(x: Vue) {
     dedans.current = true;
     window.history.pushState(null, '', `/reglages?v=${x}`);
@@ -1176,14 +1178,33 @@ export function Settings() {
     </>
   );
 
-  if (vue && !grand) {
-    return (
-      <main className="screen sub lg-page">
-        <EnteteSousPage titre={TITRES[vue]} onRetour={retour} />
-        {contenuVue(vue)}
-      </main>
-    );
-  }
+  // Téléphone (12/12) : un réglage s'ouvre en grande feuille qui monte par-dessus la liste (la
+  // liste reste derrière, assombrie) ; un rond à gauche la referme, le titre est centré.
+  const feuille =
+    vue && !grand ? (
+      <div className="lg-feuille-voile">
+        <section
+          className="screen sub lg-page lg-feuille"
+          role="dialog"
+          aria-modal="true"
+          aria-label={TITRES[vue]}
+          // Tirée vers le bas depuis son haut (rien de défilé) : la feuille se referme.
+          onTouchStart={(e) => {
+            tireFeuille.current =
+              e.currentTarget.scrollTop <= 0 ? (e.touches[0]?.clientY ?? null) : null;
+          }}
+          onTouchEnd={(e) => {
+            const depart = tireFeuille.current;
+            tireFeuille.current = null;
+            if (depart !== null && (e.changedTouches[0]?.clientY ?? depart) - depart > 110)
+              retour();
+          }}
+        >
+          <EnteteSousPage titre={TITRES[vue]} onRetour={retour} feuille />
+          {contenuVue(vue)}
+        </section>
+      </div>
+    ) : null;
 
   const couleur = [...ACCENTS, ...AMBIANCES].find((a) => a.id === accent)?.label ?? 'Bleu';
   const registre =
@@ -1587,6 +1608,7 @@ export function Settings() {
         )}
         {demande}
       </main>
+      {feuille}
     </>
   );
 }
