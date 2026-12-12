@@ -12,12 +12,23 @@ import { lireEtatPremium } from '@/lib/premium-client';
  */
 const ESPACES = new Set(['/chat', '/cosinus', '/responsive', '/reglages', '/avis']);
 
+/** Un espace, éventuellement avec la discussion à ouvrir (?c=…, clic sur une notification) ; rien d'autre. */
+export function cheminPermis(chemin: string): boolean {
+  try {
+    const u = new URL(chemin, 'https://six.local');
+    if (u.origin !== 'https://six.local' || !ESPACES.has(u.pathname) || u.hash) return false;
+    return [...u.searchParams.keys()].every((k) => k === 'c');
+  } catch {
+    return false;
+  }
+}
+
 export function PontBureau() {
   const router = useRouter();
   useEffect(() => {
     const aller = (e: Event) => {
       const d = (e as CustomEvent<{ type?: string; chemin?: string }>).detail;
-      if (d?.type === 'aller' && typeof d.chemin === 'string' && ESPACES.has(d.chemin))
+      if (d?.type === 'aller' && typeof d.chemin === 'string' && cheminPermis(d.chemin))
         router.push(d.chemin);
     };
     window.addEventListener('six-bureau', aller);

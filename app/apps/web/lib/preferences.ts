@@ -93,29 +93,58 @@ export function contenuNotificationFin(
   };
 }
 
+/** Clic sur une notification : Six revient devant (app de bureau comprise) et ouvre la discussion concernée. */
+export function ouvrirDepuisNotification(chemin?: string): void {
+  try {
+    window.focus();
+  } catch {
+    /* fenêtre déjà devant */
+  }
+  const bureau = (
+    window as unknown as { sixBureau?: { connexion?: { premierPlan?: () => Promise<unknown> } } }
+  ).sixBureau;
+  void bureau?.connexion?.premierPlan?.().catch(() => {});
+  if (chemin)
+    window.dispatchEvent(new CustomEvent('six-bureau', { detail: { type: 'aller', chemin } }));
+}
+
 /**
  * Affiche une notification : celle du téléphone dans l'app native (Android, iPhone), sinon celle du navigateur ou de
- * l'ordinateur. Ne fait rien si elle n'est pas autorisée.
+ * l'ordinateur. Ne fait rien si elle n'est pas autorisée. « chemin » : la page ouverte au clic (ex. /chat?c=…).
  */
-export function envoyerNotification(titre: string, texte: string, tag?: string): void {
+export function envoyerNotification(
+  titre: string,
+  texte: string,
+  tag?: string,
+  chemin?: string,
+): void {
   if (notificationsNatives()) {
     void notifierNatif(titre, texte);
     return;
   }
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification(titre, { body: texte, icon: '/icon.png', ...(tag ? { tag } : {}) });
+    const n = new Notification(titre, { body: texte, icon: '/icon.png', ...(tag ? { tag } : {}) });
+    n.onclick = () => {
+      n.close();
+      ouvrirDepuisNotification(chemin);
+    };
   } catch {
     /* notifications refusées par l'appareil */
   }
 }
 
 /** Prévient que Six a répondu, seulement si l'app est en arrière-plan et que la personne l'a demandé. */
-export function notifierFinReponse(reponse: string, titre?: string, tag?: string): void {
+export function notifierFinReponse(
+  reponse: string,
+  titre?: string,
+  tag?: string,
+  chemin?: string,
+): void {
   if (typeof document === 'undefined' || !document.hidden) return;
   if (!lirePrefsNotifications().finReponse) return;
   const contenu = contenuNotificationFin(titre, reponse);
-  envoyerNotification(contenu.titre, contenu.texte, tag);
+  envoyerNotification(contenu.titre, contenu.texte, tag, chemin);
 }
 
 export function exporterDonneesLocales(): { nom: string; contenu: string } {

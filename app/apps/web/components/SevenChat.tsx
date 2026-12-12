@@ -1887,7 +1887,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         documentActif.current = docEnvoye;
         setDocumentAReimporter(false);
       }
-      notifierFinReponse(data.reponse, titreDe(suite), `six-fin-${chatId.current}`);
+      notifierFinReponse(
+        data.reponse,
+        titreDe(suite),
+        `six-fin-${chatId.current}`,
+        `${window.location.pathname}?c=${encodeURIComponent(chatId.current)}`,
+      );
       remoteRef.current?.publier('fin', { texte: data.reponse });
       return data.reponse;
     } catch (e) {
