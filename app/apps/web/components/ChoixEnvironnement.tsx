@@ -173,6 +173,9 @@ function useFermeture(ouvert: boolean, fermer: () => void) {
 }
 
 /** Liste déroulante des environnements. */
+/** Environnements locaux montrés dans le menu sans recherche. */
+const LOCAUX_MENU = 5;
+
 function MenuEnvironnements({
   actuel,
   onChoisi,
@@ -193,7 +196,10 @@ function MenuEnvironnements({
     e.nom.toLowerCase().includes(t) ||
     (e.depot ?? '').toLowerCase().includes(t) ||
     e.dossiers.some((d) => d.toLowerCase().includes(t));
-  const trouves = sansDoublons(envs).filter((e) => e.type !== 'cloud' && correspond(e));
+  // 12/12 : seulement les 5 derniers utilisés (déjà triés du plus récent au plus ancien) ; les plus anciens sortent du
+  // menu sans être effacés : la recherche les retrouve, et leurs discussions restent dans le volet de gauche.
+  const locaux = sansDoublons(envs).filter((e) => e.type !== 'cloud' && correspond(e));
+  const trouves = t ? locaux : locaux.slice(0, LOCAUX_MENU);
   const auto = envs.find((e) => e.id === ID_AUTO);
   const enLigne = envs
     .filter((e) => cloudVisible(e) && correspond(e))
