@@ -18110,3 +18110,31 @@ button.jauge-quota.jauge-quota-rond:hover {
   color: var(--muted);
   font-size: 0.72rem;
 }
+
+/* ---------- Paramètres sur téléphone (12/12) : le titre remonte (plus d'espace perdu au-dessus), plus fin, sans
+   gras. ---------- */
+.screen.lg-page {
+  padding-top: 4px;
+}
+.lg-page .lg-grand-titre {
+  margin: 0 12px;
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.lg-page {
+  gap: 12px;
+}
+/* Écran tactile (12/12) : faire défiler les paramètres ne laisse plus une ligne grisée « comme sélectionnée ». Une
+   ligne ne réagit qu'au vrai appui (elle s'ouvre) ; pas de survol ni de reflet du toucher. */
+.lg-page .lg-ligne {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none) {
+  .lg-page .lg-ligne:hover:not(.lg-statique),
+  .lg-page .lg-ligne:active:not(.lg-statique),
+  .lg-page .lg-ligne:focus:not(:focus-visible) {
+    background: transparent;
+  }
+}
