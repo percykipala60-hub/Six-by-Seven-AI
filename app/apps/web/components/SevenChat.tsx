@@ -1,6 +1,7 @@
 'use client';
 import { CarteFichier } from './CarteFichier';
 import { phraseAccueil } from '@/lib/accueil';
+import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { fetchAvecReprises } from '@/lib/reconnexion';
 import { demandeCao, formatsParDefaut } from '@/lib/routeur-regles';
 import { demandeNavigateurInterne } from '@/lib/agent/demande-navigation';
@@ -426,10 +427,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // Accueil court et varié (selon l'heure), calculé sur l'appareil ; il change à chaque heure.
   const [accueil, setAccueil] = useState(sixtouch ? 'On se met au travail ?' : 'On discute ?');
   useEffect(() => {
-    const maj = () => setAccueil(phraseAccueil(sixtouch ? 'cosinus' : 'chat'));
+    const maj = () =>
+      setAccueil(phraseAccueil(sixtouch ? 'cosinus' : 'chat', new Date(), lireCompte().prenom));
     maj();
     const t = setInterval(maj, 60_000);
-    return () => clearInterval(t);
+    const arreter = ecouterCompte(maj);
+    return () => {
+      clearInterval(t);
+      arreter();
+    };
   }, [sixtouch]);
   const [fournisseur, setFournisseur] = useState<FournisseurChat | 'auto'>('auto');
   const [fournisseurs, setFournisseurs] = useState<string[]>([]);

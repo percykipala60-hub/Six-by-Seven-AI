@@ -31,7 +31,8 @@ import { ZipError, readChatFromZip } from '@/lib/zip';
 import { loadStyle } from '@/lib/style';
 import { entetesCompte } from '@/lib/premium-client';
 import { EVT_CAPTURE, prendreCapture } from '@/lib/raccourcis-ios';
-import { ecouterCompte, lireCompte, phraseAccueil, salutation } from '@/lib/compte';
+import { ecouterCompte, lireCompte } from '@/lib/compte';
+import { accueil } from '@/lib/accueil';
 import {
   NOTE_MAX,
   ajouterSuivi,
@@ -395,10 +396,9 @@ export function Flow() {
   const [dragging, setDragging] = useState(false);
   const [attach, setAttach] = useState(false); // feuille d'import (« + » de la barre de saisie)
   // Salutation lue après le rendu (heure, prénom), remise à jour chaque minute : elle suit le moment de la journée.
-  const [hello, setHello] = useState({ mot: 'Bonjour', phrase: '', prenom: '' });
+  const [hello, setHello] = useState({ salut: 'Bonjour', phrase: '' });
   useEffect(() => {
-    const lire = () =>
-      setHello({ mot: salutation(), phrase: phraseAccueil(), prenom: lireCompte().prenom });
+    const lire = () => setHello(accueil('responsive', new Date(), lireCompte().prenom));
     lire();
     const minute = window.setInterval(lire, 60_000);
     const arreter = ecouterCompte(lire);
@@ -1181,7 +1181,7 @@ export function Flow() {
         {!fil && !ocrBusy && (
           <div className="hello">
             <Logo label="" />
-            <h1>{hello.prenom ? `${hello.mot}, ${hello.prenom}` : hello.mot}</h1>
+            <h1>{hello.salut}</h1>
             <p className="muted">{hello.phrase}</p>
           </div>
         )}
