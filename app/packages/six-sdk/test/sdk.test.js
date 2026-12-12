@@ -378,3 +378,101 @@ test('fin sans texte : le cerveau est relancé une fois pour sa réponse finale'
   );
   assert.equal(ms.at(-1).result, 'Il n’y a aucun fichier.');
 });
+
+test('recherche du serveur d’Anthropic : montrée comme WebSearch, pause relancée', async () => {
+  const d = await dossierTemp();
+  const c = cerveau([
+    [
+      { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'Six' } },
+      {
+        type: 'web_search_tool_result',
+        tool_use_id: 's1',
+        content: [{ type: 'web_search_result', title: 'Six', url: 'https://exemple.org' }],
+      },
+    ],
+    [texte('Trouvé.')],
+  ]);
+  const premier = c.appeler;
+  let n = 0;
+  c.appeler = async (x) => {
+    const r = await premier(x);
+    if (n++ === 0) r.arret = 'pause_turn';
+    return r;
+  };
+  const ms = await tout(
+    query({ prompt: 'p', options: { cwd: d, fournisseur: c, sessionsDir: d } }),
+  );
+  const a = ms.find((m) => m.type === 'assistant');
+  assert.deepEqual(a.message.content[0], {
+    type: 'tool_use',
+    id: 's1',
+    name: 'WebSearch',
+    input: { query: 'Six' },
+  });
+  const u = ms.find((m) => m.type === 'user');
+  assert.match(u.message.content[0].content, /exemple\.org/);
+  assert.equal(ms.at(-1).result, 'Trouvé.');
+  // La conversation renvoyée garde les blocs d'origine du serveur.
+  assert.equal(c.recus[1][1].content[0].type, 'server_tool_use');
+});
+
+test('WebSearch pour les autres cerveaux : lecture des résultats', async () => {
+  const { lireResultatsDdg } = await import('../src/outils/commandes.js');
+  const html =
+    '<a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.org%2Fx&amp;rut=1">Titre d&#x27;essai</a> <a class="result__snippet" href="#">Un <b>extrait</b></a>';
+  assert.deepEqual(lireResultatsDdg(html), [
+    { titre: "Titre d'essai", adresse: 'https://a.org/x', extrait: 'Un extrait' },
+  ]);
+});
+
+test('fournisseurs à clé API par leur nom (OpenAI, Gemini, Mistral, DeepSeek, Grok, Groq, OpenRouter…)', async () => {
+  const { choisirFournisseur, FOURNISSEURS } = await import('../src/index.js');
+  for (const nom of [
+    'openai',
+    'gemini',
+    'mistral',
+    'deepseek',
+    'xai',
+    'groq',
+    'openrouter',
+    'together',
+    'ollama',
+    'anthropic',
+  ])
+    assert.ok(FOURNISSEURS[nom], nom);
+  // La requête part à la bonne adresse, avec la clé lue dans l'environnement.
+  const vues = [];
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    vues.push({ url: String(url), auth: init.headers.authorization });
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+        usage: {},
+      }),
+      { status: 200 },
+    );
+  };
+  try {
+    const f = choisirFournisseur({ fournisseur: 'gemini', env: { GEMINI_API_KEY: 'cle-essai' } });
+    assert.equal(f.format, 'openai');
+    const d = await dossierTemp();
+    const ms = await tout(
+      query({
+        prompt: 'p',
+        options: {
+          cwd: d,
+          sessionsDir: d,
+          fournisseur: 'mistral',
+          env: { MISTRAL_API_KEY: 'cle-m' },
+        },
+      }),
+    );
+    assert.equal(ms.at(-1).result, 'ok');
+    assert.equal(vues[0].url, 'https://api.mistral.ai/v1/chat/completions');
+    assert.equal(vues[0].auth, 'Bearer cle-m');
+    assert.throws(() => choisirFournisseur({ fournisseur: 'inconnu' }), /Fournisseur inconnu/);
+  } finally {
+    globalThis.fetch = avant;
+  }
+});

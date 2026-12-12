@@ -178,6 +178,8 @@ export function htmlVersTexte(html) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n\n')
     .trim();
@@ -222,6 +224,64 @@ export const WebFetch = {
       };
     } catch (err) {
       return { contenu: `Page illisible : ${err.message}`, erreur: true };
+    }
+  },
+};
+
+/** Résultats de la page HTML de DuckDuckGo → [{ titre, adresse, extrait }]. */
+export function lireResultatsDdg(html) {
+  const sortie = [];
+  const morceaux = String(html).split('class="result__a"').slice(1);
+  for (const m of morceaux) {
+    if (sortie.length >= 10) break;
+    const lien = /href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/.exec(m);
+    if (!lien) continue;
+    let adresse = lien[1].replace(/&amp;/g, '&');
+    const cible = /[?&]uddg=([^&]+)/.exec(adresse);
+    if (cible) adresse = decodeURIComponent(cible[1]);
+    if (adresse.startsWith('//')) adresse = `https:${adresse}`;
+    if (/duckduckgo\.com\/y\.js/.test(adresse)) continue; // publicités
+    const extrait = /class="result__snippet"[^>]*>([\s\S]*?)<\/(?:a|div|td)>/.exec(m);
+    sortie.push({
+      titre: htmlVersTexte(lien[2]),
+      adresse,
+      extrait: htmlVersTexte(extrait?.[1] ?? ''),
+    });
+  }
+  return sortie;
+}
+
+export const WebSearch = {
+  nom: 'WebSearch',
+  lecture: true,
+  description:
+    'Cherche sur le web et renvoie les meilleurs résultats (titre, adresse, extrait). Pour lire une page en entier, utilise ensuite WebFetch.',
+  schema: {
+    type: 'object',
+    properties: { query: { type: 'string', description: 'La recherche' } },
+    required: ['query'],
+  },
+  async executer(e, ctx) {
+    const q = String(e.query ?? '').trim();
+    if (!q) return { contenu: 'Recherche vide.', erreur: true };
+    try {
+      const r = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+        signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(ctx.signal ? [ctx.signal] : [])]),
+        headers: {
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+          'accept-language': 'fr,en;q=0.8',
+        },
+      });
+      if (!r.ok) return { contenu: `La recherche a répondu ${r.status}.`, erreur: true };
+      const res = lireResultatsDdg(await r.text());
+      if (!res.length) return { contenu: `Aucun résultat pour « ${q} ».` };
+      return {
+        contenu: res
+          .map((x, i) => `${i + 1}. ${x.titre}\n   ${x.adresse}\n   ${x.extrait}`)
+          .join('\n\n'),
+      };
+    } catch (err) {
+      return { contenu: `Recherche impossible : ${err.message}`, erreur: true };
     }
   },
 };

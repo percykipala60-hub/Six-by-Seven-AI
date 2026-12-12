@@ -1,8 +1,19 @@
 /** Outils de base du SDK de Six (le « corps » commun à tous les cerveaux). */
 import { Read, Write, Edit, Glob, Grep } from './fichiers.js';
-import { Bash, PowerShell, TodoWrite, WebFetch } from './commandes.js';
+import { Bash, PowerShell, TodoWrite, WebFetch, WebSearch } from './commandes.js';
 
-export const OUTILS = [Read, Write, Edit, Glob, Grep, Bash, PowerShell, TodoWrite, WebFetch];
+export const OUTILS = [
+  Read,
+  Write,
+  Edit,
+  Glob,
+  Grep,
+  Bash,
+  PowerShell,
+  TodoWrite,
+  WebFetch,
+  WebSearch,
+];
 export const OUTILS_DISPONIBLES = OUTILS.map((o) => o.nom);
 
 /**

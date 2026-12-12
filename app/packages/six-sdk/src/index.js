@@ -14,3 +14,4 @@
 export { query } from './query.js';
 export { tool, createSdkMcpServer } from './outils-perso.js';
 export { OUTILS_DISPONIBLES } from './outils/index.js';
+export { FOURNISSEURS, choisirFournisseur } from './fournisseurs/index.js';

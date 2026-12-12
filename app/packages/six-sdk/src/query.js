@@ -7,33 +7,12 @@ import path from 'node:path';
 import os from 'node:os';
 import { outilsRetenus } from './outils/index.js';
 import { outilsDesServeurs } from './outils-perso.js';
-import { fournisseurAnthropic } from './fournisseurs/anthropic.js';
-import { fournisseurOpenAI } from './fournisseurs/openai.js';
+import { choisirFournisseur } from './fournisseurs/index.js';
 import { lireSession, ecrireSession } from './sessions.js';
 import { consigneDeBase } from './consigne.js';
 import { coutEstime } from './prix.js';
 
 const OUTILS_FICHIER = new Set(['Write', 'Edit']);
-
-function choisirFournisseur(o) {
-  if (
-    o.fournisseur &&
-    typeof o.fournisseur === 'object' &&
-    typeof o.fournisseur.appeler === 'function'
-  )
-    return o.fournisseur;
-  const env = o.env ?? process.env;
-  const nom = o.fournisseur || env.SIX_FOURNISSEUR || 'anthropic';
-  if (nom === 'openai')
-    return fournisseurOpenAI({
-      baseUrl: o.baseUrl || env.OPENAI_BASE_URL,
-      cle: o.cle || env.OPENAI_API_KEY,
-    });
-  return fournisseurAnthropic({
-    baseUrl: o.baseUrl || env.ANTHROPIC_BASE_URL,
-    cle: o.cle || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_API_KEY,
-  });
-}
 
 function dansLesDossiers(fichier, dossiers) {
   const f = path.resolve(fichier).toLowerCase();
@@ -83,6 +62,31 @@ export function alleger(messages, garder = 8) {
   });
 }
 
+/** Bloc montré à l'application : la recherche du serveur devient un appel « WebSearch » (comme le SDK de Claude). */
+function versAffichage(b) {
+  if (b.type === 'server_tool_use' && b.name === 'web_search')
+    return { type: 'tool_use', id: b.id, name: 'WebSearch', input: b.input ?? {} };
+  return b;
+}
+
+/** Résultats des recherches du serveur → tool_result lisibles (titre et adresse). */
+export function resultatsServeur(contenu) {
+  return contenu
+    .filter((b) => b.type === 'web_search_tool_result')
+    .map((b) => {
+      const liste = Array.isArray(b.content) ? b.content : [];
+      const texte = liste.length
+        ? liste.map((x, i) => `${i + 1}. ${x.title ?? ''}\n   ${x.url ?? ''}`).join('\n')
+        : `Recherche impossible (${b.content?.error_code ?? 'erreur'}).`;
+      return {
+        type: 'tool_result',
+        tool_use_id: b.tool_use_id,
+        content: texte,
+        ...(liste.length ? {} : { is_error: true }),
+      };
+    });
+}
+
 /**
  * @param {{ prompt: string | AsyncIterable<any>, options?: Record<string, any> }} p
  */
@@ -105,7 +109,7 @@ export function query({ prompt, options = {} }) {
     const sessionId = ancienne?.id || o.sessionId || randomUUID();
     const messages = ancienne?.messages ?? [];
     const fournisseur = choisirFournisseur(o);
-    const modele = o.model || (fournisseur.nom === 'openai' ? 'gpt-4.1' : 'claude-sonnet-5-5');
+    const modele = o.model || fournisseur.modeleParDefaut || 'claude-sonnet-5-5';
     const corps = [...outilsRetenus(o), ...outilsDesServeurs(o.mcpServers)];
     const parNom = new Map(corps.map((t) => [t.nom, t]));
     const etat = { lus: new Map(), todos: [], toujours: new Set() };
@@ -201,8 +205,12 @@ export function query({ prompt, options = {} }) {
             (dernierUsage.cache_read_input_tokens ?? 0) +
             (dernierUsage.cache_creation_input_tokens ?? 0)
           : 0;
+        // Allègement des vieux résultats : seulement pour les cerveaux à petit contexte (format OpenAI). Claude a
+        // 1 M de jetons et vérifie que l'historique n'est pas réécrit (réflexion conservée) : on n'y touche pas.
         const envoyes =
-          contexte > (Number(o.contexteMax) || 150_000) ? alleger(messages) : messages;
+          fournisseur.format !== 'anthropic' && contexte > (Number(o.contexteMax) || 150_000)
+            ? alleger(messages)
+            : messages;
         const r = await fournisseur.appeler({
           modele,
           systeme,
@@ -228,14 +236,29 @@ export function query({ prompt, options = {} }) {
             type: 'message',
             role: 'assistant',
             model: r.modele || modele,
-            content: r.contenu,
+            content: r.contenu.map(versAffichage),
             stop_reason: r.arret,
             usage: r.usage,
           },
         };
         const texte = texteFinal(r.contenu);
         if (texte) dernierTexte = texte;
+        // Recherches faites par le serveur d'Anthropic : montrées comme un outil « WebSearch » et son résultat.
+        const recherches = resultatsServeur(r.contenu);
+        if (recherches.length)
+          yield {
+            type: 'user',
+            uuid: randomUUID(),
+            session_id: sessionId,
+            parent_tool_use_id: null,
+            message: { role: 'user', content: recherches },
+          };
         const appels = r.contenu.filter((b) => b.type === 'tool_use');
+        // Réponse mise en pause par le serveur (longue recherche) : on la relance telle quelle.
+        if (!appels.length && r.arret === 'pause_turn') {
+          tours--;
+          continue;
+        }
         if (!appels.length) {
           // Fin sans un mot (certains cerveaux ne font que réfléchir) : on lui demande une fois sa réponse finale.
           if (!texte && !relance && tours > 1) {

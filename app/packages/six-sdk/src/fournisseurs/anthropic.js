@@ -33,11 +33,12 @@ export function fournisseurAnthropic(o = {}) {
         messages: cache ? avecCache(messages) : messages,
         ...(outils.length
           ? {
-              tools: outils.map((t) => ({
-                name: t.nom,
-                description: t.description,
-                input_schema: t.schema,
-              })),
+              // La recherche web devient l'outil du serveur d'Anthropic (même résultat que le SDK de Claude).
+              tools: outils.map((t) =>
+                t.nom === 'WebSearch' && /claude/i.test(modele)
+                  ? { type: 'web_search_20260318', name: 'web_search' }
+                  : { name: t.nom, description: t.description, input_schema: t.schema },
+              ),
             }
           : {}),
         ...(effort ? { output_config: { effort } } : {}),
@@ -113,7 +114,8 @@ async function lireFlux(r, modeleDemande) {
           break;
         case 'content_block_start':
           blocs[d.index] = { ...d.content_block };
-          if (d.content_block?.type === 'tool_use') json.set(d.index, '');
+          if (d.content_block?.type === 'tool_use' || d.content_block?.type === 'server_tool_use')
+            json.set(d.index, '');
           break;
         case 'content_block_delta': {
           const b = blocs[d.index];
