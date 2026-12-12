@@ -1746,7 +1746,9 @@ else {
       else if ('voletX' in e && Object.keys(e).length === 1)
         etatApp = {
           ...etatApp,
-          voletX: Number.isFinite(e.voletX) && e.voletX > 0 ? Math.round(e.voletX) : null,
+          // 0 compte (12/12) : volet en plein écran, collé au bord gauche ; avant, il passait pour « fermé » et ses
+          // onglets quittaient la barre du haut.
+          voletX: Number.isFinite(e.voletX) && e.voletX >= 0 ? Math.round(e.voletX) : null,
         };
       else {
         const avant = etatApp.volet;

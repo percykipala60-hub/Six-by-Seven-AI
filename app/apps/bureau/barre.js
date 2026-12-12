@@ -11,6 +11,10 @@
   };
   // Largeur des trois boutons de la fenêtre (réduire, agrandir, fermer : 3 × 46 px, barre.css).
   const CONTROLES = 138;
+  /** Bord droit de « Six · Cosinus » (gardé quand il est caché). */
+  let finEspace = 330;
+  /** Volet ouvert : son bord est connu (0 compris : volet en plein écran). */
+  const voletOuvert = () => typeof etat.voletX === 'number' && etat.voletX >= 0;
 
   $('retour').addEventListener('click', () => b.commande({ action: 'retour' }));
   $('avant').addEventListener('click', () => b.commande({ action: 'avant' }));
@@ -25,7 +29,7 @@
   $('panneau').addEventListener('click', () => {
     const r = $('panneau').getBoundingClientRect();
     b.commande({
-      action: etat.voletX ? 'replier' : 'deplier',
+      action: voletOuvert() ? 'replier' : 'deplier',
       x: Math.round(r.right),
       y: Math.round(r.bottom + 4),
     });
@@ -149,7 +153,7 @@
   function dessinerOnglets() {
     const zone = $('onglets');
     zone.replaceChildren();
-    if (!etat.voletX) return;
+    if (!voletOuvert()) return;
     for (const p of etat.panneaux ?? []) {
       if (p === 'navigateur' && onglets.onglets.length) {
         const dernier = onglets.onglets.length === 1;
@@ -218,8 +222,16 @@
   /** Volet ouvert : la partie droite de la barre commence à son bord gauche, à sa couleur. */
   function placerVoletHaut() {
     const haut = $('volet-haut');
-    const x = etat.voletX;
-    const largeur = x ? window.innerWidth - x - CONTROLES : 0;
+    const x = voletOuvert() ? etat.voletX : null;
+    // Volet agrandi ou plein écran (12/12) : il passerait sous « Six · Cosinus ». La barre lui laisse alors toute la
+    // place après précédent, suivant et recharger : ses onglets montent tout en haut, « Six · Cosinus » s'efface.
+    const groupe = document.querySelector('.groupe').getBoundingClientRect().right;
+    if (!document.body.classList.contains('volet-large'))
+      finEspace = $('espace').getBoundingClientRect().right || finEspace;
+    const large = x !== null && x < finEspace + 8;
+    document.body.classList.toggle('volet-large', large);
+    const debut = large ? groupe + 4 : x;
+    const largeur = x !== null ? window.innerWidth - debut - CONTROLES : 0;
     haut.classList.toggle('ouvert', largeur > 120);
     document.body.classList.toggle('volet-ouvert', largeur > 120);
     haut.style.width = largeur > 120 ? `${largeur}px` : '';
@@ -243,7 +255,7 @@
     // Cosinus ou Chat, connecté : volet ouvert, ses onglets et « + » ; replié, Session (panneau par défaut) et le
     // bouton qui rouvre le volet.
     const outils = Boolean(e.connecte && (e.cosinus || e.chat));
-    const ouvert = Boolean(e.voletX);
+    const ouvert = voletOuvert();
     $('outils').hidden = !outils || !ouvert;
     $('session').hidden = !outils || ouvert;
     $('session').setAttribute('aria-pressed', String(e.session === true));

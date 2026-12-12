@@ -442,3 +442,8 @@ _Dernière mise à jour : 10/12/2026_
 - Entraîner le 9B : impossible sur 8 Go de carte graphique (il en faut ~16 Go). Le faire tourner sans entraînement : oui (6,6 Go, déjà installé : `qwen3.5:9b`).
 - Place : avec les adaptateurs, une spécialité coûte ~0,1–0,3 Go au lieu de 2,7 Go par modèle fusionné. Récupérable : ~50 Go d'anciens dossiers de fusion (accord nécessaire).
 - Proposition : spécialistes et chef en 4B entraîné ; 9B non entraîné + recherche pour la culture générale.
+
+- ✅ 12/12 — Navigateur agrandi (bureau) : ses onglets montent tout en haut, « Six · Cosinus » s'efface ; précédent/suivant/recharger et les boutons de la fenêtre restent. Accueil de la discussion flottante allégé (plus de grand logo ni de tuiles qui débordaient).
+- ✅ 12/12 — Téléphone : jauge du forfait en rondelle en haut de l'écran (Chat et Cosinus), retirée de la barre de saisie.
+- ✅ 12/12 — « Modèles de sites » collé sous la barre de saisie, à sa largeur.
+- ✅ 12/12 — Contrôle sécurité : bureau cloisonné (sandbox, isolation), aucune clé secrète dans le site, routes protégées, base inaccessible sans compte (testé en direct avec la clé publique).

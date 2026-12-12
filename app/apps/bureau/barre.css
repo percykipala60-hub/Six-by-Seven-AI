@@ -312,3 +312,9 @@ body.volet-ouvert .controles {
 .volet-haut.ouvert .onglets {
   flex: 0 1 auto;
 }
+
+/* Volet agrandi (12/12) : « Six · Cosinus » s'efface, ses onglets prennent la place jusqu'à précédent/suivant. */
+body.volet-large .espace,
+body.volet-large .barre > .vide {
+  display: none;
+}

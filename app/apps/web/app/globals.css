@@ -17924,3 +17924,105 @@ button.env-dossiers-vide small {
   background: #fff;
   color: #111;
 }
+
+/* ---------- Discussion en panneau flottant (navigateur agrandi), 12/12 : l'accueil se fait discret et centré — la
+   phrase, puis « Choisir un environnement » sur une ligne. Pas de grand logo ni de tuiles, qui débordaient. ---------- */
+html[data-chat-flottant] .seven-vide .six-vide-logo,
+html[data-chat-flottant] .seven-vide .env-tuiles {
+  display: none;
+}
+html[data-chat-flottant] .seven-vide h1 {
+  max-width: 34ch;
+  margin-inline: auto;
+  font-size: 1.15rem;
+}
+html[data-chat-flottant] .seven-vide .env-carte.env-carte-v2 {
+  width: auto;
+  margin: 12px auto 0;
+}
+html[data-chat-flottant] .seven-vide .env-carte-choisir > button {
+  white-space: nowrap;
+}
+
+/* ---------- Jauge du forfait en rondelle, en haut de l'écran du téléphone (12/12) ---------- */
+/* Téléphone : plus de jauge dans la barre de saisie, elle est en haut. */
+@media (max-width: 767px) {
+  .seven-composer .jauge-quota-boite {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .jauge-quota-haut-ecran {
+    display: none;
+  }
+}
+.seven-composer .seven-capsule button.jauge-quota.jauge-quota-rond,
+button.jauge-quota.jauge-quota-rond {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+button.jauge-quota.jauge-quota-rond[data-niveau='haut'] {
+  border: 0;
+  background: transparent;
+}
+.jauge-quota-anneau {
+  width: 20px;
+  height: 20px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.jauge-quota-anneau circle:first-child {
+  stroke: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.jauge-quota-anneau circle + circle {
+  stroke: #7aa7ff;
+  transition: stroke-dasharray 0.4s ease;
+}
+.jauge-quota-anneau circle[data-niveau='moyen'] {
+  stroke: #f4c45a;
+}
+.jauge-quota-anneau circle[data-niveau='haut'] {
+  stroke: #fcd34d;
+}
+/* En haut de l'écran, le détail s'ouvre vers le bas. */
+.jauge-quota-haut-ecran .jauge-quota-detail {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+/* ---------- « Modèles de sites » collé sous la barre de saisie (12/12) : même largeur que la capsule, aligné sur son
+   bord gauche, juste en dessous (avant, il débordait à gauche de la barre). ---------- */
+.seven-composer .seven-sous-barre {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 4px auto 0;
+  padding: 0 12px;
+}
+@media (min-width: 768px) {
+  .seven-composer .seven-sous-barre {
+    max-width: min(680px, calc(var(--colonne-chat) - 32px), calc(100% - 32px));
+  }
+  html[data-largeur='moyenne'] .seven-composer .seven-sous-barre {
+    max-width: 880px;
+  }
+  html[data-largeur='large'] .seven-composer .seven-sous-barre {
+    max-width: 1080px;
+  }
+}
+.seven-composer .seven-sous-barre .six-modele-site {
+  max-width: 220px;
+  padding: 3px 8px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}

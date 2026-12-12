@@ -15,9 +15,12 @@ export const EVENEMENT_QUOTA = 'six-quota';
 export function JaugeQuota({
   occupe,
   onUtilisation,
+  rond = false,
 }: {
   occupe: boolean;
   onUtilisation?: () => void;
+  /** En haut de l'écran du téléphone (12/12) : une rondelle qui se remplit, sans chiffre, comme dans Claude. */
+  rond?: boolean;
 }) {
   const [usage, setUsage] = useState<EtatUsage | null>(null);
   const [ouvert, setOuvert] = useState(false);
@@ -58,18 +61,31 @@ export function JaugeQuota({
   const resume = `${avecSession ? `Session : ${usage.session.part} %` : ''}${avecSession ? ' · ' : ''}Semaine : ${usage.semaine.part} %`;
 
   return (
-    <span className="jauge-quota-boite" ref={boite}>
+    <span className={`jauge-quota-boite${rond ? ' jauge-quota-haut-ecran' : ''}`} ref={boite}>
       <button
         type="button"
-        className="jauge-quota"
+        className={`jauge-quota${rond ? ' jauge-quota-rond' : ''}`}
         data-niveau={niveau(part)}
         aria-label={`Utilisation du forfait. ${resume}`}
         aria-expanded={ouvert}
         title={resume}
         onClick={() => setOuvert((o) => !o)}
       >
-        {/* Deux barres empilées (la marque de Six, pas un anneau) : la session en haut, la semaine en bas. */}
-        <span className="jauge-quota-barres" aria-hidden="true">
+        {rond && (
+          <svg className="jauge-quota-anneau" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle
+              cx="12"
+              cy="12"
+              r="9"
+              data-niveau={niveau(part)}
+              pathLength={100}
+              strokeDasharray={`${Math.max(part > 0 ? 3 : 0, Math.min(100, part))} 100`}
+            />
+          </svg>
+        )}
+        {/* Deux barres empilées (la marque de Six) : la session en haut, la semaine en bas. */}
+        <span className="jauge-quota-barres" aria-hidden="true" hidden={rond}>
           {avecSession && (
             <span data-niveau={niveau(usage.session.part)}>
               <span style={{ width: `${Math.min(100, usage.session.part)}%` }} />
@@ -79,7 +95,7 @@ export function JaugeQuota({
             <span style={{ width: `${Math.min(100, usage.semaine.part)}%` }} />
           </span>
         </span>
-        <span className="jauge-quota-chiffre">{part} %</span>
+        {!rond && <span className="jauge-quota-chiffre">{part} %</span>}
       </button>
       {ouvert && (
         <span className="jauge-quota-detail" role="dialog" aria-label="Utilisation du forfait">

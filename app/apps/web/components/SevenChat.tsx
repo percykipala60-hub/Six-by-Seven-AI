@@ -2947,14 +2947,13 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         chatActif={messages.length ? chatId.current : undefined}
         onNouvelle={nouvelleDiscussion}
         outils={
-          sixtouch || messages.length ? (
-            <div className="seven-outils-ligne">
-              {messages.length > 0 && partage}
-              {sixtouch && (
-                <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} sansNavigateur />
-              )}
-            </div>
-          ) : undefined
+          <div className="seven-outils-ligne">
+            {/* Téléphone (12/12) : la jauge du forfait monte ici, en rondelle, à gauche du dossier ; elle quitte la
+                  barre de saisie. */}
+            {telephone && <JaugeQuota occupe={occupeVue} rond />}
+            {messages.length > 0 && partage}
+            {sixtouch && <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} sansNavigateur />}
+          </div>
         }
       />
       {(sixtouch || chatNavigateur || messages.length > 0) && (
