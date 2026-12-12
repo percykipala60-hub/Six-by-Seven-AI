@@ -76,11 +76,13 @@ describe('signature du hook Supabase', () => {
 describe('contenu des e-mails', () => {
   const base = { token: '123456', token_hash: 'h', redirect_to: '', site_url: '' };
 
-  it('met le code à 6 chiffres et aucun lien dans les e-mails de code', () => {
+  it('met le code dans l’objet et le corps ; les seuls liens mènent à nos propres sites', () => {
     for (const type of ['signup', 'magiclink', 'reauthentication'] as const) {
       const e = composerEmail({ ...base, email_action_type: type }, 'https://x.supabase.co');
+      expect(e?.objet).toMatch(/^123456 est votre code Six/);
       expect(e?.html).toContain('123456');
-      expect(e?.html).not.toContain('href=');
+      for (const [, lien] of e?.html.matchAll(/href="([^"]+)"/g) ?? [])
+        expect(lien).toMatch(/^https:\/\/(app\.)?sixbysevenai\.com(\/|$)/);
     }
   });
 

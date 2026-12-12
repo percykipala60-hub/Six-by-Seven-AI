@@ -13,13 +13,12 @@ import { composerAlerteConnexion, envoyerParResend } from '@/lib/emails-auth';
 
 /**
  * Alerte de connexion. Appelé par l'app juste après chaque vraie connexion (mot de passe, Google, Apple, code QR) :
- * l'appareil est enregistré avec sa session, et un e-mail part vers l'adresse du compte avec « Ce n'était pas moi »
- * (bloque cet appareil) et « C'était moi ». GET : l'app vérifie que son appareil n'a pas été bloqué.
+ * l'appareil est enregistré avec sa session. Pour le mot de passe et le code e-mail, un simple avis part vers l'adresse
+ * du compte (sans « Était-ce vous ? », 12/12) ; pour Google et Apple, le fournisseur prévient lui-même. GET : l'app vérifie que son appareil n'a pas été bloqué.
  */
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-const SITE = (process.env.SITE_APP_URL || 'https://app.sixbysevenai.com').replace(/\/$/, '');
 const Corps = z.object({
   appareil: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   nom: z.string().max(120),
@@ -52,18 +51,21 @@ export async function POST(req: Request) {
     if (r.bloque) return NextResponse.json({ bloque: true });
     const cle = process.env.RESEND_API_KEY || '';
     let envoye = false;
-    if (cle && c.u.email && r.nouvelle) {
+    // Google, Apple : c'est le fournisseur qui prévient de ses connexions (12/12). Code QR : approuvé depuis un
+    // appareil déjà connecté. L'avis ne part que pour le mot de passe et le code e-mail.
+    const gereParSix =
+      corps.data.methode === 'Mot de passe' || corps.data.methode === 'Code e-mail';
+    if (cle && c.u.email && r.nouvelle && gereParSix) {
       const { objet, html } = composerAlerteConnexion({
         methode: corps.data.methode,
         appareil: corps.data.nom,
         quand: new Date(),
-        lienReponse: `${SITE}/compte/alerte?j=${encodeURIComponent(r.jeton)}`,
       });
       envoye = await envoyerParResend(cle, c.u.email, objet, html).catch((e: unknown) => {
         console.warn(`[e-mail] Alerte de connexion non envoyée : ${String(e).slice(0, 200)}`);
         return false;
       });
-    } else if (r.nouvelle)
+    } else if (r.nouvelle && gereParSix)
       console.warn(
         `[e-mail] Alerte de connexion non envoyée : ${cle ? 'compte sans adresse e-mail' : 'RESEND_API_KEY absente'}`,
       );

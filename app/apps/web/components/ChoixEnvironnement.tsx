@@ -600,7 +600,15 @@ export function NouvelEnvironnement({
     <div className="env-fond" onPointerDown={(e) => e.target === e.currentTarget && onFermer()}>
       <div className="env-dialogue" role="dialog" aria-modal="true" aria-labelledby="env-titre">
         <div className="env-dialogue-tete">
-          <h2 id="env-titre">Nouvel environnement</h2>
+          <div className="env-dialogue-titre">
+            <span className="env-dialogue-badge" aria-hidden="true">
+              <Icon name="dossier" size={18} stroke={1.8} />
+            </span>
+            <div>
+              <h2 id="env-titre">Nouvel environnement</h2>
+              <p>Le dossier où Six travaille avec vous.</p>
+            </div>
+          </div>
           <button type="button" aria-label="Fermer" onClick={onFermer}>
             <Icon name="x" size={16} stroke={2} />
           </button>
@@ -782,10 +790,22 @@ export function NouvelEnvironnement({
                 </div>
               </div>
               {dossiers.length === 0 ? (
-                <p className="env-dossiers-vide">
-                  Choisissez le dossier où Six travaille. Vous pouvez en ajouter d’autres : Six
-                  pourra les lire, sans jamais les modifier.
-                </p>
+                // Grande zone cliquable (12/12) au lieu d'un texte en pointillés : un clic choisit le dossier.
+                <button
+                  type="button"
+                  className="env-dossiers-vide"
+                  disabled={attente}
+                  onClick={() => (natif ? void parcourir() : setAjout(true))}
+                >
+                  <span className="env-dossiers-vide-icone" aria-hidden="true">
+                    <Icon name="dossier" size={22} stroke={1.7} />
+                  </span>
+                  <b>Choisir un dossier</b>
+                  <small>
+                    Six y travaille. Vous pourrez en ajouter d’autres, qu’il lira sans jamais les
+                    modifier.
+                  </small>
+                </button>
               ) : (
                 <ul className="env-dossiers">
                   {dossiers.map((d, i) => (

@@ -26,15 +26,24 @@ export function RetraitAppareil({
   const [occupe, setOccupe] = useState(false);
   const champCode = useRef<HTMLInputElement>(null);
 
+  // Installé une seule fois (12/12 : refait à chaque rafraîchissement de la page Appareils, il cachait puis
+  // remontrait le navigateur intégré ; tout bougeait et le menu « Coller » se refermait avant qu'on le touche).
+  const fermer = useRef(onFermer);
+  const occupeRef = useRef(occupe);
   useEffect(() => {
-    const surTouche = (e: KeyboardEvent) => e.key === 'Escape' && !occupe && onFermer(false);
+    fermer.current = onFermer;
+    occupeRef.current = occupe;
+  });
+  useEffect(() => {
+    const surTouche = (e: KeyboardEvent) =>
+      e.key === 'Escape' && !occupeRef.current && fermer.current(false);
     document.addEventListener('keydown', surTouche);
     document.documentElement.dataset.recouvre = '';
     return () => {
       delete document.documentElement.dataset.recouvre;
       document.removeEventListener('keydown', surTouche);
     };
-  }, [occupe, onFermer]);
+  }, []);
 
   async function envoyer() {
     setOccupe(true);

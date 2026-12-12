@@ -46,17 +46,15 @@ describe('alerte de connexion', () => {
     expect(sessionDuJeton('pas-un-jeton')).toBeNull();
   });
 
-  it('l’e-mail donne la méthode, l’appareil et les deux réponses, sans rien d’injectable', () => {
+  it('l’avis donne la méthode et l’appareil, sans « Était-ce vous ? » ni rien d’injectable', () => {
     const { objet, html } = composerAlerteConnexion({
-      methode: 'Google',
+      methode: 'Mot de passe',
       appareil: 'Windows · <script>alert(1)</script>',
       quand: new Date('2026-11-25T10:00:00Z'),
-      lienReponse: 'https://app.sixbysevenai.com/compte/alerte?j=abc',
     });
-    expect(objet).toBe('⚠ Alerte de sécurité : nouvelle connexion à votre compte Six');
-    expect(html).toContain('Google');
-    expect(html).toContain('j=abc&#38;r=non');
-    expect(html).toContain('j=abc&#38;r=oui');
+    expect(objet).toBe('Nouvelle connexion à votre compte Six');
+    expect(html).toContain('Mot de passe');
+    expect(html).not.toMatch(/Était-ce vous|r=oui|r=non/);
     expect(html).not.toContain('<script>');
     expect(html).toContain('heure de Kinshasa');
   });

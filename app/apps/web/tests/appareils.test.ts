@@ -116,7 +116,7 @@ describe('route des appareils', () => {
     return methode === 'DELETE' ? route.DELETE() : route[methode](req);
   };
   const dernierCode = () =>
-    /letter-spacing:8px[^>]*>(\d{6})</.exec(courriels.at(-1)?.html ?? '')?.[1] ?? '';
+    /^(\d{6}) est votre code/.exec(courriels.at(-1)?.objet ?? '')?.[1] ?? '';
 
   // Premier test : charge la route à froid (lente quand la machine est occupée), d'où le délai plus long.
   it('demande d’être connecté', { timeout: 20_000 }, async () => {

@@ -51,10 +51,15 @@ function Confirmer({
   const annuler = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
 
+  // Installé une seule fois, même si la page parente se rafraîchit (sinon le focus sautait et l'écran bougeait).
+  const fermer = useRef(onFermer);
+  useEffect(() => {
+    fermer.current = onFermer;
+  });
   useEffect(() => {
     const avant = document.activeElement as HTMLElement | null;
     annuler.current?.focus(); // le choix sûr reçoit le focus
-    const surTouche = (e: KeyboardEvent) => e.key === 'Escape' && onFermer(false);
+    const surTouche = (e: KeyboardEvent) => e.key === 'Escape' && fermer.current(false);
     document.addEventListener('keydown', surTouche);
     // Le navigateur natif de l'app de bureau se cache tant que la fenêtre est ouverte (sinon il passe devant).
     document.documentElement.dataset.recouvre = '';
@@ -63,7 +68,7 @@ function Confirmer({
       document.removeEventListener('keydown', surTouche);
       avant?.focus?.();
     };
-  }, [onFermer]);
+  }, []);
 
   async function confirmer() {
     setBusy(true);

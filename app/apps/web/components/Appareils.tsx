@@ -27,6 +27,19 @@ import {
  * Sur téléphone seulement, « Associer un appareil » ouvre le scanner de code QR.
  */
 /** Téléphone ou tablette d'après son nom (« Android · Chrome », « iPhone · Safari »…), ordinateur sinon. */
+/** « Windows · Chrome », « 3 appareils : A, B et C », « 11 appareils : A, B, C et 8 autres ». */
+export function resumeRetrait(cibles: string[]): string {
+  const noms = [...new Set(cibles.map((c) => c.trim() || 'Appareil'))];
+  if (cibles.length <= 1) return noms[0] ?? 'Appareil';
+  const montres = noms.slice(0, 2);
+  const reste = cibles.length - montres.length;
+  const liste =
+    reste > 0
+      ? `${montres.join(', ')} et ${reste} autre${reste > 1 ? 's' : ''}`
+      : montres.join(' et ');
+  return `${cibles.length} appareils retirés : ${liste}`;
+}
+
 function iconeAppareil(nom: string): 'phone' | 'ordinateur' {
   return /iphone|ipad|android|mobile|t[ée]l[ée]phone|tablette/i.test(nom) ? 'phone' : 'ordinateur';
 }
@@ -60,12 +73,13 @@ export function AppareilsVue() {
     setListe(trierAppareils(r.appareils, r.cetAppareil));
   }, []);
   useEffect(() => {
-    if (!connecte) return;
+    // Pas de rafraîchissement pendant un retrait : la fenêtre du code reste immobile (coller le code).
+    if (!connecte || retrait) return;
     void recharger();
     // Un appareil qui vient de se connecter, ou d'être retiré depuis un autre, se voit sans recharger la page.
     const t = window.setInterval(() => void recharger(), 20_000);
     return () => window.clearInterval(t);
-  }, [connecte, recharger]);
+  }, [connecte, recharger, retrait]);
 
   if (!connecte)
     return (
@@ -171,11 +185,12 @@ export function AppareilsVue() {
       {retraits.length > 0 && (
         <Groupe titre="Derniers retraits">
           {retraits.slice(0, 5).map((r) => (
+            // 12/12 : 11 appareils retirés d'un coup donnaient une ligne illisible ; on résume.
             <LigneInfo
               key={r.quand}
               icon="shield"
-              label={r.cibles.join(', ')}
-              sous={`Retiré depuis ${r.depuis} · ${dateConnexion(r.quand)}`}
+              label={resumeRetrait(r.cibles)}
+              sous={`${dateConnexion(r.quand)} · depuis ${r.depuis}`}
             />
           ))}
         </Groupe>
