@@ -8,21 +8,26 @@ from urllib.parse import parse_qs, urlparse
 # Carte graphique NVIDIA (12/12) : bibliothèques cuBLAS et cuDNN installées dans ce Python (paquets nvidia-*). Leurs
 # DLL doivent être trouvables avant de charger le moteur ; sans elles (ou sans carte), on reste sur le processeur.
 def preparer_carte():
+    """Vrai seulement si cuBLAS et cuDNN sont là : sans eux, le moteur sur la carte se fige au lieu d'échouer
+    (12/12 : la dictée ne répondait plus), donc on ne tente même pas la carte."""
     import site
+    trouves = set()
     for base in site.getsitepackages():
         for sous in ('cublas', 'cudnn', 'cuda_nvrtc'):
             dossier = os.path.join(base, 'nvidia', sous, 'bin')
-            if os.path.isdir(dossier):
+            if os.path.isdir(dossier) and any(f.endswith('.dll') for f in os.listdir(dossier)):
                 os.add_dll_directory(dossier)
                 os.environ['PATH'] = dossier + os.pathsep + os.environ.get('PATH', '')
+                trouves.add(sous)
+    return {'cublas', 'cudnn'} <= trouves
 
 
-preparer_carte()
+CARTE_PRETE = preparer_carte()
 from faster_whisper import WhisperModel  # noqa: E402
 
 def appareils():
     """Carte graphique d'abord (float16, ~10 fois plus rapide), le processeur en secours."""
-    if os.environ.get('SIX_VOIX_PROCESSEUR') != '1':
+    if CARTE_PRETE and os.environ.get('SIX_VOIX_PROCESSEUR') != '1':
         try:
             import ctranslate2
             if ctranslate2.get_cuda_device_count() > 0:

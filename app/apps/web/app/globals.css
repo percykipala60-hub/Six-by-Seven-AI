@@ -10631,9 +10631,9 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   }
 }
 
-/* ---------- Dictée : le micro devient un carré bleu pendant l'écoute ---------- */
+/* ---------- Dictée : le micro devient un rond bleu pendant l'écoute (arrondi, demandé le 12/12) ---------- */
 .seven-composer .seven-capsule button.seven-mic.rec {
-  border-radius: 10px;
+  border-radius: 50%;
   background: var(--brand);
   color: #fff;
   animation: micro-ecoute 1.4s ease-out infinite;
@@ -10645,6 +10645,12 @@ div.seven-outils-ligne:not(.seven-outils-flottants) {
   100% {
     box-shadow: 0 0 0 9px color-mix(in srgb, var(--brand) 0%, transparent);
   }
+}
+/* Micro arrêté, transcription finale en cours : bouton calme, plus de pulsation ni de rouge. */
+.seven-composer button.seven-mic.finition {
+  opacity: 0.55;
+  cursor: progress;
+  animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .seven-composer .seven-capsule button.seven-mic.rec {
@@ -17328,4 +17334,80 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
 }
 #six-import .attach-sous {
   display: none;
+}
+
+/* ---------- Tuiles d'environnement (12/12) : plus étroites (une seule tuile n'occupe plus toute la largeur) et en
+   verre épais, comme un verre d'eau : fond translucide flouté, reflet clair en haut, ombre douce en bas, bord lumineux. */
+.env-tuiles {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 260px));
+  justify-content: center;
+}
+.env-tuile {
+  border: 1px solid color-mix(in srgb, #fff 16%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, #fff 14%, transparent) 0%,
+    color-mix(in srgb, #fff 4%, transparent) 42%,
+    color-mix(in srgb, #fff 2%, transparent) 60%,
+    color-mix(in srgb, #fff 8%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent),
+    inset 0 -10px 18px -12px color-mix(in srgb, #fff 18%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, #fff 4%, transparent),
+    0 10px 28px -10px rgba(0, 0, 0, 0.55);
+}
+.env-tuile::before {
+  /* reflet courbe, comme la lumière sur le bord d'un verre */
+  content: '';
+  position: absolute;
+  inset: 1px 1px 55% 1px;
+  border-radius: 17px 17px 40% 40% / 17px 17px 14px 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 13%, transparent), transparent);
+  pointer-events: none;
+}
+.env-tuile:hover {
+  border-color: color-mix(in srgb, #fff 26%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, #fff 18%, transparent) 0%,
+    color-mix(in srgb, #fff 6%, transparent) 45%,
+    color-mix(in srgb, #fff 10%, transparent) 100%
+  );
+}
+.env-tuile[aria-pressed='true'] {
+  border-color: color-mix(in srgb, #fff 30%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, #fff 20%, transparent) 0%,
+    color-mix(in srgb, #fff 7%, transparent) 45%,
+    color-mix(in srgb, #fff 12%, transparent) 100%
+  );
+}
+.env-tuile-icone {
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 25%, transparent);
+}
+.env-tuile-coche {
+  background: color-mix(in srgb, #fff 85%, transparent);
+  color: #111;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme='light'] .env-tuile {
+  border-color: color-mix(in srgb, #000 10%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, #fff 85%, transparent),
+    color-mix(in srgb, #fff 45%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 10px 26px -12px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme='light'] .env-tuile-coche {
+  background: #111;
+  color: #fff;
 }

@@ -132,14 +132,35 @@ async function demarrerMoteurVocal() {
   } catch {
     /* Le moteur n'est pas encore démarré. */
   }
-  moteurVocal = spawn(python, [path.join(racine, 'app/scripts/transcription-locale.py')], {
+  const lance = spawn(python, [path.join(racine, 'app/scripts/transcription-locale.py')], {
     windowsHide: true,
     stdio: 'ignore',
     env: { ...process.env, HF_HOME: path.join(racine, '.local-tools/models') },
   });
-  moteurVocal.on('error', () => {
+  moteurVocal = lance;
+  moteurVocalLance = Date.now();
+  const oublier = () => {
+    if (moteurVocal === lance) moteurVocal = null;
+  };
+  lance.on('error', oublier);
+  lance.on('exit', oublier);
+}
+let moteurVocalLance = 0;
+/**
+ * Le moteur vocal ne répond pas : relancé s'il s'est arrêté, ou s'il est figé depuis plus de 3 minutes (12/12 :
+ * figé au chargement, la dictée ne marchait plus jusqu'au prochain démarrage de Six).
+ */
+function reparerMoteurVocal() {
+  if (moteurVocal && Date.now() - moteurVocalLance < 180_000) return;
+  if (moteurVocal) {
+    try {
+      moteurVocal.kill();
+    } catch {
+      /* déjà arrêté */
+    }
     moteurVocal = null;
-  });
+  }
+  void demarrerMoteurVocal();
 }
 // ---------- Six reste ouvert dans la zone de notification (comme Claude) ----------
 // Fermer la fenêtre la cache : Six continue (tâches en cours, accords, pastille) et revient par son icône près de
@@ -437,12 +458,14 @@ function creerIcone() {
   icone = new Tray(path.join(__dirname, 'icone.ico'));
   icone.setToolTip('Six');
   icone.on('click', montrerFenetre);
-  // Clic droit : le menu, avec le forfait et les limites relus à ce moment (3 s au plus).
-  icone.on('right-click', async () => {
-    await lireEtatForfait();
+  // Clic droit : le menu s'ouvre tout de suite, comme pour les autres apps (12/12 : il attendait jusqu'à 3 s la
+  // lecture du forfait, on cliquait plusieurs fois). Le forfait affiché est le dernier lu, relu chaque minute en fond.
+  icone.on('right-click', () => {
     icone?.popUpContextMenu(menuIcone());
+    void lireEtatForfait();
   });
   void lireEtatForfait();
+  setInterval(() => void lireEtatForfait(), 60_000).unref?.();
 }
 /** Première fois que la fenêtre se cache : une bulle dit où Six est resté (une seule fois). */
 function prevenirArrierePlan() {
@@ -1666,6 +1689,7 @@ else {
         });
         return res.ok && (await res.json()).ready === true;
       } catch {
+        reparerMoteurVocal();
         return false;
       }
     });

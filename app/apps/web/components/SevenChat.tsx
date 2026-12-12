@@ -1112,6 +1112,16 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     operationMicro.current?.abort();
     setMicOccupe(false);
     setCorrectionDictee(false);
+    finitionVocal.current = false;
+    setFinitionVocal(false);
+  }
+  // Après l'arrêt du micro, la transcription finale se termine : le bouton n'est plus rouge (l'enregistrement est
+  // bien arrêté) et un nouveau clic ne fait rien, au lieu d'obliger à appuyer deux fois (12/12).
+  const finitionVocal = useRef(false);
+  const [finitionVocal_, setFinitionVocalEtat] = useState(false);
+  function setFinitionVocal(v: boolean) {
+    finitionVocal.current = v;
+    setFinitionVocalEtat(v);
   }
   const [memOn, setMemOn] = useState(false); // mémoire de Six active (gate de conservation de l'historique)
   const [enregistre, setEnregistre] = useState(false); // micro en cours d'enregistrement
@@ -2331,7 +2341,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   }
 
   async function basculerMicro() {
-    if (appelActif.current) return;
+    if (appelActif.current || finitionVocal.current) return;
     if (enregistre) {
       mediaRecorder.current?.stop(); // la fin déclenche la transcription dans onstop (texte dans la barre)
       return;
@@ -2536,6 +2546,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   ) {
     const perimee = () => generation !== generationDictee.current;
     setMicOccupe(true);
+    setFinitionVocal(true);
     setErreur('');
     let texte = '';
     try {
@@ -2572,6 +2583,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           e instanceof Error ? e.message : 'Transcription impossible. Réessayez ou écrivez.',
         );
     } finally {
+      setFinitionVocal(false);
       if (!perimee()) setMicOccupe(false);
     }
     // Envoyé, annulé ou nouvelle dictée entre-temps : ce texte ne réécrit pas la barre.
@@ -3610,8 +3622,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               {/* Du texte est déjà écrit : on peut encore dicter, la suite s'ajoute (comme avant l'envoi). */}
               <button
                 type="button"
-                className={`seven-mic${micOccupe ? ' rec' : ''}`}
-                aria-pressed={micOccupe}
+                className={`seven-mic${micOccupe && !finitionVocal_ ? ' rec' : ''}${finitionVocal_ ? ' finition' : ''}`}
+                aria-pressed={micOccupe && !finitionVocal_}
+                aria-busy={finitionVocal_ || undefined}
                 aria-label={micOccupe ? 'Terminer la dictée' : 'Dicter la suite'}
                 title={micOccupe ? 'Terminer la dictée' : 'Dicter : le texte s’ajoute à la suite'}
                 disabled={appel}
@@ -3645,8 +3658,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
               )}
               <button
                 type="button"
-                className={`seven-mic${enregistre || micOccupe ? ' rec' : ''}`}
-                aria-pressed={enregistre || micOccupe}
+                className={`seven-mic${enregistre || (micOccupe && !finitionVocal_) ? ' rec' : ''}${finitionVocal_ ? ' finition' : ''}`}
+                aria-pressed={enregistre || (micOccupe && !finitionVocal_)}
+                aria-busy={finitionVocal_ || undefined}
                 aria-label={
                   enregistre || micOccupe
                     ? 'Arrêter et écrire le texte dans la barre'
