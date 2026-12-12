@@ -64,8 +64,12 @@ export function ecrirePreferencesVoix(p: PreferencesVoix): void {
 
 /** Code de langue pour la dictée et la lecture (« fr-FR »…). */
 export function bcp47(langue: LangueVoix): string {
+  // « Automatique » : la langue du navigateur seulement si Six la parle ; sinon le français. Un Windows en anglais
+  // faisait dicter en anglais (12/12, « fixé sur l'anglais »).
   if (langue === 'auto' && typeof navigator !== 'undefined' && navigator.language) {
-    return navigator.language;
+    const code = navigator.language.split('-')[0].toLowerCase();
+    if (code !== 'en' && LANGUES_VOIX.some((l) => l.id === code)) return navigator.language;
+    return 'fr-FR';
   }
   return LANGUES_VOIX.find((l) => l.id === langue)?.bcp47 ?? 'fr-FR';
 }

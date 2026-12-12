@@ -447,3 +447,4 @@ _Dernière mise à jour : 10/12/2026_
 - ✅ 12/12 — Téléphone : jauge du forfait en rondelle en haut de l'écran (Chat et Cosinus), retirée de la barre de saisie.
 - ✅ 12/12 — « Modèles de sites » collé sous la barre de saisie, à sa largeur.
 - ✅ 12/12 — Contrôle sécurité : bureau cloisonné (sandbox, isolation), aucune clé secrète dans le site, routes protégées, base inaccessible sans compte (testé en direct avec la clé publique).
+- ✅ 12/12 — Dictée « fixée sur l'anglais » : le français l'emporte dès qu'il est plausible (une autre langue seulement si presque certaine), l'aperçu ne devine plus la langue, « Automatique » ne suit plus un Windows en anglais, la correction ne traduit jamais.

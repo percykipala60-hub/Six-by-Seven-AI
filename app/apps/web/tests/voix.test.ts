@@ -132,3 +132,16 @@ describe('voix retirées', () => {
     expect(noms).toEqual(['Paul']);
   });
 });
+
+describe('dictée en « Automatique » (12/12)', () => {
+  it('un navigateur en anglais dicte en français ; une langue de Six est gardée', () => {
+    const lang = vi.spyOn(navigator, 'language', 'get');
+    lang.mockReturnValue('en-US');
+    expect(bcp47('auto')).toBe('fr-FR');
+    lang.mockReturnValue('ja-JP');
+    expect(bcp47('auto')).toBe('fr-FR');
+    lang.mockReturnValue('es-ES');
+    expect(bcp47('auto')).toBe('es-ES');
+    lang.mockRestore();
+  });
+});

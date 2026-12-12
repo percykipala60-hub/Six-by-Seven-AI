@@ -84,12 +84,17 @@ AMORCES = {
 
 
 def choisir_langue(probas):
-    """Langue parmi celles de Six seulement ; sous 60 % de certitude, la langue par défaut."""
+    """Langue parmi celles de Six seulement. La langue par défaut gagne dès qu'elle est plausible : un français
+    avec accent était souvent pris pour de l'anglais (12/12, « fixé sur l'anglais »). Une autre langue n'est
+    choisie que si elle est presque certaine (85 %) et que le français est peu probable (moins de 10 %)."""
     permises = [(l, p) for l, p in (probas or []) if l in LANGUES]
     if not permises:
         return LANGUE_PAR_DEFAUT
+    defaut = next((p for l, p in permises if l == LANGUE_PAR_DEFAUT), 0.0)
     langue, proba = max(permises, key=lambda x: x[1])
-    return langue if proba >= 0.6 else LANGUE_PAR_DEFAUT
+    if langue == LANGUE_PAR_DEFAUT or (proba >= 0.85 and defaut < 0.1):
+        return langue
+    return LANGUE_PAR_DEFAUT
 
 
 class Transcription(BaseHTTPRequestHandler):
@@ -124,6 +129,9 @@ class Transcription(BaseHTTPRequestHandler):
             # texte final garde une recherche plus large, puis la correction de fin de dictée le remet au propre.
             rapide = parse_qs(adresse.query).get('rapide', ['0'])[0] == '1'
             langue = demandee if demandee in LANGUES else None
+            # Aperçu (petit modèle, quelques secondes d'audio) : sa détection se trompe trop ; langue par défaut.
+            if langue is None and rapide:
+                langue = LANGUE_PAR_DEFAUT
             if langue is None:
                 # « auto » : la détection (faite tout de suite, le texte n'est pas encore décodé) ne choisit
                 # qu'entre les langues de Six ; si elle hésite, c'est la langue par défaut.
