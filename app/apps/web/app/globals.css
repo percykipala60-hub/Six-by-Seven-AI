@@ -18314,3 +18314,15 @@ button.jauge-quota.jauge-quota-rond:hover {
 .drawer-telephone .drawer-item.drawer-new svg {
   color: var(--brand);
 }
+
+/* ---------- Tuiles des environnements, symétriques (12/12) : rangées centrées, une tuile seule sur la dernière rangée
+   se place au milieu (avant, elle restait à gauche). Toutes de la même largeur. ---------- */
+.env-tuiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.env-tuiles > .env-tuile {
+  flex: 0 1 260px;
+  min-width: 180px;
+}
