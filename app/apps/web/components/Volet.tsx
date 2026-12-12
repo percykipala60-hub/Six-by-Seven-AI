@@ -74,7 +74,11 @@ type Nav = { pile: string[]; pos: number; visites: string[] };
 
 /** Historique sans pages vides (« about:blank » d'un onglet qui démarrait) : seules les pages web y restent. */
 function navPropre(n: Nav): Nav {
-  const web = (u: string) => u === '' || /^https?:\/\//.test(u);
+  // App de bureau : un fichier de l'ordinateur ouvert dans l'onglet (PDF, image) reste dans l'historique. Sans cela,
+  // au premier message (le brouillon devient la discussion), le volet relisait l'historique sans le fichier et
+  // affichait « Tapez une adresse » alors que l'onglet le montrait encore (12/12).
+  const bureau = typeof window !== 'undefined' && Boolean(pontBureau());
+  const web = (u: string) => u === '' || /^https?:\/\//.test(u) || (bureau && /^file:\/\//.test(u));
   const avant = n.pile.slice(0, n.pos + 1).filter(web).length;
   const pile = n.pile.filter(web);
   return {
