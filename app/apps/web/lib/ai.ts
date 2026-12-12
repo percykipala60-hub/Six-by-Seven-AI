@@ -498,18 +498,22 @@ const claudeOutils: AppelAvecOutils = async (
   const msgs: Anthropic.Beta.BetaMessageParam[] = [];
   for (const m of messages) {
     if (m.role === 'user') {
-      msgs.push({
-        role: 'user',
-        content: m.images?.length
-          ? [
-              ...m.images.map((i) => ({
-                type: 'image' as const,
-                source: { type: 'base64' as const, media_type: i.type, data: i.data },
-              })),
-              { type: 'text' as const, text: m.content },
-            ]
-          : m.content,
-      });
+      const contenu: Anthropic.Beta.BetaContentBlockParam[] = [
+        ...(m.images ?? []).map((i) => ({
+          type: 'image' as const,
+          source: { type: 'base64' as const, media_type: i.type, data: i.data },
+        })),
+        { type: 'text' as const, text: m.content },
+      ];
+      // Juste après des résultats d'outils (capture d'écran après un geste) : dans le même message « user ».
+      const dernier = msgs.at(-1);
+      if (
+        dernier?.role === 'user' &&
+        Array.isArray(dernier.content) &&
+        dernier.content.every((b) => b.type === 'tool_result')
+      )
+        (dernier.content as Anthropic.Beta.BetaContentBlockParam[]).push(...contenu);
+      else msgs.push({ role: 'user', content: m.images?.length ? contenu : m.content });
     } else if (m.role === 'assistant') {
       const blocs: Anthropic.Beta.BetaContentBlockParam[] = [];
       if (m.content.trim()) blocs.push({ type: 'text', text: m.content });

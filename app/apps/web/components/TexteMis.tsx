@@ -1,6 +1,7 @@
 import { BlocCode } from './BlocCode';
 import { CarteGoogle, LANGUES_GOOGLE } from './CarteGoogle';
 import { CarteService, LANGUES_SERVICES } from './CarteService';
+import { CarteLien } from './CarteLien';
 import { Fragment, type ReactNode } from 'react';
 
 /**
@@ -53,6 +54,17 @@ const TITRE = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
 const TABLE = /^\s*\|.*\|\s*$/;
 const SEPARATEUR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const CLOTURE = /^\s*```/;
+/** Un lien seul sur sa ligne (« [Titre](https://…) » ou l'adresse nue) : une carte avec un bouton « Ouvrir ». */
+const LIEN_SEUL = /^\s*(?:\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)|<?(https?:\/\/[^\s<>]+?)>?)\s*$/i;
+
+/** La carte d'un lien seul sur sa ligne, ou null (lien de citation « [3] » ou adresse invalide). */
+export function lienSeul(ligne: string): { url: string; titre?: string } | null {
+  const m = LIEN_SEUL.exec(ligne);
+  if (!m) return null;
+  if (m[1] !== undefined && /^\d{1,2}$/.test(m[1])) return null;
+  const url = m[2] ?? m[3];
+  return URL.canParse(url) ? { url, ...(m[1] ? { titre: m[1] } : {}) } : null;
+}
 
 const cellules = (l: string) =>
   l
@@ -155,6 +167,12 @@ function blocs(texte: string): ReactNode[] {
       );
       continue;
     }
+    const lien = lienSeul(l);
+    if (lien) {
+      out.push(<CarteLien key={cle} url={lien.url} titre={lien.titre} />);
+      i++;
+      continue;
+    }
     // Paragraphe : jusqu'à la ligne vide ou au prochain bloc ; les retours à la ligne simples sont gardés.
     const para: string[] = [];
     while (
@@ -164,6 +182,7 @@ function blocs(texte: string): ReactNode[] {
       !TITRE.test(lignes[i]) &&
       !PUCE.test(lignes[i]) &&
       !NUMERO.test(lignes[i]) &&
+      !lienSeul(lignes[i]) &&
       !(TABLE.test(lignes[i]) && i + 1 < lignes.length && SEPARATEUR.test(lignes[i + 1]))
     )
       para.push(lignes[i++]);

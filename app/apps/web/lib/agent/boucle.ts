@@ -31,6 +31,7 @@ import { compacter, SEUIL_GRAND, seuilPetit, tailleContexte } from './compactage
 import { cocherSuivante, creerPlan, resumePlan, type Tache } from './plan';
 import type { AppelOutil, ImageAgent, MessageAgent } from './types';
 import { creerRegistreSources, sourcesDeLaReponse, type SourceWeb } from './sources-web';
+import { CONSIGNE_CAPTURE, allegerCaptures, separerCapture } from './captures';
 import {
   CAPACITES_DEFAUT,
   consignesCapacites,
@@ -503,8 +504,20 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
   const enParallele = (nom: string) =>
     !ctxTache.navigateur &&
     (nom === 'chercher_web' || nom === 'lire_page' || nom === 'chercher_sources');
-  const noter = (nom: string, args: Record<string, unknown>, texte: string, resultat: string) => {
+  const noter = (
+    nom: string,
+    args: Record<string, unknown>,
+    texte: string,
+    resultat: string,
+    apercu?: string,
+  ) => {
     const action = actionDe(nom, args, texte, resultat);
+    if (apercu) {
+      action.apercu = apercu;
+      // Vignettes gardées dans la discussion : les plus récentes seulement (la mémoire de la page est limitée).
+      const avec = actions.filter((x) => x.apercu);
+      for (const x of avec.slice(0, Math.max(0, avec.length - 5))) delete x.apercu;
+    }
     actions.push(action);
     surAction?.(action);
   };
@@ -791,6 +804,7 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
       for (const a of appels)
         if (enParallele(a.nom) && outils.some((o) => o.nom === a.nom))
           davance.set(a.id, executerOutil(a.nom, a.args, ctxTache));
+    const capturesDuTour: ImageAgent[] = [];
     for (const a of appels) {
       const resultatPlan = outilPlan(a);
       if (resultatPlan !== null) {
@@ -827,12 +841,20 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
               fichiers: undefined,
             }
           : await (davance.get(a.id) ?? executerOutil(a.nom, a.args, ctxTache));
-      const resultat = registre.numeroter(a.nom, brut);
+      // Outil « ordinateur » : la capture de l'écran jointe part à l'IA à part (image), pas dans le texte.
+      const vu = a.nom === 'ordinateur' ? separerCapture(brut) : { texte: brut };
+      if (vu.image) capturesDuTour.push(vu.image);
+      const resultat = registre.numeroter(a.nom, vu.texte);
       if (crees) fichiers.push(...crees);
-      noter(a.nom, a.args, texte, resultat);
+      noter(a.nom, a.args, texte, resultat, vu.apercu);
       preuves.push(`${a.nom} : ${resultat}`);
       if (SOURCES_CONNUES.has(a.nom)) ctxTache.suivi?.vus.push(resultat);
       messages.push({ role: 'tool', id: a.id, nom: a.nom, content: resultat });
+    }
+    // Six regarde l'écran après ses gestes : la dernière capture du tour, à la suite des résultats.
+    if (capturesDuTour.length) {
+      messages.push({ role: 'user', content: CONSIGNE_CAPTURE, images: capturesDuTour.slice(-1) });
+      allegerCaptures(messages);
     }
     if (!plan.length && appels.some((a) => a.nom !== 'planifier' && a.nom !== 'tache_faite'))
       planReclame = true;

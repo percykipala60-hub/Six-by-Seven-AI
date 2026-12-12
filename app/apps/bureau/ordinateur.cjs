@@ -498,7 +498,30 @@ function creerOrdinateur(ctx) {
     });
     const ecran = sources[0];
     if (!ecran) throw new Error('Capture d’écran indisponible.');
-    return { image: `data:image/jpeg;base64,${ecran.thumbnail.toJPEG(60).toString('base64')}` };
+    return {
+      image: `data:image/jpeg;base64,${ecran.thumbnail.toJPEG(60).toString('base64')}`,
+      // Petite vignette pour la conversation (la personne voit ce que Six a regardé) : ~15 Ko.
+      apercu: `data:image/jpeg;base64,${ecran.thumbnail.resize({ width: 360 }).toJPEG(55).toString('base64')}`,
+    };
+  }
+
+  /**
+   * Après un geste (clic, frappe, raccourci, ouverture…), Six regarde l'écran pour se repérer, comme une personne :
+   * la capture est jointe au résultat. Seulement si la fenêtre de devant est une application autorisée (jamais
+   * l'écran d'une autre application) ; sinon, rien de joint.
+   */
+  async function regarderApres(resultat) {
+    try {
+      await new Promise((r) => setTimeout(r, 450));
+      const f = await appDe(undefined);
+      if (!autorisees.has(String(f.app).toLowerCase()) || estSixLuiMeme(f.chemin)) return resultat;
+      return {
+        ...(resultat && typeof resultat === 'object' ? resultat : { fait: resultat }),
+        ...(await capture()),
+      };
+    } catch {
+      return resultat;
+    }
   }
 
   /**
@@ -545,10 +568,25 @@ function creerOrdinateur(ctx) {
     }, 900);
   }
 
+  /** Gestes après lesquels Six regarde l'écran (capture jointe). */
+  const REGARDER_APRES = new Set([
+    'cliquer',
+    'remplir',
+    'taper',
+    'raccourci',
+    'ouvrir',
+    'double_clic',
+    'clic_droit',
+    'glisser',
+    'choisir',
+    'defiler',
+  ]);
+
   async function piloter(c) {
     actionsEnCours++;
     try {
-      return await piloterSansCompter(c);
+      const r = await piloterSansCompter(c);
+      return c && REGARDER_APRES.has(c.action) ? await regarderApres(r) : r;
     } finally {
       actionsEnCours--;
       derniereAction = Date.now();

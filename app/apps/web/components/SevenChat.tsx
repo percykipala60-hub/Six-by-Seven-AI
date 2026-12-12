@@ -514,6 +514,23 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     window.addEventListener('six-bureau', commande);
     return () => window.removeEventListener('six-bureau', commande);
   }, [sixtouch, chatNavigateur, basculerVolet, fermerVolet, setVolet]);
+  // Carte « Ouvrir » d'un lien dans une réponse (CarteLien) : le site s'ouvre dans le navigateur de l'app (volet de
+  // droite) quand cette discussion en a un ; sinon la carte l'ouvre elle-même (nouvel onglet).
+  useEffect(() => {
+    if (!sixtouch && !chatNavigateur) return;
+    const ouvrirPage = (e: Event) => {
+      const d = (e as CustomEvent<{ url?: string; pris?: boolean }>).detail;
+      const nav = (
+        window as unknown as { sixBureau?: { navigateur?: { ouvrir?: (u: string) => unknown } } }
+      ).sixBureau?.navigateur;
+      if (!d?.url || !/^https?:\/\//i.test(d.url) || !nav?.ouvrir || !navigateurIntegre()) return;
+      d.pris = true;
+      void nav.ouvrir(d.url);
+      setVolet('navigateur');
+    };
+    window.addEventListener('six-ouvrir-page', ouvrirPage);
+    return () => window.removeEventListener('six-ouvrir-page', ouvrirPage);
+  }, [sixtouch, chatNavigateur, setVolet]);
   useEffect(() => {
     const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
       .sixBureau;
@@ -3085,7 +3102,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                   <PagesOuvertes
                     pages={m.pages}
                     onOuvrir={(url) => {
-                      // Le navigateur de l'app s'ouvre sur cette page (volet de droite).
+                      // Le navigateur de l'app s'ouvre sur cette page (volet de droite). Même chose pour la carte
+                      // « Ouvrir » d'un lien dans une réponse (CarteLien, événement six-ouvrir-page).
                       const nav = (
                         window as unknown as {
                           sixBureau?: { navigateur?: { ouvrir?: (u: string) => unknown } };

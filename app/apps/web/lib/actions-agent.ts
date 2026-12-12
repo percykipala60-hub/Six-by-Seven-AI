@@ -21,6 +21,8 @@ export type ActionAgent = {
   code?: string;
   /** Ce que l'outil a renvoyé (début seulement). */
   sortie?: string;
+  /** Vignette (data URL JPEG) de l'écran que Six a regardé après ce geste (outil « ordinateur »). */
+  apercu?: string;
 };
 
 const CODE_MAX = 2000;

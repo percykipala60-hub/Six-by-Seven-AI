@@ -4,7 +4,47 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
-from faster_whisper import WhisperModel
+
+# Carte graphique NVIDIA (12/12) : bibliothèques cuBLAS et cuDNN installées dans ce Python (paquets nvidia-*). Leurs
+# DLL doivent être trouvables avant de charger le moteur ; sans elles (ou sans carte), on reste sur le processeur.
+def preparer_carte():
+    import site
+    for base in site.getsitepackages():
+        for sous in ('cublas', 'cudnn', 'cuda_nvrtc'):
+            dossier = os.path.join(base, 'nvidia', sous, 'bin')
+            if os.path.isdir(dossier):
+                os.add_dll_directory(dossier)
+                os.environ['PATH'] = dossier + os.pathsep + os.environ.get('PATH', '')
+
+
+preparer_carte()
+from faster_whisper import WhisperModel  # noqa: E402
+
+def appareils():
+    """Carte graphique d'abord (float16, ~10 fois plus rapide), le processeur en secours."""
+    if os.environ.get('SIX_VOIX_PROCESSEUR') != '1':
+        try:
+            import ctranslate2
+            if ctranslate2.get_cuda_device_count() > 0:
+                yield 'cuda', 'float16'
+        except Exception:
+            pass
+    yield 'cpu', 'int8'
+
+
+def ouvrir(nom):
+    """Le modèle sur le meilleur appareil qui marche vraiment (une transcription d'essai le vérifie)."""
+    import numpy
+    derniere = None
+    for appareil, calcul in appareils():
+        try:
+            m = WhisperModel(nom, device=appareil, compute_type=calcul)
+            list(m.transcribe(numpy.zeros(16000, dtype=numpy.float32), language='fr')[0])
+            print(f'Modèle {nom} sur {appareil}', flush=True)
+            return m
+        except Exception as e:
+            derniere = e
+    raise derniere
 
 # Modèle Whisper (licence MIT). 03/12 : « base » (le plus petit) écrivait souvent du français en une autre
 # langue ; « large-v3-turbo », déjà téléchargé, comprend bien mieux (accents compris). « base » en secours.
@@ -13,7 +53,7 @@ def charger():
         if not nom:
             continue
         try:
-            return WhisperModel(nom, device='cpu', compute_type='int8')
+            return ouvrir(nom)
         except Exception:
             continue
     raise RuntimeError('Aucun modèle Whisper disponible.')
@@ -23,7 +63,7 @@ model = charger()
 # Aperçu pendant la dictée : le petit modèle « base » (déjà là, en secours) transcrit ~8 fois plus vite sur le
 # processeur ; le texte final reste celui du grand modèle, et la correction de fin de dictée le remet au propre.
 try:
-    modele_apercu = WhisperModel(os.environ.get('SIX_WHISPER_APERCU', 'base'), device='cpu', compute_type='int8')
+    modele_apercu = ouvrir(os.environ.get('SIX_WHISPER_APERCU', 'base'))
 except Exception:
     modele_apercu = model
 LANGUES = {'fr', 'en', 'es', 'de', 'zh', 'ln', 'sw'}

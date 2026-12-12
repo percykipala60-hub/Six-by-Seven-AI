@@ -22,15 +22,11 @@ export function pontOrdinateur(): PontOrdinateur | null {
   return p?.piloter ? p : null;
 }
 
-/** Les captures d'écran ne repartent pas vers l'agent en entier : seulement leur présence (le texte suffit). */
+/**
+ * Résultat renvoyé à l'agent. Une capture d'écran repart avec (image pour l'IA, vignette pour la conversation) : sans
+ * elle, Six ne voyait pas l'écran et se perdait. Le serveur la sépare du texte (lib/agent/captures.ts).
+ */
 function texteDuResultat(r: unknown): string {
-  if (r && typeof r === 'object' && 'image' in r) {
-    const { image, ...reste } = r as { image?: string };
-    return JSON.stringify({
-      ...reste,
-      capture: image ? 'prise (image gardée sur l’ordinateur)' : 'absente',
-    });
-  }
   return JSON.stringify(r);
 }
 

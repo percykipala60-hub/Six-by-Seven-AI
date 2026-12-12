@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { blocsTour, type ActionAgent } from '@/lib/actions-agent';
 import { TexteMis } from './TexteMis';
 
@@ -26,6 +27,7 @@ export function ActionsAgent({ actions, enCours }: { actions: ActionAgent[]; enC
             <summary>
               <span className="six-tour-resume">{b.resume}</span>
               <Chiffres ajout={b.ajout} retrait={b.retrait} />
+              <Vignette src={b.actions.findLast((x) => x.apercu)?.apercu} />
               {dernier && <span className="six-tour-encours" aria-label="en cours" />}
               <span className="six-tour-chevron" aria-hidden="true">
                 ›
@@ -40,6 +42,48 @@ export function ActionsAgent({ actions, enCours }: { actions: ActionAgent[]; enC
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Petit carré : l'écran que Six a regardé (capture après un geste sur l'ordinateur), comme les captures d'un agent.
+ * Un clic l'agrandit ; un autre la referme.
+ */
+function Vignette({ src }: { src?: string }) {
+  const [grande, setGrande] = useState(false);
+  if (!src || !src.startsWith('data:image/')) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="six-vignette"
+        aria-label="Voir la capture d'écran"
+        title="Ce que Six a vu"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setGrande(true);
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- image locale (data URL), sans optimisation */}
+        <img src={src} alt="" />
+      </button>
+      {grande && (
+        <button
+          type="button"
+          className="six-vignette-grande"
+          aria-label="Fermer la capture d'écran"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setGrande(false);
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- image locale (data URL), sans optimisation */}
+          <img src={src} alt="Capture d'écran vue par Six" />
+        </button>
+      )}
+    </>
   );
 }
 
@@ -69,6 +113,7 @@ function Rangee({ action: x }: { action: ActionAgent }) {
     return (
       <div className="six-tour-rangee" data-echec={x.echec || undefined}>
         <span className="six-tour-titre">{titre}</span>
+        <Vignette src={x.apercu} />
       </div>
     );
   return (
@@ -78,6 +123,7 @@ function Rangee({ action: x }: { action: ActionAgent }) {
           {titre}
           {x.echec ? ' — échec' : ''}
         </span>
+        <Vignette src={x.apercu} />
         <span className="six-tour-chevron" aria-hidden="true">
           ›
         </span>
