@@ -196,3 +196,131 @@ test('scripts de Six : choix de l’installateur, dossier par tâche, jamais liv
     'C:/d/rapport.pdf',
   ]);
 });
+
+test('le SDK de Six est le moteur par défaut (Claude par le relais)', () => {
+  const { moteurChoisi } = require('./agent.cjs');
+  const avant = process.env.SIX_MOTEUR;
+  delete process.env.SIX_MOTEUR;
+  assert.equal(moteurChoisi(), 'six');
+  process.env.SIX_MOTEUR = 'claude';
+  assert.equal(moteurChoisi(), 'claude');
+  process.env.SIX_MOTEUR = 'six-local';
+  assert.equal(moteurChoisi(), 'six-local');
+  process.env.SIX_MOTEUR = 'nimporte';
+  assert.equal(moteurChoisi(), 'six');
+  if (avant === undefined) delete process.env.SIX_MOTEUR;
+  else process.env.SIX_MOTEUR = avant;
+});
+
+test('bout en bout : le SDK de Six fait une tâche avec Claude par le relais', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'six-moteur-'));
+  const sse = (evenements) =>
+    evenements.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
+  const message = (contenu, arret) => [
+    {
+      type: 'message_start',
+      message: {
+        id: 'm',
+        model: 'claude-sonnet-5-5',
+        usage: { input_tokens: 10, output_tokens: 0 },
+      },
+    },
+    ...contenu.flatMap((b, i) =>
+      b.type === 'text'
+        ? [
+            { type: 'content_block_start', index: i, content_block: { type: 'text', text: '' } },
+            { type: 'content_block_delta', index: i, delta: { type: 'text_delta', text: b.text } },
+            { type: 'content_block_stop', index: i },
+          ]
+        : [
+            {
+              type: 'content_block_start',
+              index: i,
+              content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} },
+            },
+            {
+              type: 'content_block_delta',
+              index: i,
+              delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) },
+            },
+            { type: 'content_block_stop', index: i },
+          ],
+    ),
+    { type: 'message_delta', delta: { stop_reason: arret }, usage: { output_tokens: 5 } },
+    { type: 'message_stop' },
+  ];
+  const appels = [];
+  const serveur = http.createServer((req, res) => {
+    let corps = '';
+    req.on('data', (d) => (corps += d));
+    req.on('end', () => {
+      appels.push({
+        url: req.url,
+        auth: req.headers.authorization,
+        corps: JSON.parse(corps || '{}'),
+      });
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(
+        sse(
+          appels.length === 1
+            ? message(
+                [
+                  { type: 'text', text: 'J’écris le fichier.' },
+                  {
+                    type: 'tool_use',
+                    id: 'w1',
+                    name: 'Write',
+                    input: {
+                      file_path: path.join(dossier, 'bonjour.txt'),
+                      content: 'Bonjour de Six',
+                    },
+                  },
+                ],
+                'tool_use',
+              )
+            : message(
+                [{ type: 'text', text: `Fichier créé : ${path.join(dossier, 'bonjour.txt')}` }],
+                'end_turn',
+              ),
+        ),
+      );
+    });
+  });
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r));
+  const evenements = [];
+  const avant = process.env.SIX_MOTEUR;
+  delete process.env.SIX_MOTEUR;
+  const agent = creerAgent({
+    origine: `http://127.0.0.1:${serveur.address().port}`,
+    jeton: async () => 'jeton-du-compte',
+    demanderAccord: async () => 'oui',
+    envoyer: (_id, e) => evenements.push(e),
+    dossierConfig: dossier,
+  });
+  try {
+    await agent.lancer({
+      id: 't1',
+      tache: 'Écris bonjour dans bonjour.txt',
+      dossier,
+      modele: 'venus',
+      conduite: 'auto',
+    });
+    const fin = evenements.find((e) => e.type === 'fin' || e.type === 'erreur');
+    assert.equal(fin?.type, 'fin', JSON.stringify(evenements.filter((e) => e.type === 'erreur')));
+    assert.equal(fs.readFileSync(path.join(dossier, 'bonjour.txt'), 'utf8'), 'Bonjour de Six');
+    assert.ok(appels.length >= 2);
+    assert.ok(
+      appels.every(
+        (a) => a.url === '/api/relais-agent/v1/messages' && a.auth === 'Bearer jeton-du-compte',
+      ),
+    );
+    assert.equal(appels[0].corps.model, 'claude-sonnet-5-5');
+  } finally {
+    agent.fermer();
+    serveur.close();
+    if (avant === undefined) delete process.env.SIX_MOTEUR;
+    else process.env.SIX_MOTEUR = avant;
+  }
+});

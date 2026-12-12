@@ -178,9 +178,14 @@ const EXT_LIVRES =
  * par notre relais (« six ») ou une IA locale par Ollama (« six-local », sans internet ni forfait). Réglé par
  * SIX_MOTEUR en attendant un réglage dans l'app, le temps de comparer les deux sur de vraies tâches.
  */
+/**
+ * Moteur de l'agent (12/12, choix de la personne) : le SDK de Six par défaut, avec Claude par le relais (clé API du
+ * serveur, consommation comptée sur le forfait). « SIX_MOTEUR=claude » revient au SDK de Claude, « six-local » au SDK
+ * de Six avec l'IA locale (Ollama).
+ */
 function moteurChoisi() {
   const m = String(process.env.SIX_MOTEUR || '').trim();
-  return m === 'six' || m === 'six-local' ? m : 'claude';
+  return m === 'claude' || m === 'six-local' ? m : 'six';
 }
 
 function executableSdk() {
@@ -898,5 +903,6 @@ module.exports = {
   environnementPropre,
   resultatOrdinateur,
   miniature,
+  moteurChoisi,
   reponsePropre,
 };
