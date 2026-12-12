@@ -17821,9 +17821,106 @@ button.env-dossiers-vide small {
     translate: -50% -50%;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .scanner-cadre i {
-    animation: none;
-    top: 50%;
+/* 12/12 : pas de ligne qui monte et descend ; le cadre de visée grossit et rétrécit doucement. */
+.scanner-cadre i {
+  display: none;
+}
+.scanner-cadre {
+  animation: scanner-respire 1.8s ease-in-out infinite;
+}
+@keyframes scanner-respire {
+  0%,
+  100% {
+    scale: 1;
   }
+  50% {
+    scale: 1.04;
+  }
+}
+.scanner-camera.trouve .scanner-cadre {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scanner-cadre {
+    animation: none;
+  }
+}
+
+/* Menu des environnements : bouton « Masquer » au survol de chaque ligne (12/12) ; explication du Cloud. */
+.env-ligne-boite {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.env-ligne-boite > .env-ligne-cloud {
+  flex: 1;
+  min-width: 0;
+  padding-right: 36px;
+}
+.env-masquer {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--muted);
+  box-shadow: none;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+.env-ligne-boite:hover .env-masquer,
+.env-masquer:focus-visible {
+  opacity: 1;
+}
+.env-masquer:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+/* Le coche de l'environnement choisi laisse la place au bouton au survol. */
+.env-ligne-boite:hover > .env-ligne-cloud > svg:last-child {
+  visibility: hidden;
+}
+.env-ligne-boite[data-masque] > .env-ligne-cloud {
+  opacity: 0.55;
+}
+@media (hover: none) {
+  .env-masquer {
+    opacity: 0.8;
+  }
+}
+.env-explication {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.scanner-zoom {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-weight: 700;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: none;
+}
+.scanner-zoom[aria-pressed='true'] {
+  background: #fff;
+  color: #111;
 }

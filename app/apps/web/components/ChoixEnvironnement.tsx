@@ -12,6 +12,8 @@ import {
   creerEnvironnement,
   dossiersConnus,
   ecouterEnvironnements,
+  environnementsMasques,
+  masquerEnvironnement,
   lireEnvironnements,
   memeDossier,
   memoriserEnvironnementsCloud,
@@ -173,8 +175,38 @@ function useFermeture(ouvert: boolean, fermer: () => void) {
 }
 
 /** Liste déroulante des environnements. */
-/** Environnements locaux montrés dans le menu sans recherche. */
+/** Environnements montrés dans le menu sans recherche (les autres : par la recherche). */
 const LOCAUX_MENU = 5;
+const CLOUD_MENU = 4;
+
+/** Masqués, relus quand la liste change. */
+function useMasques(): Set<string> {
+  const [m, setM] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const lire = () => setM(environnementsMasques());
+    lire();
+    return ecouterEnvironnements(lire);
+  }, []);
+  return m;
+}
+
+/** Bouton « Masquer » (ou « Afficher » pour un environnement masqué), à côté d'une ligne du menu. */
+function BoutonMasquer({ e, masque }: { e: Environnement; masque: boolean }) {
+  return (
+    <button
+      type="button"
+      className="env-masquer"
+      aria-label={masque ? `Afficher ${e.nom}` : `Masquer ${e.nom}`}
+      title={masque ? 'Afficher de nouveau' : 'Masquer (rien n’est effacé)'}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        masquerEnvironnement(e.id, !masque);
+      }}
+    >
+      <Icon name={masque ? 'plus' : 'x'} size={12} stroke={2.2} />
+    </button>
+  );
+}
 
 function MenuEnvironnements({
   actuel,
@@ -198,30 +230,37 @@ function MenuEnvironnements({
     e.dossiers.some((d) => d.toLowerCase().includes(t));
   // 12/12 : seulement les 5 derniers utilisés (déjà triés du plus récent au plus ancien) ; les plus anciens sortent du
   // menu sans être effacés : la recherche les retrouve, et leurs discussions restent dans le volet de gauche.
-  const locaux = sansDoublons(envs).filter((e) => e.type !== 'cloud' && correspond(e));
+  const masques = useMasques();
+  const visible = (e: Environnement) => Boolean(t) || !masques.has(e.id) || e.id === actuel;
+  const locaux = sansDoublons(envs).filter(
+    (e) => e.type !== 'cloud' && correspond(e) && visible(e),
+  );
   const trouves = t ? locaux : locaux.slice(0, LOCAUX_MENU);
   const auto = envs.find((e) => e.id === ID_AUTO);
-  const enLigne = envs
-    .filter((e) => cloudVisible(e) && correspond(e))
+  const enLigneTous = envs
+    .filter((e) => cloudVisible(e) && correspond(e) && visible(e))
     .sort((a, b) => Number(Boolean(b.parDefaut)) - Number(Boolean(a.parDefaut)));
+  const enLigne = t ? enLigneTous : enLigneTous.slice(0, CLOUD_MENU);
   const ligneCloud = (e: Environnement, titre: string, sous?: string) => (
-    <button
-      key={e.id}
-      type="button"
-      role="menuitemradio"
-      aria-checked={e.id === actuel}
-      className="env-ligne-cloud"
-      onClick={() => onChoisi(e)}
-    >
-      <span className="env-menu-icone" aria-hidden="true">
-        <Icon name="cloud" size={14} stroke={1.8} />
-      </span>
-      <span className="env-ligne-textes">
-        <span>{titre}</span>
-        {sous && <small>{sous}</small>}
-      </span>
-      {e.id === actuel && <Icon name="check" size={14} stroke={2.2} />}
-    </button>
+    <div key={e.id} className="env-ligne-boite" data-masque={masques.has(e.id) || undefined}>
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={e.id === actuel}
+        className="env-ligne-cloud"
+        onClick={() => onChoisi(e)}
+      >
+        <span className="env-menu-icone" aria-hidden="true">
+          <Icon name="cloud" size={14} stroke={1.8} />
+        </span>
+        <span className="env-ligne-textes">
+          <span>{titre}</span>
+          {sous && <small>{sous}</small>}
+        </span>
+        {e.id === actuel && <Icon name="check" size={14} stroke={2.2} />}
+      </button>
+      {e.id !== ID_AUTO && <BoutonMasquer e={e} masque={masques.has(e.id)} />}
+    </div>
   );
   return (
     <Flottant vers={vers} className="env-menu env-menu-v2">
@@ -237,24 +276,26 @@ function MenuEnvironnements({
       <p className="env-section">Local</p>
       {trouves.length === 0 && <p className="env-vide">Aucun environnement.</p>}
       {trouves.map((e) => (
-        <button
-          key={e.id}
-          type="button"
-          role="menuitemradio"
-          aria-checked={e.id === actuel}
-          title={e.dossiers.join('\n')}
-          className="env-ligne-cloud"
-          onClick={() => onChoisi(e)}
-        >
-          <span className="env-menu-icone" aria-hidden="true">
-            <Icon name="dossier" size={14} stroke={1.8} />
-          </span>
-          <span className="env-ligne-textes">
-            <span>{e.nom}</span>
-            <small>{sousTitre(e)}</small>
-          </span>
-          {e.id === actuel && <Icon name="check" size={14} stroke={2.2} />}
-        </button>
+        <div key={e.id} className="env-ligne-boite" data-masque={masques.has(e.id) || undefined}>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={e.id === actuel}
+            title={e.dossiers.join('\n')}
+            className="env-ligne-cloud"
+            onClick={() => onChoisi(e)}
+          >
+            <span className="env-menu-icone" aria-hidden="true">
+              <Icon name="dossier" size={14} stroke={1.8} />
+            </span>
+            <span className="env-ligne-textes">
+              <span>{e.nom}</span>
+              <small>{sousTitre(e)}</small>
+            </span>
+            {e.id === actuel && <Icon name="check" size={14} stroke={2.2} />}
+          </button>
+          <BoutonMasquer e={e} masque={masques.has(e.id)} />
+        </div>
       ))}
       <p className="env-section">Cloud</p>
       {cloud.erreur ? (
@@ -380,6 +421,7 @@ export function CarteEnvironnements({
   defaut: string;
 }) {
   const envs = useEnvironnements();
+  const masques = useMasques();
   const [ouvert, setOuvert] = useState(false);
   const [creation, setCreation] = useState(false);
   const [ongletCreation, setOngletCreation] = useState<'local' | 'cloud'>('local');
@@ -396,7 +438,7 @@ export function CarteEnvironnements({
       {envs.length > 0 && (
         <div className="env-tuiles">
           {sansDoublons(envs)
-            .filter((e) => e.type !== 'cloud' || cloudVisible(e))
+            .filter((e) => (e.type !== 'cloud' || cloudVisible(e)) && !masques.has(e.id))
             .slice(0, 3)
             .map((e) => (
               <button
@@ -636,6 +678,11 @@ export function NouvelEnvironnement({
           <p className="env-a-venir">{AIDE_REMOTE}</p>
         ) : onglet === 'cloud' ? (
           <>
+            <p className="env-explication">
+              Un environnement Cloud est un espace sur nos serveurs, pas sur votre ordinateur : Six
+              y travaille même quand votre PC est éteint. Donnez-lui un nom ou choisissez un dépôt
+              GitHub.
+            </p>
             <label className="env-champ">
               <span>Nom</span>
               <input
@@ -848,6 +895,7 @@ export function NouvelEnvironnement({
             disabled={
               attente ||
               onglet === 'distant' ||
+              (onglet === 'cloud' && !nom.trim() && !depot.trim()) ||
               (onglet === 'local' && (!espaceLocal || dossiers.length === 0))
             }
             onClick={() =>

@@ -142,6 +142,23 @@ function ecrireJson(cle: string, v: unknown) {
   window.dispatchEvent(new Event(EVT));
 }
 
+/**
+ * Environnements masqués par la personne (12/12) : ils ne s'affichent plus à l'accueil ni dans le menu, sans être
+ * effacés (la recherche du menu les retrouve et peut les réafficher ; le volet de gauche n'est pas touché : leurs
+ * discussions y restent jusqu'à ce qu'on les supprime).
+ */
+const CLE_CACHES_MENU = 'six-environnements-caches-menu'; // distinct des groupes masqués du volet de gauche
+export function environnementsMasques(): Set<string> {
+  const v = lireJson<unknown>(CLE_CACHES_MENU, []);
+  return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+}
+export function masquerEnvironnement(id: string, masquer = true): void {
+  const m = environnementsMasques();
+  if (masquer) m.add(id);
+  else m.delete(id);
+  ecrireJson(CLE_CACHES_MENU, [...m].slice(-200));
+}
+
 export function lireEnvironnements(): Environnement[] {
   if (typeof window === 'undefined') return [];
   const brut = lireJson<unknown>(CLE, []);

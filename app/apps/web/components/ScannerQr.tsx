@@ -38,11 +38,23 @@ export function ScannerQr({
   const [demande, setDemande] = useState<Demande | null>(null);
   const [erreur, setErreur] = useState('');
   const video = useRef<HTMLVideoElement>(null);
-  // 12/12 : scanner plus grand et vivant : plein écran sur téléphone, ligne de balayage, lampe, cadre vert et petite
+  // 12/12 : scanner plus grand et vivant : plein écran sur téléphone, cadre qui respire, lampe, cadre vert et petite
   // vibration quand un code est trouvé.
   const [trouve, setTrouve] = useState(false);
   const piste = useRef<MediaStreamTrack | null>(null);
   const [lampe, setLampe] = useState<boolean | null>(null); // null : pas de lampe sur cette caméra
+  const [zoom, setZoom] = useState<number | null>(null); // null : la caméra ne zoome pas
+  async function basculerZoom() {
+    const p = piste.current;
+    if (!p || zoom === null) return;
+    const suivant = zoom > 1 ? 1 : 2;
+    try {
+      await p.applyConstraints({ advanced: [{ zoom: suivant } as MediaTrackConstraintSet] });
+      setZoom(suivant);
+    } catch {
+      setZoom(null);
+    }
+  }
   const reconnu = (suite: () => void) => {
     setTrouve(true);
     navigator.vibrate?.(35);
@@ -68,14 +80,28 @@ export function ScannerQr({
       try {
         if (!navigator.mediaDevices?.getUserMedia)
           throw new Error('Cet appareil ne permet pas d’utiliser la caméra ici.');
+        // Haute définition (12/12) : un petit code QR à l'écran reste lisible.
         flux = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
           audio: false,
         });
         if (arret || !video.current) return;
         piste.current = flux.getVideoTracks()[0] ?? null;
-        const capacites = piste.current?.getCapabilities?.() as { torch?: boolean } | undefined;
+        const capacites = piste.current?.getCapabilities?.() as
+          | { torch?: boolean; zoom?: { min: number; max: number }; focusMode?: string[] }
+          | undefined;
         if (capacites?.torch) setLampe(false);
+        if (capacites?.zoom && capacites.zoom.max >= 2) setZoom(1);
+        if (capacites?.focusMode?.includes('continuous'))
+          void piste.current
+            ?.applyConstraints({
+              advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+            })
+            .catch(() => {});
         video.current.srcObject = flux;
         await video.current.play().catch(() => {});
         const Detecteur = (
@@ -89,20 +115,33 @@ export function ScannerQr({
         const jsQR = detecteur ? null : (await import('jsqr')).default;
         const toile = document.createElement('canvas');
         const ctx = toile.getContext('2d', { willReadFrequently: true });
+        let centre = false;
         const lire = async () => {
           if (arret || !video.current) return;
           const v = video.current;
           let texte = '';
           if (v.videoWidth) {
-            if (detecteur) {
+            // Un passage sur deux : le centre de l'image, agrandi (un petit code QR y devient lisible).
+            centre = !centre;
+            const cote = Math.min(v.videoWidth, v.videoHeight) * (centre ? 0.5 : 1);
+            const sx = (v.videoWidth - (centre ? cote : v.videoWidth)) / 2;
+            const sy = (v.videoHeight - (centre ? cote : v.videoHeight)) / 2;
+            const sl = centre ? cote : v.videoWidth;
+            const sh = centre ? cote : v.videoHeight;
+            if (detecteur && !centre) {
               texte = (await detecteur.detect(v).catch(() => []))[0]?.rawValue ?? '';
-            } else if (jsQR && ctx) {
-              const e = Math.min(1, 640 / v.videoWidth);
-              toile.width = Math.round(v.videoWidth * e);
-              toile.height = Math.round(v.videoHeight * e);
-              ctx.drawImage(v, 0, 0, toile.width, toile.height);
-              const img = ctx.getImageData(0, 0, toile.width, toile.height);
-              texte = jsQR(img.data, img.width, img.height)?.data ?? '';
+            } else if (ctx) {
+              const e = Math.min(centre ? 2 : 1, 1024 / Math.max(sl, sh));
+              toile.width = Math.round(sl * e);
+              toile.height = Math.round(sh * e);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(v, sx, sy, sl, sh, 0, 0, toile.width, toile.height);
+              if (detecteur)
+                texte = (await detecteur.detect(toile).catch(() => []))[0]?.rawValue ?? '';
+              else if (jsQR) {
+                const img = ctx.getImageData(0, 0, toile.width, toile.height);
+                texte = jsQR(img.data, img.width, img.height)?.data ?? '';
+              }
             }
           }
           if (texte && onRemote) {
@@ -172,9 +211,7 @@ export function ScannerQr({
           <>
             <div className={`scanner-camera${trouve ? ' trouve' : ''}`}>
               <video ref={video} muted playsInline />
-              <span className="scanner-cadre" aria-hidden="true">
-                <i />
-              </span>
+              <span className="scanner-cadre" aria-hidden="true" />
               {lampe !== null && (
                 <button
                   type="button"
@@ -184,6 +221,17 @@ export function ScannerQr({
                   onClick={() => void basculerLampe()}
                 >
                   <Icon name="sun" size={20} stroke={1.9} />
+                </button>
+              )}
+              {zoom !== null && (
+                <button
+                  type="button"
+                  className="scanner-zoom"
+                  aria-pressed={zoom > 1}
+                  aria-label={zoom > 1 ? 'Revenir à la vue normale' : 'Zoomer (petit code)'}
+                  onClick={() => void basculerZoom()}
+                >
+                  {zoom > 1 ? '1×' : '2×'}
                 </button>
               )}
               {trouve && <span className="scanner-ok">Code trouvé</span>}
