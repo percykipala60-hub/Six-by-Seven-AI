@@ -31,6 +31,7 @@ const {
   powerSaveBlocker,
   protocol,
   screen,
+  session,
   Tray,
 } = require('electron');
 const { creerEspaceLocal } = require('./fichiers.cjs');
@@ -311,32 +312,50 @@ function dossierCodeModifiable() {
  * Mise à jour du code : appliquer-code.ps1 (copié à côté de l'archive : l'original est dans le dossier remplacé)
  * attend la fermeture de Six, remplace app.asar et app.asar.unpacked, puis relance Six (caché si `cache`).
  */
+/**
+ * Lance PowerShell pour qu'il continue une fois Six fermé (mises à jour). Ni « detached » : PowerShell 5.1 lancé sans
+ * console s'arrête aussitôt sans rien faire ; ni un enfant ordinaire : il est arrêté avec Six. `cmd /c start` le
+ * lance à part (vérifié le 12/12 : les mises à jour ne s'appliquaient plus, et Six ne se rouvrait pas). Aucune
+ * donnée dans la ligne de commande (cmd interprète & ^ %) : chemins et numéros passent par l'environnement.
+ */
+function powershellApresSix(commande, env) {
+  spawn(
+    'cmd.exe',
+    [
+      '/d',
+      '/c',
+      'start',
+      '""',
+      '/b',
+      'powershell.exe',
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-WindowStyle',
+      'Hidden',
+      '-Command',
+      commande,
+    ],
+    { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, ...env } },
+  ).unref();
+}
 function lancerMiseAJourCode(archive, cache) {
   const script = path.join(path.dirname(archive), 'appliquer-code.ps1');
   copyFileSync(
     path.join(__dirname, 'appliquer-code.ps1').replace('app.asar', 'app.asar.unpacked'),
     script,
   );
-  const args = [
-    '-NoProfile',
-    '-NonInteractive',
-    '-ExecutionPolicy',
-    'Bypass',
-    '-WindowStyle',
-    'Hidden',
-    '-File',
-    script,
-    '-Processus',
-    String(process.pid),
-    '-Archive',
-    archive,
-    '-Ressources',
-    process.resourcesPath,
-    '-App',
-    process.execPath,
-  ];
-  if (cache) args.push('-Cache');
-  spawn('powershell.exe', args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  powershellApresSix(
+    `. $env:SIX_MAJ_SCRIPT -Processus $env:SIX_MAJ_PROCESSUS -Archive $env:SIX_MAJ_ARCHIVE -Ressources $env:SIX_MAJ_RESSOURCES -App $env:SIX_MAJ_APP${cache ? ' -Cache' : ''}`,
+    {
+      SIX_MAJ_SCRIPT: script,
+      SIX_MAJ_PROCESSUS: String(process.pid),
+      SIX_MAJ_ARCHIVE: archive,
+      SIX_MAJ_RESSOURCES: process.resourcesPath,
+      SIX_MAJ_APP: process.execPath,
+    },
+  );
 }
 /** Installe la mise à jour prête (code seul, ou installateur complet en silence), puis quitte ; Six se rouvre. */
 function installerMiseAJour() {
@@ -375,23 +394,10 @@ function installerSiCache() {
     const fichier = pret.fichier;
     // PowerShell attend la fin de l'installation, puis relance Six caché (chemins passés à part, jamais dans la
     // commande).
-    spawn(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-WindowStyle',
-        'Hidden',
-        '-Command',
-        "Start-Process -FilePath $env:SIX_MAJ_INSTALLATEUR -ArgumentList '--updated','/S' -Wait; Start-Process -FilePath $env:SIX_MAJ_APP -ArgumentList '--six-cache'",
-      ],
-      {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-        env: { ...process.env, SIX_MAJ_INSTALLATEUR: fichier, SIX_MAJ_APP: process.execPath },
-      },
-    ).unref();
+    powershellApresSix(
+      "Start-Process -FilePath $env:SIX_MAJ_INSTALLATEUR -ArgumentList '--updated','/S' -Wait; Start-Process -FilePath $env:SIX_MAJ_APP -ArgumentList '--six-cache'",
+      { SIX_MAJ_INSTALLATEUR: fichier, SIX_MAJ_APP: process.execPath },
+    );
     quitter = true;
     app.quit();
   }, 60_000);
@@ -446,7 +452,17 @@ function prevenirArrierePlan() {
   });
 }
 
+/** La mémoire de la page (thème, discussions, réglages…) écrite sur le disque tout de suite, pas plus tard. */
+function ecrireMemoireLocale() {
+  try {
+    session.defaultSession.flushStorageData();
+  } catch {
+    /* rien à écrire */
+  }
+}
+
 app.on('before-quit', () => {
+  ecrireMemoireLocale();
   quitter = true;
   agent.fermer();
   terminaux.toutFermer();
@@ -1572,6 +1588,7 @@ function creerFenetre() {
   fenetre.on('focus', verifierAuRetour);
   // Fenêtre fermée avec une mise à jour prête : elle s'installe en silence (installerSiCache).
   fenetre.on('hide', () => {
+    ecrireMemoireLocale();
     if (miseAJour?.pret()) installerSiCache();
   });
   fenetre.on('closed', () => {
