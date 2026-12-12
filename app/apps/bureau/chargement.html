@@ -34,6 +34,33 @@
         height: 64px;
         border-radius: 16px;
       }
+      .erreur {
+        display: none;
+        max-width: 340px;
+        text-align: center;
+        line-height: 1.5;
+      }
+      .erreur b {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 15px;
+      }
+      .erreur span {
+        opacity: 0.7;
+      }
+      .erreur button {
+        margin-top: 14px;
+        padding: 7px 16px;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      body.sans-reseau .erreur {
+        display: block;
+      }
       .barre {
         width: 120px;
         height: 3px;
@@ -65,6 +92,12 @@
     <div class="boite">
       <img src="six-512.png" alt="Six" />
       <div class="barre" aria-label="Chargement"></div>
+      <div class="erreur" role="status">
+        <b>Six n’arrive pas à joindre son serveur</b>
+        <span>Vérifiez votre connexion. Nous réessayons tout seuls dans quelques secondes.</span>
+        <br />
+        <button type="button" id="reessayer">Réessayer maintenant</button>
+      </div>
     </div>
     <script>
       const p = new URLSearchParams(location.search);
@@ -72,6 +105,13 @@
       if (ok(p.get('fond'))) document.documentElement.style.background = p.get('fond');
       if (ok(p.get('fond'))) document.body.style.background = p.get('fond');
       if (ok(p.get('texte'))) document.body.style.color = p.get('texte');
+      // Serveur injoignable (main.cjs, did-fail-load) : message clair au lieu d'un écran noir ; « Réessayer » recharge
+      // l'app (seule l'adresse de Six est acceptée par l'app de bureau).
+      const app = p.get('app') || '';
+      if (p.get('erreur') === '1' && /^https:\/\//.test(app)) {
+        document.body.classList.add('sans-reseau');
+        document.getElementById('reessayer').onclick = () => location.replace(app);
+      }
     </script>
   </body>
 </html>

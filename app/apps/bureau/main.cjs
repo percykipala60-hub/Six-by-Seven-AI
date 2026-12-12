@@ -18,7 +18,14 @@
  */
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} = require('node:fs');
 const { spawn } = require('node:child_process');
 const {
   app,
@@ -312,33 +319,35 @@ function dossierCodeModifiable() {
  * Mise à jour du code : appliquer-code.ps1 (copié à côté de l'archive : l'original est dans le dossier remplacé)
  * attend la fermeture de Six, remplace app.asar et app.asar.unpacked, puis relance Six (caché si `cache`).
  */
+/** Lanceur de PowerShell sans fenêtre (wscript n'a pas de console) : la commande arrive encodée par l'environnement. */
+const LANCEUR_CACHE = `' Lance PowerShell cache des le depart (aucune fenetre, meme un instant).
+Set s = CreateObject("WScript.Shell")
+c = s.Environment("Process")("SIX_PS_CMD64")
+If Len(c) > 0 Then s.Run "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " & c, 0, False
+`;
+
 /**
- * Lance PowerShell pour qu'il continue une fois Six fermé (mises à jour). Ni « detached » : PowerShell 5.1 lancé sans
- * console s'arrête aussitôt sans rien faire ; ni un enfant ordinaire : il est arrêté avec Six. `cmd /c start` le
- * lance à part (vérifié le 12/12 : les mises à jour ne s'appliquaient plus, et Six ne se rouvrait pas). Aucune
- * donnée dans la ligne de commande (cmd interprète & ^ %) : chemins et numéros passent par l'environnement.
+ * Lance PowerShell pour qu'il continue une fois Six fermé (mises à jour), sans aucune fenêtre. Ni « detached » :
+ * PowerShell 5.1 lancé sans console s'arrête aussitôt ; ni un enfant ordinaire : il est arrêté avec Six ; ni
+ * `cmd /c start` : il marche, mais une fenêtre du Terminal apparaît un instant (vu le 12/12). wscript (sans console)
+ * lance PowerShell caché dès le départ (vérifié : aucune fenêtre, script exécuté après la fermeture de Six). La
+ * commande passe encodée (Base64) et les chemins par l'environnement : rien n'est interprété.
  */
 function powershellApresSix(commande, env) {
-  spawn(
-    'cmd.exe',
-    [
-      '/d',
-      '/c',
-      'start',
-      '""',
-      '/b',
-      'powershell.exe',
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-WindowStyle',
-      'Hidden',
-      '-Command',
-      commande,
-    ],
-    { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, ...env } },
-  ).unref();
+  const dossier = path.join(app.getPath('userData'), 'mises-a-jour');
+  mkdirSync(dossier, { recursive: true });
+  const lanceur = path.join(dossier, 'lancer-cache.vbs');
+  writeFileSync(lanceur, LANCEUR_CACHE);
+  spawn('wscript.exe', ['//B', '//Nologo', lanceur], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: {
+      ...process.env,
+      ...env,
+      SIX_PS_CMD64: Buffer.from(commande, 'utf16le').toString('base64'),
+    },
+  }).unref();
 }
 function lancerMiseAJourCode(archive, cache) {
   const script = path.join(path.dirname(archive), 'appliquer-code.ps1');
@@ -1578,6 +1587,29 @@ function creerFenetre() {
       });
       void wc.loadURL(URL_APP);
     });
+  // Serveur de Six injoignable (connexion coupée, serveur en mise à jour) : au lieu d'un écran noir, l'écran de
+  // chargement dit ce qui se passe, et Six réessaie tout seul toutes les 10 secondes.
+  let reessai = null;
+  wc.on('did-fail-load', (_e, code, _desc, url, principal) => {
+    if (!principal || code === -3 || !origineApp(url)) return;
+    void wc
+      .loadFile(path.join(__dirname, 'chargement.html'), {
+        query: {
+          fond: String(t.fond || '#11141c'),
+          texte: String(t.texte || '#e8ecf5'),
+          erreur: '1',
+          app: url,
+        },
+      })
+      .catch(() => {});
+    clearTimeout(reessai);
+    reessai = setTimeout(() => {
+      if (appli && appli.webContents === wc && !wc.isDestroyed()) void wc.loadURL(url);
+    }, 10_000);
+  });
+  wc.on('did-finish-load', () => {
+    if (origineApp(wc.getURL())) clearTimeout(reessai);
+  });
   // Fermer = cacher : Six reste dans la zone de notification (sauf « Quitter Six » ou arrêt de Windows).
   fenetre.on('close', (e) => {
     if (quitter) return;
