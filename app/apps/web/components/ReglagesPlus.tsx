@@ -5,6 +5,7 @@ import { Groupe, Ligne, LigneInfo, LigneInterrupteur, LigneLien } from './Liste'
 import { CreditsSix, FacturationPage, ForfaitsSix } from './Facturation';
 import styles from './Facturation.module.css';
 import { lireEtatPremium, type EtatPremium } from '@/lib/premium-client';
+import { formatJetons, lireAppareils, nomsDistincts, type Appareil } from '@/lib/appareils';
 import { FORFAITS, dans, jourEtHeure } from '@/lib/forfaits';
 import { etatNotifications } from '@/lib/autorisations';
 import {
@@ -60,6 +61,61 @@ function Jauge({ label, part, bas }: { label: string; part: number; bas: string 
       </span>
       <span className={styles.jaugeBas}>{bas}</span>
     </div>
+  );
+}
+
+/**
+ * Part de chaque appareil dans l'usage du mois (forfait unique : Responsive, Chat et Cosinus), en jauges arrondies.
+ * 12/12 : déplacé ici depuis la page Appareils, qui ne sert qu'à connecter et retirer des appareils.
+ */
+function UsageParAppareil() {
+  const [liste, setListe] = useState<{ appareils: Appareil[]; ici?: string } | null>(null);
+  useEffect(() => {
+    let actif = true;
+    void lireAppareils().then((r) => {
+      if (actif && 'appareils' in r) setListe({ appareils: r.appareils, ici: r.cetAppareil });
+    });
+    return () => {
+      actif = false;
+    };
+  }, []);
+  if (!liste) return null;
+  const avecUsage = liste.appareils.filter((a) => (a.jetons ?? 0) > 0);
+  const total = avecUsage.reduce((t, a) => t + (a.jetons ?? 0), 0);
+  if (!total) return null;
+  const noms = nomsDistincts(liste.appareils);
+  return (
+    <Groupe
+      titre="Par appareil · ce mois-ci"
+      pied="Part de chaque appareil dans votre usage du mois. Tous partagent les mêmes limites."
+    >
+      {[...avecUsage]
+        .sort((a, b) => (b.jetons ?? 0) - (a.jetons ?? 0))
+        .map((a) => {
+          const part = Math.round((100 * (a.jetons ?? 0)) / total);
+          const nom = noms.get(a.appareil) || a.nom || 'Appareil';
+          return (
+            <div key={a.appareil} className={styles.jauge}>
+              <div className={styles.jaugeHaut}>
+                <b>{a.appareil === liste.ici ? `${nom} (cet appareil)` : nom}</b>
+                <span>
+                  {part} % · {formatJetons(a.jetons ?? 0)}
+                </span>
+              </div>
+              <span
+                className="usage-barre"
+                role="progressbar"
+                aria-label={nom}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={part}
+              >
+                <span style={{ width: `${Math.max(part, 2)}%` }} />
+              </span>
+            </div>
+          );
+        })}
+    </Groupe>
   );
 }
 
@@ -120,6 +176,7 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           />
         </Groupe>
       )}
+      <UsageParAppareil />
       <CreditsSix />
       <Groupe>
         <Ligne

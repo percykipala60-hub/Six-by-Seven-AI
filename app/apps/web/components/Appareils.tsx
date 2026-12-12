@@ -8,7 +8,6 @@ import { ecouterCompte, lireCompte } from '@/lib/compte';
 import {
   dateConnexion,
   estTelephone,
-  formatJetons,
   lireAppareils,
   nomsDistincts,
   presence,
@@ -24,7 +23,7 @@ import {
  *   simplement éteint reste, avec « Vu pour la dernière fois … » ;
  * - chacun peut retirer un AUTRE appareil, après un code à 6 chiffres envoyé par e-mail (et le mot de passe du
  *   compte s'il en a un) ; un appareil ne se retire pas lui-même : il se déconnecte ;
- * - jetons utilisés par chaque appareil ce mois-ci, sur le forfait unique du compte (Responsive, Chat et Cosinus).
+ * - l'usage de chaque appareil n'est pas ici (12/12) : il est dans Réglages → Utilisation, en jauges.
  * Sur téléphone seulement, « Associer un appareil » ouvre le scanner de code QR.
  */
 /** Téléphone ou tablette d'après son nom (« Android · Chrome », « iPhone · Safari »…), ordinateur sinon. */
@@ -81,14 +80,8 @@ export function AppareilsVue() {
   const autres = tous.filter((a) => a.appareil !== cetAppareil);
   const ceLui = tous.find((a) => a.appareil === cetAppareil);
   const retirables = autres.filter((a) => a.retirable);
-  const totalJetons = tous.reduce((t, a) => t + (a.jetons ?? 0), 0);
   const detail = (a: Appareil) =>
-    [
-      a.appareil === cetAppareil ? 'En ligne' : presence(a.vu ?? a.derniere_connexion),
-      a.jetons ? formatJetons(a.jetons) : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    a.appareil === cetAppareil ? 'En ligne' : presence(a.vu ?? a.derniere_connexion);
 
   return (
     <>
@@ -174,23 +167,6 @@ export function AppareilsVue() {
           />
         )}
       </Groupe>
-
-      {totalJetons > 0 && (
-        <Groupe titre="Jetons ce mois-ci">
-          {[...tous]
-            .filter((a) => (a.jetons ?? 0) > 0)
-            .sort((a, b) => (b.jetons ?? 0) - (a.jetons ?? 0))
-            .map((a) => (
-              <LigneInfo
-                key={a.appareil}
-                icon={iconeAppareil(a.nom)}
-                label={nom(a)}
-                sous={a.appareil === cetAppareil ? 'Cet appareil' : undefined}
-                valeur={`${Math.round((100 * (a.jetons ?? 0)) / totalJetons)} % · ${formatJetons(a.jetons ?? 0)}`}
-              />
-            ))}
-        </Groupe>
-      )}
 
       {retraits.length > 0 && (
         <Groupe titre="Derniers retraits">
