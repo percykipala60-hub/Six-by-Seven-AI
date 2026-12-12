@@ -18349,3 +18349,11 @@ html[data-chat-flottant] .jauge-quota-detail {
   overflow-x: clip;
   overscroll-behavior-x: none;
 }
+
+/* ---------- Le dernier ouvert passe devant (12/12) : le détail de la jauge vit dans la barre du haut (ou la barre de
+   saisie), plus basse que le volet des fichiers ; ouvert en dernier, il restait derrière le volet sur téléphone. Tant
+   qu'il est ouvert, sa barre passe au-dessus du volet. ---------- */
+.appbar:has(.jauge-quota-detail),
+.seven-composer:has(.jauge-quota-detail) {
+  z-index: 60;
+}
