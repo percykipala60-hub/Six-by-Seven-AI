@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Groupe, Ligne, LigneInfo } from './Liste';
-import { useConfirmer } from './Confirmer';
 import { ScannerQr } from './ScannerQr';
 import { RetraitAppareil } from './RetraitAppareil';
-import { deconnecter, ecouterCompte, lireCompte } from '@/lib/compte';
+import { ecouterCompte, lireCompte } from '@/lib/compte';
 import {
   dateConnexion,
   estTelephone,
@@ -43,7 +42,6 @@ export function AppareilsVue() {
   const [erreur, setErreur] = useState('');
   const [info, setInfo] = useState('');
   const [retrait, setRetrait] = useState<{ cible: CibleRetrait; nom: string } | null>(null);
-  const [demande, demander] = useConfirmer();
 
   useEffect(() => ecouterCompte(() => setConnecte(lireCompte().statut === 'connecte')), []);
   useEffect(() => {
@@ -94,7 +92,6 @@ export function AppareilsVue() {
 
   return (
     <>
-      {demande}
       {retrait && (
         <RetraitAppareil
           cible={retrait.cible}
@@ -136,22 +133,10 @@ export function AppareilsVue() {
       )}
 
       {ceLui && (
+        // Pas de « Se déconnecter » ici (12/12 : touché par erreur en regardant les appareils) : il reste dans le
+        // menu du compte et les réglages.
         <Groupe titre="Cet appareil">
           <LigneInfo icon={iconeAppareil(ceLui.nom)} label={nom(ceLui)} sous={detail(ceLui)} />
-          <Ligne
-            icon="logout"
-            label="Se déconnecter de ce compte"
-            onClick={() =>
-              demander({
-                titre: 'Se déconnecter ?',
-                texte:
-                  'Cet appareil quittera votre compte et disparaîtra de la liste des autres appareils.',
-                action: 'Se déconnecter',
-                danger: true,
-                onConfirmer: () => deconnecter(),
-              })
-            }
-          />
         </Groupe>
       )}
 
