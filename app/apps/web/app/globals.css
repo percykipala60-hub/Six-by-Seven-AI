@@ -18342,3 +18342,10 @@ html[data-chat-flottant] .jauge-quota-detail {
   -webkit-backdrop-filter: none;
   opacity: 1;
 }
+
+/* ---------- Conversation fixe en largeur (12/12) : sur téléphone, glisser vers la gauche emportait toute la
+   conversation hors de l'écran. Seul le défilement haut / bas reste, comme pour la page (html, body). ---------- */
+.seven-fil {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
