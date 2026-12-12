@@ -18390,3 +18390,15 @@ html[data-chat-flottant] .jauge-quota-detail {
 .drawer-telephone:has(.drawer-profile[aria-expanded='true']) .drawer-item.drawer-new {
   display: none;
 }
+/* Photo de profil et pastille au fond du menu (12/12) : plus d'espace vide dessous, seulement la marge de la barre
+   d'accueil du téléphone quand il en a une. */
+.drawer-telephone {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.drawer-telephone .drawer-profile-ancre {
+  bottom: 0;
+  padding-bottom: 6px;
+}
+.drawer-telephone .drawer-item.drawer-new {
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px)); /* centrée sur la photo de profil */
+}
