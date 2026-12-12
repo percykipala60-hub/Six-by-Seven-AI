@@ -613,6 +613,19 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       window.removeEventListener('six-chat-afficher', afficher);
     };
   }, []);
+  // Le dernier touché passe devant (12/12) : la zone où l'on appuie (barre du haut, volet, outils, barre de saisie)
+  // s'affiche au-dessus des autres ; un menu ouvert en dernier n'est plus caché derrière un autre.
+  useEffect(() => {
+    const ZONES = '.appbar, .seven-composer, .seven-outils-flottants, .volet';
+    const surAppui = (e: PointerEvent) => {
+      const zone = (e.target as Element | null)?.closest?.(ZONES);
+      if (!zone || zone.hasAttribute('data-devant')) return;
+      document.querySelectorAll('[data-devant]').forEach((z) => z.removeAttribute('data-devant'));
+      zone.setAttribute('data-devant', '');
+    };
+    document.addEventListener('pointerdown', surAppui, true);
+    return () => document.removeEventListener('pointerdown', surAppui, true);
+  }, []);
   // Hauteur réelle de la barre de saisie : les outils et la conversation flottante se posent juste au-dessus.
   useEffect(() => {
     const barre = document.querySelector<HTMLElement>('.seven-composer');

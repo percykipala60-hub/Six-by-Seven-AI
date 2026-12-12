@@ -18350,10 +18350,12 @@ html[data-chat-flottant] .jauge-quota-detail {
   overscroll-behavior-x: none;
 }
 
-/* ---------- Le dernier ouvert passe devant (12/12) : le détail de la jauge vit dans la barre du haut (ou la barre de
-   saisie), plus basse que le volet des fichiers ; ouvert en dernier, il restait derrière le volet sur téléphone. Tant
-   qu'il est ouvert, sa barre passe au-dessus du volet. ---------- */
-.appbar:has(.jauge-quota-detail),
-.seven-composer:has(.jauge-quota-detail) {
-  z-index: 60;
+/* ---------- Le dernier touché passe devant (12/12) : barre du haut, volet des fichiers, outils flottants et barre de
+   saisie. La zone où l'on vient d'appuyer (jauge, dossier, menu…) s'affiche au-dessus des autres, et inversement ;
+   SevenChat pose data-devant sur elle. Les fenêtres plein écran restent au-dessus de tout. ---------- */
+.appbar[data-devant],
+.seven-composer[data-devant],
+.seven-outils-flottants[data-devant],
+.volet[data-devant] {
+  z-index: 61;
 }
