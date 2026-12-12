@@ -18,14 +18,13 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:e2e": "pnpm --filter @six/web test:e2e && pnpm --filter @six/web test:e2e:jeux",
+    "test:e2e": "pnpm --filter @six/web test:e2e",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm --filter @six/shared build && pnpm test",
     "prepare": "cd .. && husky app/.husky",
     "essai-ia": "pnpm --filter @six/api essai-ia",
     "banc": "pnpm --filter @six/api banc",
     "verifier": "node scripts/verifier-demarrage.mjs",
-    "bureau": "corepack pnpm --filter @six/bureau start",
-    "build:ton-juste": "npm --prefix jeu-du-ton-juste/client run build:six"
+    "bureau": "corepack pnpm --filter @six/bureau start"
   },
   "devDependencies": {
     "@capacitor/android": "8.5.3",

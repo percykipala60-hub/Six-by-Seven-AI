@@ -25,3 +25,6 @@ app/scripts/maj-auto-locale.log
 
 # Graphe graphify (local, régénérable)
 graphify-out/
+
+# Jeux retirés de Six (12/12) : gardés sur le PC seulement, jamais déployés ni sur GitHub.
+/jeux-retires/

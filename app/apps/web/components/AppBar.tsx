@@ -43,11 +43,7 @@ type Page =
   | 'seven-ai'
   | 'sixtouch'
   | 'reglages'
-  | 'confidentialite'
-  | 'espace-jeu'
-  | 'jeu'
-  | 'ton-juste'
-  | 'coupe-arnaque';
+  | 'confidentialite';
 
 /** Bouton rond du profil : initiale (ou silhouette) et pastille d'état. Ouvre le menu du compte. */
 export function Avatar({ size = 36, ancre = 'bas' }: { size?: number; ancre?: 'haut' | 'bas' }) {

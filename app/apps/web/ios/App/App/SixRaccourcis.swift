@@ -14,7 +14,6 @@ enum SixDestination: String, CaseIterable {
     case repondre
     case sevenAI = "seven-ai"
     case sujets
-    case jeux
 
     /// Page de l'app web à ouvrir.
     var route: String {
@@ -22,11 +21,10 @@ enum SixDestination: String, CaseIterable {
         case .repondre: return "/responsive"
         case .sevenAI: return "/chat"
         case .sujets: return "/sujets"
-        case .jeux: return "/espace-jeu"
         }
     }
 
-    /// six://repondre, six://seven-ai, six://sujets, six://jeux
+    /// six://repondre, six://seven-ai, six://sujets
     init?(url: URL) {
         guard url.scheme?.lowercased() == "six" else { return nil }
         let nom = (url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))).lowercased()

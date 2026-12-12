@@ -1,11 +1,9 @@
-> **Monorepo SIXAI** : `apps/web` contient l'interface Six et ses trois jeux, Kin Rush (`/jeu`), Le jeu du ton juste (`/ton-juste`) et Coupe l'arnaque (`/coupe-arnaque`). Les clients mobiles sont des applications natives Capacitor pour Android et iOS ; Six n'est plus distribuée comme PWA.
+> **Monorepo SIXAI** : `apps/web` contient l'interface Six (les jeux ont été retirés de l'app le 12/12). Les clients mobiles sont des applications natives Capacitor pour Android et iOS ; Six n'est plus distribuée comme PWA.
 > Dans le monorepo, utilise `pnpm install` et `pnpm --filter @six/web …`.
 
 # Six — application mobile (Seven.AI)
 
 Interface Next.js (App Router) + TypeScript, empaquetée dans les projets Android (Kotlin/Gradle) et iOS (Swift/Xcode) avec Capacitor. L'app utilise des fonctions natives et est préparée pour les formats de distribution Play Store et App Store.
-
-Le jeu autonome Coupe l'arnaque est intégré depuis `public/coupe-arnaque/` et accessible dans le menu Jeux. Il comprend 24 enquêtes, trois modes de coupe, les missions, les étoiles et les sauvegardes locales.
 
 ## Lancer
 
@@ -21,7 +19,7 @@ Les applications sont natives au niveau du conteneur Capacitor, des plugins Swif
 
 ## Parcours (écrans)
 
-Interface « Six 3 » (2026-10-10, inspirée de Claude Mobile et Gemini) : accueil avec salutation au centre et barre de saisie en bas (« + » pour coller, importer des captures ou un export), menu latéral, bouton rond de profil (mode invité), Réglages en liste groupée. Jeux : Kin Rush (`/jeu`), Jeu du ton juste (`/ton-juste`) et Coupe l'arnaque (`/coupe-arnaque`). Système visuel : `DESIGN.md` ; produit : `PRODUCT.md`.
+Interface « Six 3 » (2026-10-10, inspirée de Claude Mobile et Gemini) : accueil avec salutation au centre et barre de saisie en bas (« + » pour coller, importer des captures ou un export), menu latéral, bouton rond de profil (mode invité), Réglages en liste groupée. Système visuel : `DESIGN.md` ; produit : `PRODUCT.md`.
 
 Parcours en 4 étapes : Coller (texte, fichier `.txt` ou `.zip`, captures, partage depuis WhatsApp) → Protéger (données masquées) → Comprendre (lecture, second degré, alerte arnaque, objectif) → Répondre (trois réponses, ton et longueur changés sur place, ajustement, copie).
 Autres pages : Sujets (« Quoi dire ? »), Réglages (apparence, mon style d'écriture), Confidentialité, Conditions d'utilisation, Mentions légales.
