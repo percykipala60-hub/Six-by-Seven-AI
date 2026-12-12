@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { detecterOrdre } from '@/lib/seven-ordres';
 
 describe('pilotage de Six par ordres (Chat)', () => {
+  it('n’ouvre plus aucun jeu (retirés de l’app)', () => {
+    expect(detecterOrdre('Lance Kin Rush')).toBeNull();
+    expect(
+      detecterOrdre('va sur la page web de Steam et vois ce qu’ils offrent pour le jeu My Hero'),
+    ).toBeNull();
+    expect(detecterOrdre('montre-moi coupe l’arnaque')).toBeNull();
+  });
+
   it('reconnaît les ordres vers les pages principales', () => {
     expect(detecterOrdre('ouvre les réglages')?.cible).toBe('/reglages');
-    expect(detecterOrdre('Lance Kin Rush')?.cible).toBe('/jeu');
-    expect(detecterOrdre('je veux jouer au jeu du ton juste')?.cible).toBe('/ton-juste');
-    expect(detecterOrdre('montre-moi coupe l’arnaque')?.cible).toBe('/coupe-arnaque');
-    expect(detecterOrdre('va sur la page des devinettes')?.cible).toBe('/ton-juste');
     expect(detecterOrdre('accède à la mémoire')?.cible).toBe('/reglages?v=votre-six');
     expect(detecterOrdre('emmène-moi à l’accueil')?.cible).toBe('/');
   });

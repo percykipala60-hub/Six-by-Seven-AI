@@ -3488,10 +3488,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         )}
         {file.length > 0 && (
           <ul className="seven-file" aria-label="Messages en attente">
+            {/* Message en attente : affiché comme un message envoyé, ses gestes dessous (12/12). */}
             {file.map((m) => (
-              <li key={m.id}>
-                <span className="seven-file-etat">En attente</span>
-                <span className="seven-file-texte">
+              <li key={m.id} className="seven-msg user seven-file-msg">
+                <div className="seven-bulle">
                   {m.texte || m.pieces.map((p) => p.nom).join(', ')}
                   {m.texte && m.pieces.length > 0 && (
                     <span className="seven-file-pieces">
@@ -3499,8 +3499,29 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       · {m.pieces.length} pièce{m.pieces.length > 1 ? 's' : ''}
                     </span>
                   )}
-                </span>
-                <span className="seven-file-actions">
+                </div>
+                <div className="actions-message user seven-file-gestes">
+                  <button
+                    type="button"
+                    aria-label="Modifier ce message : il revient dans la barre de saisie"
+                    title="Modifier"
+                    onClick={() => {
+                      setFile((f) => retirerDeFile(f, m.id));
+                      setSaisie((s) => rendreALaSaisie([m], s, []).texte);
+                      setPieces((p) => rendreALaSaisie([m], '', p).pieces);
+                      champ.current?.focus();
+                    }}
+                  >
+                    <Icon name="pencil" size={15} stroke={1.8} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Retirer ce message de la file"
+                    title="Retirer"
+                    onClick={() => setFile((f) => retirerDeFile(f, m.id))}
+                  >
+                    <Icon name="x" size={15} stroke={1.8} />
+                  </button>
                   {occupe && tacheRef.current && m.pieces.every((p) => p.genre !== 'document') && (
                     <button
                       type="button"
@@ -3518,29 +3539,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       Envoyer maintenant
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="seven-file-modifier"
-                    aria-label="Modifier ce message : il revient dans la barre de saisie"
-                    title="Modifier"
-                    onClick={() => {
-                      setFile((f) => retirerDeFile(f, m.id));
-                      setSaisie((s) => rendreALaSaisie([m], s, []).texte);
-                      setPieces((p) => rendreALaSaisie([m], '', p).pieces);
-                      champ.current?.focus();
-                    }}
-                  >
-                    Modifier
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Retirer ce message de la file"
-                    title="Retirer"
-                    onClick={() => setFile((f) => retirerDeFile(f, m.id))}
-                  >
-                    <Icon name="x" size={13} stroke={2.2} />
-                  </button>
-                </span>
+                </div>
               </li>
             ))}
           </ul>

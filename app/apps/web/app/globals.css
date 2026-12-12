@@ -18403,46 +18403,52 @@ html[data-chat-flottant] .jauge-quota-detail {
 .drawer-telephone .drawer-item.drawer-new {
   bottom: calc(6px + env(safe-area-inset-bottom, 0px)); /* centrée sur la photo de profil */
 }
-/* « Modifier » dans la file d'attente : le message revient dans la barre (12/12). Discret, à côté de « Envoyer maintenant ». */
-.seven-composer .seven-file button.seven-file-modifier {
-  width: auto;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--ink);
-  font-size: 0.76rem;
-  font-weight: 600;
-  white-space: nowrap;
+/* File d'attente (12/12) : chaque message en attente a l'air d'un message envoyé (bulle à droite), avec ses gestes
+   dessous comme sous les messages de la discussion : modifier, retirer, « Envoyer maintenant » pendant une tâche. */
+.seven-composer .seven-file {
+  align-items: flex-end;
+  gap: 8px;
 }
-.seven-composer .seven-file button.seven-file-modifier:hover {
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
+.seven-composer .seven-file li.seven-file-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 85%;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-/* File d'attente (12/12) : le message lisible sur trois lignes au plus, les actions dessous, à droite
-   (Modifier, Retirer, Envoyer maintenant), comme sous les messages de la discussion. */
-.seven-file li {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-.seven-file-texte {
-  flex: 1 1 60%;
+.seven-file-msg .seven-bulle {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  white-space: normal;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
-.seven-file-actions {
+.seven-composer .seven-file .seven-file-gestes {
   display: flex;
-  flex: 1 0 100%;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  gap: 2px;
+  margin-top: 4px;
 }
-.seven-file-actions .seven-file-maintenant {
-  order: 3;
+.seven-composer .seven-file .seven-file-gestes button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
 }
-.seven-composer .seven-file button.seven-file-maintenant {
-  background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
-  color: var(--on-accent);
+.seven-composer .seven-file .seven-file-gestes button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+.seven-composer .seven-file .seven-file-gestes button.seven-file-maintenant {
+  width: auto;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 500;
+  filter: none;
 }
