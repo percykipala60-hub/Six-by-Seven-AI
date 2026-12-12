@@ -18403,3 +18403,46 @@ html[data-chat-flottant] .jauge-quota-detail {
 .drawer-telephone .drawer-item.drawer-new {
   bottom: calc(6px + env(safe-area-inset-bottom, 0px)); /* centrée sur la photo de profil */
 }
+/* « Modifier » dans la file d'attente : le message revient dans la barre (12/12). Discret, à côté de « Envoyer maintenant ». */
+.seven-composer .seven-file button.seven-file-modifier {
+  width: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.seven-composer .seven-file button.seven-file-modifier:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+/* File d'attente (12/12) : le message lisible sur trois lignes au plus, les actions dessous, à droite
+   (Modifier, Retirer, Envoyer maintenant), comme sous les messages de la discussion. */
+.seven-file li {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.seven-file-texte {
+  flex: 1 1 60%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.seven-file-actions {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.seven-file-actions .seven-file-maintenant {
+  order: 3;
+}
+.seven-composer .seven-file button.seven-file-maintenant {
+  background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+  color: var(--on-accent);
+}

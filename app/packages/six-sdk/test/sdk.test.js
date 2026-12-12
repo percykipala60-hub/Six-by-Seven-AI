@@ -8,6 +8,7 @@ import { query, tool, createSdkMcpServer } from '../src/index.js';
 import { versOpenAI, depuisOpenAI } from '../src/fournisseurs/openai.js';
 import { globVersRegex } from '../src/outils/fichiers.js';
 import { alleger } from '../src/query.js';
+import { versBlocs } from '../src/outils-perso.js';
 
 /** Cerveau simulé : rejoue une suite de réponses et garde ce qu'il a reçu. */
 function cerveau(reponses) {
@@ -519,4 +520,19 @@ test('fournisseurs à clé API par leur nom (OpenAI, Gemini, Mistral, DeepSeek, 
   } finally {
     globalThis.fetch = avant;
   }
+});
+
+test('image rendue par un outil de l’application (forme MCP) convertie pour l’API', () => {
+  assert.deepEqual(
+    versBlocs([
+      { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' },
+      { type: 'text', text: 'ok' },
+    ]),
+    [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } },
+      { type: 'text', text: 'ok' },
+    ],
+  );
+  const deja = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A' } };
+  assert.deepEqual(versBlocs([deja]), [deja]);
 });

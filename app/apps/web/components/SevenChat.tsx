@@ -1966,10 +1966,12 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const perdus = ajoutsRecus().map((m) => m.content);
         if (perdus.length) setSaisie((s) => [...perdus, s].filter(Boolean).join(' '));
       }
-      // Modification ou relance qui échoue : la discussion revient telle qu'elle était.
-      if (version) {
-        messagesRef.current = ancien;
-        setMessages(ancien);
+      // Modification ou relance qui échoue : la question corrigée reste affichée, sans réponse, avec « Réessayer »
+      // (12/12 : la discussion revenait à l'ancienne question, la correction semblait perdue). Les anciennes
+      // versions restent accessibles par les flèches.
+      if (version && !interrompue) {
+        messagesRef.current = fil;
+        setMessages(fil);
       }
       // Échec ou arrêt : les messages en attente reviennent dans la barre au lieu de partir sans contexte.
       const enFile = fileRef.current;
@@ -3498,31 +3500,47 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     </span>
                   )}
                 </span>
-                {occupe && tacheRef.current && m.pieces.every((p) => p.genre !== 'document') && (
+                <span className="seven-file-actions">
+                  {occupe && tacheRef.current && m.pieces.every((p) => p.genre !== 'document') && (
+                    <button
+                      type="button"
+                      className="seven-file-maintenant"
+                      aria-label="Envoyer maintenant : Six reçoit ce message sans arrêter son travail"
+                      title="Envoyer maintenant (Six le prend en compte sans s’arrêter)"
+                      onClick={() => {
+                        // Jamais d'arrêt : Six reçoit le message entre deux étapes (complète, corrige ou ajoute une
+                        // étape) ; si la réponse se termine déjà, il revient dans la file et part juste après.
+                        if (!tacheRef.current) return;
+                        setFile((f) => retirerDeFile(f, m.id));
+                        donnerALaTache(tacheRef.current, m.texte, m.pieces);
+                      }}
+                    >
+                      Envoyer maintenant
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="seven-file-maintenant"
-                    aria-label="Envoyer maintenant : Six reçoit ce message sans arrêter son travail"
-                    title="Envoyer maintenant (Six le prend en compte sans s’arrêter)"
+                    className="seven-file-modifier"
+                    aria-label="Modifier ce message : il revient dans la barre de saisie"
+                    title="Modifier"
                     onClick={() => {
-                      // Jamais d'arrêt : Six reçoit le message entre deux étapes (complète, corrige ou ajoute une
-                      // étape) ; si la réponse se termine déjà, il revient dans la file et part juste après.
-                      if (!tacheRef.current) return;
                       setFile((f) => retirerDeFile(f, m.id));
-                      donnerALaTache(tacheRef.current, m.texte, m.pieces);
+                      setSaisie((s) => rendreALaSaisie([m], s, []).texte);
+                      setPieces((p) => rendreALaSaisie([m], '', p).pieces);
+                      champ.current?.focus();
                     }}
                   >
-                    Envoyer maintenant
+                    Modifier
                   </button>
-                )}
-                <button
-                  type="button"
-                  aria-label="Retirer ce message de la file"
-                  title="Retirer"
-                  onClick={() => setFile((f) => retirerDeFile(f, m.id))}
-                >
-                  <Icon name="x" size={13} stroke={2.2} />
-                </button>
+                  <button
+                    type="button"
+                    aria-label="Retirer ce message de la file"
+                    title="Retirer"
+                    onClick={() => setFile((f) => retirerDeFile(f, m.id))}
+                  >
+                    <Icon name="x" size={13} stroke={2.2} />
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

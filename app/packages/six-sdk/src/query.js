@@ -7,7 +7,7 @@ import { addAbortListener } from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
 import { outilsRetenus } from './outils/index.js';
-import { outilsDesServeurs } from './outils-perso.js';
+import { outilsDesServeurs, versBlocs } from './outils-perso.js';
 import { choisirFournisseur } from './fournisseurs/index.js';
 import { lireSession, ecrireSession } from './sessions.js';
 import { consigneDeBase } from './consigne.js';
@@ -222,6 +222,13 @@ export function query({ prompt, options = {} }) {
           : 0;
         // Allègement des vieux résultats : seulement pour les cerveaux à petit contexte (format OpenAI). Claude a
         // 1 M de jetons et vérifie que l'historique n'est pas réécrit (réflexion conservée) : on n'y touche pas.
+        // Images d'outils encore à la forme MCP (sessions enregistrées avant la conversion) : réparées sur place,
+        // sinon chaque nouvel essai est refusé par l'API (« image.source: Field required »).
+        for (const m of messages)
+          if (m.role === 'user' && Array.isArray(m.content))
+            for (const b of m.content)
+              if (b?.type === 'tool_result' && Array.isArray(b.content))
+                b.content = versBlocs(b.content);
         const envoyes =
           fournisseur.format !== 'anthropic' && contexte > (Number(o.contexteMax) || 150_000)
             ? alleger(messages)

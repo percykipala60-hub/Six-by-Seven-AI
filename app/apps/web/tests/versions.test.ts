@@ -41,6 +41,14 @@ describe('versions d’une discussion (rien n’est perdu)', () => {
     expect(changerVersion(changerVersion(f, 2, -1), 2, -1)[2].content).toBe('Fais un plan');
   });
 
+  it('une correction restée sans réponse (échec) n’est pas gardée comme version au nouvel essai', () => {
+    const v1 = nouvelleVersion(fil, 2, u('Fais un plan court'));
+    const echoue = [...v1.avant, v1.question]; // l'envoi a échoué : question corrigée, sans réponse
+    const v2 = nouvelleVersion(echoue, 2, u('Fais un plan court'));
+    expect(v2.question.precedentes).toEqual(v1.question.precedentes);
+    expect(numeroVersion(v2.question)).toEqual({ n: 2, total: 2 });
+  });
+
   it('ne bouge pas au-delà de la première ou de la dernière version', () => {
     expect(changerVersion(fil, 2, -1)).toBe(fil);
     expect(changerVersion(fil, 2, 1)).toBe(fil);

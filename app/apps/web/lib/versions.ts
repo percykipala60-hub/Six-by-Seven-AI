@@ -28,12 +28,19 @@ export function nouvelleVersion(
   const ancienne = messages[i];
   if (!ancienne || ancienne.role !== 'user') return { avant: messages, question };
   const suiteActuelle: Suite = [sansVersions(ancienne), ...messages.slice(i + 1)];
+  // Question restée sans réponse (envoi qui a échoué) : ce n'est pas une version à garder.
+  const sansReponse = suiteActuelle.length === 1;
+  const precedentes = [
+    ...(ancienne.precedentes ?? []),
+    ...(sansReponse ? [] : [suiteActuelle]),
+    ...(ancienne.suivantes ?? []),
+  ];
   return {
     avant: messages.slice(0, i),
     question: {
       ...sansVersions(question),
       // La nouvelle version vient en dernier : toutes les autres sont « précédentes ».
-      precedentes: [...(ancienne.precedentes ?? []), suiteActuelle, ...(ancienne.suivantes ?? [])],
+      ...(precedentes.length ? { precedentes } : {}),
     },
   };
 }
