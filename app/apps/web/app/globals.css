@@ -17271,3 +17271,14 @@ button.jauge-quota[data-niveau='moyen'] .jauge-quota-chiffre {
 .six-vignette-grande {
   border: 0;
 }
+
+/* Paramètres au premier plan (12/12) : la fenêtre se pose par-dessus toute l'app, centrée dans la fenêtre, que le
+   volet de gauche soit ouvert ou replié (avant, elle se plaçait à droite du volet et changeait de place avec lui). */
+.screen.reglages-grand {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  height: auto;
+  background: color-mix(in srgb, #000 40%, transparent);
+  backdrop-filter: blur(2px);
+}
