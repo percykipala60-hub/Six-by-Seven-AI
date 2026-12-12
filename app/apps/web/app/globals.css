@@ -17999,13 +17999,13 @@ button.jauge-quota.jauge-quota-rond[data-niveau='haut'] {
   bottom: auto;
 }
 
-/* ---------- « Modèles de sites » collé sous la barre de saisie (12/12) : même largeur que la capsule, aligné sur son
-   bord gauche, juste en dessous (avant, il débordait à gauche de la barre). ---------- */
+/* ---------- « Modèles de sites » sous la barre de saisie (12/12) : même largeur que la capsule, aligné sur son bord
+   gauche, mais détaché d'elle (un vrai espace, jamais collé à la barre). ---------- */
 .seven-composer .seven-sous-barre {
   box-sizing: border-box;
   width: 100%;
   max-width: 560px;
-  margin: 4px auto 0;
+  margin: 14px auto 0;
   padding: 0 12px;
 }
 @media (min-width: 768px) {
