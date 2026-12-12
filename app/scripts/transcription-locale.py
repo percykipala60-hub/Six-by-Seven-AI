@@ -145,10 +145,32 @@ class Transcription(BaseHTTPRequestHandler):
                 condition_on_previous_text=not rapide,
                 initial_prompt=AMORCES.get(langue, 'Six'),
             )
-            self.repondre(200, {'texte': ' '.join(s.text.strip() for s in segments).strip(),
-                               'langue': langue})
+            texte = ' '.join(s.text.strip() for s in segments if not invente(s)).strip()
+            self.repondre(200, {'texte': texte, 'langue': langue})
         except Exception:
             self.repondre(422, {'error': 'Audio illisible.'})
+
+
+# Phrases que le moteur « entend » sur un silence ou un bruit (12/12 : « Il avait acheté des jantes » apparu en pleine
+# dictée). Un morceau est écarté s'il est probablement du silence, si le moteur n'y croit presque pas, s'il se répète
+# en boucle, ou s'il fait partie des phrases fantômes connues.
+FANTOMES = (
+    'sous-titres réalisés par', 'sous-titrage', 'amara.org', "merci d'avoir regardé", 'merci de votre attention',
+    'abonnez-vous', 'thanks for watching', 'thank you for watching', 'subtitles by', 'il avait acheté des jantes',
+)
+
+
+def invente(segment):
+    texte = segment.text.strip().lower()
+    if not texte:
+        return True
+    if any(f in texte for f in FANTOMES):
+        return True
+    if getattr(segment, 'no_speech_prob', 0) > 0.6 and getattr(segment, 'avg_logprob', 0) < -0.8:
+        return True
+    if getattr(segment, 'avg_logprob', 0) < -1.2:
+        return True
+    return getattr(segment, 'compression_ratio', 0) > 2.6
 
 
 print('Transcription locale prête sur 127.0.0.1:8765', flush=True)
