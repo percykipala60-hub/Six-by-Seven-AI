@@ -543,7 +543,10 @@ const claudeOutils: AppelAvecOutils = async (
         (dernier.content as Anthropic.Beta.BetaContentBlockParam[]).push(...contenu);
       else msgs.push({ role: 'user', content: m.images?.length ? contenu : m.content });
     } else if (m.role === 'assistant') {
-      const blocs: Anthropic.Beta.BetaContentBlockParam[] = [];
+      // Réflexion d'abord, inchangée (elle est signée) : l'API l'exige devant des appels d'outils.
+      const blocs: Anthropic.Beta.BetaContentBlockParam[] = m.appels?.length
+        ? ((m.reflexion ?? []) as Anthropic.Beta.BetaContentBlockParam[])
+        : [];
       if (m.content.trim()) blocs.push({ type: 'text', text: m.content });
       for (const a of m.appels ?? [])
         blocs.push({ type: 'tool_use', id: a.id, name: a.nom, input: a.args });
@@ -565,17 +568,31 @@ const claudeOutils: AppelAvecOutils = async (
     }
   }
   marquerCache(msgs);
-  try {
-    // En flux : une longue réponse (rapport de 10 pages dans un seul appel d'outil) ne bute sur aucun délai.
-    const msg = await client.beta.messages
+  // Filet (12/12) : une étape refusée (400) en mode réfléchi est refaite une fois sans réflexion, la réflexion des
+  // étapes précédentes retirée, plutôt que d'arrêter la tâche sur « le service ne répond pas ».
+  const sansPenser = () =>
+    msgs.map((m) =>
+      m.role === 'assistant' && Array.isArray(m.content)
+        ? {
+            ...m,
+            content: m.content.filter(
+              (b) => b.type !== 'thinking' && b.type !== 'redacted_thinking',
+            ),
+          }
+        : m,
+    );
+  const appeler = (penser: boolean) =>
+    client.beta.messages
       .stream(
         {
           model,
-          max_tokens: maxTokens + (accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
-          ...(accepteEffort(model) ? { output_config: { effort: effortPour(model) } } : {}),
-          ...(sansReflexion(model) ? { thinking: { type: 'disabled' as const } } : {}),
+          max_tokens: maxTokens + (penser && accepteEffort(model) ? jetonsReflexionEnLigne() : 0),
+          ...(penser && accepteEffort(model)
+            ? { output_config: { effort: effortPour(model) } }
+            : {}),
+          ...(!penser || sansReflexion(model) ? { thinking: { type: 'disabled' as const } } : {}),
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-          messages: msgs,
+          messages: penser ? msgs : sansPenser(),
           tools: outils.map((o) => ({
             name: o.nom,
             description: o.description,
@@ -585,6 +602,18 @@ const claudeOutils: AppelAvecOutils = async (
         { signal },
       )
       .finalMessage();
+  try {
+    let msg: Awaited<ReturnType<typeof appeler>>;
+    try {
+      // En flux : une longue réponse (rapport de 10 pages dans un seul appel d'outil) ne bute sur aucun délai.
+      msg = await appeler(true);
+    } catch (e) {
+      if (!(e instanceof Anthropic.APIError && e.status === 400) || !accepteEffort(model)) throw e;
+      console.error(
+        `[ia] claude (agent) 400, nouvel essai sans réflexion : ${String(e.message).slice(0, 300)}`,
+      );
+      msg = await appeler(false);
+    }
     logUsage(msg.model, msg.usage);
     if (msg.stop_reason === 'refusal') throw new HttpFailure(451);
     surModele(msg.model || model);
@@ -594,11 +623,18 @@ const claudeOutils: AppelAvecOutils = async (
         ? [{ id: b.id, nom: b.name, args: (b.input ?? {}) as Record<string, unknown> }]
         : [],
     );
-    return { texte, appels };
+    const reflexion = msg.content.filter(
+      (b) => b.type === 'thinking' || b.type === 'redacted_thinking',
+    );
+    return { texte, appels, ...(reflexion.length ? { reflexion } : {}) };
   } catch (e) {
     if (e instanceof HttpFailure) throw e;
-    if (e instanceof Anthropic.APIError && typeof e.status === 'number')
+    if (e instanceof Anthropic.APIError && typeof e.status === 'number') {
+      // Raison donnée par l'API (champ fautif), sans contenu de conversation : pour comprendre un refus.
+      if (e.status === 400)
+        console.error(`[ia] claude (agent) 400 : ${String(e.message).slice(0, 300)}`);
       throw new HttpFailure(e.status);
+    }
     throw new HttpFailure(0);
   }
 };

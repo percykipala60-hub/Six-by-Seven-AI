@@ -6,10 +6,16 @@ export type ImageAgent = { type: 'image/jpeg' | 'image/png'; data: string };
 
 export type MessageAgent =
   | { role: 'user'; content: string; images?: ImageAgent[] }
-  | { role: 'assistant'; content: string; appels?: AppelOutil[] }
+  | {
+      role: 'assistant';
+      content: string;
+      appels?: AppelOutil[];
+      /** Réflexion du modèle (blocs bruts, signés) : à renvoyer telle quelle avec ses appels d'outils. */
+      reflexion?: unknown[];
+    }
   | { role: 'tool'; id: string; nom: string; content: string };
 
-export type ReponseAgent = { texte: string; appels: AppelOutil[] };
+export type ReponseAgent = { texte: string; appels: AppelOutil[]; reflexion?: unknown[] };
 
 export type OutilSchema = {
   nom: string;

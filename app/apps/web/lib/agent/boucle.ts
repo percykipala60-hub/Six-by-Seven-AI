@@ -789,7 +789,13 @@ Respecte ce style dans les documents que tu rédiges (plan, numérotation, ton, 
     const appels = [...(petit ? r.appels.slice(0, OUTILS_PAR_TOUR) : r.appels)].sort(
       (x, y) => Number(y.nom === 'planifier') - Number(x.nom === 'planifier'),
     );
-    messages.push({ role: 'assistant', content: r.texte, appels });
+    // Mode réfléchi : la réflexion repart avec ses appels d'outils, sinon l'étape suivante est refusée (12/12).
+    messages.push({
+      role: 'assistant',
+      content: r.texte,
+      appels,
+      ...(r.reflexion?.length ? { reflexion: r.reflexion } : {}),
+    });
     // Ce que Six dit en se mettant au travail (« Je lis le plan… ») s'affiche entre ses actions.
     const note = appels.some((a) => a.nom !== 'planifier' && a.nom !== 'tache_faite')
       ? noteDe(r.texte)
