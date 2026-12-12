@@ -3,6 +3,7 @@
  * résultats repartent au cerveau, jusqu'à la réponse finale. Messages émis au même format que le SDK de Claude.
  */
 import { randomUUID } from 'node:crypto';
+import { addAbortListener } from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
 import { outilsRetenus } from './outils/index.js';
@@ -162,18 +163,32 @@ export function query({ prompt, options = {} }) {
           ok: false,
           message: `${outil.nom} demande un accord, et aucune façon de le demander n'est prévue.`,
         };
-      const r = await o.canUseTool(outil.nom, entree, {
-        signal,
-        ...(horsDossier ? { blockedPath: fichier } : {}),
-        suggestions: [
-          {
-            type: 'addRules',
-            rules: [{ toolName: outil.nom }],
-            behavior: 'allow',
-            destination: 'session',
-          },
-        ],
+      let ecouteArret;
+      const arrete = new Promise((_, rejeter) => {
+        ecouteArret = addAbortListener(signal, () => rejeter(new Error('Tâche arrêtée.')));
       });
+      let r;
+      try {
+        r = await Promise.race([
+          arrete,
+          Promise.resolve().then(() =>
+            o.canUseTool(outil.nom, entree, {
+              signal,
+              ...(horsDossier ? { blockedPath: fichier } : {}),
+              suggestions: [
+                {
+                  type: 'addRules',
+                  rules: [{ toolName: outil.nom }],
+                  behavior: 'allow',
+                  destination: 'session',
+                },
+              ],
+            }),
+          ),
+        ]);
+      } finally {
+        ecouteArret[Symbol.dispose]();
+      }
       if (r?.behavior === 'allow') {
         if (Array.isArray(r.updatedPermissions) && r.updatedPermissions.length)
           etat.toujours.add(outil.nom);
@@ -286,11 +301,13 @@ export function query({ prompt, options = {} }) {
         }
         const resultats = [];
         for (const a of appels) {
+          if (signal.aborted) throw new Error('Tâche arrêtée.');
           const outil = parNom.get(a.name);
           let r2;
           if (!outil) r2 = { contenu: `Outil inconnu : ${a.name}`, erreur: true };
           else {
             const ac = await accord(outil, a.input ?? {});
+            if (signal.aborted) throw new Error('Tâche arrêtée.');
             if (!ac.ok) r2 = { contenu: ac.message, erreur: true };
             else {
               try {
@@ -355,7 +372,21 @@ export function query({ prompt, options = {} }) {
           yield* tour(versContenu(m.message?.content));
         }
     } catch (e) {
-      if (signal.aborted) throw e;
+      if (signal.aborted) {
+        const dernier = messages.at(-1);
+        if (dernier?.role === 'assistant') {
+          const interrompus = dernier.content
+            .filter((b) => b.type === 'tool_use')
+            .map((b) => ({
+              type: 'tool_result',
+              tool_use_id: b.id,
+              content: 'Résultat indisponible après l’arrêt de la tâche.',
+              is_error: true,
+            }));
+          if (interrompus.length) messages.push({ role: 'user', content: interrompus });
+        }
+        throw e;
+      }
       yield resultat('error_during_execution', '', [e instanceof Error ? e.message : String(e)]);
     } finally {
       await ecrireSession(dossierSessions, { id: sessionId, cwd, modele, messages }).catch(

@@ -167,6 +167,50 @@ test('accords : mode plan, hors du dossier (blockedPath), refus, « toujours »'
 });
 
 test(
+  'interrompre une demande d’accord empêche une réponse tardive de lancer l’outil',
+  { timeout: 5000 },
+  async () => {
+    const cwd = await dossierTemp();
+    const fichier = path.join(cwd, 'note.txt');
+    let signalerLaDemande;
+    const demande = new Promise((resolve) => {
+      signalerLaDemande = resolve;
+    });
+    let autoriser;
+    const reponse = new Promise((resolve) => {
+      autoriser = resolve;
+    });
+    const q = query({
+      prompt: 'Créer la note',
+      options: {
+        cwd,
+        sessionId: 'accord-interrompu',
+        sessionsDir: cwd,
+        fournisseur: cerveau([[appel('a1', 'Write', { file_path: fichier, content: 'bonjour' })]]),
+        canUseTool() {
+          signalerLaDemande();
+          return reponse;
+        },
+      },
+    });
+
+    const execution = tout(q);
+    const interrompue = assert.rejects(execution, /Tâche arrêtée/);
+    await demande;
+    await q.interrupt();
+    await interrompue;
+    autoriser({ behavior: 'allow' });
+    await assert.rejects(fs.access(fichier), { code: 'ENOENT' });
+    const session = JSON.parse(
+      await fs.readFile(path.join(cwd, 'sessions-six', 'accord-interrompu.json'), 'utf8'),
+    );
+    const [resultat] = session.messages.at(-1).content;
+    assert.equal(resultat.tool_use_id, 'a1');
+    assert.equal(resultat.is_error, true);
+  },
+);
+
+test(
   'commande PowerShell : sortie, code de sortie, arrêt de la tâche',
   { skip: process.platform !== 'win32' },
   async () => {
