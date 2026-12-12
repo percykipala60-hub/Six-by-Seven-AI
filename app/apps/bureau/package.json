@@ -1,7 +1,7 @@
 {
   "name": "@six/bureau",
   "private": true,
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "Six — application de bureau (Electron) : l'app Six avec un vrai navigateur dans Cosinus.",
   "main": "main.cjs",
   "scripts": {
