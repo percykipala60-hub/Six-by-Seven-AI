@@ -86,11 +86,11 @@ function Vignette({ id }: { id: Onglet | 'nouveau' }) {
         <rect x="16" y="24" width="40" height="52" rx="6" fill="#fff" opacity=".6" />
         <path
           d="M30 36h22M30 44h22M30 52h14"
-          stroke="#3a67b8"
+          stroke="currentColor"
           strokeWidth="3"
           strokeLinecap="round"
         />
-        <circle cx="62" cy="66" r="11" fill="#1f3864" />
+        <circle cx="62" cy="66" r="11" fill="currentColor" />
         <path d="M62 60v12M56 66h12" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
       </>
     ),
@@ -98,14 +98,15 @@ function Vignette({ id }: { id: Onglet | 'nouveau' }) {
     fiches: (
       <>
         <rect x="18" y="16" width="44" height="56" rx="6" fill="#fff" />
-        <rect x="24" y="24" width="20" height="5" rx="2.5" fill="#e0a21b" />
+        <rect x="24" y="24" width="20" height="5" rx="2.5" fill="currentColor" />
         <path
           d="M24 37h32M24 45h32M24 53h24M24 61h28"
-          stroke="#c9b48a"
+          stroke="currentColor"
+          strokeOpacity=".45"
           strokeWidth="3"
           strokeLinecap="round"
         />
-        <path d="M60 52l10-10 6 6-10 10-8 2z" fill="#1f3864" />
+        <path d="M60 52l10-10 6 6-10 10-8 2z" fill="currentColor" />
       </>
     ),
     flashcards: (
@@ -121,7 +122,7 @@ function Vignette({ id }: { id: Onglet | 'nouveau' }) {
           transform="rotate(-12 34 41)"
         />
         <rect x="26" y="30" width="44" height="32" rx="6" fill="#fff" />
-        <text x="48" y="52" textAnchor="middle" fontSize="18" fontWeight="700" fill="#7b3fc4">
+        <text x="48" y="52" textAnchor="middle" fontSize="18" fontWeight="700" fill="currentColor">
           ?
         </text>
         <path
@@ -146,7 +147,13 @@ function Vignette({ id }: { id: Onglet | 'nouveau' }) {
               fill="#fff"
               opacity={i === 1 ? 1 : 0.7}
             />
-            <circle cx="26" cy={25 + i * 19} r="4" fill={i === 1 ? '#17795e' : '#cfe7dc'} />
+            <circle
+              cx="26"
+              cy={25 + i * 19}
+              r="4"
+              fill="currentColor"
+              fillOpacity={i === 1 ? 1 : 0.3}
+            />
           </g>
         ))}
         <path d="M58 52l5 5 9-11" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" />
@@ -164,7 +171,7 @@ function Vignette({ id }: { id: Onglet | 'nouveau' }) {
         <circle cx="23" cy="60" r="4" fill="#fff" />
         <circle cx="37" cy="48" r="4" fill="#fff" />
         <circle cx="51" cy="36" r="4" fill="#fff" />
-        <circle cx="66" cy="24" r="7" fill="#ffd166" />
+        <circle cx="66" cy="24" r="7" fill="#fff" />
       </>
     ),
   };

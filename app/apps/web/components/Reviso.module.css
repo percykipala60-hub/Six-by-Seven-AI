@@ -97,20 +97,15 @@
   transform: translateY(-3px);
   box-shadow: 0 10px 24px -12px rgba(15, 30, 60, 0.45);
 }
-.v_nouveau {
-  background: linear-gradient(150deg, #8fb2ff, #3a67b8 70%, #1f3864);
-}
-.v_fiches {
-  background: linear-gradient(160deg, #ffe3a3, #f4b740 60%, #d98a0b);
-}
-.v_flashcards {
-  background: linear-gradient(150deg, #d9b8ff, #9a5cf0 65%, #6230b8);
-}
-.v_quiz {
-  background: linear-gradient(160deg, #a8f0cf, #2fbf86 65%, #17795e);
-}
-.v_guide {
-  background: linear-gradient(160deg, #ffb3a1, #f0674d 60%, #c43d2a);
+/* Couleurs du thème de l'app : les vignettes changent avec lui (accent du thème, dessins en blanc et en accent foncé). */
+.vignette {
+  color: var(--accent-a, #1f3864);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--accent-b, #3a67b8) 55%, #fff),
+    var(--accent-b, #3a67b8) 60%,
+    var(--accent-a, #1f3864)
+  );
 }
 .outilTitre {
   font-size: 0.9rem;
