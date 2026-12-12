@@ -17857,7 +17857,7 @@ button.env-dossiers-vide small {
   min-width: 0;
   padding-right: 36px;
 }
-.env-masquer {
+.env-menu .env-masquer {
   position: absolute;
   right: 8px;
   display: grid;
@@ -17876,10 +17876,10 @@ button.env-dossiers-vide small {
   transition: opacity 0.12s ease;
 }
 .env-ligne-boite:hover .env-masquer,
-.env-masquer:focus-visible {
+.env-menu .env-masquer:focus-visible {
   opacity: 1;
 }
-.env-masquer:hover {
+.env-menu button.env-masquer:hover {
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 18%, transparent);
 }
@@ -17891,7 +17891,7 @@ button.env-dossiers-vide small {
   opacity: 0.55;
 }
 @media (hover: none) {
-  .env-masquer {
+  .env-menu .env-masquer {
     opacity: 0.8;
   }
 }
