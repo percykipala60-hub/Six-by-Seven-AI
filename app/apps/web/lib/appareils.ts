@@ -3,6 +3,7 @@
 import { entetesCompte } from './premium-client';
 import { plateforme } from './plateforme';
 import { identifiantAppareil } from './securite';
+import { nomPropre } from './nom-appareil';
 
 /**
  * Appareils connectés au compte (Réglages → Appareils connectés) :
@@ -117,8 +118,10 @@ export function nomsDistincts<T extends { appareil: string; nom: string; cree_le
   liste: T[],
 ): Map<string, string> {
   const parNom = new Map<string, T[]>();
-  for (const a of liste)
-    parNom.set(a.nom || 'Appareil', [...(parNom.get(a.nom || 'Appareil') ?? []), a]);
+  for (const brut of liste) {
+    const a = { ...brut, nom: nomPropre(brut.nom || 'Appareil') };
+    parNom.set(a.nom, [...(parNom.get(a.nom) ?? []), a]);
+  }
   const r = new Map<string, string>();
   for (const [nom, groupe] of parNom) {
     if (groupe.length === 1) {

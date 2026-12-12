@@ -34,8 +34,8 @@ describe('alerte de connexion', () => {
     expect(nomAppareil(chrome)).toBe('Windows · Chrome');
     expect(nomAppareil(edge)).toBe('Windows · Edge');
     expect(nomAppareil(iphone)).toBe('iPhone · Safari');
-    expect(nomAppareil(iphone, 'mobile')).toBe('iPhone · App Six');
-    expect(nomAppareil(chrome, 'bureau')).toBe('Windows · App de bureau Six');
+    expect(nomAppareil(iphone, 'mobile')).toBe('iPhone');
+    expect(nomAppareil(chrome, 'bureau')).toBe('Windows');
   });
 
   it('lit l’identifiant de session d’un jeton Supabase (pour n’alerter qu’une fois par connexion)', () => {

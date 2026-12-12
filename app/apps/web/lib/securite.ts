@@ -50,7 +50,10 @@ export function identifiantAppareil(): string {
   return id;
 }
 
-/** Nom lisible d'un appareil d'après son navigateur (« Windows · Chrome », « iPhone · App Six »). */
+/**
+ * Nom lisible d'un appareil d'après son navigateur : « Windows · Chrome » dans un navigateur, et seulement le système
+ * dans les apps de Six (« Windows », « iPhone ») : on sait déjà que c'est Six (12/12).
+ */
 export function nomAppareil(ua: string, contexte: 'bureau' | 'mobile' | 'web' = 'web'): string {
   const systeme = /iPhone/.test(ua)
     ? 'iPhone'
@@ -65,22 +68,18 @@ export function nomAppareil(ua: string, contexte: 'bureau' | 'mobile' | 'web' = 
             : /Linux/.test(ua)
               ? 'Linux'
               : 'Appareil';
-  const logiciel =
-    contexte === 'bureau'
-      ? 'App de bureau Six'
-      : contexte === 'mobile'
-        ? 'App Six'
-        : /Edg\//.test(ua)
-          ? 'Edge'
-          : /OPR\//.test(ua)
-            ? 'Opera'
-            : /Firefox\//.test(ua)
-              ? 'Firefox'
-              : /Chrome\//.test(ua)
-                ? 'Chrome'
-                : /Safari\//.test(ua)
-                  ? 'Safari'
-                  : 'Navigateur';
+  if (contexte !== 'web') return systeme;
+  const logiciel = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\//.test(ua)
+      ? 'Opera'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : 'Navigateur';
   return `${systeme} · ${logiciel}`;
 }
 

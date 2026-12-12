@@ -5,6 +5,7 @@ import { Groupe, Ligne, LigneInfo } from './Liste';
 import { ScannerQr } from './ScannerQr';
 import { RetraitAppareil } from './RetraitAppareil';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
+import { nomPropre } from '@/lib/nom-appareil';
 import {
   dateConnexion,
   estTelephone,
@@ -29,7 +30,7 @@ import {
 /** Téléphone ou tablette d'après son nom (« Android · Chrome », « iPhone · Safari »…), ordinateur sinon. */
 /** « Windows · Chrome », « 3 appareils : A, B et C », « 11 appareils : A, B, C et 8 autres ». */
 export function resumeRetrait(cibles: string[]): string {
-  const noms = [...new Set(cibles.map((c) => c.trim() || 'Appareil'))];
+  const noms = [...new Set(cibles.map((c) => nomPropre(c.trim() || 'Appareil')))];
   if (cibles.length <= 1) return noms[0] ?? 'Appareil';
   const montres = noms.slice(0, 2);
   const reste = cibles.length - montres.length;
@@ -190,7 +191,7 @@ export function AppareilsVue() {
               key={r.quand}
               icon="shield"
               label={resumeRetrait(r.cibles)}
-              sous={`${dateConnexion(r.quand)} · depuis ${r.depuis}`}
+              sous={`${dateConnexion(r.quand)} · depuis ${nomPropre(r.depuis)}`}
             />
           ))}
         </Groupe>

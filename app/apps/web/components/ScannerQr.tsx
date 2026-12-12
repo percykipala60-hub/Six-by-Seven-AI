@@ -38,6 +38,26 @@ export function ScannerQr({
   const [demande, setDemande] = useState<Demande | null>(null);
   const [erreur, setErreur] = useState('');
   const video = useRef<HTMLVideoElement>(null);
+  // 12/12 : scanner plus grand et vivant : plein écran sur téléphone, ligne de balayage, lampe, cadre vert et petite
+  // vibration quand un code est trouvé.
+  const [trouve, setTrouve] = useState(false);
+  const piste = useRef<MediaStreamTrack | null>(null);
+  const [lampe, setLampe] = useState<boolean | null>(null); // null : pas de lampe sur cette caméra
+  const reconnu = (suite: () => void) => {
+    setTrouve(true);
+    navigator.vibrate?.(35);
+    setTimeout(suite, 380);
+  };
+  async function basculerLampe() {
+    const p = piste.current;
+    if (!p || lampe === null) return;
+    try {
+      await p.applyConstraints({ advanced: [{ torch: !lampe } as MediaTrackConstraintSet] });
+      setLampe(!lampe);
+    } catch {
+      setLampe(null);
+    }
+  }
 
   useEffect(() => {
     if (demande) return;
@@ -53,6 +73,9 @@ export function ScannerQr({
           audio: false,
         });
         if (arret || !video.current) return;
+        piste.current = flux.getVideoTracks()[0] ?? null;
+        const capacites = piste.current?.getCapabilities?.() as { torch?: boolean } | undefined;
+        if (capacites?.torch) setLampe(false);
         video.current.srcObject = flux;
         await video.current.play().catch(() => {});
         const Detecteur = (
@@ -85,14 +108,14 @@ export function ScannerQr({
           if (texte && onRemote) {
             const r = lireLienRemote(texte);
             if (r) {
-              onRemote(r.demande, r.code);
+              reconnu(() => onRemote(r.demande, r.code));
               return;
             }
             setErreur('Ce code QR n’est pas un code Six Remote.');
           } else if (texte) {
             const d = lireLienQr(texte);
             if (d) {
-              setDemande(d);
+              reconnu(() => setDemande(d));
               return;
             }
             setErreur('Ce code QR n’est pas un code de connexion Six.');
@@ -147,9 +170,23 @@ export function ScannerQr({
           <ApprobationQr demande={demande} onFini={onFermer} />
         ) : (
           <>
-            <div className="scanner-camera">
+            <div className={`scanner-camera${trouve ? ' trouve' : ''}`}>
               <video ref={video} muted playsInline />
-              <span className="scanner-cadre" aria-hidden="true" />
+              <span className="scanner-cadre" aria-hidden="true">
+                <i />
+              </span>
+              {lampe !== null && (
+                <button
+                  type="button"
+                  className="scanner-lampe"
+                  aria-pressed={lampe}
+                  aria-label={lampe ? 'Éteindre la lampe' : 'Allumer la lampe'}
+                  onClick={() => void basculerLampe()}
+                >
+                  <Icon name="sun" size={20} stroke={1.9} />
+                </button>
+              )}
+              {trouve && <span className="scanner-ok">Code trouvé</span>}
             </div>
             <p className="scanner-aide">
               {onRemote

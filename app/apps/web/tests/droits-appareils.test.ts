@@ -93,9 +93,9 @@ describe('affichage', () => {
       { appareil: 'bbbb2222', nom: 'Windows · App de bureau Six', cree_le: '2026-11-28T10:00:00Z' },
       { appareil: 'cccc3333', nom: 'iPhone · App Six' },
     ]);
-    expect(n.get('cccc3333')).toBe('iPhone · App Six');
+    expect(n.get('cccc3333')).toBe('iPhone');
     expect(n.get('aaaa1111')).not.toBe(n.get('bbbb2222'));
-    expect(n.get('aaaa1111')).toMatch(/^Windows · App de bureau Six \(depuis le 20 nov/);
+    expect(n.get('aaaa1111')).toMatch(/^Windows \(depuis le 20 nov/);
   });
 
   it('même jour : les 4 derniers caractères de l’identifiant', () => {

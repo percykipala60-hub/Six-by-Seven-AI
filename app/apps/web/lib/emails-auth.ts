@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PRODUIT } from '@/lib/marque';
 import { LIEN_CONDITIONS, LIEN_CONFIDENTIALITE, SITE } from '@/lib/liens';
+import { nomPropre } from '@/lib/nom-appareil';
 
 /**
  * E-mails de connexion de Six, envoyés par l'app elle-même (« Send Email Hook » de Supabase) :
@@ -143,13 +144,12 @@ const APP = (process.env.SITE_APP_URL || 'https://app.sixbysevenai.com').replace
 const lienPied = (href: string, texte: string) =>
   `<a href="${echapper(href)}" style="color:#0969da;text-decoration:none">${texte}</a>`;
 
-/** Encadré « À savoir » : conseils courts, en liste. */
+/** Conseils en texte simple, sans encadré (12/12 : la personne n'aime pas les cadres) : un intertitre et une liste. */
 const conseils = (titre: string, lignes: string[]) =>
-  `<div style="margin:8px 0 16px;padding:14px 16px;border-radius:6px;background:#f6f8fa;border:1px solid #d1d9e0">` +
-  `<p style="margin:0 0 6px;font-size:14px;font-weight:600;color:#1f2328">${titre}</p>` +
-  `<ul style="margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.6;color:#1f2328">` +
+  `<p style="margin:8px 0 4px;font-size:15px;font-weight:600;color:#1f2328">${titre}</p>` +
+  `<ul style="margin:0 0 16px;padding:0 0 0 20px;font-size:15px;line-height:1.6;color:#1f2328">` +
   lignes.map((l) => `<li>${l}</li>`).join('') +
-  `</ul></div>`;
+  `</ul>`;
 
 /** Bouton principal, sobre (vert, coins à 6 px, comme GitHub). */
 const bouton = (href: string, texte: string) =>
@@ -336,7 +336,7 @@ export function composerAlerteConnexion(a: { methode: string; appareil: string; 
       'Nouvelle connexion à votre compte',
       p(`Votre compte ${PRODUIT} vient d’être utilisé pour se connecter sur un appareil :`) +
         `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">` +
-        ligne('Appareil', a.appareil || 'Appareil inconnu') +
+        ligne('Appareil', nomPropre(a.appareil || 'Appareil inconnu')) +
         ligne('Méthode', a.methode) +
         ligne('Date', `${date} (heure de Kinshasa)`) +
         `</table>` +
@@ -363,8 +363,8 @@ export function composerCodeRetrait(a: { cible: string; depuis: string; code: st
     html: page(
       'Retirer un appareil de votre compte',
       p(
-        `Depuis <strong>${echapper(a.depuis || 'un appareil')}</strong>, quelqu’un demande à retirer ` +
-          `<strong>${echapper(a.cible || 'un appareil')}</strong> de votre compte ${PRODUIT}. Voici le code à saisir :`,
+        `Depuis <strong>${echapper(nomPropre(a.depuis || 'un appareil'))}</strong>, quelqu’un demande à retirer ` +
+          `<strong>${echapper(nomPropre(a.cible || 'un appareil'))}</strong> de votre compte ${PRODUIT}. Voici le code à saisir :`,
       ) +
         blocCode(a.code) +
         VALIDITE_CODE +
@@ -392,7 +392,7 @@ export function composerAvisRetrait(a: { cibles: string[]; depuis: string; quand
   const autres = a.cibles.length - montres.length;
   const listeHtml =
     `<ul style="margin:0 0 16px;padding:0 0 0 20px;font-size:15px;line-height:1.7;color:#1f2328">` +
-    montres.map((c) => `<li>${echapper(c || 'Appareil')}</li>`).join('') +
+    montres.map((c) => `<li>${echapper(nomPropre(c || 'Appareil'))}</li>`).join('') +
     (autres > 0
       ? `<li style="color:#59636e">et ${autres} autre${autres > 1 ? 's' : ''}</li>`
       : '') +
@@ -400,14 +400,14 @@ export function composerAvisRetrait(a: { cibles: string[]; depuis: string; quand
   const liste =
     a.cibles.length > 1
       ? `<strong>${a.cibles.length} appareils</strong>`
-      : `<strong>${echapper(a.cibles[0] || 'Appareil')}</strong>`;
+      : `<strong>${echapper(nomPropre(a.cibles[0] || 'Appareil'))}</strong>`;
   return {
     objet: `Un appareil a été retiré de votre compte ${PRODUIT}`,
     html: page(
       a.cibles.length > 1 ? 'Appareils retirés de votre compte' : 'Appareil retiré de votre compte',
       p(
         `${liste} ${a.cibles.length > 1 ? 'ont été retirés' : 'a été retiré'} de votre compte depuis ` +
-          `<strong>${echapper(a.depuis || 'un appareil')}</strong>, le ${echapper(date)} (heure de Kinshasa)` +
+          `<strong>${echapper(nomPropre(a.depuis || 'un appareil'))}</strong>, le ${echapper(date)} (heure de Kinshasa)` +
           `${a.cibles.length > 1 ? ' :' : '.'}`,
       ) +
         (a.cibles.length > 1 ? listeHtml : '') +
