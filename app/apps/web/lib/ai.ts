@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { formatReel } from './format-image';
 import {
   consignesReglages,
   jetonsSelonEffort,
@@ -115,7 +116,11 @@ const claude: Provider = {
                 ? [
                     ...images.map((image) => ({
                       type: 'image' as const,
-                      source: { type: 'base64' as const, media_type: image.type, data: image.data },
+                      source: {
+                        type: 'base64' as const,
+                        media_type: formatReel(image),
+                        data: image.data,
+                      },
                     })),
                     { type: 'text' as const, text: user },
                   ]
@@ -529,7 +534,7 @@ const claudeOutils: AppelAvecOutils = async (
       const contenu: Anthropic.Beta.BetaContentBlockParam[] = [
         ...(m.images ?? []).map((i) => ({
           type: 'image' as const,
-          source: { type: 'base64' as const, media_type: i.type, data: i.data },
+          source: { type: 'base64' as const, media_type: formatReel(i), data: i.data },
         })),
         { type: 'text' as const, text: m.content },
       ];

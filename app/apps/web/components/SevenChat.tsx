@@ -26,6 +26,7 @@ import { AppBar } from './AppBar';
 import { Icon } from './Icon';
 import { terminalDisponible } from './Terminal';
 import { publierFil, publierPieces } from '@/lib/fil-flottant';
+import { imagePourEnvoi } from '@/lib/format-image';
 import { useRemote } from './RemoteDiscussion';
 import { useDiscussionDistante } from '@/lib/remote-distant';
 import { useDiscussionsServies } from '@/lib/remote-presence';
@@ -1228,10 +1229,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           texte,
           ...(images.length
             ? {
-                images: images.map((d) => ({
-                  type: 'image/jpeg',
-                  data: d.slice(d.indexOf(',') + 1),
-                })),
+                images: images.map(imagePourEnvoi),
               }
             : {}),
         }),
@@ -1779,10 +1777,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 : {}),
               ...(images.length
                 ? {
-                    images: images.map((d) => ({
-                      type: 'image/jpeg',
-                      data: d.slice(d.indexOf(',') + 1),
-                    })),
+                    images: images.map(imagePourEnvoi),
                   }
                 : {}),
             })

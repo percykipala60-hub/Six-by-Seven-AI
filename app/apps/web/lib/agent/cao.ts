@@ -13,6 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { calculerParCode } from '../calcul-code';
+import { formatReel } from '../format-image';
 import { estPluton } from '../reglages-modele-serveur';
 
 type Env = (n: string) => string | undefined;
@@ -411,7 +412,7 @@ async function ecrireProgrammeClaude(
       content: [
         ...images.slice(0, 4).map((i) => ({
           type: 'image',
-          source: { type: 'base64', media_type: i.type, data: i.data },
+          source: { type: 'base64', media_type: formatReel(i), data: i.data },
         })),
         { type: 'text', text: question.slice(0, 3000) + retour },
       ],
