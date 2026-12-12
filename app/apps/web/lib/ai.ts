@@ -459,6 +459,34 @@ export async function callChat(
       lastStatus = e instanceof HttpFailure ? e.status : 0;
       // Journal technique sans aucun contenu de conversation ni clé.
       console.error(`[ia] ${p.id} (chat) a échoué : ${lastStatus || 'réseau ou délai'}`);
+      // Demande refusée alors qu'elle portait des images (capture du navigateur, photos) : le modèle ne les accepte
+      // pas toutes (12/12, « le service d'IA ne répond pas » en écrivant depuis le navigateur agrandi). On réessaie
+      // tout de suite sans les images, plutôt que d'afficher une erreur.
+      if (images?.length && [400, 413, 415, 422].includes(lastStatus)) {
+        const ctl2 = new AbortController();
+        const timer2 = setTimeout(() => ctl2.abort(), timeout);
+        try {
+          const reponse = await p.call(
+            p.model('redaction', premium),
+            system,
+            `${user}\n\n(Les images jointes n'ont pas pu être lues : réponds avec le texte seul.)`,
+            maxTokens,
+            ctl2.signal,
+            history,
+            undefined,
+            noterModele,
+          );
+          console.error(`[ia] ${p.id} (chat) : réussi sans les images`);
+          return reponse;
+        } catch (e2) {
+          lastStatus = e2 instanceof HttpFailure ? e2.status : 0;
+          console.error(
+            `[ia] ${p.id} (chat) sans images a aussi échoué : ${lastStatus || 'réseau ou délai'}`,
+          );
+        } finally {
+          clearTimeout(timer2);
+        }
+      }
     } finally {
       clearTimeout(timer);
     }

@@ -95,11 +95,6 @@ export function JaugeQuota({
               bas={`Se renouvelle ${jourEtHeure(usage.semaine.fin)}`}
             />
           </span>
-          <span className="jauge-quota-note">
-            {usage.sansLimite
-              ? 'Pendant le lancement, rien n’est bloqué : la jauge montre déjà ce que chaque demande utilise.'
-              : 'Une longue tâche (rapport, recherche) compte plus qu’une question courte. Six s’arrête proprement avant de dépasser votre limite.'}
-          </span>
           {onUtilisation && (
             <button
               type="button"

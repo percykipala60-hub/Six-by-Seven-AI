@@ -18326,3 +18326,18 @@ button.jauge-quota.jauge-quota-rond:hover {
   flex: 0 1 260px;
   min-width: 180px;
 }
+
+/* ---------- Barre de saisie : curseur toujours visible (12/12). Le « I » de Windows est noir : invisible sur la barre
+   grise posée sur un site. Ici, un I blanc cerné de noir, lisible sur tous les fonds ; le trait de saisie prend la
+   couleur de Six et le texte d'invite est plus contrasté sur la barre flottante. ---------- */
+.seven-composer textarea,
+.seven-composer input[type='text'] {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24' viewBox='0 0 16 24'%3E%3Cpath d='M4 2h3l1 1 1-1h3M8 3v18M4 22h3l1-1 1 1h3' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4 2h3l1 1 1-1h3M8 3v18M4 22h3l1-1 1 1h3' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      8 12,
+    text;
+  caret-color: var(--brand);
+}
+html[data-chat-flottant] .seven-composer textarea::placeholder {
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+}
