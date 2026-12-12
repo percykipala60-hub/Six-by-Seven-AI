@@ -118,6 +118,13 @@ contextBridge.exposeInMainWorld('sixBureau', {
       return () => ipcRenderer.removeListener('six:agent', f);
     },
   },
+  /**
+   * Micro : la personne vient de cliquer « Autoriser » sur la carte des autorisations de Six ; c'est son accord, retenu
+   * pour toujours (sans seconde carte « Autoriser Six à utiliser le microphone ? »).
+   */
+  micro: {
+    autoriser: () => ipcRenderer.invoke('six:micro-autoriser'),
+  },
   /** Contrôle de l'ordinateur par l'agent (accords demandés à la personne par l'app de bureau). */
   ordinateur: {
     piloter: (commande) => ipcRenderer.invoke('six:ordinateur', commande),

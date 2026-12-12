@@ -59,6 +59,11 @@ export async function demanderMicro(): Promise<EtatAutorisation> {
       const p = await SpeechRecognition.requestPermissions();
       return p.speechRecognition === 'granted' ? 'oui' : 'non';
     }
+    // App de bureau : le clic sur « Autoriser » (carte de Six) est l'accord ; l'app le retient, sans redemander.
+    const bureau = (
+      window as unknown as { sixBureau?: { micro?: { autoriser?: () => Promise<unknown> } } }
+    ).sixBureau;
+    if (estBureau()) await bureau?.micro?.autoriser?.().catch(() => {});
     const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
     flux.getTracks().forEach((t) => t.stop());
     return 'oui';

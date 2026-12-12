@@ -1970,6 +1970,13 @@ else {
       }
     });
     // Connexion terminée : la fenêtre revient devant le navigateur (Windows n'autorise pas toujours un simple focus).
+    // Carte des autorisations de Six (PremierLancement) : « Autoriser » vaut accord du micro pour toujours, sans
+    // seconde question (avant, la carte du micro de l'app redemandait juste après).
+    ipcMain.handle('six:micro-autoriser', (evenement) => {
+      if (!depuisApp(evenement)) return false;
+      retenirMicro('toujours');
+      return true;
+    });
     ipcMain.handle('six:premier-plan', (evenement) => {
       if (!depuisApp(evenement) || !fenetre) return;
       if (fenetre.isMinimized()) fenetre.restore();
