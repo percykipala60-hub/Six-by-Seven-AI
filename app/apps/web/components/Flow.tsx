@@ -1892,6 +1892,7 @@ export function Flow() {
           <div className="attach" id="six-import">
             <button
               className="attach-item"
+              title="Le message que vous avez copié"
               onClick={() => {
                 setAttach(false);
                 void pasteFromClipboard();
@@ -1906,6 +1907,7 @@ export function Flow() {
             <button
               className="attach-item"
               disabled={ocrBusy}
+              title="Lues sur votre appareil, jamais envoyées"
               onClick={() => {
                 setAttach(false);
                 imageInput.current?.click();
@@ -1919,6 +1921,7 @@ export function Flow() {
             </button>
             <button
               className="attach-item"
+              title="Discussion exportée depuis votre messagerie"
               onClick={() => {
                 setAttach(false);
                 setStep('whatsapp');
