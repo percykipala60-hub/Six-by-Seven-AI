@@ -190,3 +190,34 @@ export async function readScreenshots(
     mettreEnRepos();
   }
 }
+
+/**
+ * Lit le texte d'une photo de cours (page de cahier, polycopié, tableau), sur l'appareil : texte brut, dans l'ordre
+ * de lecture. L'image ne quitte pas l'appareil.
+ */
+export async function lireTextePhoto(
+  file: File,
+  onProgress: (pct: number) => void,
+): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new OcrError('Choisissez une photo (PNG ou JPG).');
+  if (file.size > MAX_IMAGE_BYTES) throw new OcrError('Cette photo est trop lourde.');
+  suivi = (p) => onProgress(Math.round(p * 100));
+  try {
+    const worker = await obtenirLecteur();
+    const canvas = await toCanvas(file);
+    const { data } = await worker.recognize(preparerPourLecture(canvas));
+    const texte = (data.text ?? '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    if (!texte)
+      throw new OcrError('Aucun texte lisible sur la photo. Essayez une photo plus nette.');
+    return texte;
+  } catch (e) {
+    if (e instanceof OcrError) throw e;
+    throw new OcrError('La lecture de la photo a échoué. Collez le texte du cours à la place.');
+  } finally {
+    suivi = () => {};
+    mettreEnRepos();
+  }
+}

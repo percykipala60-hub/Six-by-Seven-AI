@@ -47,7 +47,8 @@ type Page =
   | 'espace-jeu'
   | 'jeu'
   | 'ton-juste'
-  | 'coupe-arnaque';
+  | 'coupe-arnaque'
+  | 'reviso';
 
 /** Bouton rond du profil : initiale (ou silhouette) et pastille d'état. Ouvre le menu du compte. */
 export function Avatar({ size = 36, ancre = 'bas' }: { size?: number; ancre?: 'haut' | 'bas' }) {
@@ -513,6 +514,7 @@ export function AppBar({
           {item('/responsive', 'accueil', <Icon name="repondre" />, 'Responsive')}
           {item('/chat', 'seven-ai', <Icon name="discuter" />, 'Chat')}
           {item('/cosinus', 'sixtouch', <Icon name="sixtouch" />, 'Cosinus')}
+          {item('/reviso', 'reviso', <Icon name="reviso" />, 'Reviso')}
         </nav>
         <Recents
           elements={recents}
@@ -705,6 +707,7 @@ function Rail({
       {lien('/responsive', 'accueil', 'repondre', 'Responsive')}
       {lien('/chat', 'seven-ai', 'discuter', 'Chat')}
       {lien('/cosinus', 'sixtouch', 'sixtouch', 'Cosinus')}
+      {lien('/reviso', 'reviso', 'reviso', 'Reviso')}
       {lien('/projets', 'projets', 'projets', 'Projets')}
       {lien('/taches', 'taches', 'horloge', 'Tâches planifiées')}
       <span className="rail-fin" aria-hidden="true" />
