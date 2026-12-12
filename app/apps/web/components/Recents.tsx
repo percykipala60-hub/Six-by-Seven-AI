@@ -36,6 +36,8 @@ export type ElementRecent = {
   chat?: ChatSeven;
   /** Discussion d'un autre appareil du compte, suivie par le Remote (logo, pas d'effacement ici). */
   remote?: boolean;
+  /** Téléphone (12/12) : récents de tous les espaces mélangés, chacun avec le symbole de son espace. */
+  icone?: 'repondre' | 'discuter' | 'sixtouch';
   onEffacer: () => void;
 };
 
@@ -225,6 +227,11 @@ export function Recents({
           {e.chat?.epingle && (
             <span className="recent-epingle" aria-label="Épinglée">
               <Icon name="epingle" size={12} stroke={1.9} />
+            </span>
+          )}
+          {e.icone && !e.remote && (
+            <span className="recent-icone" aria-hidden="true">
+              <Icon name={e.icone} size={16} stroke={1.8} />
             </span>
           )}
           {e.remote && (

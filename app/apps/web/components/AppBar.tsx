@@ -202,6 +202,7 @@ export function AppBar({
   const versRecent = (c: ChatSeven): ElementRecent => {
     const cosinus = c.mode === 'sixtouch';
     return {
+      icone: cosinus ? 'sixtouch' : 'discuter',
       id: c.id,
       titre: c.titre,
       href: `${cosinus ? '/cosinus' : '/chat'}?c=${encodeURIComponent(c.id)}`,
@@ -210,8 +211,33 @@ export function AppBar({
       onEffacer: () => effacerDiscussion(c),
     };
   };
-  const recents: ElementRecent[] =
-    page === 'accueil'
+  const recentReponse = (g: ConversationGardee): ElementRecent => ({
+    icone: 'repondre',
+    id: g.id,
+    titre: titreReponse(g),
+    href: `/responsive?g=${encodeURIComponent(g.id)}`,
+    actif: false,
+    onEffacer: () =>
+      demanderEffacer({
+        titre: 'Effacer cette réponse ?',
+        texte: 'Elle sera effacée de cet appareil.',
+        action: 'Effacer',
+        danger: true,
+        onConfirmer: () => effacerConversationGardee(g.id),
+      }),
+  });
+  // Téléphone (12/12, comme l'app Claude) : une seule liste « Récents », tous les espaces mélangés du plus récent au
+  // plus ancien ; le symbole dit d'où vient chacun. Grand écran : les récents de l'espace ouvert.
+  const recentsMelanges = (): ElementRecent[] =>
+    [
+      ...chats.filter((c) => !c.archive).map((c) => ({ quand: c.maj ?? 0, e: versRecent(c) })),
+      ...reponses.map((g) => ({ quand: g.quand, e: recentReponse(g) })),
+    ]
+      .sort((a, b) => b.quand - a.quand)
+      .map((x) => x.e);
+  const recents: ElementRecent[] = !grand
+    ? recentsMelanges()
+    : page === 'accueil'
       ? reponses.map((g) => ({
           id: g.id,
           titre: titreReponse(g),
@@ -416,7 +442,7 @@ export function AppBar({
       <div
         id="six-menu"
         ref={panel}
-        className={`drawer${open ? ' open' : ''}`}
+        className={`drawer${open ? ' open' : ''}${grand ? '' : ' drawer-telephone'}`}
         role={grand ? 'navigation' : 'dialog'}
         aria-modal={grand ? undefined : true}
         aria-label="Menu"
@@ -430,6 +456,21 @@ export function AppBar({
         <div className="drawer-head">
           <Logo small />
           <span className="word">Six</span>
+          {/* Téléphone : la recherche est une loupe en haut (comme l'app Claude), pas une ligne de la liste. */}
+          {!grand && (
+            <button
+              type="button"
+              className="drawer-close drawer-loupe"
+              aria-label="Rechercher une discussion"
+              aria-expanded={rechercheOuverte}
+              onClick={() => {
+                setRechercheOuverte((v) => !v);
+                setRecherche('');
+              }}
+            >
+              <Icon name="search" />
+            </button>
+          )}
           <button
             type="button"
             className="drawer-close"
@@ -470,7 +511,7 @@ export function AppBar({
         <nav aria-label="Navigation principale" className="drawer-nav">
           <button
             type="button"
-            className="drawer-item"
+            className="drawer-item drawer-grand-seulement"
             aria-expanded={rechercheOuverte}
             onClick={() => {
               setRechercheOuverte((v) => !v);
@@ -499,9 +540,12 @@ export function AppBar({
           )}
           {item('/projets', 'projets', <Icon name="projets" />, 'Projets')}
           {item('/artefacts', 'artefacts', <Icon name="artefacts" />, 'Artéfacts')}
-          {item('/plugins', 'plugins', <Icon name="plugins" />, 'Plug-ins')}
+          {grand && item('/plugins', 'plugins', <Icon name="plugins" />, 'Plug-ins')}
+          {/* Téléphone : liste courte (Projets, Artéfacts, Tâches planifiées) ; les trois espaces se choisissent en
+              haut de l'écran, les plug-ins dans les paramètres. */}
+          {!grand && item('/taches', 'taches', <Icon name="horloge" />, 'Tâches planifiées')}
           {/* « Plus » ouvre un petit menu à côté (tâches planifiées), au lieu de pousser la liste vers le bas. */}
-          <details className="drawer-plus">
+          <details className="drawer-plus drawer-grand-seulement">
             <summary className="drawer-item">
               <Icon name="plus-points" />
               Plus
@@ -510,14 +554,14 @@ export function AppBar({
               {item('/taches', 'taches', <Icon name="horloge" />, 'Tâches planifiées')}
             </div>
           </details>
-          {item('/responsive', 'accueil', <Icon name="repondre" />, 'Responsive')}
-          {item('/chat', 'seven-ai', <Icon name="discuter" />, 'Chat')}
-          {item('/cosinus', 'sixtouch', <Icon name="sixtouch" />, 'Cosinus')}
+          {grand && item('/responsive', 'accueil', <Icon name="repondre" />, 'Responsive')}
+          {grand && item('/chat', 'seven-ai', <Icon name="discuter" />, 'Chat')}
+          {grand && item('/cosinus', 'sixtouch', <Icon name="sixtouch" />, 'Cosinus')}
         </nav>
         <Recents
           elements={recents}
           archives={archives}
-          parDossier={page === 'sixtouch'}
+          parDossier={grand && page === 'sixtouch'}
           recherche={recherche}
           apresLien={apresLien}
         />
