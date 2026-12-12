@@ -4381,11 +4381,12 @@ body {
     inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
-/* Fenêtre de confirmation (effacer, se déconnecter) */
+/* Fenêtre de confirmation (effacer, se déconnecter). Toujours ouverte en dernier, par la personne : au-dessus de
+   tout, y compris de la fenêtre des Paramètres (12/12 : elle s'ouvrait derrière, invisible). */
 .confirm-voile {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 4000;
   display: grid;
   place-items: end center;
   padding: 16px calc(16px + env(safe-area-inset-right, 0px))
