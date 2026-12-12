@@ -18331,3 +18331,14 @@ button.jauge-quota.jauge-quota-rond:hover {
 html[data-chat-flottant] .seven-composer textarea::placeholder {
   color: color-mix(in srgb, var(--ink) 62%, transparent);
 }
+
+/* ---------- Détail de la jauge complètement opaque (12/12), partout (téléphone, bureau, barre flottante) : rien du
+   fond ne transparaît derrière les pourcentages. ---------- */
+.jauge-quota-detail,
+.jauge-quota-haut-ecran .jauge-quota-detail,
+html[data-chat-flottant] .jauge-quota-detail {
+  background: var(--card, var(--bg));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  opacity: 1;
+}

@@ -70,7 +70,7 @@ describe('voix de Six', () => {
   });
 
   it('garde les préférences et ignore les valeurs inconnues', () => {
-    expect(lirePreferencesVoix()).toMatchObject({ langue: 'fr', declenchement: 'auto' });
+    expect(lirePreferencesVoix()).toMatchObject({ langue: 'auto', declenchement: 'auto' });
     ecrirePreferencesVoix({
       micro: '',
       voix: 'x',
@@ -87,10 +87,17 @@ describe('voix de Six', () => {
     });
     memoire.set('six-voix', JSON.stringify({ langue: 'xx', vitesse: 9, declenchement: '?' }));
     expect(lirePreferencesVoix()).toMatchObject({
-      langue: 'fr',
+      langue: 'auto',
       vitesse: 1.05,
       declenchement: 'auto',
     });
+  });
+
+  it('passe l’ancien français par défaut en automatique, mais garde un français choisi', () => {
+    memoire.set('six-voix', JSON.stringify({ langue: 'fr' }));
+    expect(lirePreferencesVoix().langue).toBe('auto');
+    ecrirePreferencesVoix({ ...lirePreferencesVoix(), langue: 'fr' });
+    expect(lirePreferencesVoix().langue).toBe('fr');
   });
 });
 

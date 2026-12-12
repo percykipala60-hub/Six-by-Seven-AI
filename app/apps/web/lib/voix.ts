@@ -32,7 +32,8 @@ const CLE = 'six-voix';
 const DEFAUT: PreferencesVoix = {
   micro: '',
   voix: '',
-  langue: 'fr',
+  // Automatique par défaut : la dictée suit la langue parlée, même quand on alterne (12/12).
+  langue: 'auto',
   vitesse: 1.05,
   declenchement: 'auto',
 };
@@ -43,7 +44,12 @@ export function lirePreferencesVoix(): PreferencesVoix {
     return {
       micro: typeof p.micro === 'string' ? p.micro.slice(0, 200) : DEFAUT.micro,
       voix: typeof p.voix === 'string' ? p.voix.slice(0, 200) : DEFAUT.voix,
-      langue: estLangueVoix(p.langue) ? p.langue : DEFAUT.langue,
+      // Réglages d'avant le 12/12 (sans « v ») : « fr » y était la valeur par défaut, pas un choix ; il passe en
+      // automatique. Un choix fait depuis (v = 2) est respecté.
+      langue:
+        estLangueVoix(p.langue) && !(p.langue === 'fr' && (p as { v?: number }).v !== 2)
+          ? p.langue
+          : DEFAUT.langue,
       vitesse: VITESSES.some((v) => v.valeur === p.vitesse)
         ? (p.vitesse as number)
         : DEFAUT.vitesse,
@@ -56,7 +62,7 @@ export function lirePreferencesVoix(): PreferencesVoix {
 
 export function ecrirePreferencesVoix(p: PreferencesVoix): void {
   try {
-    localStorage.setItem(CLE, JSON.stringify(p));
+    localStorage.setItem(CLE, JSON.stringify({ ...p, v: 2 }));
   } catch {
     /* stockage bloqué : le choix vaut pour cette visite */
   }

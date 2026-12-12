@@ -132,18 +132,25 @@ class Transcription(BaseHTTPRequestHandler):
             # Aperçu (petit modèle, quelques secondes d'audio) : sa détection se trompe trop ; langue par défaut.
             if langue is None and rapide:
                 langue = LANGUE_PAR_DEFAUT
+            melange = False
             if langue is None:
                 # « auto » : la détection (faite tout de suite, le texte n'est pas encore décodé) ne choisit
-                # qu'entre les langues de Six ; si elle hésite, c'est la langue par défaut.
+                # qu'entre les langues de Six. Une langue nettement dominante (80 %) est gardée pour tout le
+                # message ; sinon la personne alterne (français et anglais…) : la langue est détectée morceau par
+                # morceau (12/12, « je parle en anglais, je parle en français, des fois j'alterne »).
                 _, info = model.transcribe(io.BytesIO(audio), vad_filter=True)
                 langue = choisir_langue(info.all_language_probs)
+                permises = [p for l, p in (info.all_language_probs or []) if l in LANGUES]
+                melange = not permises or max(permises) < 0.8
             segments, _ = (modele_apercu if rapide else model).transcribe(
                 io.BytesIO(audio),
-                language=langue,
+                language=None if melange else langue,
+                multilingual=melange,
                 vad_filter=True,
                 beam_size=1 if rapide else 3,
-                condition_on_previous_text=not rapide,
-                initial_prompt=AMORCES.get(langue, 'Six'),
+                # Sans reprise du texte précédent quand les langues alternent : l'une ne déteint pas sur l'autre.
+                condition_on_previous_text=not rapide and not melange,
+                initial_prompt='Six. Bonjour, hello.' if melange else AMORCES.get(langue, 'Six'),
             )
             texte = ' '.join(s.text.strip() for s in segments if not invente(s)).strip()
             self.repondre(200, {'texte': texte, 'langue': langue})
