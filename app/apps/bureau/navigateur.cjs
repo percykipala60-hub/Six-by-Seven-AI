@@ -479,6 +479,7 @@ function creerNavigateur(ctx) {
   function poserVerif(s, c) {
     const hote = String(c.domain || '').replace(/^\./, '');
     if (!hote) return;
+    if (!s.cookies?.set) return;
     void s.cookies
       .set({
         url: `https://${hote}${c.path || '/'}`,
@@ -503,7 +504,7 @@ function creerNavigateur(ctx) {
     for (const c of lireMem().verifs ?? [])
       if (!c.expirationDate || c.expirationDate > maintenant) poserVerif(s, c);
     // Nouvelle vérification réussie dans ce profil : retenue, et donnée aux autres profils ouverts.
-    s.cookies.on('changed', (_e, c, _cause, retire) => {
+    s.cookies?.on?.('changed', (_e, c, _cause, retire) => {
       if (retire || !MARQUE_VERIF.test(c.name)) return;
       const m = lireMem();
       const avant = (m.verifs ?? []).find((v) => v.name === c.name && v.domain === c.domain);
