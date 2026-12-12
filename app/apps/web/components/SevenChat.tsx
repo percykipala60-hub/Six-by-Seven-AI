@@ -834,9 +834,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   // 03/12 : plus de « Être prévenu quand Six a fini ? » à chaque discussion — les notifications sont autorisées
   // une fois pour toute l'app (PremierLancement, Réglages → Notifications).
   // Derniers messages pour la conversation affichée dans la couche par-dessus le site (app de bureau).
-  useEffect(() => {
-    publierFil(messages);
-  }, [messages]);
   const [saisie, setSaisie] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -851,6 +848,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const documentActif = useRef('');
   const [documentAReimporter, setDocumentAReimporter] = useState(false);
   const [enAttente, setEnAttente] = useState(''); // question envoyée, réponse pas encore arrivée
+  // La question qui vient de partir s'y affiche aussitôt (enAttente), sans attendre la réponse.
+  useEffect(() => {
+    publierFil(messages, enAttente);
+  }, [messages, enAttente]);
   // Fichiers en cours de lecture sur l'appareil : la saisie reste libre pendant ce temps (et pendant la réponse).
   const [lectures, setLectures] = useState(0);
   // Dictée ou transcription d'un vocal en cours (indépendante de la réponse de Six).
