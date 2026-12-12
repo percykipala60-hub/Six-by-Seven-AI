@@ -448,3 +448,4 @@ _Dernière mise à jour : 10/12/2026_
 - ✅ 12/12 — « Modèles de sites » collé sous la barre de saisie, à sa largeur.
 - ✅ 12/12 — Contrôle sécurité : bureau cloisonné (sandbox, isolation), aucune clé secrète dans le site, routes protégées, base inaccessible sans compte (testé en direct avec la clé publique).
 - ✅ 12/12 — Dictée « fixée sur l'anglais » : le français l'emporte dès qu'il est plausible (une autre langue seulement si presque certaine), l'aperçu ne devine plus la langue, « Automatique » ne suit plus un Windows en anglais, la correction ne traduit jamais.
+- ✅ 12/12 — Jauge du forfait : un seul rond en verre partout (plus de barres) ; il montre la limite la plus avancée (semaine, ou la session de 5 h dès qu'elle la dépasse ; Ultra+ : la semaine seule). Un clic montre les deux pourcentages en ronds.

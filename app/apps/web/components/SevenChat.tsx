@@ -2950,7 +2950,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           <div className="seven-outils-ligne">
             {/* Téléphone (12/12) : la jauge du forfait monte ici, en rondelle, à gauche du dossier ; elle quitte la
                   barre de saisie. */}
-            {telephone && <JaugeQuota occupe={occupeVue} rond />}
+            {telephone && <JaugeQuota occupe={occupeVue} enHaut />}
             {messages.length > 0 && partage}
             {sixtouch && <BoutonsVolet ouvert={volet} onBasculer={basculerVolet} sansNavigateur />}
           </div>

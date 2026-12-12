@@ -15,12 +15,12 @@ export const EVENEMENT_QUOTA = 'six-quota';
 export function JaugeQuota({
   occupe,
   onUtilisation,
-  rond = false,
+  enHaut = false,
 }: {
   occupe: boolean;
   onUtilisation?: () => void;
-  /** En haut de l'écran du téléphone (12/12) : une rondelle qui se remplit, sans chiffre, comme dans Claude. */
-  rond?: boolean;
+  /** En haut de l'écran du téléphone (12/12) ; ailleurs, dans la barre de saisie. */
+  enHaut?: boolean;
 }) {
   const [usage, setUsage] = useState<EtatUsage | null>(null);
   const [ouvert, setOuvert] = useState(false);
@@ -55,66 +55,46 @@ export function JaugeQuota({
   }, [ouvert]);
 
   if (!usage) return null;
+  // Forfait le plus cher (Ultra+) : pas de limite de 5 heures, seulement la semaine.
   const avecSession = usage.forfait !== 'ultraplus';
+  // Un seul rond (12/12) : il montre la limite la plus avancée. La semaine d'abord ; dès que la session de 5 heures
+  // la dépasse, c'est elle. Un clic montre les deux.
   const part = Math.max(avecSession ? usage.session.part : 0, usage.semaine.part);
-  const niveau = (p: number) => (p >= 90 ? 'haut' : p >= 70 ? 'moyen' : 'bas');
-  const resume = `${avecSession ? `Session : ${usage.session.part} %` : ''}${avecSession ? ' · ' : ''}Semaine : ${usage.semaine.part} %`;
+  const resume = `${avecSession ? `Session : ${usage.session.part} % · ` : ''}Semaine : ${usage.semaine.part} %`;
 
   return (
-    <span className={`jauge-quota-boite${rond ? ' jauge-quota-haut-ecran' : ''}`} ref={boite}>
+    <span className={`jauge-quota-boite${enHaut ? ' jauge-quota-haut-ecran' : ''}`} ref={boite}>
       <button
         type="button"
-        className={`jauge-quota${rond ? ' jauge-quota-rond' : ''}`}
+        className="jauge-quota jauge-quota-rond"
         data-niveau={niveau(part)}
         aria-label={`Utilisation du forfait. ${resume}`}
         aria-expanded={ouvert}
         title={resume}
         onClick={() => setOuvert((o) => !o)}
       >
-        {rond && (
-          <svg className="jauge-quota-anneau" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <circle
-              cx="12"
-              cy="12"
-              r="9"
-              data-niveau={niveau(part)}
-              pathLength={100}
-              strokeDasharray={`${Math.max(part > 0 ? 3 : 0, Math.min(100, part))} 100`}
-            />
-          </svg>
-        )}
-        {/* Deux barres empilées (la marque de Six) : la session en haut, la semaine en bas. */}
-        <span className="jauge-quota-barres" aria-hidden="true" hidden={rond}>
-          {avecSession && (
-            <span data-niveau={niveau(usage.session.part)}>
-              <span style={{ width: `${Math.min(100, usage.session.part)}%` }} />
-            </span>
-          )}
-          <span data-niveau={niveau(usage.semaine.part)}>
-            <span style={{ width: `${Math.min(100, usage.semaine.part)}%` }} />
-          </span>
-        </span>
-        {!rond && <span className="jauge-quota-chiffre">{part} %</span>}
+        <Anneau part={part} taille={20} />
       </button>
       {ouvert && (
         <span className="jauge-quota-detail" role="dialog" aria-label="Utilisation du forfait">
-          {avecSession && (
-            <Ligne
-              titre="Session en cours"
-              part={usage.session.part}
-              bas={
-                usage.session.fin
-                  ? `Se renouvelle ${dans(usage.session.fin)}`
-                  : 'Commence à votre prochain message, pour 5 heures'
-              }
+          <span className="jauge-quota-ronds">
+            {avecSession && (
+              <Rond
+                titre="Session (5 h)"
+                part={usage.session.part}
+                bas={
+                  usage.session.fin
+                    ? `Se renouvelle ${dans(usage.session.fin)}`
+                    : 'Commence à votre prochain message'
+                }
+              />
+            )}
+            <Rond
+              titre="Cette semaine"
+              part={usage.semaine.part}
+              bas={`Se renouvelle ${jourEtHeure(usage.semaine.fin)}`}
             />
-          )}
-          <Ligne
-            titre="Cette semaine"
-            part={usage.semaine.part}
-            bas={`Se renouvelle ${jourEtHeure(usage.semaine.fin)}`}
-          />
+          </span>
           <span className="jauge-quota-note">
             {usage.sansLimite
               ? 'Pendant le lancement, rien n’est bloqué : la jauge montre déjà ce que chaque demande utilise.'
@@ -138,23 +118,46 @@ export function JaugeQuota({
   );
 }
 
-function Ligne({ titre, part, bas }: { titre: string; part: number; bas: string }) {
+const niveau = (p: number) => (p >= 90 ? 'haut' : p >= 70 ? 'moyen' : 'bas');
+
+/** Anneau qui se remplit (part en %), dans le sens des aiguilles d'une montre depuis midi. */
+function Anneau({ part, taille }: { part: number; taille: number }) {
   return (
-    <span className="jauge-quota-ligne">
-      <span className="jauge-quota-haut">
-        <b>{titre}</b>
-        <span>{part} %</span>
+    <svg
+      className="jauge-quota-anneau"
+      viewBox="0 0 24 24"
+      width={taille}
+      height={taille}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        data-niveau={niveau(part)}
+        pathLength={100}
+        strokeDasharray={`${Math.max(part > 0 ? 3 : 0, Math.min(100, part))} 100`}
+      />
+    </svg>
+  );
+}
+
+function Rond({ titre, part, bas }: { titre: string; part: number; bas: string }) {
+  return (
+    <span
+      className="jauge-quota-rond-detail"
+      role="progressbar"
+      aria-label={titre}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={part}
+    >
+      <span className="jauge-quota-rond-cercle">
+        <Anneau part={part} taille={64} />
+        <b>{part} %</b>
       </span>
-      <span
-        className="usage-barre"
-        role="progressbar"
-        aria-label={titre}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={part}
-      >
-        <span style={{ width: `${part}%` }} data-plein={part >= 100 || undefined} />
-      </span>
+      <span className="jauge-quota-rond-titre">{titre}</span>
       <span className="jauge-quota-bas">{bas}</span>
     </span>
   );

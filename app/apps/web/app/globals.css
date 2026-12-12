@@ -18026,3 +18026,87 @@ button.jauge-quota.jauge-quota-rond[data-niveau='haut'] {
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
+
+/* ---------- Jauge du forfait : un seul rond, en verre (12/12) ---------- */
+.seven-composer .seven-capsule button.jauge-quota.jauge-quota-rond,
+button.jauge-quota.jauge-quota-rond,
+button.jauge-quota.jauge-quota-rond[data-niveau='haut'] {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 50%;
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02)),
+    color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 2px 8px rgb(0 0 0 / 0.18);
+  backdrop-filter: blur(10px) saturate(140%);
+}
+button.jauge-quota.jauge-quota-rond:hover {
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04)),
+    color-mix(in srgb, var(--ink) 8%, transparent);
+}
+/* Le détail : deux ronds côte à côte (session de 5 heures, semaine), sur une plaque de verre. */
+.jauge-quota-detail {
+  width: 300px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 20px;
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02)),
+    color-mix(in srgb, var(--panel, var(--bg)) 78%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 18px 44px rgb(0 0 0 / 0.32);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+.jauge-quota-ronds {
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+}
+.jauge-quota-rond-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.jauge-quota-rond-cercle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 25%, rgb(255 255 255 / 0.14), transparent 60%),
+    color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -6px 14px rgb(0 0 0 / 0.18);
+}
+.jauge-quota-rond-cercle > svg {
+  position: absolute;
+  inset: 4px;
+  width: 64px;
+  height: 64px;
+}
+.jauge-quota-rond-cercle .jauge-quota-anneau {
+  stroke-width: 2.4;
+}
+.jauge-quota-rond-cercle b {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.jauge-quota-rond-titre {
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+.jauge-quota-rond-detail .jauge-quota-bas {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
