@@ -1120,6 +1120,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     operationMicro.current?.abort();
     setMicOccupe(false);
     setCorrectionDictee(false);
+    envoiApresCorrection.current = false;
     finitionVocal.current = false;
     setFinitionVocal(false);
   }
@@ -1134,6 +1135,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const [memOn, setMemOn] = useState(false); // mémoire de Six active (gate de conservation de l'historique)
   const [enregistre, setEnregistre] = useState(false); // micro en cours d'enregistrement
   const [correctionDictee, setCorrectionDictee] = useState(false); // la dictée se réécrit proprement
+  const correctionRef = useRef(false);
+  // Envoi demandé pendant la correction : il part dès qu'elle est finie (2 secondes au plus), avec le texte corrigé.
+  const envoiApresCorrection = useRef(false);
   const [appel, setAppel] = useState(false);
   const [phaseAppel, setPhaseAppel] = useState<PhaseVoix>('ecoute');
   const appelActif = useRef(false);
@@ -2616,21 +2620,33 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     const generation = generationDictee.current;
     if (dit.split(/\s+/).length < 3) return;
     setCorrectionDictee(true);
+    correctionRef.current = true;
+    // 2 secondes au plus (12/12) : au-delà, la dictée reste telle quelle et l'envoi n'attend plus.
+    const delai = new AbortController();
+    const minuterie = setTimeout(() => delai.abort(), 2000);
     void (async () => {
       try {
         const res = await fetch('/api/chat/corriger-dictee', {
           method: 'POST',
           headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
           body: JSON.stringify({ texte: dit, ...(source ? { saisie: source } : {}) }),
+          signal: delai.signal,
         });
         const j = (await res.json().catch(() => ({}))) as { texte?: string; corrige?: boolean };
         const propre = j.texte;
         if (res.ok && j.corrige && propre && generation === generationDictee.current)
           setSaisie((s) => (s.includes(dit) ? s.replace(dit, propre) : s));
       } catch {
-        /* hors ligne : la dictée reste telle quelle */
+        /* hors ligne ou trop long : la dictée reste telle quelle */
       } finally {
+        clearTimeout(minuterie);
+        correctionRef.current = false;
         if (generation === generationDictee.current) setCorrectionDictee(false);
+        if (envoiApresCorrection.current) {
+          envoiApresCorrection.current = false;
+          // Le texte corrigé est d'abord affiché, puis le message part.
+          setTimeout(() => champ.current?.form?.requestSubmit(), 60);
+        }
       }
     })();
   }
@@ -3427,6 +3443,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         onSubmit={(e) => {
           e.preventDefault();
           if (appelActif.current) return;
+          // Dictée en cours de correction : l'envoi attend la fin (2 secondes au plus), puis part tout seul.
+          if (correctionRef.current) {
+            envoiApresCorrection.current = true;
+            return;
+          }
           void envoyer(saisie);
         }}
         // Glisser-déposer un document sur la barre : il rejoint les pièces jointes, même pendant la réponse.
