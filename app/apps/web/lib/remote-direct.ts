@@ -65,7 +65,12 @@ export function evenementPublie(genre: GenreEvenement, donnees: EvenementDirect[
 export function publicateurDirect(discussion: string) {
   let dernierEtat = '';
   return {
-    async etat(titre: string, occupe: boolean, messagesBruts: ChatMessage[]) {
+    async etat(
+      titre: string,
+      occupe: boolean,
+      messagesBruts: ChatMessage[],
+      file: { id: string; texte: string }[] = [],
+    ) {
       // Photos : copiées dans le stockage privé du compte, le fil ne porte qu'un lien (même pour les grosses).
       const messages = await Promise.all(
         messagesBruts.map(async (m) => {
@@ -85,7 +90,15 @@ export function publicateurDirect(discussion: string) {
         titre: titre.slice(0, 200),
         appareil: nomAppareil(),
         occupe,
-        messages: messagesAPartager(messages, true),
+        // Les messages en file d'attente sur l'ordinateur suivent le fil : le téléphone les montre en attente.
+        messages: [
+          ...messagesAPartager(messages, true),
+          ...file.slice(0, 20).map((f) => ({
+            role: 'user' as const,
+            content: f.texte.slice(0, 20_000) || 'Pièce jointe',
+            enFile: f.id,
+          })),
+        ],
         maj: new Date().toISOString(),
       };
       const cle = JSON.stringify([ligne.titre, occupe, ligne.messages]);
@@ -267,4 +280,48 @@ export async function effacerDirect(sb: SupabaseClient, discussion: string): Pro
     sb.from('six_direct_evenements').delete().eq('discussion', discussion),
     sb.from('six_remotes').delete().eq('discussion', discussion),
   ]);
+}
+
+/**
+ * Commandes du téléphone à l'ordinateur (13/12) : relancer ou modifier un message du fil, retirer un message de la
+ * file d'attente ou l'envoyer tout de suite à la tâche. Elles passent par la file des envois, comme un message,
+ * avec une marque que la personne ne peut pas taper par hasard.
+ */
+export type CommandeDistante =
+  | { c: 'relancer'; i: number; contenu: string }
+  | { c: 'modifier'; i: number; contenu: string; texte: string }
+  | { c: 'retirer'; id: string }
+  | { c: 'maintenant'; id: string };
+const MARQUE_COMMANDE = '\u2063six-commande\u2063';
+
+export function texteCommande(c: CommandeDistante): string {
+  return MARQUE_COMMANDE + JSON.stringify(c);
+}
+
+export function lireCommandeDistante(texte: string): CommandeDistante | null {
+  if (!texte.startsWith(MARQUE_COMMANDE)) return null;
+  try {
+    const c = JSON.parse(texte.slice(MARQUE_COMMANDE.length)) as Partial<
+      CommandeDistante & { i: unknown; id: unknown; contenu: unknown; texte: unknown }
+    >;
+    if (
+      (c.c === 'relancer' || c.c === 'modifier') &&
+      Number.isInteger(c.i) &&
+      typeof c.contenu === 'string'
+    ) {
+      if (c.c === 'relancer') return { c: 'relancer', i: c.i as number, contenu: c.contenu };
+      if (typeof c.texte === 'string' && c.texte.trim())
+        return {
+          c: 'modifier',
+          i: c.i as number,
+          contenu: c.contenu,
+          texte: c.texte.slice(0, 20_000),
+        };
+    }
+    if ((c.c === 'retirer' || c.c === 'maintenant') && typeof c.id === 'string')
+      return { c: c.c, id: c.id };
+  } catch {
+    /* commande illisible : ignorée */
+  }
+  return null;
 }

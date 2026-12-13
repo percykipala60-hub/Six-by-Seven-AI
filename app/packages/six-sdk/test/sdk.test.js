@@ -554,3 +554,68 @@ test('la réflexion des échanges précédents n’est jamais renvoyée', async 
   assert.deepEqual(messages[1].content, [{ type: 'text', text: 'Ouvert.' }]);
   assert.deepEqual(messages[2].content, [{ type: 'text', text: '…' }]);
 });
+
+test('un message envoyé pendant le travail est lu entre deux étapes, sans arrêter la tâche', async () => {
+  const d = await dossierTemp();
+  const f = path.join(d, 'drone.txt');
+  const arrivees = [];
+  const c = cerveau([
+    [texte('Je commence le S500.'), appel('a1', 'Write', { file_path: f, content: 'S500' })],
+    [appel('a2', 'Write', { file_path: f, content: 'F450' })],
+    [texte('Fait : F450.')],
+  ]);
+  // Le message arrive pendant la première étape.
+  const premier = c.appeler.bind(c);
+  let n = 0;
+  c.appeler = async (x) => {
+    const r = await premier(x);
+    if (n++ === 0) arrivees.push({ texte: 'non, un DJI F450' });
+    return r;
+  };
+  const ms = await tout(
+    query({
+      prompt: 'Fais-moi un drone S500',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        permissionMode: 'acceptEdits',
+        sessionsDir: d,
+        messagesArrives: () => arrivees.splice(0),
+      },
+    }),
+  );
+  // Deuxième appel : résultat de l'outil, puis le message de la personne dans le même tour.
+  const envoye = c.recus[1].at(-1);
+  assert.equal(envoye.role, 'user');
+  assert.equal(envoye.content[0].type, 'tool_result');
+  assert.match(envoye.content[1].text, /non, un DJI F450/);
+  assert.equal(ms.at(-1).subtype, 'success');
+  assert.equal(await fs.readFile(f, 'utf8'), 'F450');
+});
+
+test('un message arrivé pendant la réponse finale est traité avant de rendre la main', async () => {
+  const d = await dossierTemp();
+  const arrivees = [];
+  const c = cerveau([[texte('Voilà le plan.')], [texte('D’accord, en plusieurs pièces.')]]);
+  const premier = c.appeler.bind(c);
+  let n = 0;
+  c.appeler = async (x) => {
+    const r = await premier(x);
+    if (n++ === 0) arrivees.push({ texte: 'fais-le en plusieurs pièces' });
+    return r;
+  };
+  const ms = await tout(
+    query({
+      prompt: 'Un drone',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        sessionsDir: d,
+        messagesArrives: () => arrivees.splice(0),
+      },
+    }),
+  );
+  assert.equal(c.recus.length, 2);
+  assert.match(c.recus[1].at(-1).content[0].text, /plusieurs pièces/);
+  assert.equal(ms.at(-1).result, 'D’accord, en plusieurs pièces.');
+});

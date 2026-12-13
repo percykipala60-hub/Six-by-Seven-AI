@@ -197,6 +197,18 @@ export function query({ prompt, options = {} }) {
       return { ok: false, message: r?.message || 'Refusé.' };
     }
 
+    /** Messages arrivés en plein travail (option messagesArrives), en blocs prêts pour l'IA. */
+    const prendreArrivees = () => {
+      let recus;
+      try {
+        recus = typeof o.messagesArrives === 'function' ? o.messagesArrives() || [] : [];
+      } catch {
+        recus = [];
+      }
+      if (!recus.length) return [];
+      return blocsArrivee(recus);
+    };
+
     async function* tour(contenuPersonne) {
       // Réflexion des échanges précédents : jamais renvoyée. L'API la lie aux consignes du moment où elle a été
       // écrite ; elles changent d'un message à l'autre (date, dossier…) et tout l'envoi était refusé (« Invalid
@@ -218,6 +230,17 @@ export function query({ prompt, options = {} }) {
             `Budget de ${o.maxBudgetUsd} $ atteint.`,
           ]);
           return;
+        }
+        // Messages de la personne arrivés pendant le travail (13/12) : lus entre deux étapes,
+        // ajoutés aux résultats d'outils, sans arrêter ni recommencer la tâche.
+        if (tours > 0) {
+          const arrives = prendreArrivees();
+          if (arrives.length) {
+            const dernier = messages.at(-1);
+            if (dernier?.role === 'user' && Array.isArray(dernier.content))
+              dernier.content.push(...arrives);
+            else messages.push({ role: 'user', content: arrives });
+          }
         }
         tours++;
         const contexte = dernierUsage
@@ -298,6 +321,12 @@ export function query({ prompt, options = {} }) {
           continue;
         }
         if (!appels.length) {
+          // Un message arrivé pendant la dernière réponse : Six le traite avant de rendre la main.
+          const tardifs = prendreArrivees();
+          if (tardifs.length) {
+            messages.push({ role: 'user', content: tardifs });
+            continue;
+          }
           // Fin sans un mot (certains cerveaux ne font que réfléchir) : on lui demande une fois sa réponse finale.
           if (!texte && !relance && tours > 1) {
             relance = true;
@@ -440,4 +469,40 @@ export function oterReflexion(messages) {
     if (reste.length === m.content.length) continue;
     m.content = reste.length ? reste : [{ type: 'text', text: '…' }];
   }
+}
+
+/**
+ * Ce que l'IA reçoit quand des messages arrivent en plein travail : même consigne que l'agent en ligne de Six
+ * (apps/web/lib/agent/messages-arrives.ts), puis les photos jointes.
+ * @param {{ texte?: string, images?: { type: string, data: string }[] }[]} recus
+ */
+export function blocsArrivee(recus) {
+  const lignes = recus.map((m) => {
+    const n = m.images?.length ?? 0;
+    const photos = n
+      ? ` (avec ${n === 1 ? 'une photo jointe' : `${n} photos jointes`}, ci-dessous)`
+      : '';
+    return (m.texte || 'Regarde ceci') + photos;
+  });
+  const liste =
+    lignes.length === 1
+      ? `« ${lignes[0]} »`
+      : lignes.map((l, i) => `${i + 1}. « ${l} »`).join('\n');
+  const texte =
+    `Pendant que tu travaillais, la personne a envoyé ${lignes.length === 1 ? 'un message' : `${lignes.length} messages`} :\n${liste}\n\n` +
+    "Ne t'arrête pas et n'oublie pas ce que tu faisais. Décide : si ça complète ou précise la tâche en cours, tiens-en " +
+    "compte dans les étapes qui restent ; si ça la corrige ou l'annule, suis le plus récent ; si c'est une nouvelle " +
+    'demande, ajoute-la comme nouvelle étape à ton plan (planifier, avec les étapes faites, restantes et la nouvelle). Puis continue.';
+  const images = recus.flatMap((m) => m.images ?? []).slice(0, 8);
+  return [
+    { type: 'text', text: texte },
+    ...images.map((i) => ({
+      type: 'image',
+      source: {
+        type: 'base64',
+        media_type: i.type === 'image/png' ? 'image/png' : 'image/jpeg',
+        data: i.data,
+      },
+    })),
+  ];
 }

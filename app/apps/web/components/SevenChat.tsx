@@ -44,7 +44,13 @@ import { PagesOuvertes, reduireApercu } from './PagesOuvertes';
 import { TexteMis } from './TexteMis';
 import { ajouterActionSix, brancherTerminalSix, ligneAction } from '@/lib/terminal-six';
 import type { ActionAgent } from '@/lib/actions-agent';
-import type { EvenementDirect, GenreEvenement, PieceEnvoyee } from '@/lib/remote-direct';
+import {
+  lireCommandeDistante,
+  type CommandeDistante,
+  type EvenementDirect,
+  type GenreEvenement,
+  type PieceEnvoyee,
+} from '@/lib/remote-direct';
 import { demanderFichier, publierEspace, SEPARATEUR } from '@/lib/remote-espace';
 import {
   imageEnDataUrl,
@@ -57,7 +63,13 @@ import {
 import { lirePptx } from '@/lib/lire-pptx';
 import { BoutonRemote, PanneauSession } from './PanneauSession';
 import { BoutonPartager } from './BoutonPartager';
-import { lirePartage, mettreAJourPartage, partageDeDiscussion, retenirPartage } from '@/lib/cloud';
+import {
+  indicesPartages,
+  lirePartage,
+  mettreAJourPartage,
+  partageDeDiscussion,
+  retenirPartage,
+} from '@/lib/cloud';
 import {
   caoIntegree,
   estAppWindows,
@@ -103,7 +115,11 @@ import { lireSkillDefaut, type ChoixSkill } from '@/lib/skills-cosinus';
 import { ChoixConduite, ChoixModele } from './ChoixModele';
 import { EVENEMENT_QUOTA, JaugeQuota } from './JaugeQuota';
 import { CarteLimite, parleDeLimite } from './CarteLimite';
-import { moteurLocalDisponible, reponseMoteurLocal } from '@/lib/agent-local';
+import {
+  ajouterALaTacheLocale,
+  moteurLocalDisponible,
+  reponseMoteurLocal,
+} from '@/lib/agent-local';
 import { gammePourDemande } from '@/lib/montee-modele';
 import type { EtatUsage } from '@/lib/forfaits';
 import { ecrireReglagesModele, lireReglagesModele } from '@/lib/reglages-modele';
@@ -1244,22 +1260,27 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setAjouts(ajoutsRef.current);
     const images = jointes.flatMap((p) => p.images).slice(0, IMAGES_MAX);
     void (async () => {
-      const recu = await fetch('/api/chat/ajout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
-        body: JSON.stringify({
-          tache,
-          texte,
-          ...(images.length
-            ? {
-                images: images.map(imagePourEnvoi),
-              }
-            : {}),
-        }),
-      })
-        .then((r) => r.json() as Promise<{ recu?: boolean }>)
-        .then((j) => j.recu === true)
-        .catch(() => false);
+      // Cosinus sur l'ordinateur : le moteur de l'app de bureau lit le message entre deux étapes ; sinon l'agent en
+      // ligne (13/12 : sur l'ordinateur, le message attendait la fin de la tâche).
+      const recuIci = await ajouterALaTacheLocale(tache, texte, images.map(imagePourEnvoi));
+      const recu =
+        recuIci ||
+        (await fetch('/api/chat/ajout', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+          body: JSON.stringify({
+            tache,
+            texte,
+            ...(images.length
+              ? {
+                  images: images.map(imagePourEnvoi),
+                }
+              : {}),
+          }),
+        })
+          .then((r) => r.json() as Promise<{ recu?: boolean }>)
+          .then((j) => j.recu === true)
+          .catch(() => false));
       if (recu) return;
       ajoutsRef.current = ajoutsRef.current.filter((a) => a !== ajout);
       setAjouts(ajoutsRef.current);
@@ -1859,6 +1880,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                 .join('\n'),
             },
             signal,
+            // Les messages envoyés pendant le travail rejoignent cette tâche (donnerALaTache).
+            tacheId,
           ),
         );
       else if (sixtouch || navigateurChat) data = await requeteAgent('/api/chat', initEnvoi);
@@ -2772,7 +2795,25 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setEdition(null);
     void envoyer(m.content, undefined, undefined, [], true, { index: i, pieces: m.pieces });
   }
+  /** Téléphone : l'ordinateur relance le message n de son fil. */
+  function relancerDistant(i: number) {
+    const m = distanteRef.current.messages[i];
+    if (!m || m.role !== 'user' || distanteRef.current.occupe) return;
+    void distanteRef.current
+      .commander({ c: 'relancer', i, contenu: m.content.slice(0, 500) })
+      .then((ok) => !ok && setErreur('Demande non envoyée à l’ordinateur. Réessayez.'));
+  }
   function validerEdition() {
+    if (edition && remoteId) {
+      const m = distanteRef.current.messages[edition.index];
+      const texte = edition.texte.trim();
+      if (!m || !texte || distanteRef.current.occupe) return;
+      setEdition(null);
+      void distanteRef.current
+        .commander({ c: 'modifier', i: edition.index, contenu: m.content.slice(0, 500), texte })
+        .then((ok) => !ok && setErreur('Modification non envoyée à l’ordinateur. Réessayez.'));
+      return;
+    }
     if (!edition || occupe) return;
     const m = messagesRef.current[edition.index];
     const texte = edition.texte.trim();
@@ -2832,6 +2873,35 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     />
   );
 
+  // File d'attente montrée au téléphone (texte seul).
+  const fileDistante = useMemo(
+    () =>
+      file.map((m) => ({
+        id: m.id,
+        texte: m.texte || m.pieces.map((p) => p.nom).join(', '),
+      })),
+    [file],
+  );
+  /** Ce que le téléphone demande pour cette discussion (lib/remote-direct.ts, CommandeDistante). */
+  function executerCommandeDistante(c: CommandeDistante) {
+    if (c.c === 'retirer') return setFile((f) => retirerDeFile(f, c.id));
+    if (c.c === 'maintenant') {
+      const m = file.find((x) => x.id === c.id);
+      if (!m) return;
+      setFile((f) => retirerDeFile(f, c.id));
+      // Tâche finie entre-temps : le message part comme un nouveau message.
+      if (occupe && tacheRef.current) donnerALaTache(tacheRef.current, m.texte, m.pieces);
+      else void envoyer(m.texte, undefined, undefined, m.pieces);
+      return;
+    }
+    // Le message n du fil montré au téléphone : retrouvé ici, et vérifié (même début de texte).
+    const i = indicesPartages(messagesRef.current, true)[c.i];
+    const m = i === undefined ? undefined : messagesRef.current[i];
+    if (!m || m.role !== 'user' || m.content.slice(0, 500) !== c.contenu || occupe) return;
+    if (c.c === 'relancer') relancer(i);
+    else void envoyer(c.texte, undefined, undefined, [], true, { index: i, pieces: m.pieces });
+  }
+
   const remote = useRemote({
     // Cosinus seulement (le Chat suit déjà le compte partout, et se partage avec son bouton « Partager ») ;
     // activable dès l'ouverture, même sans message.
@@ -2844,7 +2914,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Les messages du téléphone rejoignent la file comme ceux tapés ici (pendant un enregistrement vocal, ils
     // attendent sur le serveur).
     disponible: !enregistre,
+    file: fileDistante,
     recevoir: async (texte, recues) => {
+      // Commande du téléphone (relancer, modifier, file d'attente) : exécutée ici, rien n'est envoyé à Six.
+      const commande = lireCommandeDistante(texte);
+      if (commande) {
+        executerCommandeDistante(commande);
+        return true;
+      }
       // Photos envoyées depuis le téléphone : elles partent à Six avec le message, comme si on les avait jointes ici.
       // Elles arrivent par le stockage privé du compte : on les relit en images pour Six.
       const jointes: Piece[] = await Promise.all(
@@ -3283,7 +3360,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                       <button type="button" onClick={() => setEdition(null)}>
                         Annuler
                       </button>
-                      <button type="submit" disabled={!edition.texte.trim() || occupe}>
+                      <button type="submit" disabled={!edition.texte.trim() || occupeVue}>
                         Envoyer
                       </button>
                     </div>
@@ -3305,6 +3382,22 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     versions={versions}
                     ouvert={artefactOuvert}
                     onOuvrir={ouvrirArtefact}
+                  />
+                )}
+                {edition?.index !== i && remoteId && i < distante.nbRecus && (
+                  // Téléphone (13/12) : les mêmes gestes que sur l'ordinateur, qui relance ou modifie lui-même.
+                  <ActionsMessage
+                    message={m}
+                    occupe={occupeVue}
+                    onCopier={() => copierTexte(m.content).catch(() => {})}
+                    onRelancer={
+                      m.role === 'user'
+                        ? () => relancerDistant(i)
+                        : fil[i - 1]?.role === 'user'
+                          ? () => relancerDistant(i - 1)
+                          : undefined
+                    }
+                    onModifier={() => setEdition({ index: i, texte: m.content })}
                   />
                 )}
                 {edition?.index !== i && !remoteId && (
@@ -3564,6 +3657,65 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
           <p className="seven-projet">
             Contexte du projet actif · <a href="/projets">Mes projets</a>
           </p>
+        )}
+        {remoteId && distante.file.length > 0 && (
+          // Téléphone (13/12) : la file d'attente de l'ordinateur, avec les mêmes gestes qu'ici.
+          <ul className="seven-file" aria-label="Messages en attente">
+            {distante.file.map((m) => (
+              <li key={m.id} className="seven-msg user seven-file-msg">
+                <div className="seven-bulle">{m.texte}</div>
+                <div className="actions-message user seven-file-gestes">
+                  <button
+                    type="button"
+                    aria-label="Modifier ce message : il revient dans la barre de saisie"
+                    title="Modifier"
+                    onClick={() => {
+                      void distante.commander({ c: 'retirer', id: m.id }).then((ok) => {
+                        if (!ok) return setErreur('Demande non envoyée à l’ordinateur. Réessayez.');
+                        setSaisie((s) => (s.trim() ? `${s.trimEnd()} ${m.texte}` : m.texte));
+                        champ.current?.focus();
+                      });
+                    }}
+                  >
+                    <Icon name="pencil" size={15} stroke={1.8} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Retirer ce message de la file"
+                    title="Retirer"
+                    onClick={() =>
+                      void distante
+                        .commander({ c: 'retirer', id: m.id })
+                        .then(
+                          (ok) =>
+                            !ok && setErreur('Demande non envoyée à l’ordinateur. Réessayez.'),
+                        )
+                    }
+                  >
+                    <Icon name="x" size={15} stroke={1.8} />
+                  </button>
+                  {occupeVue && (
+                    <button
+                      type="button"
+                      className="seven-file-maintenant"
+                      aria-label="Envoyer maintenant : Six reçoit ce message sans arrêter son travail"
+                      title="Envoyer maintenant (Six le prend en compte sans s’arrêter)"
+                      onClick={() =>
+                        void distante
+                          .commander({ c: 'maintenant', id: m.id })
+                          .then(
+                            (ok) =>
+                              !ok && setErreur('Demande non envoyée à l’ordinateur. Réessayez.'),
+                          )
+                      }
+                    >
+                      Envoyer maintenant
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
         {file.length > 0 && (
           <ul className="seven-file" aria-label="Messages en attente">

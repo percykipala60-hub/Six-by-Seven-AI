@@ -439,6 +439,8 @@ function creerAgent(ctx) {
   let serveur = null;
   let port = 0;
   const taches = new Map(); // id → AbortController
+  // Messages envoyés pendant une tâche (13/12) : le moteur de Six les lit entre deux étapes, sans s'arrêter.
+  const arrivees = new Map(); // id → [{ texte, images }]
   const sessions = new Map(); // discussion → session du moteur (la suite reprend le même contexte)
   let dispo = { quand: 0, oui: false };
 
@@ -649,6 +651,7 @@ function creerAgent(ctx) {
     }
     const arret = new AbortController();
     taches.set(id, arret);
+    if (moteur !== 'claude') arrivees.set(id, []);
     const envoyer = (e) => ctx.envoyer(id, e);
     const etapes = [];
     const actions = [];
@@ -702,6 +705,8 @@ function creerAgent(ctx) {
           },
           maxBudgetUsd: BUDGET_TACHE_USD,
           maxTurns: 80,
+          // Moteur de Six : les messages arrivés pendant le travail (ajouter), lus entre deux étapes.
+          messagesArrives: () => arrivees.get(id)?.splice(0) ?? [],
           // Outils sans interface ici (questions à choix, réveils, flux de travail…) : ils bloqueraient Six.
           tools: OUTILS_DE_BASE,
           disallowedTools: OUTILS_ECARTES,
@@ -869,6 +874,7 @@ function creerAgent(ctx) {
       });
     } finally {
       taches.delete(id);
+      arrivees.delete(id);
       // Scripts non gardés : effacés ; gardés mais aucun écrit : pas de dossier vide.
       try {
         const fs = require('node:fs');
@@ -884,6 +890,28 @@ function creerAgent(ctx) {
     taches.get(id)?.abort();
   }
 
+  /**
+   * Un message de la personne pour la tâche en cours. Faux si la tâche n'existe plus (ou autre moteur) : la page
+   * le garde alors en file d'attente.
+   */
+  function ajouter(id, texte, images) {
+    const file = arrivees.get(id);
+    if (!file || !taches.has(id)) return false;
+    const propres = (Array.isArray(images) ? images : [])
+      .filter(
+        (i) =>
+          i &&
+          (i.type === 'image/png' || i.type === 'image/jpeg') &&
+          typeof i.data === 'string' &&
+          i.data.length < 8_000_000,
+      )
+      .slice(0, 8);
+    const t = typeof texte === 'string' ? texte.slice(0, 20_000) : '';
+    if (!t.trim() && !propres.length) return false;
+    file.push({ texte: t, images: propres });
+    return true;
+  }
+
   function fermer() {
     for (const a of taches.values()) a.abort();
     serveur?.close();
@@ -894,6 +922,7 @@ function creerAgent(ctx) {
     disponible,
     lancer,
     arreter,
+    ajouter,
     fermer,
     /** Une tâche du moteur est en cours (la mise à jour en silence attend qu'elle finisse). */
     occupe: () => taches.size > 0,

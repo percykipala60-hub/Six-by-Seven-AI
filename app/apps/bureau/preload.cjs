@@ -112,6 +112,9 @@ contextBridge.exposeInMainWorld('sixBureau', {
     disponible: () => ipcRenderer.invoke('six:agent', { action: 'disponible' }),
     lancer: (demande) => ipcRenderer.invoke('six:agent', { ...demande, action: 'lancer' }),
     arreter: (id) => ipcRenderer.invoke('six:agent', { action: 'arreter', id }),
+    /** Message envoyé pendant la tâche : lu par Six entre deux étapes (vrai s'il l'a reçu). */
+    ajouter: (id, texte, images) =>
+      ipcRenderer.invoke('six:agent', { action: 'ajouter', id, texte, images }),
     surEvenement: (rappel) => {
       const f = (_e, m) => rappel(m);
       ipcRenderer.on('six:agent', f);

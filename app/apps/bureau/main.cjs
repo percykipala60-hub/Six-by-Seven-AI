@@ -1876,6 +1876,8 @@ else {
         agent.arreter(String(c.id));
         return { ok: true };
       }
+      if (c.action === 'ajouter')
+        return { ok: true, resultat: agent.ajouter(String(c.id), c.texte, c.images) };
       if (c.action !== 'lancer') return { ok: false, erreur: 'Action inconnue.' };
       const dossier = await espaceLocal?.racine(c.dossier);
       if (!dossier) return { ok: false, erreur: 'Dossier non autorisé.' };
