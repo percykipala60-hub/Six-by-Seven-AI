@@ -65,7 +65,7 @@ public sealed partial class Fichiers(nint fenetre, EspaceLocal espace)
             if (Absolu(dossier.Path) is not { } c || c.StartsWith(@"\\", StringComparison.Ordinal))
                 return "indisponible";
             var ok = await Launcher.LaunchUriAsync(
-                new Uri("vscode://file/" + c.Replace('\\', '/').TrimEnd('/') + "/"),
+                LienVSCode(c, dossier: true),
                 new LauncherOptions { TreatAsUntrusted = false });
             return ok ? "ouvert" : "indisponible";
         }
@@ -73,6 +73,15 @@ public sealed partial class Fichiers(nint fenetre, EspaceLocal espace)
         {
             return "indisponible";
         }
+    }
+
+    // Encode chaque segment pour que #, %, ? et les accents restent dans le chemin envoyé à VS Code.
+    private static Uri LienVSCode(string chemin, bool dossier)
+    {
+        var segments = chemin.Replace('\\', '/').TrimEnd('/').Split('/');
+        for (var i = 1; i < segments.Length; i++)
+            segments[i] = Uri.EscapeDataString(segments[i]);
+        return new Uri("vscode://file/" + string.Join("/", segments) + (dossier ? "/" : ""));
     }
 
     /// <summary>Sélecteur de dossier de Windows ; le dossier choisi est autorisé pour l'espace local.</summary>
@@ -105,7 +114,7 @@ public sealed partial class Fichiers(nint fenetre, EspaceLocal espace)
                 return await Launcher.LaunchFileAsync(fichier);
             case "vscode":
                 if (c.StartsWith(@"\\", StringComparison.Ordinal)) return false;
-                return await Launcher.LaunchUriAsync(new Uri("vscode://file/" + c.Replace('\\', '/')));
+                return await Launcher.LaunchUriAsync(LienVSCode(c, dossier));
             case "terminal":
                 var ici = dossier ? c : Path.GetDirectoryName(c);
                 if (ici is null) return false;
