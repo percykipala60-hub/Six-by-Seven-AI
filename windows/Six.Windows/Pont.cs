@@ -94,6 +94,17 @@ public sealed class Pont
                 travailArrierePlan: (chemin) => appeler('travail-arriere-plan', { chemin: String(chemin) }),
                 travailleur: {{estTravailleur}},
                 version: 2,
+                versionProfils: 1,
+                profils: Object.freeze({
+                  liste: () => appeler('profils', { action: 'liste' }),
+                  choisir: (valeur) => appeler('profils', { action: 'choisir', valeur }),
+                  ajouter: () => appeler('profils', { action: 'ajouter' }),
+                  quitter: () => appeler('profils', { action: 'quitter' }),
+                  toutQuitter: () => appeler('profils', { action: 'tout-quitter' }),
+                  lire: () => appeler('profils', { action: 'lire' }),
+                  memoriser: (valeur) => appeler('profils', { action: 'memoriser', valeur }),
+                  effacer: () => appeler('profils', { action: 'effacer' }),
+                }),
                 /** Espace de travail local, servi par l'app (EspaceLocal.cs). */
                 espaceLocal: {{espace}},
                 connexion: Object.freeze({
@@ -125,9 +136,9 @@ public sealed class Pont
                 },
                 voix: Object.freeze({
                   disponible: () => appeler('voix-disponible'),
-                  transcrire: (audio, langue) =>
+                  transcrire: (audio, langue, rapide) =>
                     audio instanceof Uint8Array
-                      ? appeler('transcrire', { audio: base64(audio), langue: String(langue) })
+                      ? appeler('transcrire', { audio: base64(audio), langue: String(langue), rapide: rapide === true })
                       : Promise.resolve(null),
                 }),
                 /** Terminal de Cosinus (Terminal.cs, portage de terminal.cjs) : PowerShell dans le dossier de la discussion. */
@@ -157,6 +168,7 @@ public sealed class Pont
                 }),
                 /** Navigateur de Cosinus et du Chat (Navigateur.cs, portage de navigateur.cjs) : onglets sur la zone du volet. */
                 navigateur: Object.freeze({
+                  ongletsEnHaut: true,
                   contexte: (contexte) => nav({ action: 'contexte', contexte }),
                   adopter: (de, vers) => nav({ action: 'contexte-adopter', de, vers }),
                   afficher: (bornes) => nav({ action: 'afficher', bornes }),

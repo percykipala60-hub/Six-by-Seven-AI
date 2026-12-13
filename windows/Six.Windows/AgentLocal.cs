@@ -117,7 +117,7 @@ public sealed partial class MainWindow
                 if (cle.StartsWith("ANTHROPIC_", StringComparison.OrdinalIgnoreCase) || cle.StartsWith("CLAUDE_", StringComparison.OrdinalIgnoreCase))
                     info.Environment.Remove(cle);
             info.Environment["SIX_ORIGINE"] = _app.GetLeftPart(UriPartial.Authority);
-            info.Environment["SIX_CONFIG_AGENT"] = Path.Combine(EtatFenetre.Dossier, "moteur-agent");
+            info.Environment["SIX_CONFIG_AGENT"] = Path.Combine(_profils.Dossier, "moteur-agent");
             info.Environment["SIX_DOCUMENTS"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             if (m.AgentCjs is not null) info.Environment["SIX_AGENT_CJS"] = m.AgentCjs;
             try

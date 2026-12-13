@@ -45,7 +45,8 @@ internal sealed partial class Navigateur
     private static readonly Regex Repere = new("^[a-z0-9]{1,12}$");
     private static readonly Regex AAfficher = new(@"\.(pdf|png|jpe?g|gif|webp|svg|txt|mp4|webm|mp3)$", RegexOptions.IgnoreCase);
     private static readonly Regex Bureautique = new(@"\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$", RegexOptions.IgnoreCase);
-    private static string FichierMemoire => Path.Combine(EtatFenetre.Dossier, "navigateur.json");
+    private readonly string _dossierCompte;
+    private string FichierMemoire => Path.Combine(_dossierCompte, "navigateur.json");
 
     private sealed class Onglet
     {
@@ -92,6 +93,7 @@ internal sealed partial class Navigateur
         nint fenetre,
         Func<CoreWebView2Environment?> environnement,
         Action<string, object> versPage,
+        string dossierCompte,
         Func<string, string, Task<bool>> confirmer)
     {
         _hote = hote;
@@ -99,6 +101,7 @@ internal sealed partial class Navigateur
         _fenetre = fenetre;
         _environnement = environnement;
         _versPage = versPage;
+        _dossierCompte = dossierCompte;
         _confirmer = confirmer;
     }
 
@@ -135,7 +138,7 @@ internal sealed partial class Navigateur
             {
                 var o = OngletsMemorises;
                 while (o.Count > MemoireMax) o.Remove(o.First().Key);
-                Directory.CreateDirectory(EtatFenetre.Dossier);
+                Directory.CreateDirectory(_dossierCompte);
                 File.WriteAllText(FichierMemoire, Memoire().ToJsonString());
             }
             catch
@@ -467,21 +470,22 @@ internal sealed partial class Navigateur
         });
     }
 
+    internal sealed record OngletBarre(int Id, string Titre, bool Actif);
+    internal event Action<IReadOnlyList<OngletBarre>>? OngletsBarreChanges;
+
     private void EnvoyerOnglets()
     {
         NoterOnglets();
-        _versPage("navigateur-onglets", new
+        var onglets = _onglets.Select(p => new
         {
-            actif = _actif,
-            onglets = _onglets.Select(p => new
-            {
-                id = p.Key,
-                titre = p.Value.Core?.DocumentTitle is { Length: > 0 } t ? t
-                    : p.Value.Adresse is { Length: > 0 } a ? a : "Nouvel onglet",
-                url = p.Value.Adresse,
-                charge = p.Value.Core is null,
-            }).ToList(),
-        });
+            id = p.Key,
+            titre = p.Value.Core?.DocumentTitle is { Length: > 0 } t ? t
+                : p.Value.Adresse is { Length: > 0 } a ? a : "Nouvel onglet",
+            url = p.Value.Adresse,
+            charge = p.Value.Core is null,
+        }).ToList();
+        _versPage("navigateur-onglets", new { actif = _actif, onglets });
+        OngletsBarreChanges?.Invoke(onglets.Select(o => new OngletBarre(o.id, o.titre, o.id == _actif)).ToList());
     }
 
     /// <summary>La page de Six change (autre adresse) : le navigateur se cache jusqu'à ce que le volet le replace.</summary>
@@ -1058,6 +1062,11 @@ internal sealed partial class Navigateur
             return true;
         }
         if (action is "flottant" or "flottant-cacher") return PiloterCouche(action, c);
+        if (action == "onglet-nouveau")
+        {
+            ChoisirOnglet(NouvelOnglet(VersAdresse(Texte(c, "url")) is { Length: > 0 } u ? u : null).Id);
+            return true;
+        }
         if (_onglets.Count == 0) _actif = NouvelOnglet().Id;
         var o = Actif;
         if (o is null) return false;
@@ -1107,9 +1116,6 @@ internal sealed partial class Navigateur
                 return true;
             case "recharger":
                 o.Core?.Reload();
-                return true;
-            case "onglet-nouveau":
-                ChoisirOnglet(NouvelOnglet(VersAdresse(Texte(c, "url")) is { Length: > 0 } u ? u : null).Id);
                 return true;
             case "onglet-choisir":
                 ChoisirOnglet((int)Nombre(c, "id"));

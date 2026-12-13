@@ -27,6 +27,7 @@ export type EtatNatif = {
 type PontBureau = {
   version: number;
   navigateur: {
+    ongletsEnHaut?: boolean;
     /** Discussion affichée : ses propres onglets et son propre profil (cookies, connexions aux sites). */
     contexte?: (contexte: string) => Promise<boolean>;
     /** Premier message d'une discussion : son brouillon de navigation devient le sien. */

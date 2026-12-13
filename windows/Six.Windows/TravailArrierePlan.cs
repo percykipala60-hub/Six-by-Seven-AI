@@ -66,7 +66,9 @@ public sealed partial class MainWindow
                 c.WebResourceRequested += SurRequeteInterface;
             }
             var pont = new Pont(c, _app, (commande, args) =>
-                commande == "travail-arriere-plan" ? Task.FromResult<object?>(false) : ExecuterAsync(commande, args),
+                commande == "travail-arriere-plan"
+                    || (commande == "profils" && Texte(args, "action") is not ("lire" or "memoriser" or "effacer"))
+                    ? Task.FromResult<object?>(false) : ExecuterAsync(commande, args),
                 travailleur: true);
             await pont.InstallerAsync();
             c.Navigate(new Uri(_app, chemin).AbsoluteUri);

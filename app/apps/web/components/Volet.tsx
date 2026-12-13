@@ -1020,6 +1020,16 @@ export function Volet({
   // App de bureau (pont version 3 et plus) : la barre du haut porte les onglets du volet, au-dessus de son bord
   // gauche (comme dans Claude). Le volet lui donne ce bord, à chaque changement de largeur.
   const [ongletsEnHaut] = useState(() => (pontBureau()?.version ?? 0) >= 3);
+  const [ongletsNavigateurEnHaut] = useState(
+    () => pontBureau()?.navigateur?.ongletsEnHaut === true,
+  );
+  useEffect(() => {
+    if (!ongletsNavigateurEnHaut) return;
+    const pont = (window as unknown as { sixBureau?: { signaler?: (e: object) => void } })
+      .sixBureau;
+    pont?.signaler?.({ ongletsNavigateurEnHaut: true });
+    return () => pont?.signaler?.({ ongletsNavigateurEnHaut: false });
+  }, [ongletsNavigateurEnHaut]);
   useEffect(() => {
     const el = asideRef.current;
     const pont = (
@@ -1585,7 +1595,7 @@ export function Volet({
           de seul à empilé, et inversement. */}
       {terminalSeul ? null : navigateur ? (
         <div className="volet-corps volet-nav">
-          {natif && !ongletsEnHaut && (
+          {natif && !ongletsEnHaut && !ongletsNavigateurEnHaut && (
             <OngletsNatifs
               onNouvel={() => {
                 setSaisie('');

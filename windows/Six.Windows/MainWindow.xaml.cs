@@ -21,6 +21,7 @@ namespace Six.Windows;
 public sealed partial class MainWindow : Window
 {
     private readonly Uri _app = Navigation.AdresseApp();
+    private readonly ProfilsWindows _profils;
     private Interface? _interface;
     private readonly ConnexionNavigateur _connexion = new();
     private readonly EspaceLocal _espace;
@@ -36,9 +37,10 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _profils = new ProfilsWindows(_app);
 
         _espace = new EspaceLocal(
-            Path.Combine(EtatFenetre.Dossier, "dossiers-autorises.json"),
+            Path.Combine(_profils.Dossier, "dossiers-autorises.json"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Six"),
             _app.GetLeftPart(UriPartial.Authority),
             DemanderConfianceAsync);
@@ -56,7 +58,7 @@ public sealed partial class MainWindow : Window
         MisesAJour.Change += e => DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("mise-a-jour", e));
 
         // Contrôle de l'ordinateur par Six (Ordinateur.cs) : pastille pendant qu'il pilote, arrêt d'urgence partout.
-        _ordinateur = new Ordinateur(Path.Combine(EtatFenetre.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);
+        _ordinateur = new Ordinateur(Path.Combine(_profils.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);
         _pastille = new Pastille(DispatcherQueue, ArreterOrdinateur);
         _ordinateur.Activite += etape => DispatcherQueue.TryEnqueue(() =>
         {
@@ -95,7 +97,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var dossier = Path.Combine(EtatFenetre.Dossier, "WebView2");
+            var dossier = Path.Combine(_profils.Dossier, "WebView2");
             var environnement = await CoreWebView2Environment.CreateWithOptionsAsync(
                 null, dossier, new CoreWebView2EnvironmentOptions { Language = "fr-FR" });
             await Vue.EnsureCoreWebView2Async(environnement);
@@ -153,7 +155,9 @@ public sealed partial class MainWindow : Window
             WinRT.Interop.WindowNative.GetWindowHandle(this),
             () => Vue.CoreWebView2?.Environment,
             (type, donnees) => _pont?.Envoyer(type, donnees),
+            _profils.Dossier,
             ConfirmerAsync);
+        _navigateur.OngletsBarreChanges += RafraichirOngletsNavigateur;
         _pont = new Pont(c, _app, ExecuterAsync);
         await _pont.InstallerAsync();
 
@@ -174,6 +178,11 @@ public sealed partial class MainWindow : Window
                 return null;
             case "reglages":
                 return ReglagesOrdinateur.Executer(args, _ordinateur);
+            case "profils":
+                return await _profils.CommanderAsync(
+                    args,
+                    () => ConfirmerAsync("Déconnecter tous les comptes Six de ce PC ?", "Les comptes devront se reconnecter sur cet ordinateur."),
+                    () => DispatcherQueue.TryEnqueue(() => Quitter(relancer: true)));
             case "terminal":
                 return _terminaux.Piloter(args);
             case "signaler":

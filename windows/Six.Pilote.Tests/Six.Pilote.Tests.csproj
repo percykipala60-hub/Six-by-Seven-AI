@@ -15,5 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Six.Pilote\Six.Pilote.csproj" />
+    <Compile Include="..\Six.Windows\ProfilsWindows.cs" Link="ProfilsWindows.cs" />
+    <Compile Include="..\Six.Windows\EtatFenetre.cs" Link="EtatFenetre.cs" />
   </ItemGroup>
 </Project>

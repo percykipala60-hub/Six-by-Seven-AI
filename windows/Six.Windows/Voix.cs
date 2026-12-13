@@ -107,7 +107,9 @@ public static class Voix
             using var delai = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             using var corps = new ByteArrayContent(audio);
             corps.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-            using var r = await Client.PostAsync($"transcribe?langue={langue}", corps, delai.Token);
+            var mode = args.TryGetProperty("rapide", out var rapide) && rapide.ValueKind == JsonValueKind.True
+                ? "&rapide=1" : "";
+            using var r = await Client.PostAsync($"transcribe?langue={langue}{mode}", corps, delai.Token);
             if (!r.IsSuccessStatusCode) return null;
             using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(delai.Token));
             var racine = doc.RootElement;

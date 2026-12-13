@@ -48,7 +48,7 @@ public sealed partial class MainWindow
     {
         if (e.ValueKind != JsonValueKind.Object) return;
         foreach (var p in e.EnumerateObject())
-            if (p.Name is "connecte" or "cosinus" or "chat" or "volet" or "terminal" or "session" or "vscode")
+            if (p.Name is "connecte" or "cosinus" or "chat" or "volet" or "terminal" or "session" or "vscode" or "ongletsNavigateurEnHaut")
                 _etatPage[p.Name] = p.Value.Clone();
         RafraichirBarre();
     }
@@ -89,6 +89,15 @@ public sealed partial class MainWindow
         BoutonReglages.IsChecked = chemin == "/reglages";
         Montrer(BoutonNavigateur, connecte && (cosinus || chat));
         BoutonNavigateur.IsChecked = TexteEtat("volet") == "navigateur";
+        var montrerOnglets = connecte && (cosinus || chat) && BoutonNavigateur.IsChecked == true && Vrai("ongletsNavigateurEnHaut");
+        if ((DefilementOnglets.Visibility == Visibility.Visible) != montrerOnglets)
+        {
+            Montrer(ZoneGlisser, !montrerOnglets);
+            Montrer(ZoneGlisserOnglets, montrerOnglets);
+            SetTitleBar(montrerOnglets ? ZoneGlisserOnglets : ZoneGlisser);
+        }
+        Montrer(DefilementOnglets, montrerOnglets);
+        Montrer(BoutonNouvelOnglet, montrerOnglets);
         Montrer(BoutonFichiers, connecte && cosinus);
         BoutonFichiers.IsChecked = TexteEtat("volet") == "fichiers";
         Montrer(BoutonTerminal, connecte && cosinus);
@@ -104,6 +113,38 @@ public sealed partial class MainWindow
 
     private static void Montrer(UIElement e, bool visible) =>
         e.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void RafraichirOngletsNavigateur(IReadOnlyList<Navigateur.OngletBarre> onglets)
+    {
+        OngletsNavigateur.Children.Clear();
+        foreach (var onglet in onglets)
+        {
+            var choisir = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton
+            {
+                Height = 26, MaxWidth = 155, IsChecked = onglet.Actif,
+                Padding = new Thickness(8, 0, 8, 0), IsTabStop = true,
+                Content = new TextBlock { Text = onglet.Titre, TextTrimming = TextTrimming.CharacterEllipsis },
+            };
+            ToolTipService.SetToolTip(choisir, onglet.Titre);
+            choisir.Click += async (_, _) => await CommanderOngletAsync("onglet-choisir", onglet.Id);
+            var fermer = new Button { Content = "×", Height = 26, Padding = new Thickness(5, 0, 5, 0) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(fermer, $"Fermer {onglet.Titre}");
+            fermer.Click += async (_, _) => await CommanderOngletAsync("onglet-fermer", onglet.Id);
+            var groupe = new StackPanel { Orientation = Orientation.Horizontal };
+            groupe.Children.Add(choisir);
+            groupe.Children.Add(fermer);
+            OngletsNavigateur.Children.Add(groupe);
+        }
+    }
+
+    private async Task CommanderOngletAsync(string action, int id = 0)
+    {
+        if (_navigateur is not null && CheminPage() != "" && BoutonNavigateur.IsChecked == true)
+            await _navigateur.PiloterAsync(JsonSerializer.SerializeToElement(new { action, id }));
+    }
+
+    private async void NouvelOnglet_Click(object sender, RoutedEventArgs e) =>
+        await CommanderOngletAsync("onglet-nouveau");
 
     /// <summary>Commande fixe vers la page (comme versApp de main.cjs) ; seulement si la page est Six.</summary>
     private void VersPage(object detail)
