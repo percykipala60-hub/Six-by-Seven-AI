@@ -11,10 +11,27 @@ namespace Six.Windows;
 internal sealed class Lueur
 {
     private static readonly (int Epaisseur, byte Alpha)[] Couches = [(3, 150), (8, 70), (16, 30)];
-    private const uint Couleur = 0x00FE7C4D; // #4d7cfe en COLORREF (0x00BBGGRR)
-    private static readonly WndProc Procedure = DefWindowProc;
+    private static uint _couleur = 0x00FE7C4D;
+    private static readonly WndProc Procedure = PeindreFond;
     private static bool _classe;
     private readonly List<nint> _bandes = new();
+
+    public void AppliquerAccent(global::Windows.UI.Color accent)
+    {
+        _couleur = (uint)(accent.R | (accent.G << 8) | (accent.B << 16));
+        foreach (var bande in _bandes) InvalidateRect(bande, 0, true);
+    }
+
+    private static nint PeindreFond(nint fenetre, uint message, nint w, nint l)
+    {
+        if (message != 0x0014 || !GetClientRect(fenetre, out var zone))
+            return DefWindowProc(fenetre, message, w, l);
+        var pinceau = CreateSolidBrush(_couleur);
+        if (pinceau == 0) return 0;
+        var resultat = FillRect(w, ref zone, pinceau);
+        DeleteObject(pinceau);
+        return resultat;
+    }
 
     public void Montrer()
     {
@@ -27,7 +44,6 @@ internal sealed class Lueur
                 cbSize = (uint)Marshal.SizeOf<WndClassEx>(),
                 lpfnWndProc = Marshal.GetFunctionPointerForDelegate(Procedure),
                 hInstance = instance,
-                hbrBackground = CreateSolidBrush(Couleur),
                 lpszClassName = "SixLueur",
             };
             _classe = RegisterClassEx(ref c) != 0;
@@ -58,6 +74,9 @@ internal sealed class Lueur
 
     private delegate nint WndProc(nint h, uint m, nint w, nint l);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WndClassEx
     {
@@ -80,5 +99,9 @@ internal sealed class Lueur
     [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(nint h, uint affinite);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int i);
     [DllImport("gdi32.dll")] private static extern nint CreateSolidBrush(uint couleur);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint objet);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(nint fenetre, out Rect zone);
+    [DllImport("user32.dll")] private static extern int FillRect(nint dc, ref Rect zone, nint pinceau);
+    [DllImport("user32.dll")] private static extern bool InvalidateRect(nint fenetre, nint zone, bool effacer);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? nom);
 }

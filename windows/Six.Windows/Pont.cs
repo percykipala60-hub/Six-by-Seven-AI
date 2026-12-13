@@ -249,6 +249,16 @@ public sealed class Pont
                     : Promise.resolve(''),
               });
               Object.defineProperty(window, 'sixBureau', { value: pont, writable: false, configurable: false });
+              const suivreTheme = () => {
+                const actualiser = () => appeler('theme').catch(() => {});
+                new MutationObserver(actualiser).observe(document.documentElement, {
+                  attributes: true, attributeFilter: ['data-theme', 'data-accent']
+                });
+                matchMedia('(prefers-color-scheme: dark)').addEventListener('change', actualiser);
+                actualiser();
+              };
+              if (document.documentElement) suivreTheme();
+              else document.addEventListener('DOMContentLoaded', suivreTheme, { once: true });
             })();
             """;
     }

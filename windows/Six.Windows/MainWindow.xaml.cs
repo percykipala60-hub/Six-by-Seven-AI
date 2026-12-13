@@ -187,6 +187,8 @@ public sealed partial class MainWindow : Window
                 return _terminaux.Piloter(args);
             case "signaler":
                 Signaler(args);
+                return null;
+            case "theme":
                 _ = SuivreThemeAsync();
                 return null;
             case "ordinateur":

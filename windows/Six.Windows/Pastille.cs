@@ -23,6 +23,7 @@ public sealed class Pastille
     private Window? _fenetre;
     private TextBlock? _etape;
     private Button? _bouton;
+    private readonly SolidColorBrush _accent = new(Colors.DodgerBlue);
     /// <summary>Lueur sur les bords de l'écran, affichée avec la pastille (Lueur.cs).</summary>
     private readonly Lueur _lueur = new();
 
@@ -36,10 +37,18 @@ public sealed class Pastille
 
     public bool Affichee => _fenetre != null;
 
+    public void AppliquerAccent(global::Windows.UI.Color accent)
+    {
+        if (_accent.Color == accent) return;
+        _accent.Color = accent;
+        _lueur.AppliquerAccent(accent);
+    }
+
     /// <summary>Une action de Six : la pastille s'affiche (ou reste) et repart pour un moment.</summary>
     public void Signaler(string etape)
     {
         if (_fenetre == null) Ouvrir();
+        _lueur.Montrer();
         if (_etape != null) _etape.Text = Libelle(etape);
         if (_bouton != null)
         {
@@ -54,6 +63,7 @@ public sealed class Pastille
     public void MontrerArret()
     {
         if (_fenetre == null) Ouvrir();
+        _lueur.Cacher();
         if (_etape != null) _etape.Text = "Arrêté : Six ne touchera plus à l'ordinateur sans votre accord.";
         if (_bouton != null)
         {
@@ -81,7 +91,6 @@ public sealed class Pastille
 
     private void Ouvrir()
     {
-        _lueur.Montrer();
         var titre = new TextBlock { Text = "Six utilise votre ordinateur", FontWeight = FontWeights.SemiBold, FontSize = 14 };
         _etape = new TextBlock { Text = "Ctrl + Alt + Échap pour l'arrêter", FontSize = 12, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
         _bouton = new Button { Content = "Arrêter", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
@@ -94,7 +103,7 @@ public sealed class Pastille
         {
             Width = 10,
             Height = 10,
-            Fill = new SolidColorBrush(Colors.OrangeRed),
+            Fill = _accent,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
         };

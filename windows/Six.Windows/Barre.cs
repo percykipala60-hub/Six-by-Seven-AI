@@ -252,7 +252,11 @@ public sealed partial class MainWindow
     private const string LireTheme = """
         (() => {
           const r = getComputedStyle(document.documentElement);
-          return { fond: r.getPropertyValue('--bg').trim(), texte: r.getPropertyValue('--ink').trim() };
+          return {
+            fond: r.getPropertyValue('--bg').trim(), texte: r.getPropertyValue('--ink').trim(),
+            logoFond: r.getPropertyValue('--icon-bg').trim(), logoEncre: r.getPropertyValue('--icon-ink').trim(),
+            accent: r.getPropertyValue('--icon-accent').trim()
+          };
         })()
         """;
 
@@ -278,6 +282,15 @@ public sealed partial class MainWindow
         BarreTitre.Background = new SolidColorBrush(f);
         var sombre = 0.2126 * f.R + 0.7152 * f.G + 0.0722 * f.B < 128;
         var encre = texte ?? (sombre ? Colors.White : Colors.Black);
+        if (Couleur(doc.RootElement.GetProperty("logoFond").GetString()) is { } logoFond)
+            LogoFond.Background = new SolidColorBrush(logoFond);
+        if (Couleur(doc.RootElement.GetProperty("logoEncre").GetString()) is { } logoEncre)
+            LogoGlyphe.Stroke = new SolidColorBrush(logoEncre);
+        if (Couleur(doc.RootElement.GetProperty("accent").GetString()) is { } accent)
+        {
+            LogoTrait.Stroke = new SolidColorBrush(accent);
+            _pastille.AppliquerAccent(accent);
+        }
         if (BarreTitre.Resources["FondSurvol"] is SolidColorBrush survol)
             survol.Color = Color.FromArgb(23, encre.R, encre.G, encre.B);
         if (BarreTitre.Resources["FondActif"] is SolidColorBrush actif)

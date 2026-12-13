@@ -1302,7 +1302,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setDernierEchec(undefined);
     setFile([]);
     setPlanEnCours([]);
-    // Environnement : celui de la discussion ; pour une nouvelle, celui demandé, sinon le dernier utilisé.
+    // Une nouvelle discussion ne prend un environnement que si le lien en désigne un.
     const envTrouve = chat
       ? chat.environnement
         ? lireEnvironnement(chat.environnement)
@@ -1313,7 +1313,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ? lireEnvironnement(envDemande)
         : dossierDemande
           ? environnementDuDossier(dossierDemande)
-          : lireEnvironnements()[0];
+          : undefined;
     setEnv(envTrouve);
     setDossierAncien(envTrouve ? '' : (chat ? chat.dossier : dossierDemande) || '');
     documentActif.current = '';
@@ -1465,10 +1465,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   }
 
   /** Cosinus : l'environnement est choisi (ou changé avant le premier message). */
-  function choisirEnvironnement(e: Environnement) {
+  function choisirEnvironnement(e?: Environnement) {
     setEnv(e);
     setDossierAncien('');
-    utiliserEnvironnement(e.id);
+    if (e) utiliserEnvironnement(e.id);
     setErreur('');
     champ.current?.focus();
   }
