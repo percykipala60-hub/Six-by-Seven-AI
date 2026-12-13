@@ -3,6 +3,7 @@ import { ChatBodySchema } from '@/lib/api-schemas';
 import { REGLAGES_DEFAUT } from '@/lib/reglages-modele';
 import {
   modeleCao,
+  effortCao,
   OUTILS_HORS_PLAN,
   consignesReglages,
   jetonsSelonEffort,
@@ -81,12 +82,20 @@ describe('Pluton : un vrai modèle plus puissant', () => {
 
 describe('pièce SolidWorks', () => {
   const env = () => undefined;
-  it('le modèle suit la gamme choisie, et un compte gratuit reste sur le léger', () => {
-    expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'mercure' })).toMatch(/haiku/);
+  it('au moins Sonnet, Opus en Pluton', () => {
+    expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'mercure' })).toMatch(/sonnet/);
     expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'venus' })).toMatch(/sonnet/);
     expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'pluton' })).toMatch(/opus/);
     expect(modeleCao(env, { ...REGLAGES_DEFAUT, gamme: 'pluton', premium: false })).toMatch(
-      /haiku/,
+      /sonnet/,
     );
+  });
+  it('jamais un effort « low » pour une pièce', () => {
+    expect(
+      effortCao('claude-sonnet-5-5', { ...REGLAGES_DEFAUT, gamme: 'mercure', effort: 'bas' }),
+    ).toBe('medium');
+    expect(
+      effortCao('claude-sonnet-5-5', { ...REGLAGES_DEFAUT, gamme: 'venus', effort: 'eleve' }),
+    ).toBe('high');
   });
 });
