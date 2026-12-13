@@ -168,7 +168,14 @@ public sealed partial class MainWindow
                 yield return new($"{(e == "erreur" ? "Réessayer de télécharger" : "Télécharger la mise à jour")} ({v})", () => _ = MisesAJour.TelechargerAsync());
                 break;
             default:
-                yield break;
+                if (MisesAJour.Etat == "non-installee") yield break;
+                if (MisesAJour.Etat == "recherche")
+                    yield return new("Recherche de mises à jour…", null);
+                else
+                    yield return new(
+                        MisesAJour.Etat == "erreur" ? "Relancer la recherche de mises à jour" : "Rechercher des mises à jour",
+                        () => _ = MisesAJour.VerifierAsync());
+                break;
         }
         yield return null;
     }

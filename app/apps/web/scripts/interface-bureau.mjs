@@ -6,7 +6,7 @@
 //   (scripts/interface-bureau/page-accueil.tsx).
 // - Résultat : out-interface/ (copié ensuite dans le .exe par windows/Six.Windows/Six.Windows.csproj).
 // Utilisation : node scripts/interface-bureau.mjs
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
@@ -16,9 +16,11 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const web = path.resolve(import.meta.dirname, '..');
+const binaireNext = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const cote = path.join(web, '.interface-de-cote');
 const aCote = [
   'app/api',
@@ -46,7 +48,7 @@ try {
     copyFileSync(path.join(web, de), path.join(web, vers));
     poses.push(path.join(web, vers));
   }
-  execSync('npx next build', {
+  execFileSync(process.execPath, [binaireNext, 'build'], {
     cwd: web,
     stdio: 'inherit',
     env: {
@@ -68,6 +70,6 @@ rmSync(sortie, { recursive: true, force: true });
 cpSync(path.join(web, '.next-interface'), sortie, { recursive: true });
 rmSync(path.join(web, '.next-interface'), { recursive: true, force: true });
 // Version de l'interface : comparée à /api/version par l'app pour savoir si elle est à jour.
-const commit = execSync('git rev-parse HEAD', { cwd: web }).toString().trim();
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: web }).toString().trim();
 writeFileSync(path.join(sortie, 'version-interface.json'), JSON.stringify({ commit }));
 console.log(`Interface embarquée prête : ${sortie} (${commit.slice(0, 7)})`);

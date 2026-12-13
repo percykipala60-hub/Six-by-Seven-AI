@@ -23,6 +23,8 @@ public static class MisesAJour
     private static UpdateInfo? _info;
     private static VelopackAsset? _prete;
     private static int _progres;
+    private static readonly object Verrou = new();
+    private static Task? _verification;
     private static Task? _telechargement;
 
     /// <summary>Changement d'état, pour la page (événement « mise-a-jour » du pont). Appelé sur n'importe quel fil.</summary>
@@ -55,7 +57,18 @@ public static class MisesAJour
     private static UpdateManager Gestionnaire() =>
         _gestionnaire ??= new UpdateManager(new GithubSource(Depot, null, false), new UpdateOptions { ExplicitChannel = Canal });
 
-    public static async Task VerifierAsync()
+    public static Task VerifierAsync()
+    {
+        lock (Verrou)
+        {
+            if (_prete is not null) return Task.CompletedTask;
+            if (_verification is { IsCompleted: false }) return _verification;
+            if (_telechargement is { IsCompleted: false }) return _telechargement;
+            return _verification = VerifierInterneAsync();
+        }
+    }
+
+    private static async Task VerifierInterneAsync()
     {
         try
         {
@@ -64,6 +77,8 @@ public static class MisesAJour
             _info = await _gestionnaire!.CheckForUpdatesAsync();
             if (_info is null)
             {
+                NouvelleVersion = null;
+                _progres = 0;
                 Signaler("a-jour");
                 return;
             }
@@ -81,30 +96,36 @@ public static class MisesAJour
     /// <summary>Téléchargement (un seul à la fois) ; la page le lance aussi (« Mise à jour disponible », « Réessayer »).</summary>
     public static Task TelechargerAsync()
     {
-        if (_prete is not null || _info is null || _gestionnaire is null) return Task.CompletedTask;
-        if (_telechargement is { IsCompleted: false }) return _telechargement;
-        return _telechargement = Task.Run(async () =>
+        lock (Verrou)
         {
-            try
+            if (_prete is not null || _info is null || _gestionnaire is null || Etat == "recherche")
+                return Task.CompletedTask;
+            if (_telechargement is { IsCompleted: false }) return _telechargement;
+            return _telechargement = TelechargerInterneAsync(_gestionnaire, _info);
+        }
+    }
+
+    private static async Task TelechargerInterneAsync(UpdateManager gestionnaire, UpdateInfo info)
+    {
+        try
+        {
+            _progres = 0;
+            Signaler("telechargement");
+            var dernier = -1;
+            await gestionnaire.DownloadUpdatesAsync(info, p =>
             {
-                _progres = 0;
-                Signaler("telechargement");
-                var dernier = -1;
-                await _gestionnaire.DownloadUpdatesAsync(_info, p =>
-                {
-                    _progres = p;
-                    if (p / 5 != dernier / 5) Change?.Invoke(EtatPage());
-                    dernier = p;
-                });
-                _prete = _info.TargetFullRelease;
-                _progres = 100;
-                Signaler("telechargee");
-            }
-            catch (Exception)
-            {
-                Signaler("erreur");
-            }
-        });
+                _progres = p;
+                if (p / 5 != dernier / 5) Change?.Invoke(EtatPage());
+                dernier = p;
+            });
+            _prete = info.TargetFullRelease;
+            _progres = 100;
+            Signaler("telechargee");
+        }
+        catch (Exception)
+        {
+            Signaler("erreur");
+        }
     }
 
     /// <summary>« Redémarrer pour mettre à jour » : Six se ferme, s'installe et se rouvre à jour.</summary>
