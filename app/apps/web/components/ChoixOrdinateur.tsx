@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ScannerQr } from './ScannerQr';
@@ -231,10 +232,16 @@ export function ChoixOrdinateur({
           </ul>
         </>
       ) : (
-        <p className="ordi-info">
-          Aucun ordinateur n’est encore associé à ce compte. Installez l’application Six sur votre
-          ordinateur et connectez-vous avec ce compte : il apparaîtra ici.
-        </p>
+        <>
+          <p className="ordi-info">
+            Aucun ordinateur n’est encore associé à ce compte. Installez l’application Six sur votre
+            ordinateur et connectez-vous avec ce compte : il apparaîtra ici.
+          </p>
+          <Link className="ordi-scanner" href="/reglages?v=appareils">
+            <Icon name="ordinateur" size={18} stroke={1.8} />
+            Associer un ordinateur
+          </Link>
+        </>
       )}
       {info && <p className="ordi-info ordi-erreur">{info}</p>}
     </div>

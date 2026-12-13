@@ -537,8 +537,11 @@ export function AppBar({
           {item('/projets', 'projets', <Icon name="projets" />, 'Projets')}
           {item('/artefacts', 'artefacts', <Icon name="artefacts" />, 'Artéfacts')}
           {grand && item('/plugins', 'plugins', <Icon name="plugins" />, 'Plug-ins')}
-          {/* Téléphone : liste courte (Projets, Artéfacts, Tâches planifiées) ; les trois espaces se choisissent en
+          {/* Téléphone : liste courte (Projets, Artéfacts, Cosinus, Tâches planifiées) ; les espaces se choisissent en
               haut de l'écran, les plug-ins dans les paramètres. */}
+          {/* Cosinus aussi au téléphone (13/12) : il mène au choix de l'ordinateur, ou à l'association d'un ordinateur
+              s'il n'y en a pas encore. */}
+          {!grand && item('/cosinus', 'sixtouch', <Icon name="sixtouch" />, 'Cosinus')}
           {!grand && item('/taches', 'taches', <Icon name="horloge" />, 'Tâches planifiées')}
           {/* « Plus » ouvre un petit menu à côté (tâches planifiées), au lieu de pousser la liste vers le bas. */}
           <details className="drawer-plus drawer-grand-seulement">

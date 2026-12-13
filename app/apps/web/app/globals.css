@@ -13750,6 +13750,9 @@ html[data-chat-flottant][data-chat-ouvert] .seven-fil {
   font-weight: 600;
   cursor: pointer;
 }
+a.ordi-scanner {
+  text-decoration: none;
+}
 .ordi-scanner:hover {
   background: color-mix(in srgb, var(--ink) 8%, var(--card));
 }
