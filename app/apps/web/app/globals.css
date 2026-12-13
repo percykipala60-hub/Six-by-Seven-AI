@@ -3872,6 +3872,7 @@ button.avatar::after {
 }
 .otp-box {
   width: 100%;
+  min-width: 0;
   max-width: 52px;
   height: 58px;
   padding: 0;
@@ -3882,7 +3883,8 @@ button.avatar::after {
   font-size: 1.45rem;
   font-weight: 700;
   text-align: center;
-  caret-color: var(--brand);
+  /* Pas de curseur qui clignote : la case en cours s'allume (13/12). */
+  caret-color: transparent;
   transition:
     border-color 0.15s ease,
     background 0.15s ease,
@@ -4393,6 +4395,14 @@ body {
     calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   background: rgb(5 8 15 / 0.5);
   animation: confirm-fondu 0.18s ease both;
+}
+/* Téléphone : une fenêtre où l'on écrit (code, mot de passe) reste en haut de l'écran (13/12). Posée en bas, elle
+   sautait avec le clavier à chaque toucher. */
+@media (max-width: 559px) {
+  .confirm-voile:has(input) {
+    place-items: start center;
+    padding-top: calc(48px + env(safe-area-inset-top, 0px));
+  }
 }
 @media (min-width: 560px) {
   .confirm-voile {
@@ -13091,26 +13101,20 @@ button.drawer-profile .grow .small {
   color: var(--ink);
   font: inherit;
 }
+/* Code à 6 chiffres en cases (CodeOtp), « Valider » centré dessous (13/12). */
 .ordi-code {
   display: flex;
-  gap: 8px;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
-.ordi-code input {
-  width: 140px;
-  min-height: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink);
-  font-size: 1.05rem;
-  letter-spacing: 0.15em;
-  text-align: center;
-  box-shadow: none;
+.ordi-code .otp-boxes {
+  width: 100%;
+  max-width: 352px;
 }
 .ordi-code button {
-  padding: 8px 16px;
+  min-width: 140px;
+  padding: 9px 18px;
   border: 0;
   border-radius: 10px;
   background: var(--ink);
@@ -18451,4 +18455,14 @@ html[data-chat-flottant] .jauge-quota-detail {
   font-size: 0.8rem;
   font-weight: 500;
   filter: none;
+}
+
+/* Retrait d'un appareil (13/12) : les 6 cases centrées, le mot de passe du compte dessous (écrit à gauche, comme
+   tout champ), « Renvoyer un code » centré. */
+.confirm .otp-boxes {
+  width: 100%;
+  margin: 4px 0 2px;
+}
+.confirm-lien.confirm-lien-centre {
+  align-self: center;
 }

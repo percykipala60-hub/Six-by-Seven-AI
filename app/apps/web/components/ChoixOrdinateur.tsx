@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ScannerQr } from './ScannerQr';
+import { CodeOtp } from './Connexion';
 import {
   appairer,
   demanderQr,
@@ -200,15 +201,7 @@ export function ChoixOrdinateur({
               void terminer(attente.demande, code);
             }}
           >
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={7}
-              placeholder="123 456"
-              aria-label="Code à 6 chiffres"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
+            <CodeOtp value={code} onChange={setCode} />
             <button type="submit" disabled={code.replace(/\D/g, '').length !== 6}>
               Valider
             </button>

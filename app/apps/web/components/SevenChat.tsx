@@ -1,6 +1,12 @@
 'use client';
 import { CarteFichier } from './CarteFichier';
 import { phraseAccueil } from '@/lib/accueil';
+import {
+  appliquerCorrection,
+  correctionEnDirectAcceptable,
+  type CorrectionEnCours,
+  morceauACorriger,
+} from '@/lib/correction-dictee';
 import { ecouterCompte, lireCompte } from '@/lib/compte';
 import { fetchAvecReprises } from '@/lib/reconnexion';
 import { demandeCao, formatsParDefaut } from '@/lib/routeur-regles';
@@ -2389,7 +2395,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       const avant = saisie.trim() ? `${saisie.trimEnd()} ` : '';
       try {
         texte = await dictee({
-          surTexte: (t) => setSaisie(avant + t),
+          surTexte: (t) => setSaisie(avant + corrigerEnDirect(t, (x) => setSaisie(avant + x))),
           silenceMs: 3200,
         });
       } catch (e) {
@@ -2402,10 +2408,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       // Le texte dicté reste dans la barre : la personne le relit, puis l'envoie avec la flèche.
       // Sur téléphone, le clavier ne remonte pas tout seul (03/12 : il montait et descendait à chaque dictée).
       if (texte.trim() && generation === generationDictee.current) {
-        const dit = texte.trim();
+        const brut = texte.trim();
+        const dit = finirCorrectionEnDirect(brut);
         setSaisie(avant + dit);
         if (window.matchMedia('(pointer: fine)').matches) champ.current?.focus();
-        corrigerALaFin(dit);
+        corrigerALaFin(brut, dit);
       }
       return;
     }
@@ -2552,7 +2559,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         !estPhraseFantome(data.texte) &&
         mr.state === 'recording'
       )
-        setSaisie(joindreTexte(saisieAvantVocal.current, data.texte.trim()));
+        setSaisie(
+          joindreTexte(
+            saisieAvantVocal.current,
+            corrigerEnDirect(data.texte.trim(), (x) => {
+              if (mr.state === 'recording') setSaisie(joindreTexte(saisieAvantVocal.current, x));
+            }),
+          ),
+        );
     } catch {
       /* aperçu seulement : le texte final arrive à l'arrêt */
     } finally {
@@ -2613,6 +2627,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       setSaisie(saisieAvantVocal.current);
       return;
     }
+    const brut = texte;
+    texte = finirCorrectionEnDirect(texte);
     const complet = joindreTexte(saisieAvantVocal.current, texte);
     if (envoyerApres) {
       setSaisie(complet);
@@ -2622,7 +2638,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Micro réappuyé : le texte reste dans la barre, à relire ou corriger avant d'envoyer.
     setSaisie(complet);
     champ.current?.focus();
-    corrigerALaFin(texte);
+    corrigerALaFin(brut, texte);
   }
 
   /**
@@ -2630,7 +2646,79 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
    * (orthographe, ponctuation, mots mal entendus, hésitations), sans changer ce que la personne a dit
    * (lib/correction-dictee.ts). Si elle a déjà modifié la barre entre-temps, on n'y touche pas.
    */
-  function corrigerALaFin(dit: string) {
+  /** Le texte corrigé par Six, ou null (hors ligne, trop long, rien à corriger : la dictée reste telle quelle). */
+  async function demanderCorrection(
+    texte: string,
+    source: typeof sourceSaisie.current,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    try {
+      const res = await fetch('/api/chat/corriger-dictee', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
+        body: JSON.stringify({ texte, ...(source ? { saisie: source } : {}) }),
+        signal,
+      });
+      const j = (await res.json().catch(() => ({}))) as { texte?: string; corrige?: boolean };
+      return res.ok && j.corrige && j.texte ? j.texte : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Correction pendant la dictée (13/12) : le début déjà dit est corrigé par morceaux, une demande à la fois
+   * (lib/correction-dictee.ts). Renvoie le texte à afficher tout de suite ; quand un morceau revient corrigé,
+   * `afficher` remet la barre à jour sans attendre le prochain aperçu.
+   */
+  const correctionDirect = useRef<{
+    generation: number;
+    c: CorrectionEnCours | null;
+    enCours: boolean;
+    dernier: string;
+    actif: boolean;
+  } | null>(null);
+  function corrigerEnDirect(brut: string, afficher: (texte: string) => void): string {
+    const generation = generationDictee.current;
+    if (correctionDirect.current?.generation !== generation)
+      correctionDirect.current = { generation, c: null, enCours: false, dernier: '', actif: true };
+    const e = correctionDirect.current;
+    e.dernier = brut;
+    const morceau = e.enCours || !e.actif ? null : morceauACorriger(brut, e.c);
+    if (morceau) {
+      e.enCours = true;
+      // Début de l'aperçu changé entre-temps : tout est repris depuis le début, sans l'ancienne correction.
+      const avant = morceau.jusqua === morceau.nouveau ? undefined : e.c?.propre;
+      void demanderCorrection(
+        morceau.nouveau,
+        sourceSaisie.current,
+        AbortSignal.timeout(4000),
+      ).then((propre) => {
+        e.enCours = false;
+        // Correction douteuse ou absente : la phrase est gardée telle quelle, elle n'est pas redemandée.
+        const phrase =
+          propre && correctionEnDirectAcceptable(morceau.nouveau, propre)
+            ? propre
+            : morceau.nouveau;
+        e.c = { brut: morceau.jusqua, propre: avant ? `${avant} ${phrase}` : phrase };
+        if (phrase !== morceau.nouveau && e.actif && correctionDirect.current === e)
+          afficher(appliquerCorrection(e.dernier, e.c));
+      });
+    }
+    return appliquerCorrection(brut, e.c);
+  }
+  /** Fin de dictée : le texte final garde le début déjà corrigé, puis passe par la correction de fin. */
+  function finirCorrectionEnDirect(texte: string): string {
+    const e = correctionDirect.current;
+    correctionDirect.current = null;
+    if (!e || e.generation !== generationDictee.current) return texte;
+    e.actif = false;
+    return appliquerCorrection(texte, e.c);
+  }
+
+  // `affiche` : ce qui est dans la barre (début déjà corrigé pendant la dictée). La correction de fin repart toujours
+  // de la dictée brute entière, avec tout son contexte, et remplace ce qui est affiché.
+  function corrigerALaFin(dit: string, affiche = dit) {
     const source = sourceSaisie.current;
     const generation = generationDictee.current;
     if (dit.split(/\s+/).length < 3) return;
@@ -2641,18 +2729,9 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     const minuterie = setTimeout(() => delai.abort(), 2000);
     void (async () => {
       try {
-        const res = await fetch('/api/chat/corriger-dictee', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', ...(await entetesCompte()) },
-          body: JSON.stringify({ texte: dit, ...(source ? { saisie: source } : {}) }),
-          signal: delai.signal,
-        });
-        const j = (await res.json().catch(() => ({}))) as { texte?: string; corrige?: boolean };
-        const propre = j.texte;
-        if (res.ok && j.corrige && propre && generation === generationDictee.current)
-          setSaisie((s) => (s.includes(dit) ? s.replace(dit, propre) : s));
-      } catch {
-        /* hors ligne ou trop long : la dictée reste telle quelle */
+        const propre = await demanderCorrection(dit, source, delai.signal);
+        if (propre && generation === generationDictee.current)
+          setSaisie((s) => (s.includes(affiche) ? s.replace(affiche, propre) : s));
       } finally {
         clearTimeout(minuterie);
         correctionRef.current = false;
