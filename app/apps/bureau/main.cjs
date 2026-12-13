@@ -1804,6 +1804,7 @@ else {
     ipcMain.handle('six:reglages-bureau', async (evenement, c) => {
       if (!depuisApp(evenement) || !c || typeof c !== 'object') throw new Error('Origine refusée.');
       if (c.action === 'retirer-autorisations') ordinateur.retirerAutorisations();
+      if (c.action === 'controle') ordinateur.activerControle(c.valeur === true);
       if (c.action === 'demarrage') app.setLoginItemSettings({ openAtLogin: c.valeur === true });
       if (c.action === 'scripts' && process.platform === 'win32')
         ecrireReglageScripts('GarderScripts', 'REG_DWORD', c.valeur === true ? '1' : '0');

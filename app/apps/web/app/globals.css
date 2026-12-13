@@ -15871,6 +15871,14 @@ body > .explorateur-menu {
   height: 28px;
 }
 
+/* Demande d'autorisation dans la discussion (13/12) : à la fin du fil, comme un message de Six. */
+.accord-discussion:empty {
+  display: none;
+}
+.accord-dans-discussion .accord-msg {
+  width: 100%;
+}
+
 /* Demande d'autorisation au premier plan : voile léger et carte centrée en bas, au-dessus de tout. */
 .accord-premier-plan {
   position: fixed;

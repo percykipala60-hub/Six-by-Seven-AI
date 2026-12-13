@@ -1253,7 +1253,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
    * dans la discussion. Si la tâche se terminait déjà, il revient dans la file et part juste après.
    */
   function donnerALaTache(tache: string, texte: string, jointes: Piece[] = []) {
-    // Comme Claude Code : un message (avec ses photos) envoyé pendant le travail part tout de suite ; Six le lit
+    // Un message (avec ses photos) envoyé pendant le travail part tout de suite ; Six le lit
     // entre deux étapes, sans s'arrêter, et range tout dans l'ordre.
     const ajout: Ajout = { texte, pieces: jointes };
     ajoutsRef.current = [...ajoutsRef.current, ajout];
@@ -1634,8 +1634,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     // Six répond encore : le message attend son tour (une petite sécurité : rien ne part sans que la personne le voie),
     // et la barre se libère tout de suite pour la suite. « Envoyer maintenant » le donne à la tâche en cours.
     if (occupe && !affichage) {
-      // Un détail ajouté pendant le travail : Six le reçoit entre deux étapes, sans s'arrêter ni recommencer
-      // (comme Claude Code). Avec des pièces jointes, ou si la réponse se termine déjà, il part juste après.
+      // Un détail ajouté pendant le travail : Six le reçoit entre deux étapes, sans s'arrêter ni recommencer.
+      // Avec des pièces jointes, ou si la réponse se termine déjà, il part juste après.
       // Photos et captures aussi (seuls les documents à lire attendent la fin de la tâche).
       const sansDocument = jointes.every((p) => p.genre !== 'document');
       if (tacheRef.current && sansDocument && (question || jointes.length)) {
@@ -3552,6 +3552,8 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
             </div>
           </div>
         )}
+        {/* App de bureau : les demandes d'accord de Six s'affichent ici, comme un message (AccordBureau). */}
+        <div id="accord-discussion" className="accord-discussion" />
         {remoteIndisponible && erreur !== INDISPONIBLE && (
           <p role="status" className="seven-erreur">
             {INDISPONIBLE}
