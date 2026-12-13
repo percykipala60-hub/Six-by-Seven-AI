@@ -89,7 +89,7 @@ export function classer(question: string): Specialite {
   if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
   // Réflexe n° 1 : une action se fait en arrière-plan (par code). Le premier plan (souris, clavier à l'écran) est
   // pour un geste à l'écran demandé (« clique », « tape »…) ou le premier plan demandé explicitement.
-  if (ORDINATEUR.test(q) || demandeApplication(q))
+  if (ORDINATEUR.test(q) || (demandeApplication(q) && !demandeNavigateurInterne(q)))
     return GESTE_ECRAN.test(q) || PREMIER_PLAN.test(q) ? 'ordinateur' : 'arriere_plan';
   if (RAPPORT.test(q)) return 'rapport';
   // « Entre sur GitHub et va dans les paramètres », « c'est quoi ce bouton ? » : le navigateur interne (web).
