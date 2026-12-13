@@ -198,7 +198,12 @@ export function query({ prompt, options = {} }) {
     }
 
     async function* tour(contenuPersonne) {
+      // Réflexion des échanges précédents : jamais renvoyée. L'API la lie aux consignes du moment où elle a été
+      // écrite ; elles changent d'un message à l'autre (date, dossier…) et tout l'envoi était refusé (« Invalid
+      // signature in thinking block », 13/12). Seule la réflexion de l'échange en cours repart avec ses outils.
+      oterReflexion(messages);
       messages.push({ role: 'user', content: contenuPersonne });
+      let reflexionRetiree = false;
       let dernierTexte = '';
       let dernierUsage = null;
       let relance = false;
@@ -233,15 +238,26 @@ export function query({ prompt, options = {} }) {
           fournisseur.format !== 'anthropic' && contexte > (Number(o.contexteMax) || 150_000)
             ? alleger(messages)
             : messages;
-        const r = await fournisseur.appeler({
-          modele,
-          systeme,
-          messages: envoyes,
-          outils: corps,
-          maxTokens: Number(o.maxTokens) || 16_000,
-          signal,
-          effort: o.effort,
-        });
+        const appel = () =>
+          fournisseur.appeler({
+            modele,
+            systeme,
+            messages: envoyes,
+            outils: corps,
+            maxTokens: Number(o.maxTokens) || 16_000,
+            signal,
+            effort: o.effort,
+          });
+        let r;
+        try {
+          r = await appel();
+        } catch (e) {
+          // Réflexion refusée malgré tout : retirée partout, un seul nouvel essai.
+          if (reflexionRetiree || !/signature|thinking/i.test(String(e?.message))) throw e;
+          reflexionRetiree = true;
+          oterReflexion(messages);
+          r = await appel();
+        }
         dernierUsage = r.usage;
         for (const k of Object.keys(total)) total[k] += Number(r.usage?.[k]) || 0;
         cout += coutEstime(r.modele || modele, r.usage, o.prix);
@@ -412,4 +428,16 @@ export function query({ prompt, options = {} }) {
       modePermission = mode;
     },
   });
+}
+
+/** Retire la réflexion (blocs thinking) des réponses déjà enregistrées, sur place. */
+export function oterReflexion(messages) {
+  for (const m of messages) {
+    if (m.role !== 'assistant' || !Array.isArray(m.content)) continue;
+    const reste = m.content.filter(
+      (b) => b?.type !== 'thinking' && b?.type !== 'redacted_thinking',
+    );
+    if (reste.length === m.content.length) continue;
+    m.content = reste.length ? reste : [{ type: 'text', text: '…' }];
+  }
 }

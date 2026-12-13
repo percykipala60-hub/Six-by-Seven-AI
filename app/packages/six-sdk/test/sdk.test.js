@@ -536,3 +536,21 @@ test('image rendue par un outil de l’application (forme MCP) convertie pour l�
   const deja = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A' } };
   assert.deepEqual(versBlocs([deja]), [deja]);
 });
+
+test('la réflexion des échanges précédents n’est jamais renvoyée', async () => {
+  const { oterReflexion } = await import('../src/query.js');
+  const messages = [
+    { role: 'user', content: [{ type: 'text', text: 'ouvre le drone' }] },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: '…', signature: 'abc' },
+        { type: 'text', text: 'Ouvert.' },
+      ],
+    },
+    { role: 'assistant', content: [{ type: 'redacted_thinking', data: 'x' }] },
+  ];
+  oterReflexion(messages);
+  assert.deepEqual(messages[1].content, [{ type: 'text', text: 'Ouvert.' }]);
+  assert.deepEqual(messages[2].content, [{ type: 'text', text: '…' }]);
+});

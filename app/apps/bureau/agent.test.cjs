@@ -81,6 +81,15 @@ test('jamais de message brut de l’API en anglais devant la personne', () => {
   const { reponsePropre } = require('./agent.cjs');
   assert.match(reponsePropre('Credit balance is too low'), /momentanément indisponible/);
   assert.match(reponsePropre('API Error: 500 {"type":"error"}'), /n’a pas pu répondre/);
+  const brute =
+    'messages.7.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.';
+  assert.match(reponsePropre(brute), /n’a pas pu traiter cette demande/);
+  assert.doesNotMatch(reponsePropre(brute), /signature/);
+  assert.match(
+    reponsePropre(`J'ai ouvert le fichier.\n\n${brute}`),
+    /^J'ai ouvert le fichier\.\n\nLe serveur/,
+  );
+  assert.equal(reponsePropre('Le message contient 3 messages.'), 'Le message contient 3 messages.');
   assert.equal(reponsePropre('Voici ton CV.'), 'Voici ton CV.');
   assert.equal(
     reponsePropre(

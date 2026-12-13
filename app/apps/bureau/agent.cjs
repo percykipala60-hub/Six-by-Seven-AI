@@ -162,6 +162,16 @@ function reponsePropre(texte) {
     return 'Six est momentanément indisponible de notre côté. Nous réglons ça ; réessaie dans quelques minutes.';
   if (/^\s*API Error\b/i.test(texte))
     return 'Le serveur de Six n’a pas pu répondre cette fois. Réessaie dans un instant.';
+  // Erreur brute de l'API, en anglais (« messages.7.content.0: Invalid signature… », 13/12) : jamais montrée telle
+  // quelle. Ce que Six avait déjà écrit avant reste.
+  const brute =
+    /(^|\n)[^\n]*(messages\.\d+\.|invalid_request_error|anthropic-beta|Field required)/i.exec(
+      texte,
+    );
+  if (brute) {
+    const avant = texte.slice(0, brute.index).trim();
+    return `${avant ? `${avant}\n\n` : ''}Le serveur de Six n’a pas pu traiter cette demande. Réessaie ; si ça recommence, ouvre une nouvelle discussion.`;
+  }
   return texte;
 }
 
