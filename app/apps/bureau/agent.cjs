@@ -18,6 +18,26 @@ const path = require('node:path');
 const os = require('node:os');
 const { Readable } = require('node:stream');
 
+function consigneBlender(tache) {
+  if (!/\bblender\b|\.blend\b/i.test(tache)) return '';
+  const fs = require('node:fs');
+  const racine = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Blender Foundation');
+  let installations = [];
+  try {
+    installations = fs
+      .readdirSync(racine, { withFileTypes: true })
+      .filter((entree) => entree.isDirectory() && /^Blender\s[\d.]+$/i.test(entree.name))
+      .map((entree) => entree.name)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map((nom) => path.join(racine, nom, 'blender.exe'));
+  } catch {
+    // Installation portable ou accessible seulement via PATH.
+  }
+  const executable = installations.find((fichier) => fs.existsSync(fichier));
+  const commande = executable ? `& '${executable.replace(/'/g, "''")}'` : 'blender';
+  return `\nBlender : pour créer ou modifier une forme, écris le programme Python bpy dans ton atelier, puis lance ${commande} --background --factory-startup --disable-autoexec --python-exit-code 1 --python <chemin-du-script> (garde les chemins Windows entre guillemets). Pour modifier une scène existante, charge la copie demandée sans réécrire l'original sauf demande explicite. Vérifie les dimensions ou objets créés avec bpy et enregistre le résultat dans le dossier de travail au format .blend. N'annonce un fichier que si Blender l'a enregistré. Ouvre ensuite le résultat dans Blender si la personne le demande.`;
+}
+
 const CORPS_MAX = 30_000_000;
 /** Une tâche ne coûte jamais plus que ça d'un coup (le serveur vérifie aussi le forfait à chaque appel). */
 const BUDGET_TACHE_USD = 3;
@@ -688,7 +708,7 @@ function creerAgent(ctx) {
           systemPrompt: {
             type: 'preset',
             preset: 'claude_code',
-            append: CONSIGNE_SIX + consigneAtelier,
+            append: CONSIGNE_SIX + consigneAtelier + consigneBlender(tache),
           },
           maxBudgetUsd: BUDGET_TACHE_USD,
           maxTurns: 80,

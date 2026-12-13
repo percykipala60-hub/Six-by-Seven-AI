@@ -52,6 +52,9 @@ describe('outil « ordinateur » de l’agent', () => {
     expect(demandeOrdinateur('Dans Excel, fais la somme de la colonne B')).toBe(true);
     expect(demandeOrdinateur('va dans le bloc note et écris une liste')).toBe(true);
     expect(demandeOrdinateur('Explique-moi la photosynthèse')).toBe(false);
+    expect(demandeOrdinateur('Va dans les paramètres et affiche le Bluetooth')).toBe(true);
+    expect(demandeOrdinateur('Ouvre les paramètres de Windows puis va sur le net')).toBe(true);
+    expect(demandeOrdinateur('Va dans les paramètres de GitHub')).toBe(false);
   });
 });
 

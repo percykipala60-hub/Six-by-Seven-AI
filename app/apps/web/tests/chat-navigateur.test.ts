@@ -8,6 +8,7 @@ describe('Chat : le navigateur sans espace de travail', () => {
     expect(demandeNavigation('va sur www.radiookapi.net et lis les titres')).toBe(true);
     expect(demandeNavigation('Cherche sur Google le prix du ciment à Kinshasa')).toBe(true);
     expect(demandeNavigation('Explique-moi la photosynthèse')).toBe(false);
+    expect(demandeNavigation('Cherche sur le net les horaires du musée')).toBe(true);
     expect(demandeNavigation('Salut Six, ça va ?')).toBe(false);
   });
 

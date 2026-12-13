@@ -30,7 +30,7 @@ export function sansFormat(q: string): string {
 /** « Va sur solide », « mets-toi sur exel », « entre dans word » : aller DANS une application, pas sur un site. */
 const ALLER_DANS_APPLI = new RegExp(
   String.raw`(?<![\wÀ-ÿ])(?:va|vas|aller|allons|file|passe|entre|mets[- ]toi|rends[- ]toi|ouvre(?:[- ]moi)?|lance(?:[- ]moi)?|d[ée]marre)\s+(?:directement\s+|vite\s+|tout de suite\s+)?(?:sur|dans|en)?\s*(?:le |la |l['’]|mon |ma )?` +
-    APPLI_ORALE.source.replace('(?<![\\wÀ-ÿ])', ''),
+    String.raw`(?:${APPLI_ORALE.source.replace('(?<![\\wÀ-ÿ])', '')}|(?:les\s+)?(?:param[èe]tres?|r[ée]glages|settings)(?![\wÀ-ÿ])(?:\s+(?:de\s+)?Windows\b|(?!\s+(?:de\b|du\b|d['’]|sur\b|GitHub\b|Google\b|Six\b))))`,
   'i',
 );
 

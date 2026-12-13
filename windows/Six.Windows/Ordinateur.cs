@@ -585,7 +585,9 @@ public sealed partial class Ordinateur : IDisposable
         ["bloc note"] = "bloc notes", ["blocnote"] = "bloc notes", ["blocnotes"] = "bloc notes", ["notepad"] = "bloc notes",
         ["calculator"] = "calculatrice", ["calc"] = "calculatrice", ["explorer"] = "explorateur de fichiers",
         ["explorateur"] = "explorateur de fichiers", ["file explorer"] = "explorateur de fichiers",
-        ["settings"] = "parametres", ["reglages"] = "parametres", ["microsoft word"] = "word", ["ms word"] = "word",
+        ["settings"] = "parametres", ["reglages"] = "parametres",
+        ["parametres windows"] = "parametres", ["parametres de windows"] = "parametres",
+        ["microsoft word"] = "word", ["ms word"] = "word",
         ["winword"] = "word", ["word 365"] = "word", ["microsoft excel"] = "excel",
         ["microsoft powerpoint"] = "powerpoint", ["power point"] = "powerpoint", ["ppt"] = "powerpoint",
         ["chrome"] = "google chrome", ["edge"] = "microsoft edge", ["paint 3d"] = "paint",
@@ -637,7 +639,7 @@ public sealed partial class Ordinateur : IDisposable
         double Rang(string nom)
         {
             var n = SansAccents(nom);
-            if (n == d) return 4;
+            if (n == d || (d == "parametres" && n == "settings")) return 4;
             if (n.StartsWith(d + " ", StringComparison.Ordinal)) return 3;
             if (n.StartsWith(d, StringComparison.Ordinal) && d.Length >= 4) return 2;
             if (motEntier.IsMatch(n)) return 1;

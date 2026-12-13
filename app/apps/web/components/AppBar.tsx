@@ -38,6 +38,7 @@ type Page =
   | 'artefacts'
   | 'projets'
   | 'taches'
+  | 'reviso'
   | 'accueil'
   | 'sujets'
   | 'seven-ai'
@@ -545,6 +546,7 @@ export function AppBar({
             />
           )}
           {item('/projets', 'projets', <Icon name="projets" />, 'Projets')}
+          {item('/reviso', 'reviso', <Icon name="reviso" />, 'Reviso')}
           {item('/artefacts', 'artefacts', <Icon name="artefacts" />, 'Artéfacts')}
           {grand && item('/plugins', 'plugins', <Icon name="plugins" />, 'Plug-ins')}
           {/* Téléphone : liste courte (Projets, Artéfacts, Tâches planifiées) ; les trois espaces se choisissent en
@@ -737,6 +739,7 @@ function Rail({
       )}
       {lien('/plugins', 'plugins', 'plugins', 'Plug-ins')}
       {lien('/projets', 'projets', 'projets', 'Projets')}
+      {lien('/reviso', 'reviso', 'reviso', 'Reviso')}
       {lien('/taches', 'taches', 'horloge', 'Tâches planifiées')}
       <span className="rail-fin" aria-hidden="true" />
       <MiseAJourRail />

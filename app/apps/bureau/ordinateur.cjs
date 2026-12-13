@@ -92,6 +92,8 @@ const ALIAS = new Map([
   ['file explorer', 'explorateur de fichiers'],
   ['settings', 'parametres'],
   ['reglages', 'parametres'],
+  ['parametres windows', 'parametres'],
+  ['parametres de windows', 'parametres'],
   ['microsoft word', 'word'],
   ['ms word', 'word'],
   ['winword', 'word'],
@@ -154,7 +156,7 @@ function trouverApplication(liste, demandeBrute) {
   const debutDeMot = new RegExp(`(^| )${echapperRegex(d)}`);
   const rang = (nom) => {
     const n = sansAccents(nom);
-    if (n === d) return 4;
+    if (n === d || (d === 'parametres' && n === 'settings')) return 4;
     if (n.startsWith(`${d} `)) return 3;
     // « solidwork » pour « SOLIDWORKS 2025 » : début du nom, faute de frappe ou pluriel oublié.
     if (n.startsWith(d) && d.length >= 4) return 2;

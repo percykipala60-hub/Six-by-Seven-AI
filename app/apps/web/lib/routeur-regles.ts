@@ -84,7 +84,8 @@ export function classer(question: string): Specialite {
   if (styleSiteDemande(q)) return 'web';
   // « Touche la souris », « prends la main », « fais-le toi-même devant moi » : le premier plan, demandé explicitement.
   if (demandeSouris(q)) return 'ordinateur';
-  if (LOGICIEL_CAO.test(q) && CREER.test(q) && !GESTE_ECRAN.test(q)) return 'arriere_plan';
+  if ((LOGICIEL_CAO.test(q) || /\bblender\b/i.test(q)) && CREER.test(q) && !GESTE_ECRAN.test(q))
+    return 'arriere_plan';
   if (ARRIERE_PLAN.test(q)) return 'arriere_plan';
   // Réflexe n° 1 : une action se fait en arrière-plan (par code). Le premier plan (souris, clavier à l'écran) est
   // pour un geste à l'écran demandé (« clique », « tape »…) ou le premier plan demandé explicitement.

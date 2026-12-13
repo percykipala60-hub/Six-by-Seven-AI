@@ -5,7 +5,7 @@ import { demandeApplication } from './langage-oral';
  * remplir) ? Alors Six pilote le navigateur interne ; sinon il répond directement, plus vite.
  */
 const NAVIGATION =
-  /\b(ouvre|ouvrir|va sur|aller sur|rends-toi sur|navigue|naviguer|clique|cliquer|remplis|remplir|connecte-toi sur|cherche sur (le )?(web|internet|google)|recherche sur (le )?(web|internet|google)|sur le site|site web|page web|dans le navigateur|onglet)\b|https?:\/\/|www\.|\b[a-z0-9-]+\.(com|org|net|fr|cd|io|gov|edu)\b/i;
+  /\b(ouvre|ouvrir|va sur|aller sur|rends-toi sur|navigue|naviguer|clique|cliquer|remplis|remplir|connecte-toi sur|cherche sur (le )?(web|internet|net|google)|recherche sur (le )?(web|internet|net|google)|sur le site|site web|page web|dans le navigateur|onglet)\b|https?:\/\/|www\.|\b[a-z0-9-]+\.(com|org|net|fr|cd|io|gov|edu)\b/i;
 
 export function demandeNavigation(question: string): boolean {
   return NAVIGATION.test(question);
@@ -24,13 +24,15 @@ const SITE_PRECIS =
 
 /** « Va sur solide », « mets-toi sur exel » : une application de l'ordinateur, pas un site. */
 const SITE_NOMME =
-  /https?:\/\/|www\.|\.(?:com|org|net|fr|cd)\b|site|page web|navigateur|github|google|youtube/i;
+  /https?:\/\/|www\.|\.(?:com|org|net|fr|cd)\b|\b(?:site|page web|navigateur|internet|le net|le web|github|google|youtube)\b/i;
 
 export function demandeNavigateurInterne(...textes: (string | undefined)[]): boolean {
   return textes.some(
     (t) =>
       Boolean(t) &&
       !(demandeApplication(t as string) && !SITE_NOMME.test(t as string)) &&
-      (NAVIGATEUR_DEMANDE.test(t as string) || SITE_PRECIS.test(t as string)),
+      (NAVIGATEUR_DEMANDE.test(t as string) ||
+        SITE_PRECIS.test(t as string) ||
+        /\b(?:ouvre|ouvrir) (?:internet|le net|le web|le navigateur)\b/i.test(t as string)),
   );
 }
