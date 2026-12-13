@@ -1,6 +1,6 @@
 # Image de production du serveur Next.js (utilisée par deploy/docker-compose.yml). Construire depuis la racine :
 #   docker build -f apps/web/Dockerfile -t six-web .
-FROM node:22.22-alpine AS base
+FROM node:26.15-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /repo
 
@@ -14,7 +14,7 @@ RUN pnpm install --frozen-lockfile
 ENV SIX_SANS_VERIF_TYPES=1 NODE_OPTIONS=--max-old-space-size=1536
 RUN pnpm --filter "@six/web..." build
 
-FROM node:22.22-alpine AS runtime
+FROM node:26.15-alpine AS runtime
 # Python : Claude écrit les pièces SolidWorks (et les calculs) en Python, que Six exécute isolé (lib/calcul-code.ts).
 RUN apk add --no-cache python3
 # Commit déployé (donné par le déploiement) : /api/version le publie, la mise à jour automatique locale s'y fie.
