@@ -5757,8 +5757,11 @@ body {
   display: block;
 }
 
-/* Choix d'espace dans la barre du haut : Six (conversation) ou le Chat.
-   Deux boutons carrés aux traits fins ; seul l'espace ouvert a un fond discret. */
+/* Navigation des espaces dans la barre du haut. */
+.appbar-espaces {
+  flex: 1;
+  min-width: 0;
+}
 .choix-mode {
   display: inline-flex;
   gap: 4px;
@@ -5789,6 +5792,28 @@ body {
 .choix-mode-btn:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
+}
+.choix-mode-btn > span {
+  display: none;
+}
+.appbar-plus > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.appbar-plus[open] > summary {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+@media (min-width: 768px) {
+  .choix-mode-btn {
+    display: flex;
+    justify-content: center;
+    gap: 7px;
+    width: auto;
+    padding-inline: 10px;
+  }
+  .choix-mode-btn > span {
+    display: inline;
+  }
 }
 
 /* Barre du haut d'un bord à l'autre de l'écran, même quand le contenu reste dans sa colonne centrée :
@@ -6114,8 +6139,11 @@ body {
     margin: 6px 0 0;
   }
 
-  /* La barre du haut laisse la place au panneau ; le contenu se décale d'autant. */
+  /* La barre du haut commence après le rail ou le panneau ouvert. */
   html[data-panneau] .appbar {
+    margin-inline: calc(50% - (100vw - var(--decalage, 0px)) / 2);
+  }
+  html[data-panneau] .appbar-menu {
     display: none;
   }
   html[data-panneau] body {

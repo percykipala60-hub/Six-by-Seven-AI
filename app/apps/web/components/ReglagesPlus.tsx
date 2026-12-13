@@ -68,7 +68,7 @@ function Jauge({ label, part, bas }: { label: string; part: number; bas: string 
  * Part de chaque appareil dans l'usage du mois (forfait unique : Responsive, Chat et Cosinus), en jauges arrondies.
  * 12/12 : déplacé ici depuis la page Appareils, qui ne sert qu'à connecter et retirer des appareils.
  */
-function UsageParAppareil() {
+function UsageParAppareil({ maj }: { maj: number }) {
   const [liste, setListe] = useState<{ appareils: Appareil[]; ici?: string } | null>(null);
   useEffect(() => {
     let actif = true;
@@ -78,7 +78,7 @@ function UsageParAppareil() {
     return () => {
       actif = false;
     };
-  }, []);
+  }, [maj]);
   if (!liste) return null;
   const avecUsage = liste.appareils.filter((a) => (a.jetons ?? 0) > 0);
   const total = avecUsage.reduce((t, a) => t + (a.jetons ?? 0), 0);
@@ -176,7 +176,7 @@ export function UtilisationVue({ onOuvrir }: { onOuvrir: Ouvrir }) {
           />
         </Groupe>
       )}
-      <UsageParAppareil />
+      <UsageParAppareil maj={maj} />
       <CreditsSix />
       <Groupe>
         <Ligne

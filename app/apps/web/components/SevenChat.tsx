@@ -680,7 +680,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   const [file, setFile] = useState<MessageEnFile<Piece>[]>([]);
   const fileRef = useRef(file);
   fileRef.current = file;
-  // Cosinus : dossier de l'environnement de la discussion (demandé avant de commencer, quand Six tourne en local).
   // Environnement de la discussion (nom + dossiers) ; une ancienne discussion peut n'avoir qu'un dossier.
   const [env, setEnv] = useState<Environnement | undefined>();
   const [dossierAncien, setDossierAncien] = useState('');
@@ -697,10 +696,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       }`
     : dossier;
   const espace = useEtatEspace(sixtouch);
-  // Cosinus travaille TOUJOURS dans un environnement : un dossier de l'ordinateur ou le Cloud. Une nouvelle
-  // discussion reprend le dernier environnement utilisé ; sans environnement, rien ne part.
-  const dossierRequis = sixtouch;
-  const choixEnvironnement = sixtouch;
   // Pièces jointes en attente dans la barre (carrés) : images, vidéos, documents, capture du navigateur.
   const [pieces, setPieces] = useState<Piece[]>([]);
   // Pièces jointes : la barre posée par-dessus le site (app de bureau) les montre en aperçu.
@@ -1497,13 +1492,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (enregistre && !depuisFile) return;
     // Message parti : une dictée ou une correction encore en route ne réécrira pas la barre.
     if (!depuisFile) oublierDicteeEnAttente();
-    // Téléphone et web : la tâche part vers l'ordinateur appairé ; on suit ensuite sa discussion (Remote).
-    if (viaOrdinateurRef.current.actif && !distanteRef.current.actif) {
+    // Téléphone et web : seul un environnement explicitement sélectionné lance une tâche Remote.
+    const environnementDistant = viaOrdinateurRef.current.env;
+    if (viaOrdinateurRef.current.actif && environnementDistant && !distanteRef.current.actif) {
       const t = texte.trim();
       const appareil = ordinateurAppaire();
       if (!t) return;
-      if (!appareil || !viaOrdinateurRef.current.env) {
-        setErreur('Choisissez d’abord un ordinateur et un environnement.');
+      if (!appareil) {
+        setErreur('Reconnectez l’ordinateur sélectionné.');
         return;
       }
       setSaisie('');
@@ -1512,7 +1508,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         const sb = await supabase();
         if (!sb) throw Error();
         await envoyerTache(sb, appareil, {
-          environnement: viaOrdinateurRef.current.env,
+          environnement: environnementDistant,
           texte: t,
           discussion,
         });
@@ -1603,14 +1599,6 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       setFile((f) => mettreEnFile(f, texte, jointes));
       setSaisie('');
       setPieces([]);
-      return;
-    }
-    if (dossierRequis && !dossier && !enCloud) {
-      setErreur(
-        espace.local
-          ? 'Choisissez d’abord l’environnement de cette discussion (« Choisir un environnement », au-dessus de la barre de saisie).'
-          : 'Choisissez d’abord l’environnement de cette discussion : votre Cloud (connectez-vous à votre compte).',
-      );
       return;
     }
     const ancien = messagesRef.current;
@@ -3067,15 +3055,11 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
                     onEnvironnement={setEnvOrdinateur}
                   />
                 ) : (
-                  <>
-                    {choixEnvironnement && (
-                      <CarteEnvironnements
-                        actuel={env}
-                        defaut={espace.defaut}
-                        onChoisi={choisirEnvironnement}
-                      />
-                    )}
-                  </>
+                  <CarteEnvironnements
+                    actuel={env}
+                    defaut={espace.defaut}
+                    onChoisi={choisirEnvironnement}
+                  />
                 )}
               </>
             ) : (

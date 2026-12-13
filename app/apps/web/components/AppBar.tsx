@@ -79,30 +79,44 @@ export function Avatar({ size = 36, ancre = 'bas' }: { size?: number; ancre?: 'h
   );
 }
 
-/**
- * Passage d'un geste entre les deux espaces : Responsive (comprendre un message, choisir quoi
- * répondre) et Chat (discussion libre avec Six). Deux icônes côte à côte, celle de l'espace ouvert en relief.
- */
-function ChoixMode({ actif }: { actif: 'six' | 'seven' | 'sixtouch' }) {
+function ChoixMode({ actif }: { actif: Page }) {
   return (
-    <nav className="choix-mode" aria-label="Espace">
+    <nav className="choix-mode" aria-label="Espaces">
+      <details className="drawer-plus appbar-plus">
+        <summary className="choix-mode-btn" aria-label="Plus" title="Plus">
+          <Icon name="plus-points" size={18} stroke={1.75} />
+          <span>Plus</span>
+        </summary>
+        <div className="drawer-plus-menu">
+          <Link
+            href="/taches"
+            className="drawer-item"
+            aria-current={actif === 'taches' ? 'page' : undefined}
+            onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+          >
+            <Icon name="horloge" /> Tâches planifiées
+          </Link>
+        </div>
+      </details>
       <Link
         href="/responsive"
         className="choix-mode-btn"
-        aria-current={actif === 'six' ? 'page' : undefined}
+        aria-current={actif === 'accueil' ? 'page' : undefined}
         aria-label="Responsive : trouver quoi répondre à une conversation"
         title="Responsive"
       >
         <Icon name="repondre" size={18} stroke={1.75} />
+        <span>Responsive</span>
       </Link>
       <Link
         href="/chat"
         className="choix-mode-btn"
-        aria-current={actif === 'seven' ? 'page' : undefined}
+        aria-current={actif === 'seven-ai' ? 'page' : undefined}
         aria-label="Chat avec Six"
         title="Chat"
       >
         <Icon name="discuter" size={18} stroke={1.75} />
+        <span>Chat</span>
       </Link>
       <Link
         href="/cosinus"
@@ -112,6 +126,7 @@ function ChoixMode({ actif }: { actif: 'six' | 'seven' | 'sixtouch' }) {
         title="Cosinus"
       >
         <Icon name="sixtouch" size={18} stroke={1.75} />
+        <span>Cosinus</span>
       </Link>
     </nav>
   );
@@ -405,17 +420,19 @@ export function AppBar({
         >
           <Icon name="menu" size={24} stroke={2.2} />
         </button>
-        {page === 'accueil' || page === 'seven-ai' || page === 'sixtouch' ? (
-          <span className="appbar-title">
-            <ChoixMode
-              actif={page === 'accueil' ? 'six' : page === 'sixtouch' ? 'sixtouch' : 'seven'}
-            />
-          </span>
+        {grand || page === 'accueil' || page === 'seven-ai' || page === 'sixtouch' ? (
+          <div className="appbar-espaces">
+            <ChoixMode actif={page} />
+          </div>
         ) : (
           <span className="appbar-title">{titre ?? 'Six'}</span>
         )}
-        {outils}
-        <Avatar />
+        {!grand && (
+          <>
+            {outils}
+            <Avatar />
+          </>
+        )}
       </header>
       <Rail
         page={page}
@@ -506,8 +523,7 @@ export function AppBar({
             <Icon name="nouvelle" /> Nouvelle conversation
           </Link>
         )}
-        {/* Rechercher, les trois espaces, puis « Récents » (les discussions de l'espace ouvert ;
-            dans Cosinus, groupées par dossier). */}
+        {/* Navigation et discussions récentes de l'espace ouvert. */}
         <nav aria-label="Navigation principale" className="drawer-nav">
           <button
             type="button"
@@ -544,19 +560,6 @@ export function AppBar({
           {/* Téléphone : liste courte (Projets, Artéfacts, Tâches planifiées) ; les trois espaces se choisissent en
               haut de l'écran, les plug-ins dans les paramètres. */}
           {!grand && item('/taches', 'taches', <Icon name="horloge" />, 'Tâches planifiées')}
-          {/* « Plus » ouvre un petit menu à côté (tâches planifiées), au lieu de pousser la liste vers le bas. */}
-          <details className="drawer-plus drawer-grand-seulement">
-            <summary className="drawer-item">
-              <Icon name="plus-points" />
-              Plus
-            </summary>
-            <div className="drawer-plus-menu">
-              {item('/taches', 'taches', <Icon name="horloge" />, 'Tâches planifiées')}
-            </div>
-          </details>
-          {grand && item('/responsive', 'accueil', <Icon name="repondre" />, 'Responsive')}
-          {grand && item('/chat', 'seven-ai', <Icon name="discuter" />, 'Chat')}
-          {grand && item('/cosinus', 'sixtouch', <Icon name="sixtouch" />, 'Cosinus')}
         </nav>
         <Recents
           elements={recents}
