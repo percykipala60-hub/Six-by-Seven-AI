@@ -439,16 +439,6 @@ export function AppBar({
         onPanneau={() => setOpen(true)}
         onNouvelle={onNouvelle}
         outilPanneau={outilPanneau}
-        apercus={{
-          'seven-ai': chats.filter((c) => c.mode !== 'sixtouch' && !c.archive).map(versRecent),
-          sixtouch: chats.filter((c) => c.mode === 'sixtouch' && !c.archive).map(versRecent),
-          accueil: reponses.map((g) => ({
-            id: g.id,
-            titre: titreReponse(g),
-            href: `/responsive?g=${encodeURIComponent(g.id)}`,
-            actif: false,
-          })),
-        }}
       />
       {demandeEffacer}
       <div
@@ -615,14 +605,11 @@ function Rail({
   onPanneau,
   onNouvelle,
   outilPanneau,
-  apercus,
 }: {
   page: Page;
   onPanneau: () => void;
   onNouvelle?: () => void;
   outilPanneau?: ReactNode;
-  /** Discussions récentes de chaque espace, montrées au survol de son icône (comme le panneau de Codex). */
-  apercus: Partial<Record<Page, { id: string; titre: string; href: string }[]>>;
 }) {
   // Survol d'une icône : un panneau s'ouvre à sa droite avec son contenu (nom de l'espace et ses discussions
   // récentes, ou son nom seul) ; il reste ouvert tant que la souris est sur l'icône ou sur le panneau.
@@ -713,7 +700,7 @@ function Rail({
         }
       : {}),
   };
-  const liste = survol ? (apercus[survol.id] ?? fixes[survol.id] ?? null) : null;
+  const liste = survol ? (fixes[survol.id] ?? null) : null;
   const nouvelleLabel =
     page === 'seven-ai' || page === 'sixtouch' ? 'Nouvelle discussion' : 'Nouvelle conversation';
   return (
@@ -749,9 +736,6 @@ function Rail({
         </Link>
       )}
       {lien('/plugins', 'plugins', 'plugins', 'Plug-ins')}
-      {lien('/responsive', 'accueil', 'repondre', 'Responsive')}
-      {lien('/chat', 'seven-ai', 'discuter', 'Chat')}
-      {lien('/cosinus', 'sixtouch', 'sixtouch', 'Cosinus')}
       {lien('/projets', 'projets', 'projets', 'Projets')}
       {lien('/taches', 'taches', 'horloge', 'Tâches planifiées')}
       <span className="rail-fin" aria-hidden="true" />
