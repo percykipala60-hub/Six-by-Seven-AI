@@ -118,7 +118,7 @@ jobs:
         run: >-
           vpk pack --packId SixWindows --packVersion ${{ steps.version.outputs.v }} --packDir publier
           --mainExe Six.exe --packTitle "Six pour Windows" --packAuthors "Six"
-          --icon windows/Six.Windows/Assets/six.ico --channel windows -o versions
+          --icon windows/Six.Windows/Assets/six.ico --runtime win-x64 --channel windows -o versions
 
       - name: Publier la version GitHub
         if: steps.version.outputs.publier == 'true'
