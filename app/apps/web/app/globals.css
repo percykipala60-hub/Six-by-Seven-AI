@@ -16541,9 +16541,9 @@ button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
   z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 270px;
-  padding: 14px;
+  gap: 8px;
+  width: min(220px, calc(100vw - 32px));
+  padding: 10px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 14px;
   background: var(--panel, var(--bg));
@@ -16690,8 +16690,8 @@ button.jauge-quota[data-niveau='haut'] .jauge-quota-chiffre {
    Arrêter : cercle de verre, anneau qui tourne pendant que Six travaille, carré arrondi clair au centre. */
 .seven-composer .seven-capsule button.jauge-quota,
 button.jauge-quota {
-  height: 30px;
-  padding: 0 10px 0 9px;
+  height: 26px;
+  padding: 0 7px;
   border-radius: 999px;
   border-color: color-mix(in srgb, var(--ink) 10%, transparent);
   background: color-mix(in srgb, var(--ink) 4%, transparent);

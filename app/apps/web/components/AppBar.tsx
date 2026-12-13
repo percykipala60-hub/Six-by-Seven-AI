@@ -80,56 +80,61 @@ export function Avatar({ size = 36, ancre = 'bas' }: { size?: number; ancre?: 'h
   );
 }
 
-function ChoixMode({ actif }: { actif: Page }) {
+function PlusMenu({ actif, onLien }: { actif: Page; onLien: () => void }) {
+  function fermer(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.currentTarget.closest('details')?.removeAttribute('open');
+    onLien();
+  }
   return (
-    <nav className="choix-mode" aria-label="Espaces">
-      <details className="drawer-plus appbar-plus">
-        <summary className="choix-mode-btn" aria-label="Plus" title="Plus">
-          <Icon name="plus-points" size={18} stroke={1.75} />
-          <span>Plus</span>
-        </summary>
-        <div className="drawer-plus-menu">
-          <Link
-            href="/taches"
-            className="drawer-item"
-            aria-current={actif === 'taches' ? 'page' : undefined}
-            onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-          >
-            <Icon name="horloge" /> Tâches planifiées
-          </Link>
-        </div>
-      </details>
-      <Link
-        href="/responsive"
-        className="choix-mode-btn"
-        aria-current={actif === 'accueil' ? 'page' : undefined}
-        aria-label="Responsive : trouver quoi répondre à une conversation"
-        title="Responsive"
-      >
-        <Icon name="repondre" size={18} stroke={1.75} />
-        <span>Responsive</span>
-      </Link>
-      <Link
-        href="/chat"
-        className="choix-mode-btn"
-        aria-current={actif === 'seven-ai' ? 'page' : undefined}
-        aria-label="Chat avec Six"
-        title="Chat"
-      >
-        <Icon name="discuter" size={18} stroke={1.75} />
-        <span>Chat</span>
-      </Link>
-      <Link
-        href="/cosinus"
-        className="choix-mode-btn"
-        aria-current={actif === 'sixtouch' ? 'page' : undefined}
-        aria-label="Cosinus : Six travaille pour vous (navigateur, fichiers)"
-        title="Cosinus"
-      >
-        <Icon name="sixtouch" size={18} stroke={1.75} />
-        <span>Cosinus</span>
-      </Link>
-    </nav>
+    <details className="drawer-plus">
+      <summary className="drawer-item" aria-label="Plus" title="Plus">
+        <Icon name="plus-points" size={18} stroke={1.75} />
+        <span>Plus</span>
+      </summary>
+      <div className="drawer-plus-menu">
+        <Link
+          href="/taches"
+          className="drawer-item"
+          aria-current={actif === 'taches' ? 'page' : undefined}
+          onClick={fermer}
+        >
+          <Icon name="horloge" /> Tâches planifiées
+        </Link>
+        <Link
+          href="/responsive"
+          onClick={fermer}
+          className="drawer-item"
+          aria-current={actif === 'accueil' ? 'page' : undefined}
+          aria-label="Responsive : trouver quoi répondre à une conversation"
+          title="Responsive"
+        >
+          <Icon name="repondre" size={18} stroke={1.75} />
+          <span>Responsive</span>
+        </Link>
+        <Link
+          href="/chat"
+          onClick={fermer}
+          className="drawer-item"
+          aria-current={actif === 'seven-ai' ? 'page' : undefined}
+          aria-label="Chat avec Six"
+          title="Chat"
+        >
+          <Icon name="discuter" size={18} stroke={1.75} />
+          <span>Chat</span>
+        </Link>
+        <Link
+          href="/cosinus"
+          onClick={fermer}
+          className="drawer-item"
+          aria-current={actif === 'sixtouch' ? 'page' : undefined}
+          aria-label="Cosinus : Six travaille pour vous (navigateur, fichiers)"
+          title="Cosinus"
+        >
+          <Icon name="sixtouch" size={18} stroke={1.75} />
+          <span>Cosinus</span>
+        </Link>
+      </div>
+    </details>
   );
 }
 
@@ -421,13 +426,7 @@ export function AppBar({
         >
           <Icon name="menu" size={24} stroke={2.2} />
         </button>
-        {grand || page === 'accueil' || page === 'seven-ai' || page === 'sixtouch' ? (
-          <div className="appbar-espaces">
-            <ChoixMode actif={page} />
-          </div>
-        ) : (
-          <span className="appbar-title">{titre ?? 'Six'}</span>
-        )}
+        <span className="appbar-title">{titre ?? 'Six'}</span>
         {!grand && (
           <>
             {outils}
@@ -516,6 +515,7 @@ export function AppBar({
         )}
         {/* Navigation et discussions récentes de l'espace ouvert. */}
         <nav aria-label="Navigation principale" className="drawer-nav">
+          <PlusMenu actif={page} onLien={apresLien} />
           <button
             type="button"
             className="drawer-item drawer-grand-seulement"
