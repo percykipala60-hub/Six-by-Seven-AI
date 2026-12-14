@@ -259,6 +259,13 @@ public sealed class Pont
               };
               if (document.documentElement) suivreTheme();
               else document.addEventListener('DOMContentLoaded', suivreTheme, { once: true });
+              // Les anciennes interfaces servies par le site gardent leur rangée d'espaces.
+              // Windows masque cette rangée pendant que le site se met à jour.
+              document.addEventListener('DOMContentLoaded', () => {
+                const style = document.createElement('style');
+                style.textContent = '.appbar .appbar-espaces { display: none !important; }';
+                document.head.append(style);
+              }, { once: true });
             })();
             """;
     }

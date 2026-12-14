@@ -100,39 +100,6 @@ function PlusMenu({ actif, onLien }: { actif: Page; onLien: () => void }) {
         >
           <Icon name="horloge" /> Tâches planifiées
         </Link>
-        <Link
-          href="/responsive"
-          onClick={fermer}
-          className="drawer-item"
-          aria-current={actif === 'accueil' ? 'page' : undefined}
-          aria-label="Responsive : trouver quoi répondre à une conversation"
-          title="Responsive"
-        >
-          <Icon name="repondre" size={18} stroke={1.75} />
-          <span>Responsive</span>
-        </Link>
-        <Link
-          href="/chat"
-          onClick={fermer}
-          className="drawer-item"
-          aria-current={actif === 'seven-ai' ? 'page' : undefined}
-          aria-label="Chat avec Six"
-          title="Chat"
-        >
-          <Icon name="discuter" size={18} stroke={1.75} />
-          <span>Chat</span>
-        </Link>
-        <Link
-          href="/cosinus"
-          onClick={fermer}
-          className="drawer-item"
-          aria-current={actif === 'sixtouch' ? 'page' : undefined}
-          aria-label="Cosinus : Six travaille pour vous (navigateur, fichiers)"
-          title="Cosinus"
-        >
-          <Icon name="sixtouch" size={18} stroke={1.75} />
-          <span>Cosinus</span>
-        </Link>
       </div>
     </details>
   );
