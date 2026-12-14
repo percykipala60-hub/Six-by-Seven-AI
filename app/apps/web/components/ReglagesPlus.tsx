@@ -12,6 +12,7 @@ import {
   autoriserNotifications,
   ecrireInstructions,
   ecrirePrefsNotifications,
+  envoyerNotification,
   exporterDonneesLocales,
   lireInstructions,
   lirePrefsNotifications,
@@ -343,6 +344,7 @@ export function NotificationsSixVue({ android, onOuvrir }: { android: boolean; o
   const [fin, setFin] = useState(false);
   const [refus, setRefus] = useState(false);
   const [indisponible, setIndisponible] = useState(false);
+  const [testNotification, setTestNotification] = useState('');
   // Téléphone (app native), ordinateur ou navigateur : lib/autorisations sait lire l'état de chacun.
   const lireEtat = async () => {
     const etat = await etatNotifications();
@@ -351,7 +353,11 @@ export function NotificationsSixVue({ android, onOuvrir }: { android: boolean; o
     return etat;
   };
   useEffect(() => {
-    void lireEtat().then((etat) => setFin(etat === 'oui' && lirePrefsNotifications().finReponse));
+    const actualiser = () =>
+      void lireEtat().then((etat) => setFin(etat === 'oui' && lirePrefsNotifications().finReponse));
+    actualiser();
+    window.addEventListener('focus', actualiser);
+    return () => window.removeEventListener('focus', actualiser);
   }, []);
   return (
     <>
@@ -380,6 +386,36 @@ export function NotificationsSixVue({ android, onOuvrir }: { android: boolean; o
             ecrirePrefsNotifications({ finReponse: valeur });
           }}
         />
+        <Ligne
+          icon="bell"
+          label="Tester une notification"
+          sous="Vérifiez si votre appareil affiche les notifications de Six"
+          onClick={async () => {
+            const accord = await autoriserNotifications();
+            await lireEtat();
+            if (!accord) {
+              setTestNotification(
+                'Autorisez les notifications de Six sur cet appareil, puis réessayez.',
+              );
+              return;
+            }
+            const envoyee = await envoyerNotification(
+              'Six',
+              'Ceci est une notification de test.',
+              'six-test',
+            );
+            setTestNotification(
+              envoyee
+                ? 'Test envoyé. Si rien ne s’affiche, vérifiez le mode Ne pas déranger et les réglages de notification.'
+                : 'Cet appareil a refusé d’afficher la notification de test.',
+            );
+          }}
+        />
+        {testNotification && (
+          <p role="status" className="muted small">
+            {testNotification}
+          </p>
+        )}
       </Groupe>
       <Groupe titre="Par e-mail" pied="Toujours activé : c’est une protection de votre compte.">
         <LigneInfo

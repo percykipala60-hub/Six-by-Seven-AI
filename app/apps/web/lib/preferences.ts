@@ -6,6 +6,7 @@
  */
 import { lireMemoire } from './memoire';
 import { loadStyle } from './style';
+import { estBureau } from './plateforme';
 import {
   demanderNotificationsNatives,
   notificationsNatives,
@@ -68,7 +69,11 @@ export async function autoriserNotifications(): Promise<boolean> {
   if (typeof Notification === 'undefined') return false;
   if (Notification.permission === 'granted') return true;
   if (Notification.permission === 'denied') return false;
-  return (await Notification.requestPermission()) === 'granted';
+  try {
+    return (await Notification.requestPermission()) === 'granted';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -112,25 +117,27 @@ export function ouvrirDepuisNotification(chemin?: string): void {
  * Affiche une notification : celle du téléphone dans l'app native (Android, iPhone), sinon celle du navigateur ou de
  * l'ordinateur. Ne fait rien si elle n'est pas autorisée. « chemin » : la page ouverte au clic (ex. /chat?c=…).
  */
-export function envoyerNotification(
+export async function envoyerNotification(
   titre: string,
   texte: string,
   tag?: string,
   chemin?: string,
-): void {
-  if (notificationsNatives()) {
-    void notifierNatif(titre, texte);
-    return;
-  }
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+): Promise<boolean> {
+  if (notificationsNatives()) return notifierNatif(titre, texte);
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
   try {
-    const n = new Notification(titre, { body: texte, icon: '/icon.png', ...(tag ? { tag } : {}) });
+    const n = new Notification(titre, {
+      body: texte,
+      icon: '/icon-192.png',
+      ...(tag ? { tag } : {}),
+    });
     n.onclick = () => {
       n.close();
       ouvrirDepuisNotification(chemin);
     };
+    return true;
   } catch {
-    /* notifications refusées par l'appareil */
+    return false;
   }
 }
 
@@ -141,10 +148,12 @@ export function notifierFinReponse(
   tag?: string,
   chemin?: string,
 ): void {
-  if (typeof document === 'undefined' || !document.hidden) return;
+  if (typeof document === 'undefined') return;
+  // Une autre application peut recouvrir la fenêtre de Six sans masquer son document WebView.
+  if (!document.hidden && !(estBureau() && !document.hasFocus())) return;
   if (!lirePrefsNotifications().finReponse) return;
   const contenu = contenuNotificationFin(titre, reponse);
-  envoyerNotification(contenu.titre, contenu.texte, tag, chemin);
+  void envoyerNotification(contenu.titre, contenu.texte, tag, chemin);
 }
 
 export function exporterDonneesLocales(): { nom: string; contenu: string } {

@@ -31,14 +31,15 @@ export async function demanderNotificationsNatives(): Promise<boolean> {
 }
 
 let suivant = 1;
-export async function notifierNatif(titre: string, texte: string): Promise<void> {
+export async function notifierNatif(titre: string, texte: string): Promise<boolean> {
   try {
     await (
       await module()
     ).schedule({
       notifications: [{ id: (Date.now() % 1_000_000_000) + suivant++, title: titre, body: texte }],
     });
+    return true;
   } catch {
-    /* notifications refusées par le téléphone */
+    return false;
   }
 }

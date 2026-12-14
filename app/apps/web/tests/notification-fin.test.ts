@@ -1,7 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { contenuNotificationFin } from '@/lib/preferences';
+import { describe, expect, it, vi } from 'vitest';
+import { contenuNotificationFin, notifierFinReponse } from '@/lib/preferences';
 
 describe('notification de fin', () => {
+  it('prévient sur le bureau quand Six est visible derrière une autre fenêtre', () => {
+    const afficher = vi.fn();
+    const NotificationEssai = Object.assign(
+      function (...args: unknown[]) {
+        afficher(...args);
+      },
+      { permission: 'granted' },
+    );
+    const hasFocus = vi.fn(() => false);
+    vi.stubGlobal('Notification', NotificationEssai);
+    vi.stubGlobal('document', { hidden: false, hasFocus });
+    vi.stubGlobal('window', { sixBureau: { app: 'windows' } });
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    try {
+      notifierFinReponse('La réponse est prête.', 'Discussion');
+      expect(afficher).toHaveBeenCalledOnce();
+      hasFocus.mockReturnValue(true);
+      notifierFinReponse('Une autre réponse est prête.', 'Discussion');
+      expect(afficher).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('titre de la discussion, puis la première phrase de la réponse', () => {
     const c = contenuNotificationFin(
       'Rapport sur la 5G',
