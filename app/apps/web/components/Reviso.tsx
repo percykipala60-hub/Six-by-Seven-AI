@@ -361,11 +361,7 @@ export function Reviso() {
                         className={styles.carnetCarte}
                         onClick={() => ouvrir(c.id)}
                       >
-                        <span
-                          className={styles.couverture}
-                          style={{ ['--teinte' as string]: String(c.teinte) }}
-                          aria-hidden="true"
-                        >
+                        <span className={styles.couverture} aria-hidden="true">
                           {(c.matiere || c.titre).slice(0, 2)}
                         </span>
                         <span className={styles.carnetInfos}>
@@ -612,7 +608,7 @@ function VueCarnet({
   const sansCours = !carnet.sources.length;
 
   return (
-    <div className={styles.carnet} style={{ ['--teinte' as string]: String(carnet.teinte) }}>
+    <div className={styles.carnet}>
       <button type="button" className={styles.retour} onClick={onRetour}>
         <Icon name="back" size={16} /> Tous les carnets
       </button>

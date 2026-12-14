@@ -16,6 +16,13 @@ import {
 import { effacerConversations, lireConversations } from '@/lib/conversations';
 import { applyThemeIcon, hasNativeThemeIconError } from '@/lib/theme-icon';
 import { appliquerMode, lireAccent, TOUJOURS_CLAIR } from '@/lib/theme-ids';
+import {
+  FONDS_PERSONNELS,
+  ecrireFondPersonnel,
+  lireFondPersonnel,
+  preparerFondPersonnel,
+  type FondPersonnel,
+} from '@/lib/fonds-personnels';
 import { FONDS, fondValide, type FondId } from './Fond';
 import themeColors from '@/lib/theme-colors.json';
 import type { UserStyle } from '@/lib/types';
@@ -818,6 +825,11 @@ export function Settings() {
   const [accent, setAccent] = useState('bleu');
   const [police, setPolice] = useState('systeme');
   const [fond, setFond] = useState<FondId>('vagues');
+  const [photosFond, setPhotosFond] = useState<Partial<Record<FondPersonnel, string | null>>>({});
+  const [erreurFond, setErreurFond] = useState('');
+  const [importFond, setImportFond] = useState(false);
+  const fichierFond = useRef<HTMLInputElement>(null);
+  const emplacementFond = useRef<FondPersonnel>('perso-1');
   const [style, setStyle] = useState<UserStyle>(DEFAULT_STYLE);
   const [expr, setExpr] = useState('');
   const [themeIconError, setThemeIconError] = useState(false);
@@ -854,6 +866,7 @@ export function Settings() {
     setTheme(t === 'light' || t === 'dark' ? t : 'auto');
     setAccent(lireAccent());
     setFond(fondValide(read('six-fond')));
+    setPhotosFond(Object.fromEntries(FONDS_PERSONNELS.map((id) => [id, lireFondPersonnel(id)])));
     setThemeIconError(hasNativeThemeIconError());
     const f = read('six-font');
     setPolice(POLICES.some((p) => p.id === f) ? (f as string) : 'systeme');
@@ -929,6 +942,36 @@ export function Settings() {
     }
   }
 
+  async function importerFond(id: FondPersonnel, fichier: File) {
+    setImportFond(true);
+    setErreurFond('');
+    try {
+      const image = await preparerFondPersonnel(fichier);
+      ecrireFondPersonnel(id, image);
+      setPhotosFond((photos) => ({ ...photos, [id]: image }));
+      applyFond(id);
+    } catch (e) {
+      setErreurFond(
+        e instanceof Error && e.name === 'Error'
+          ? e.message
+          : 'Impossible de garder cette image sur cet appareil.',
+      );
+    } finally {
+      setImportFond(false);
+    }
+  }
+
+  function retirerFond(id: FondPersonnel) {
+    setErreurFond('');
+    try {
+      ecrireFondPersonnel(id, null);
+      setPhotosFond((photos) => ({ ...photos, [id]: null }));
+      if (fond === id) applyFond('vagues');
+    } catch {
+      setErreurFond('Impossible de retirer cette image.');
+    }
+  }
+
   function applyPolice(p: string) {
     setPolice(p);
     const root = document.documentElement;
@@ -1000,6 +1043,71 @@ export function Settings() {
                 </button>
               ))}
             </div>
+          </Groupe>
+          <Groupe titre="Mes fonds" pied="Trois images de votre galerie, gardées sur cet appareil.">
+            <input
+              ref={fichierFond}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const fichier = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (fichier) void importerFond(emplacementFond.current, fichier);
+              }}
+            />
+            <div className="fonds-personnels">
+              {FONDS_PERSONNELS.map((id, index) => {
+                const image = photosFond[id];
+                const nom = `Fond ${index + 1}`;
+                const choisir = () => {
+                  emplacementFond.current = id;
+                  fichierFond.current?.click();
+                };
+                return (
+                  <div key={id} className="fond-personnel">
+                    <button
+                      type="button"
+                      className="mode"
+                      aria-label={image ? `Utiliser ${nom}` : `Ajouter ${nom}`}
+                      aria-pressed={image ? fond === id : undefined}
+                      disabled={importFond}
+                      onClick={() => (image ? applyFond(id) : choisir())}
+                    >
+                      <span
+                        className="mode-ecran fond-apercu"
+                        aria-hidden="true"
+                        style={image ? { backgroundImage: `url(${image})` } : undefined}
+                      >
+                        {!image && <Icon name="plus" size={19} />}
+                      </span>
+                      <span className="mode-nom">{image ? nom : 'Ajouter'}</span>
+                    </button>
+                    {image && (
+                      <div className="fond-personnel-actions">
+                        <button
+                          type="button"
+                          aria-label={`Remplacer ${nom}`}
+                          disabled={importFond}
+                          onClick={choisir}
+                        >
+                          Remplacer
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Retirer ${nom}`}
+                          disabled={importFond}
+                          onClick={() => retirerFond(id)}
+                        >
+                          Retirer
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {erreurFond && <p role="alert">{erreurFond}</p>}
           </Groupe>
           <Groupe titre="Couleur">
             <Pastilles liste={ACCENTS} choisi={accent} onChoisir={applyAccent} />

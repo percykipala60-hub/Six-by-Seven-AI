@@ -190,11 +190,7 @@
   font-weight: 700;
   font-size: 0.95rem;
   text-transform: uppercase;
-  background: linear-gradient(
-    150deg,
-    hsl(var(--teinte, 220) 70% 62%),
-    hsl(calc(var(--teinte, 220) + 25) 60% 40%)
-  );
+  background: linear-gradient(150deg, var(--accent-b), var(--accent-a));
   box-shadow: inset 4px 0 0 rgba(0, 0, 0, 0.14);
 }
 .carnetInfos {
@@ -436,7 +432,7 @@
 }
 .onglet[aria-current='page'] {
   color: #fff;
-  background: hsl(var(--teinte, 220) 55% 42%);
+  background: var(--accent-a);
   border-color: transparent;
 }
 .panneau {
@@ -587,14 +583,14 @@
   border-radius: 8px;
   font-size: 0.85rem;
   color: #fff;
-  background: hsl(var(--teinte, 220) 55% 45%);
+  background: var(--accent-a);
 }
 .retenir {
   margin: 12px 0 0;
   padding: 10px 12px;
   border-radius: 12px;
   line-height: 1.45;
-  background: color-mix(in srgb, #f4b740 18%, transparent);
+  background: color-mix(in srgb, var(--warn, #9a5b00) 18%, transparent);
 }
 .retenir strong {
   display: block;
@@ -654,7 +650,7 @@
 .dos {
   transform: rotateY(180deg);
   font-weight: 500;
-  background: color-mix(in srgb, hsl(var(--teinte, 220) 60% 50%) 10%, var(--card));
+  background: color-mix(in srgb, var(--accent-a) 10%, var(--card));
 }
 .retournee .face:not(.dos) {
   transform: rotateY(-180deg);
@@ -710,7 +706,7 @@
 .progression span {
   display: block;
   height: 100%;
-  background: hsl(var(--teinte, 220) 55% 48%);
+  background: var(--accent-a);
   transition: width 0.3s ease;
 }
 .question {
@@ -737,7 +733,7 @@
   cursor: pointer;
 }
 .choixBouton:hover:not(:disabled) {
-  border-color: hsl(var(--teinte, 220) 55% 50%);
+  border-color: var(--accent-a);
 }
 .choixBouton:disabled {
   opacity: 0.55;
@@ -791,7 +787,7 @@
   font-size: 3rem;
   font-weight: 700;
   letter-spacing: -0.03em;
-  color: hsl(var(--teinte, 220) 55% 42%);
+  color: var(--brand);
 }
 .note20 small {
   font-size: 1.2rem;
@@ -840,7 +836,7 @@
 }
 .etapes li[aria-current='step'] button {
   color: #fff;
-  background: hsl(var(--teinte, 220) 55% 45%);
+  background: var(--accent-a);
   border-color: transparent;
 }
 .etapeFaite button {

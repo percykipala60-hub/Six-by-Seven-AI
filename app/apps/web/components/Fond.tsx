@@ -2,6 +2,13 @@
 
 import { useEffect, useRef } from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
+import { creerFondParticules } from '@/lib/fond-particules';
+import {
+  estFondPersonnel,
+  FONDS_PERSONNELS_MODIFIES,
+  lireFondPersonnel,
+  type FondPersonnel,
+} from '@/lib/fonds-personnels';
 
 /**
  * Fond animé de Six, choisi dans Réglages > Thème (attribut data-fond de la page) :
@@ -11,21 +18,23 @@ import { mouvementReduit } from '@/lib/accessibilite';
  * - uni : aucun dessin, la couleur du thème seule.
  * Toujours aux couleurs du thème, immobile quand le téléphone demande moins d'animations.
  */
-export type FondId = 'vagues' | 'aurore' | 'points' | 'uni';
-export const FONDS: { id: FondId; label: string }[] = [
+type FondIntegre = 'vagues' | 'aurore' | 'points' | 'particules' | 'uni';
+export type FondId = FondIntegre | FondPersonnel;
+export const FONDS: { id: FondIntegre; label: string }[] = [
   { id: 'vagues', label: 'Vagues' },
-  { id: 'aurore', label: 'Aurore' },
+  { id: 'aurore', label: 'Aurore boréale' },
   { id: 'points', label: 'Points' },
+  { id: 'particules', label: 'Boule de particules' },
   { id: 'uni', label: 'Uni' },
 ];
 export const FOND_DEFAUT: FondId = 'vagues';
 
 export function fondValide(x: string | null | undefined): FondId {
-  return FONDS.some((f) => f.id === x) ? (x as FondId) : FOND_DEFAUT;
+  return FONDS.find((f) => f.id === x)?.id ?? (x && estFondPersonnel(x) ? x : FOND_DEFAUT);
 }
 
-// Au plus une soixantaine d'images par seconde, même sur les écrans plus rapides.
-const IMAGE_MS = 15;
+// Limite la cadence des fonds, même sur les écrans à haute fréquence.
+const IMAGE_MS = 1000 / 45;
 
 /** Couleur d'une variable CSS du thème, en « r, g, b » (le navigateur la calcule, quel que soit son format). */
 function rgb(nom: string): string {
@@ -147,6 +156,38 @@ const aurore: Peintre = (ctx, largeur, hauteur, secondes, t) => {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, largeur, hauteur);
   }
+  // Rideaux ondulés avec une arête lumineuse et un dégradé qui disparaît dans le ciel.
+  for (let i = 0; i < 3; i++) {
+    const ligne: [number, number][] = [];
+    const couleur = i % 2 ? t.rgb2 : t.rgb;
+    const bande = hauteur * (0.16 + 0.1 * i);
+    const phase = secondes * (0.18 + i * 0.035) + i * 1.9;
+    for (let j = 0; j <= 64; j++) {
+      const u = j / 64;
+      const x = u * largeur;
+      const y =
+        bande + hauteur * (0.09 * Math.sin(u * 7 - phase) + 0.04 * Math.sin(u * 15 + phase));
+      ligne.push([x, y]);
+    }
+    const voile = ctx.createLinearGradient(0, bande - hauteur * 0.14, 0, bande + hauteur * 0.29);
+    voile.addColorStop(0, `rgba(${couleur}, 0)`);
+    voile.addColorStop(0.42, `rgba(${couleur}, ${t.clair ? 0.23 : 0.35})`);
+    voile.addColorStop(1, `rgba(${couleur}, 0)`);
+    ctx.beginPath();
+    for (const [x, y] of ligne) ctx.lineTo(x, y);
+    for (let j = ligne.length - 1; j >= 0; j--) {
+      const [x, y] = ligne[j];
+      ctx.lineTo(x, y + hauteur * (0.16 + 0.08 * Math.sin(j * 0.15 + phase) ** 2));
+    }
+    ctx.closePath();
+    ctx.fillStyle = voile;
+    ctx.fill();
+    ctx.beginPath();
+    for (const [x, y] of ligne) ctx.lineTo(x, y);
+    ctx.strokeStyle = `rgba(${couleur}, ${t.clair ? 0.19 : 0.26})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
   ctx.globalCompositeOperation = 'source-over';
 };
 
@@ -175,7 +216,7 @@ const points: Peintre = (ctx, largeur, hauteur, secondes, t) => {
   }
 };
 
-const PEINTRES: Record<Exclude<FondId, 'uni'>, Peintre> = { vagues, aurore, points };
+const PEINTRES = { vagues, aurore, points };
 
 export function Fond() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -194,6 +235,9 @@ export function Fond() {
     let horloge = 0;
     let teinte = lireTeinte();
     let fond = fondValide(root.dataset.fond);
+    const particules = creerFondParticules();
+    let photo: HTMLImageElement | null = null;
+    let urlPhoto: string | null = null;
 
     // Dessiné en pixels d'écran (le fond est doux) : bien moins de travail à chaque image. La toile garde la
     // grande hauteur d'écran, donc la barre d'adresse qui apparaît pendant le défilement ne la redimensionne pas.
@@ -212,7 +256,32 @@ export function Fond() {
       ctx.clearRect(0, 0, largeur, hauteur);
       // Toile masquée (fond uni, panneau rapide) : rien à dessiner.
       if (!largeur || !hauteur) return;
-      if (fond !== 'uni') PEINTRES[fond](ctx, largeur, hauteur, temps / 1000, teinte);
+      if (estFondPersonnel(fond)) {
+        if (!photo) return;
+        const echelle = Math.max(largeur / photo.naturalWidth, hauteur / photo.naturalHeight);
+        const l = photo.naturalWidth * echelle;
+        const h = photo.naturalHeight * echelle;
+        ctx.drawImage(photo, (largeur - l) / 2, (hauteur - h) / 2, l, h);
+        ctx.fillStyle = teinte.clair ? 'rgba(255,255,255,.43)' : 'rgba(0,0,0,.52)';
+        ctx.fillRect(0, 0, largeur, hauteur);
+      } else if (fond === 'particules') {
+        particules.dessiner(ctx, largeur, hauteur, temps / 1000, teinte.rgb, teinte.clair);
+      } else if (fond !== 'uni') PEINTRES[fond](ctx, largeur, hauteur, temps / 1000, teinte);
+    };
+
+    const chargePhoto = () => {
+      const url = estFondPersonnel(fond) ? lireFondPersonnel(fond) : null;
+      if (url === urlPhoto) return;
+      urlPhoto = url;
+      photo = null;
+      if (!url) return;
+      const imagePersonnelle = new Image();
+      imagePersonnelle.onload = () => {
+        if (urlPhoto !== url) return;
+        photo = imagePersonnelle;
+        dessiner(horloge);
+      };
+      imagePersonnelle.src = url;
     };
 
     const boucle = (temps: number) => {
@@ -220,14 +289,20 @@ export function Fond() {
       const ecoule = temps - derniere;
       if (ecoule < IMAGE_MS) return;
       derniere = temps;
-      if (fond === 'uni') return;
       horloge += Math.min(ecoule, 50);
       dessiner(horloge);
     };
 
+    const relancer = () => {
+      cancelAnimationFrame(image);
+      derniere = performance.now();
+      if (!immobile && !document.hidden && fond !== 'uni' && !estFondPersonnel(fond))
+        image = requestAnimationFrame(boucle);
+    };
     redimensionner();
+    chargePhoto();
     dessiner(horloge);
-    if (!immobile) image = requestAnimationFrame(boucle);
+    relancer();
 
     const surRedimension = () => {
       if (redimensionner()) dessiner(horloge);
@@ -236,17 +311,13 @@ export function Fond() {
     const surTheme = () => {
       teinte = lireTeinte();
       fond = fondValide(root.dataset.fond);
+      chargePhoto();
       redimensionner(); // la toile peut redevenir visible (après le fond uni)
       dessiner(horloge);
+      relancer();
     };
     const observateur = new MutationObserver(() => {
-      // Mouvement réduit choisi ou retiré dans les réglages : le fond s'arrête ou repart.
-      const calme = mouvementReduit();
-      if (calme !== immobile) {
-        immobile = calme;
-        cancelAnimationFrame(image);
-        if (!immobile) image = requestAnimationFrame(boucle);
-      }
+      immobile = mouvementReduit();
       surTheme();
     });
     observateur.observe(root, {
@@ -254,13 +325,45 @@ export function Fond() {
       attributeFilter: ['data-theme', 'data-accent', 'data-fond', 'data-mouvement'],
     });
     const modeSysteme = window.matchMedia('(prefers-color-scheme: dark)');
+    const mouvementSysteme = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const surMouvement = () => {
+      immobile = mouvementReduit();
+      relancer();
+    };
+    const surPointeur = (e: PointerEvent) => {
+      if (fond === 'particules' && !immobile)
+        particules.pointer(
+          e.clientX,
+          e.clientY,
+          largeur,
+          hauteur,
+          horloge / 1000,
+          e.type === 'pointerdown',
+        );
+    };
+    const quitter = () => particules.quitter();
     modeSysteme.addEventListener('change', surTheme);
+    mouvementSysteme.addEventListener('change', surMouvement);
+    window.addEventListener(FONDS_PERSONNELS_MODIFIES, surTheme);
+    window.addEventListener('storage', surTheme);
     window.addEventListener('resize', surRedimension);
+    window.addEventListener('pointermove', surPointeur, { passive: true });
+    window.addEventListener('pointerdown', surPointeur, { passive: true });
+    root.addEventListener('pointerleave', quitter);
+    document.addEventListener('visibilitychange', relancer);
     return () => {
+      urlPhoto = null;
       cancelAnimationFrame(image);
       observateur.disconnect();
       modeSysteme.removeEventListener('change', surTheme);
+      mouvementSysteme.removeEventListener('change', surMouvement);
+      window.removeEventListener(FONDS_PERSONNELS_MODIFIES, surTheme);
+      window.removeEventListener('storage', surTheme);
       window.removeEventListener('resize', surRedimension);
+      window.removeEventListener('pointermove', surPointeur);
+      window.removeEventListener('pointerdown', surPointeur);
+      root.removeEventListener('pointerleave', quitter);
+      document.removeEventListener('visibilitychange', relancer);
     };
   }, []);
 

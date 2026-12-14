@@ -5548,7 +5548,7 @@ body {
 
 /* Aperçus des fonds (Réglages > Thème) */
 .modes.fonds {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
 }
 .fond-apercu {
   width: 54px;
@@ -5598,6 +5598,45 @@ body {
 }
 .apercu-uni.fond-apercu {
   background: var(--bg);
+}
+.apercu-particules.fond-apercu {
+  background:
+    radial-gradient(circle, var(--brand) 1px, transparent 1.6px) center / 7px 7px,
+    radial-gradient(circle at center, var(--accent-a), var(--bg) 68%);
+}
+.fonds-personnels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.fond-personnel {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+.fond-personnel .fond-apercu {
+  display: grid;
+  place-items: center;
+  background-position: center;
+  background-size: cover;
+}
+.fond-personnel .mode[aria-pressed='true'] .fond-apercu {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.fond-personnel-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.fond-personnel-actions button {
+  padding: 5px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ---------- Panneau rapide (bulle et clavier Six) ---------- */
