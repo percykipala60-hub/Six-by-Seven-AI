@@ -731,6 +731,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       }`
     : dossier;
   const espace = useEtatEspace(sixtouch);
+  // Cosinus travaille TOUJOURS dans un environnement : un dossier de l'ordinateur ou le Cloud (comme un outil de
+  // code, à la différence du Chat). Une nouvelle discussion reprend le dernier environnement utilisé ; sans
+  // environnement, rien ne part.
+  const dossierRequis = sixtouch;
   // Pièces jointes en attente dans la barre (carrés) : images, vidéos, documents, capture du navigateur.
   const [pieces, setPieces] = useState<Piece[]>([]);
   // Pièces jointes : la barre posée par-dessus le site (app de bureau) les montre en aperçu.
@@ -1346,7 +1350,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     setDernierEchec(undefined);
     setFile([]);
     setPlanEnCours([]);
-    // Une nouvelle discussion ne prend un environnement que si le lien en désigne un.
+    // Environnement : celui de la discussion ; pour une nouvelle, celui demandé, sinon le dernier utilisé.
     const envTrouve = chat
       ? chat.environnement
         ? lireEnvironnement(chat.environnement)
@@ -1357,7 +1361,7 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
         ? lireEnvironnement(envDemande)
         : dossierDemande
           ? environnementDuDossier(dossierDemande)
-          : undefined;
+          : lireEnvironnements()[0];
     setEnv(envTrouve);
     setDossierAncien(envTrouve ? '' : (chat ? chat.dossier : dossierDemande) || '');
     documentActif.current = '';
@@ -1509,10 +1513,10 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
   }
 
   /** Cosinus : l'environnement est choisi (ou changé avant le premier message). */
-  function choisirEnvironnement(e?: Environnement) {
+  function choisirEnvironnement(e: Environnement) {
     setEnv(e);
     setDossierAncien('');
-    if (e) utiliserEnvironnement(e.id);
+    utiliserEnvironnement(e.id);
     setErreur('');
     champ.current?.focus();
   }
@@ -1536,14 +1540,15 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
     if (enregistre && !depuisFile) return;
     // Message parti : une dictée ou une correction encore en route ne réécrira pas la barre.
     if (!depuisFile) oublierDicteeEnAttente();
-    // Téléphone et web : seul un environnement explicitement sélectionné lance une tâche Remote.
+    // Téléphone et web : la tâche part vers l'ordinateur appairé, toujours dans un environnement ; on suit ensuite
+    // sa discussion (Remote).
     const environnementDistant = viaOrdinateurRef.current.env;
-    if (viaOrdinateurRef.current.actif && environnementDistant && !distanteRef.current.actif) {
+    if (viaOrdinateurRef.current.actif && !distanteRef.current.actif) {
       const t = texte.trim();
       const appareil = ordinateurAppaire();
       if (!t) return;
-      if (!appareil) {
-        setErreur('Reconnectez l’ordinateur sélectionné.');
+      if (!appareil || !environnementDistant) {
+        setErreur('Choisissez d’abord un ordinateur et un environnement.');
         return;
       }
       setSaisie('');
@@ -1643,6 +1648,14 @@ export function SevenChatPage({ mode = 'chat' }: { mode?: ModeChat } = {}) {
       setFile((f) => mettreEnFile(f, texte, jointes));
       setSaisie('');
       setPieces([]);
+      return;
+    }
+    if (dossierRequis && !dossier && !enCloud) {
+      setErreur(
+        espace.local
+          ? 'Choisissez d’abord l’environnement de cette discussion (« Choisir un environnement », au-dessus de la barre de saisie).'
+          : 'Choisissez d’abord l’environnement de cette discussion : votre Cloud (connectez-vous à votre compte).',
+      );
       return;
     }
     const ancien = messagesRef.current;

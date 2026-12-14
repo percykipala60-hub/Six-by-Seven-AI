@@ -76,6 +76,44 @@ export function Avatar({ size = 36, ancre = 'bas' }: { size?: number; ancre?: 'h
   );
 }
 
+/**
+ * Téléphone : passage d'un geste entre les trois espaces (Responsive, Chat, Cosinus), en haut de l'écran.
+ * Sur ordinateur, les espaces ont leur propre menu (app Windows) ; sur téléphone, c'est le seul chemin.
+ */
+function ChoixMode({ actif }: { actif: 'six' | 'seven' | 'sixtouch' }) {
+  return (
+    <nav className="choix-mode" aria-label="Espace">
+      <Link
+        href="/responsive"
+        className="choix-mode-btn"
+        aria-current={actif === 'six' ? 'page' : undefined}
+        aria-label="Responsive : trouver quoi répondre à une conversation"
+        title="Responsive"
+      >
+        <Icon name="repondre" size={18} stroke={1.75} />
+      </Link>
+      <Link
+        href="/chat"
+        className="choix-mode-btn"
+        aria-current={actif === 'seven' ? 'page' : undefined}
+        aria-label="Chat avec Six"
+        title="Chat"
+      >
+        <Icon name="discuter" size={18} stroke={1.75} />
+      </Link>
+      <Link
+        href="/cosinus"
+        className="choix-mode-btn"
+        aria-current={actif === 'sixtouch' ? 'page' : undefined}
+        aria-label="Cosinus : Six travaille pour vous (navigateur, fichiers)"
+        title="Cosinus"
+      >
+        <Icon name="sixtouch" size={18} stroke={1.75} />
+      </Link>
+    </nav>
+  );
+}
+
 function PlusMenu({ actif, onLien }: { actif: Page; onLien: () => void }) {
   function fermer(e: React.MouseEvent<HTMLAnchorElement>) {
     e.currentTarget.closest('details')?.removeAttribute('open');
@@ -389,7 +427,15 @@ export function AppBar({
         >
           <Icon name="menu" size={24} stroke={2.2} />
         </button>
-        <span className="appbar-title">{titre ?? 'Six'}</span>
+        {!grand && (page === 'accueil' || page === 'seven-ai' || page === 'sixtouch') ? (
+          <span className="appbar-title">
+            <ChoixMode
+              actif={page === 'accueil' ? 'six' : page === 'sixtouch' ? 'sixtouch' : 'seven'}
+            />
+          </span>
+        ) : (
+          <span className="appbar-title">{titre ?? 'Six'}</span>
+        )}
         {!grand && (
           <>
             {outils}
@@ -511,7 +557,8 @@ export function AppBar({
           {item('/reviso', 'reviso', <Icon name="reviso" />, 'Reviso')}
           {item('/artefacts', 'artefacts', <Icon name="artefacts" />, 'Artéfacts')}
           {grand && item('/plugins', 'plugins', <Icon name="plugins" />, 'Plug-ins')}
-          <PlusMenu actif={page} onLien={apresLien} />
+          {/* Téléphone : « Tâches planifiées » est déjà dans la liste, sans menu « Plus ». */}
+          {grand && <PlusMenu actif={page} onLien={apresLien} />}
           {/* Téléphone : liste courte (Projets, Artéfacts, Cosinus, Tâches planifiées) ; les espaces se choisissent en
               haut de l'écran, les plug-ins dans les paramètres. */}
           {/* Cosinus aussi au téléphone (13/12) : il mène au choix de l'ordinateur, ou à l'association d'un ordinateur

@@ -416,7 +416,7 @@ export function CarteEnvironnements({
   defaut,
 }: {
   actuel?: Environnement;
-  onChoisi: (e?: Environnement) => void;
+  onChoisi: (e: Environnement) => void;
   defaut: string;
 }) {
   const envs = useEnvironnements();
@@ -454,17 +454,12 @@ export function CarteEnvironnements({
               {actuel.nom}
             </span>
           ) : envs.length ? (
-            'Choisir un environnement (facultatif)'
+            'Choisir un environnement'
           ) : (
-            'Créer un environnement (facultatif)'
+            'Créer un environnement'
           )}
           {envs.length > 0 && <Icon name="down" size={12} stroke={2} />}
         </button>
-        {actuel && (
-          <button type="button" onClick={() => onChoisi()}>
-            Sans environnement
-          </button>
-        )}
         {ouvert && (
           // S'ouvre au-dessus du bouton, par-dessus la carte : jamais besoin de faire défiler la page.
           <MenuEnvironnements

@@ -18441,6 +18441,11 @@ html[data-chat-flottant] .jauge-quota-detail {
 .volet[data-devant] {
   z-index: 61;
 }
+/* Menu du téléphone ouvert : la barre du haut (transparente depuis le 14/12) reste derrière lui et son voile, même
+   touchée en dernier (le bouton du menu est dans la barre). */
+:root:has(.drawer.open) .appbar[data-devant] {
+  z-index: 28;
+}
 
 /* ---------- Menu du téléphone, en haut et en bas (12/12). En haut : loupe et croix, deux ronds de verre identiques.
    En bas : la photo de profil à gauche, plus grande et cernée ; « Nouvelle discussion » à droite. Le menu du compte,
