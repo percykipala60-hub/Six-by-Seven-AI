@@ -18544,3 +18544,16 @@ html[data-chat-flottant] .jauge-quota-detail {
 .confirm-lien.confirm-lien-centre {
   align-self: center;
 }
+
+/* Barre du haut retirée : plus de bandeau ni de fond derrière les boutons, pour que le fond animé (aurore,
+   boule de particules…) reste visible partout. Les boutons du menu et du profil restent accessibles. */
+.appbar,
+.screen > .appbar,
+.seven-screen > .appbar,
+.screen.home > .appbar {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border: 0;
+}
