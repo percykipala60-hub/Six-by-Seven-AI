@@ -30,6 +30,8 @@ public sealed partial class MainWindow : Window
     private readonly Ordinateur _ordinateur;
     private readonly Pastille _pastille;
     private ArretUrgence? _arretUrgence;
+    private string? _agentPilote;
+    private bool _pilotageWeb;
     private Pont? _pont;
     private readonly Terminaux _terminaux;
     private Navigateur? _navigateur;
@@ -59,13 +61,20 @@ public sealed partial class MainWindow : Window
 
         // Contrôle de l'ordinateur par Six (Ordinateur.cs) : pastille pendant qu'il pilote, arrêt d'urgence partout.
         _ordinateur = new Ordinateur(Path.Combine(_profils.Dossier, "ordinateur-autorisations.json"), DemanderAccordAsync);
-        _pastille = new Pastille(DispatcherQueue, ArreterOrdinateur);
-        _ordinateur.Activite += etape => DispatcherQueue.TryEnqueue(() =>
+        _pastille = new Pastille(DispatcherQueue, AnnulerPilotage);
+        _pastille.Fin += () =>
+        {
+            _ordinateur.ModeFocus(false);
+            _pilotageWeb = false;
+            _agentPilote = null;
+        };
+        _ordinateur.Activite += etape =>
         {
             if (!_pastille.Affichee) _ordinateur.ModeFocus(true);
             _pastille.Signaler(etape);
-        });
-        _arretUrgence = new ArretUrgence(WinRT.Interop.WindowNative.GetWindowHandle(this), ArreterOrdinateur);
+        };
+        _arretUrgence = new ArretUrgence(WinRT.Interop.WindowNative.GetWindowHandle(this), ArreterOrdinateur, AnnulerPilotage);
+        _pastille.Raccourci = _arretUrgence;
         Closed += (_, _) =>
         {
             _arretUrgence?.Dispose();
@@ -128,6 +137,12 @@ public sealed partial class MainWindow : Window
         c.NavigationCompleted += SurFinNavigation;
         c.NewWindowRequested += SurNouvelleFenetre;
         c.PermissionRequested += SurDemandeAutorisation;
+        c.NotificationReceived += (_, e) =>
+        {
+            if (!e.Notification.IsSilent && Uri.TryCreate(e.SenderOrigin, UriKind.Absolute, out var origine)
+                && Navigation.MemeOrigine(origine, _app))
+                MessageBeep(0x40);
+        };
         c.DocumentTitleChanged += (_, _) => MettreTitre(c.DocumentTitle);
         // Barre du haut (Barre.cs) : précédent / suivant et espace suivent l'historique de la page.
         c.HistoryChanged += (_, _) => RafraichirBarre();
@@ -193,6 +208,8 @@ public sealed partial class MainWindow : Window
                 _ = SuivreThemeAsync();
                 return null;
             case "ordinateur":
+                if (Texte(args, "action") == "arreter") _pastille.Fermer();
+                else if (Texte(args, "action") != "etat") _pilotageWeb = true;
                 return await _ordinateur.PiloterAsync(args);
             case "voix-disponible":
                 return await Voix.DisponibleAsync();
@@ -227,6 +244,11 @@ public sealed partial class MainWindow : Window
                         return MisesAJour.EtatPage();
                 }
             case "navigateur":
+                if (_navigateur != null && Texte(args, "action") == "agent")
+                {
+                    _pilotageWeb = true;
+                    _pastille.Signaler("Agit dans le navigateur");
+                }
                 return _navigateur is null ? false : await _navigateur.PiloterAsync(args);
             default:
                 throw new InvalidOperationException("Commande inconnue de l'app Windows.");
@@ -286,8 +308,27 @@ public sealed partial class MainWindow : Window
     private void ArreterOrdinateur()
     {
         _ordinateur.RappelALOrdre();
+        InterrompreTache();
+    }
+
+    private void AnnulerPilotage()
+    {
+        _ordinateur.AnnulerPilotage();
+        InterrompreTache();
+    }
+
+    private void InterrompreTache()
+    {
+        if (_agentPilote is { } id) Ecrire(new { t = "arreter", id });
+        _agentPilote = null;
+        if (_pilotageWeb && Vue.CoreWebView2 is { } c && Uri.TryCreate(c.Source, UriKind.Absolute, out var u)
+            && Navigation.MemeOrigine(u, _app))
+            _ = c.ExecuteScriptAsync("document.querySelector('button.seven-arreter')?.click()");
+        _pilotageWeb = false;
         _pastille.MontrerArret();
     }
+
+    [DllImport("user32.dll")] private static extern bool MessageBeep(uint type);
 
     /// <summary>
     /// Demande d'accord du contrôle de l'ordinateur, dans la fenêtre de Six : « Refuser » (choisi au clavier par

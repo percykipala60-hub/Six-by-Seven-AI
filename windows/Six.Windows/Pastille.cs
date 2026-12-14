@@ -22,6 +22,9 @@ public sealed class Pastille
     private readonly DispatcherQueueTimer _minuterie;
     private Window? _fenetre;
     private TextBlock? _etape;
+    private TextBlock? _titre;
+    public ArretUrgence? Raccourci { get; set; }
+    public event Action? Fin;
     private Button? _bouton;
     private readonly SolidColorBrush _accent = new(Colors.DodgerBlue);
     /// <summary>Lueur sur les bords de l'écran, affichée avec la pastille (Lueur.cs).</summary>
@@ -49,12 +52,17 @@ public sealed class Pastille
     {
         if (_fenetre == null) Ouvrir();
         _lueur.Montrer();
+        if (_titre != null)
+            _titre.Text = Raccourci?.ActiverEchap() == true
+                ? "Six utilise votre PC · Échap pour arrêter"
+                : "Six utilise votre PC · Cliquez sur Arrêter";
         if (_etape != null) _etape.Text = Libelle(etape);
         if (_bouton != null)
         {
             _bouton.IsEnabled = true;
             _bouton.Content = "Arrêter";
         }
+        _minuterie.Stop();
         _minuterie.Interval = Inactivite;
         _minuterie.Start();
     }
@@ -62,14 +70,17 @@ public sealed class Pastille
     /// <summary>Après un arrêt (bouton ou Ctrl+Alt+Échap) : la pastille le dit, puis se retire.</summary>
     public void MontrerArret()
     {
+        Raccourci?.LibererEchap();
         if (_fenetre == null) Ouvrir();
         _lueur.Cacher();
-        if (_etape != null) _etape.Text = "Arrêté : Six ne touchera plus à l'ordinateur sans votre accord.";
+        if (_titre != null) _titre.Text = "Pilotage interrompu";
+        if (_etape != null) _etape.Text = "Arrêt demandé à Six.";
         if (_bouton != null)
         {
             _bouton.IsEnabled = false;
             _bouton.Content = "Arrêté";
         }
+        _minuterie.Stop();
         _minuterie.Interval = TimeSpan.FromSeconds(4);
         _minuterie.Start();
     }
@@ -78,6 +89,14 @@ public sealed class Pastille
     {
         "observer" or "capture" or "fenetres" => "Regarde l'écran",
         "cliquer" => "Clique",
+        "double_clic" => "Double-clique",
+        "clic_droit" => "Ouvre le menu contextuel",
+        "defiler" => "Fait défiler la fenêtre",
+        "glisser" => "Déplace un élément",
+        "choisir" => "Sélectionne une option",
+        "lire" => "Lit la fenêtre",
+        "chercher" => "Recherche un élément",
+        "attendre_element" => "Attend un élément",
         "remplir" or "taper" => "Écrit",
         "raccourci" => "Raccourci clavier",
         "ouvrir" => "Ouvre une application",
@@ -86,12 +105,13 @@ public sealed class Pastille
         "fermer" => "Ferme une fenêtre",
         "applications" => "Cherche une application",
         _ when action.Length > 0 && char.IsUpper(action[0]) => action,
-        _ => "Ctrl + Alt + Échap pour l'arrêter",
+        _ => "Pilotage en cours",
     };
 
     private void Ouvrir()
     {
         var titre = new TextBlock { Text = "Six utilise votre ordinateur", FontWeight = FontWeights.SemiBold, FontSize = 14 };
+        _titre = titre;
         _etape = new TextBlock { Text = "Ctrl + Alt + Échap pour l'arrêter", FontSize = 12, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
         _bouton = new Button { Content = "Arrêter", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         _bouton.Click += (_, _) =>
@@ -131,13 +151,13 @@ public sealed class Pastille
         f.AppWindow.IsShownInSwitchers = false;
         f.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico"));
         var echelle = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(f)) / 96.0;
-        int largeur = (int)(440 * echelle), hauteur = (int)(64 * echelle);
+        int largeur = (int)(490 * echelle), hauteur = (int)(68 * echelle);
         var zone = DisplayArea.Primary.WorkArea;
         f.AppWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(
             zone.X + (zone.Width - largeur) / 2, zone.Y + (int)(12 * echelle), largeur, hauteur));
         f.Closed += (_, _) =>
         {
-            if (_fenetre == f) _fenetre = null;
+            if (_fenetre == f) { _fenetre = null; Fermer(); }
         };
         _fenetre = f;
         // Affichée sans prendre le focus : Six travaille dans une autre fenêtre.
@@ -146,6 +166,9 @@ public sealed class Pastille
 
     public void Fermer()
     {
+        Raccourci?.LibererEchap();
+        Fin?.Invoke();
+        _titre = null;
         _minuterie.Stop();
         _lueur.Cacher();
         var f = _fenetre;
@@ -166,28 +189,42 @@ public sealed class Pastille
 public sealed class ArretUrgence : IDisposable
 {
     private const int Id = 0x5158;
+    private const int IdEchap = Id + 1;
+    private bool _echap;
+    private readonly bool _ecoute;
     private const uint ModAlt = 0x1, ModControl = 0x2, ModNoRepeat = 0x4000, VkEchap = 0x1B, WmHotkey = 0x0312;
     private readonly IntPtr _fenetre;
     private readonly SousClasse _procedure; // gardée en vie tant que la sous-classe est posée
     private readonly bool _enregistre;
 
-    public ArretUrgence(IntPtr fenetre, Action surArret)
+    public ArretUrgence(IntPtr fenetre, Action surArret, Action annuler)
     {
         _fenetre = fenetre;
         _procedure = (h, msg, w, l, _, _) =>
         {
             if (msg == WmHotkey && w == Id) surArret();
+            if (msg == WmHotkey && w == IdEchap && _echap) annuler();
             return DefSubclassProc(h, msg, w, l);
         };
-        SetWindowSubclass(fenetre, _procedure, Id, IntPtr.Zero);
+        _ecoute = SetWindowSubclass(fenetre, _procedure, Id, IntPtr.Zero);
         // Raccourci déjà pris par une autre application : la pastille et la commande « arreter » restent.
-        _enregistre = RegisterHotKey(fenetre, Id, ModControl | ModAlt | ModNoRepeat, VkEchap);
+        _enregistre = _ecoute && RegisterHotKey(fenetre, Id, ModControl | ModAlt | ModNoRepeat, VkEchap);
     }
 
     public bool Actif => _enregistre;
 
+    public bool ActiverEchap() =>
+        _echap || (_echap = _ecoute && RegisterHotKey(_fenetre, IdEchap, ModNoRepeat, VkEchap));
+
+    public void LibererEchap()
+    {
+        if (_echap) UnregisterHotKey(_fenetre, IdEchap);
+        _echap = false;
+    }
+
     public void Dispose()
     {
+        LibererEchap();
         if (_enregistre) UnregisterHotKey(_fenetre, Id);
         RemoveWindowSubclass(_fenetre, _procedure, Id);
     }

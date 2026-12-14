@@ -433,17 +433,30 @@ public sealed unsafe class Pilote
 
     // ---------- Actions ----------
 
+    private void IndiquerCible(IUIAutomationElement e, long h)
+    {
+        try
+        {
+            var r = e.get_CurrentBoundingRectangle();
+            if (r.right <= r.left || r.bottom <= r.top || !EstDevant(h)) return;
+            Natif.Pointer((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            Thread.Sleep(140);
+        }
+        catch (COMException) { /* Certains contrôles n'exposent pas leur position. */ }
+    }
+
     public JsonObject Cliquer(string id, long handle)
     {
         var e = Repere(id);
-        // Ces actions passent par l'application elle-même : elles marchent même si la fenêtre n'est pas devant.
+        var h = FenetreDeTravail(handle);
+        if (TenterDevant(h)) IndiquerCible(e, h);
+        // Montrer la cible sans ajouter de clic aux actions sémantiques.
         if (Motif<IUIAutomationInvokePattern>(e, UIA_PATTERN_ID.UIA_InvokePatternId) is { } i) { i.Invoke(); return Fait("activé"); }
         if (Motif<IUIAutomationTogglePattern>(e, UIA_PATTERN_ID.UIA_TogglePatternId) is { } t) { t.Toggle(); return Fait("basculé"); }
         if (Motif<IUIAutomationSelectionItemPattern>(e, UIA_PATTERN_ID.UIA_SelectionItemPatternId) is { } s) { s.Select(); return Fait("sélectionné"); }
         if (Motif<IUIAutomationExpandCollapsePattern>(e, UIA_PATTERN_ID.UIA_ExpandCollapsePatternId) is { } x) { x.Expand(); return Fait("déplié"); }
         // Clic de souris : seulement si la fenêtre de travail est réellement devant (sinon on cliquerait ailleurs).
-        var h = FenetreDeTravail(handle);
-        if (!TenterDevant(h))
+        if (!EstDevant(h))
             throw new PiloteException("Cet élément demande un vrai clic, mais la fenêtre n’est pas au premier plan : attends que la personne la libère ou demande-lui.");
         var (cx, cy) = Centre(e);
         Natif.Clic(cx, cy);
@@ -458,6 +471,7 @@ public sealed unsafe class Pilote
         var h = FenetreDeTravail(handle);
         if (TenterDevant(h))
         {
+            IndiquerCible(e, h);
             try { e.SetFocus(); } catch (COMException) { }
             Thread.Sleep(150);
             if (EstDevant(h))

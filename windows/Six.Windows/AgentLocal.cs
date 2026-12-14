@@ -179,7 +179,16 @@ public sealed partial class MainWindow
             case "evenement":
             {
                 var donnees = new JsonObject { ["id"] = (string?)m["id"] ?? "", ["evenement"] = m["evenement"]?.DeepClone() };
-                DispatcherQueue.TryEnqueue(() => _pont?.Envoyer("agent", donnees));
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (_agentPilote != null && _agentPilote == (string?)m["id"]
+                        && (string?)m["evenement"]?["type"] is "fin" or "erreur")
+                    {
+                        _agentPilote = null;
+                        if (!_pilotageWeb) _pastille.Fermer();
+                    }
+                    _pont?.Envoyer("agent", donnees);
+                });
                 break;
             }
             case "terminal":
@@ -223,6 +232,8 @@ public sealed partial class MainWindow
                 case "ordinateur":
                 {
                     using var doc = JsonDocument.Parse(donnees?["args"]?.ToJsonString() ?? "{}");
+                    if (Texte(doc.RootElement, "action") is not ("etat" or "arreter"))
+                        _agentPilote = (string?)donnees?["id"];
                     valeur = await _ordinateur.PiloterAsync(doc.RootElement.Clone());
                     break;
                 }

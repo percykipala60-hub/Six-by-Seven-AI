@@ -105,6 +105,8 @@ internal static unsafe class Natif
 
     public static void Fermer(long h) => PInvoke.PostMessage(Hwnd(h), PInvoke.WM_CLOSE, default, default);
 
+    public static void Pointer(int x, int y) => PInvoke.SetCursorPos(x, y);
+
     public static void Clic(int x, int y)
     {
         PInvoke.SetCursorPos(x, y);

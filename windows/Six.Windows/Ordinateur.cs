@@ -113,12 +113,18 @@ public sealed partial class Ordinateur : IDisposable
     /// <summary>Rappel à l'ordre : tout est retiré, même ce qui était autorisé pour toujours.</summary>
     public void RappelALOrdre()
     {
-        _arrete = true;
-        _accordGlobal = false;
-        _autorisees.Clear();
+        AnnulerPilotage();
         _globalPermanent = false;
         _appsPermanentes.Clear();
         GarderPermanentes();
+    }
+
+    public void AnnulerPilotage()
+    {
+        _arrete = true;
+        _accordGlobal = false;
+        _autorisees.Clear();
+        _aide.Dispose();
         _cao.Oublier();
         ModeFocus(false);
     }
@@ -208,6 +214,7 @@ public sealed partial class Ordinateur : IDisposable
 
     private Task<JsonNode?> Envoyer(string action, int delai = AideOrdinateur.DelaiMs, params (string, JsonNode?)[] champs)
     {
+        if (_arrete) throw new InvalidOperationException("Pilotage interrompu.");
         var c = new JsonObject { ["action"] = action };
         foreach (var (k, v) in champs) c[k] = v;
         return _aide.EnvoyerAsync(c, delai);
