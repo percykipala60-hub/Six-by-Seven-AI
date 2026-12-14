@@ -483,9 +483,6 @@ export function AppBar({
         {/* Navigation et discussions récentes de l'espace ouvert. */}
         <nav aria-label="Navigation principale" className="drawer-nav">
           <PlusMenu actif={page} onLien={apresLien} />
-          {item('/responsive', 'accueil', <Icon name="repondre" />, 'Responsive')}
-          {item('/chat', 'seven-ai', <Icon name="discuter" />, 'Chat')}
-          {item('/cosinus', 'sixtouch', <Icon name="sixtouch" />, 'Cosinus')}
           <button
             type="button"
             className="drawer-item drawer-grand-seulement"
@@ -708,9 +705,6 @@ function Rail({
         </Link>
       )}
       {lien('/plugins', 'plugins', 'plugins', 'Plug-ins')}
-      {lien('/responsive', 'accueil', 'repondre', 'Responsive')}
-      {lien('/chat', 'seven-ai', 'discuter', 'Chat')}
-      {lien('/cosinus', 'sixtouch', 'sixtouch', 'Cosinus')}
       {lien('/projets', 'projets', 'projets', 'Projets')}
       {lien('/reviso', 'reviso', 'reviso', 'Reviso')}
       {lien('/taches', 'taches', 'horloge', 'Tâches planifiées')}
