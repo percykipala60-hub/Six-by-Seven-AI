@@ -23,7 +23,7 @@ export function creerFondAurore() {
       clair: boolean,
     ) {
       // Grille fine sur ordinateur (arêtes nettes), plus large sur téléphone (moins de calcul).
-      const pas = Math.max(l < 650 ? 4 : 3, l / 480, h / 270);
+      const pas = l < 650 ? 4 : 3;
       const w = Math.max(1, Math.ceil(l / pas));
       const hauteur = Math.max(1, Math.ceil(h / pas));
       if (!tampon || !contexte) {
@@ -101,6 +101,7 @@ export function creerFondAurore() {
           }
         }
       }
+      if (!contexte || !tampon || !image) return;
       contexte.putImageData(image, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
