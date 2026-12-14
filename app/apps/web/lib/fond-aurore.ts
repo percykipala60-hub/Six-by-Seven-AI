@@ -97,6 +97,7 @@ export function creerFondAurore() {
           donnees[i + 2] = a[2] + (b[2] - a[2]) * mix;
         }
       }
+      if (!contexte || !tampon || !image) return;
       contexte.putImageData(image, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';

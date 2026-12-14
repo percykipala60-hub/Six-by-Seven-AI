@@ -1,6 +1,6 @@
 // Boule de particules : une sphère très dense, faite de milliers de points, sur un ciel étoilé.
 // Les valeurs sont fixes (pas de hasard) : même dessin d'une ouverture à l'autre.
-const NOMBRE = 2200;
+const NOMBRE = 3400;
 const ANGLE_OR = Math.PI * (3 - Math.sqrt(5));
 const NIVEAUX = 12;
 
@@ -14,7 +14,7 @@ const SPHERE = Array.from({ length: NOMBRE }, (_, i) => {
   const y = 1 - (i / (NOMBRE - 1)) * 2;
   const rayon = Math.sqrt(1 - y * y);
   const angle = ANGLE_OR * i;
-  const epaisseur = 0.5 + 0.5 * Math.cbrt(graine(i, 1));
+  const epaisseur = 0.3 + 0.7 * Math.cbrt(graine(i, 1));
   return {
     x: Math.cos(angle) * rayon * epaisseur,
     y: y * epaisseur,
@@ -48,11 +48,15 @@ function pointsSix() {
   ctx.textBaseline = 'middle';
   ctx.fillText('SIX', 110, 42);
   const pixels = ctx.getImageData(0, 0, 220, 80).data;
-  const points: { x: number; y: number }[] = [];
+  // Chaque pixel de lettre devient trois points à des profondeurs différentes : la lettre a un volume.
+  const points: { x: number; y: number; z: number }[] = [];
   for (let y = 0; y < 80; y += 2)
     for (let x = 0; x < 220; x += 2)
-      if (pixels[(y * 220 + x) * 4 + 3] >= 128)
-        points.push({ x: (x - 110) / 85, y: (y - 40) / 85 });
+      if (pixels[(y * 220 + x) * 4 + 3] >= 128) {
+        const px = (x - 110) / 130;
+        const py = (y - 40) / 130;
+        points.push({ x: px, y: py, z: -0.2 }, { x: px, y: py, z: 0 }, { x: px, y: py, z: 0.2 });
+      }
   return points;
 }
 
@@ -86,7 +90,7 @@ export function creerFondParticules() {
       rgb: string,
       clair: boolean,
     ) {
-      const alphaMax = clair ? 0.5 : 0.8;
+      const alphaMax = clair ? 0.55 : 0.9;
 
       // Ciel étoilé, derrière la boule.
       for (const e of ETOILES) {
@@ -125,19 +129,24 @@ export function creerFondParticules() {
         (_, k) => `rgba(${rgb}, ${((k / NIVEAUX) * alphaMax).toFixed(3)})`,
       );
 
-      const cos = Math.cos(secondes * 0.22);
-      const sin = Math.sin(secondes * 0.22);
+      // La boule tourne ; pendant que le SIX se forme, la rotation revient de face, avec un léger balancement
+      // pour que le volume des lettres reste visible.
+      const angle = secondes * 0.22 * (1 - morphose) + Math.sin(secondes * 0.9) * 0.4 * morphose;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
       for (let i = 0; i < SPHERE.length; i++) {
         const p = SPHERE[i];
-        const profondeur = p.z * cos - p.x * sin;
         const lettre = lettres?.[Math.floor((i * lettres.length) / NOMBRE)];
-        const projection = 1 + profondeur * 0.2 + dispersion * (0.75 + (i % 7) / 7);
-        let x =
-          centre.x +
-          centre.r *
-            ((p.x * cos + p.z * sin) * projection * (1 - morphose) + (lettre?.x ?? 0) * morphose);
-        let y =
-          centre.y + centre.r * (p.y * projection * (1 - morphose) + (lettre?.y ?? 0) * morphose);
+        // Position 3D : sphère ou lettre, puis éclatement léger pendant la transition.
+        const eclat = 1 + dispersion * (0.75 + (i % 7) / 7);
+        const sx = (p.x * (1 - morphose) + (lettre?.x ?? 0) * morphose) * eclat;
+        const sy = (p.y * (1 - morphose) + (lettre?.y ?? 0) * morphose) * eclat;
+        const sz = (p.z * (1 - morphose) + (lettre?.z ?? 0) * morphose) * eclat;
+        // Rotation autour de l'axe vertical, puis projection en perspective légère.
+        const profondeur = sz * cos - sx * sin;
+        const projection = 1 + profondeur * 0.2;
+        let x = centre.x + centre.r * (sx * cos + sz * sin) * projection;
+        let y = centre.y + centre.r * sy * projection;
         if (pointeur) {
           const dx = x - pointeur.x;
           const dy = y - pointeur.y;
