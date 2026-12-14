@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Windows.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
@@ -23,6 +24,14 @@ public sealed class Pastille
     private Window? _fenetre;
     private TextBlock? _etape;
     private TextBlock? _titre;
+    private Border? _touche;
+    private Border? _cadre;
+    private readonly SolidColorBrush _fond = new(Colors.Black);
+    private readonly SolidColorBrush _encre = new(Colors.White);
+    private readonly SolidColorBrush _teinte = new(Colors.Transparent);
+    private readonly SolidColorBrush _bord = new(Colors.Transparent);
+    private readonly SolidColorBrush _surAccent = new(Colors.Black);
+    private ElementTheme _theme = ElementTheme.Dark;
     public ArretUrgence? Raccourci { get; set; }
     public event Action? Fin;
     private Button? _bouton;
@@ -40,11 +49,20 @@ public sealed class Pastille
 
     public bool Affichee => _fenetre != null;
 
-    public void AppliquerAccent(global::Windows.UI.Color accent)
+    public void AppliquerTheme(Color fond, Color encre, Color accent, bool sombre, Color lueur)
     {
-        if (_accent.Color == accent) return;
+        _theme = sombre ? ElementTheme.Dark : ElementTheme.Light;
+        if (_cadre != null) _cadre.RequestedTheme = _theme;
+        _encre.Color = encre;
+        _fond.Color = Color.FromArgb(255, (byte)((fond.R * 15 + accent.R) / 16),
+            (byte)((fond.G * 15 + accent.G) / 16), (byte)((fond.B * 15 + accent.B) / 16));
+        _teinte.Color = Color.FromArgb(36, accent.R, accent.G, accent.B);
+        _bord.Color = Color.FromArgb(110, accent.R, accent.G, accent.B);
+        static double Canal(byte valeur) => valeur <= 10 ? valeur / 3294.6 : Math.Pow((valeur / 255.0 + 0.055) / 1.055, 2.4);
+        var luminance = 0.2126 * Canal(accent.R) + 0.7152 * Canal(accent.G) + 0.0722 * Canal(accent.B);
+        _surAccent.Color = luminance > 0.179 ? Colors.Black : Colors.White;
         _accent.Color = accent;
-        _lueur.AppliquerAccent(accent);
+        _lueur.AppliquerAccent(lueur);
     }
 
     /// <summary>Une action de Six : la pastille s'affiche (ou reste) et repart pour un moment.</summary>
@@ -52,15 +70,13 @@ public sealed class Pastille
     {
         if (_fenetre == null) Ouvrir();
         _lueur.Montrer();
-        if (_titre != null)
-            _titre.Text = Raccourci?.ActiverEchap() == true
-                ? "Six utilise votre PC · Échap pour arrêter"
-                : "Six utilise votre PC · Cliquez sur Arrêter";
+        if (_titre != null) _titre.Text = "Six utilise votre PC";
+        if (_touche != null) _touche.Visibility = Raccourci?.ActiverEchap() == true ? Visibility.Visible : Visibility.Collapsed;
         if (_etape != null) _etape.Text = Libelle(etape);
         if (_bouton != null)
         {
             _bouton.IsEnabled = true;
-            _bouton.Content = "Arrêter";
+            _bouton.Visibility = Visibility.Visible;
         }
         _minuterie.Stop();
         _minuterie.Interval = Inactivite;
@@ -78,7 +94,7 @@ public sealed class Pastille
         if (_bouton != null)
         {
             _bouton.IsEnabled = false;
-            _bouton.Content = "Arrêté";
+            _bouton.Visibility = Visibility.Collapsed;
         }
         _minuterie.Stop();
         _minuterie.Interval = TimeSpan.FromSeconds(4);
@@ -110,51 +126,77 @@ public sealed class Pastille
 
     private void Ouvrir()
     {
-        var titre = new TextBlock { Text = "Six utilise votre ordinateur", FontWeight = FontWeights.SemiBold, FontSize = 14 };
-        _titre = titre;
-        _etape = new TextBlock { Text = "Ctrl + Alt + Échap pour l'arrêter", FontSize = 12, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
-        _bouton = new Button { Content = "Arrêter", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        _bouton.Click += (_, _) =>
-        {
-            if (_bouton != null) _bouton.IsEnabled = false;
-            _arreter();
-        };
-        var point = new Microsoft.UI.Xaml.Shapes.Ellipse
-        {
-            Width = 10,
-            Height = 10,
-            Fill = _accent,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 12, 0),
-        };
-        var textes = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        textes.Children.Add(titre);
+        _titre = new TextBlock { Foreground = _encre, FontWeight = FontWeights.SemiBold, FontSize = 14 };
+        _etape = new TextBlock { Foreground = _encre, FontSize = 12, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
+        var textes = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+        textes.Children.Add(_titre);
         textes.Children.Add(_etape);
-        var grille = new Grid { Padding = new Thickness(16, 8, 10, 8) };
+
+        // Signal d'activité dans la couleur du thème.
+        var signal = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var taille in new[] { 7, 15, 21, 12, 6 })
+            signal.Children.Add(new Border { Width = 2.5, Height = taille, Background = _accent,
+                CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center });
+        var icone = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19),
+            Background = _teinte, Child = signal, VerticalAlignment = VerticalAlignment.Center };
+
+        _touche = new Border
+        {
+            BorderThickness = new Thickness(1), BorderBrush = _surAccent, CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(4, 1, 4, 2), Opacity = 0.9, VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = "Échap", FontSize = 11, Foreground = _surAccent }
+        };
+        var commande = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+        commande.Children.Add(new Border { Width = 9, Height = 9, Background = _surAccent,
+            CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center });
+        commande.Children.Add(new TextBlock { Text = "Arrêter", FontSize = 13, FontWeight = FontWeights.SemiBold,
+            Foreground = _surAccent, VerticalAlignment = VerticalAlignment.Center });
+        commande.Children.Add(_touche);
+        _bouton = new Button
+        {
+            Content = commande, Background = _accent, Foreground = _surAccent, BorderThickness = new Thickness(0),
+            Padding = new Thickness(14, 0, 11, 0), Height = 36, CornerRadius = new CornerRadius(18),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_bouton, "Arrêter le pilotage");
+        _bouton.Resources["ButtonBackgroundPointerOver"] = _accent;
+        _bouton.Resources["ButtonBackgroundPressed"] = _accent;
+        _bouton.PointerEntered += (_, _) => commande.Opacity = 0.75;
+        _bouton.PointerExited += (_, _) => commande.Opacity = 1;
+        _bouton.Click += (_, _) => _arreter();
+
+        var grille = new Grid { ColumnSpacing = 11 };
         grille.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grille.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grille.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(textes, 1);
         Grid.SetColumn(_bouton, 2);
-        grille.Children.Add(point);
+        grille.Children.Add(icone);
         grille.Children.Add(textes);
         grille.Children.Add(_bouton);
-
-        var f = new Window { Title = "Six utilise votre ordinateur", Content = grille, SystemBackdrop = new MicaBackdrop() };
+        _cadre = new Border { RequestedTheme = _theme, Background = _fond, BorderBrush = _bord,
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(30),
+            Padding = new Thickness(10, 0, 11, 0), Child = grille };
+        var racine = new Grid { Background = _fond };
+        racine.Children.Add(_cadre);
+        var f = new Window { Title = "Six utilise votre ordinateur", Content = racine };
         var presentation = OverlappedPresenter.Create();
         presentation.IsAlwaysOnTop = true;
         presentation.IsResizable = false;
         presentation.IsMaximizable = false;
         presentation.IsMinimizable = false;
-        presentation.SetBorderAndTitleBar(true, false);
+        presentation.SetBorderAndTitleBar(false, false);
         f.AppWindow.SetPresenter(presentation);
         f.AppWindow.IsShownInSwitchers = false;
         f.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "six.ico"));
         var echelle = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(f)) / 96.0;
-        int largeur = (int)(490 * echelle), hauteur = (int)(68 * echelle);
+        int largeur = (int)(380 * echelle), hauteur = (int)(60 * echelle);
         var zone = DisplayArea.Primary.WorkArea;
         f.AppWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(
             zone.X + (zone.Width - largeur) / 2, zone.Y + (int)(12 * echelle), largeur, hauteur));
+        var region = CreateRoundRectRgn(0, 0, largeur + 1, hauteur + 1, hauteur, hauteur);
+        if (region != 0 && SetWindowRgn(WinRT.Interop.WindowNative.GetWindowHandle(f), region, true) == 0)
+            DeleteObject(region);
         f.Closed += (_, _) =>
         {
             if (_fenetre == f) { _fenetre = null; Fermer(); }
@@ -169,6 +211,8 @@ public sealed class Pastille
         Raccourci?.LibererEchap();
         Fin?.Invoke();
         _titre = null;
+        _cadre = null;
+        _touche = null;
         _minuterie.Stop();
         _lueur.Cacher();
         var f = _fenetre;
@@ -180,6 +224,9 @@ public sealed class Pastille
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr fenetre);
+    [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int x, int y, int droite, int bas, int largeur, int hauteur);
+    [DllImport("user32.dll")] private static extern int SetWindowRgn(nint fenetre, nint region, bool repeindre);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint region);
 }
 
 /// <summary>

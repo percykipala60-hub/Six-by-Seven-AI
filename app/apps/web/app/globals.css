@@ -5940,11 +5940,7 @@ body {
   padding: 10px calc(12px + env(safe-area-inset-right, 0px))
     calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
   border-top: 0;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--bg) 88%, transparent) 38%
-  );
+  background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -15397,20 +15393,18 @@ html[data-couche-flottante] .seven-fil {
    flouté (le site ou le fond reste deviné derrière). */
 .seven-composer .seven-capsule.carte {
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  background: color-mix(in srgb, var(--panel2) 45%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--panel2) 22%, transparent);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
   box-shadow:
-    0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
-    0 10px 30px rgb(0 0 0 / 0.25);
+    0 0 0 4px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 8px 24px rgb(0 0 0 / 0.12);
 }
 .seven-composer .seven-capsule.carte:focus-within {
   border-color: color-mix(in srgb, var(--ink) 20%, transparent);
   box-shadow:
-    0 0 0 6px color-mix(in srgb, var(--ink) 5%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--ink) 12%, transparent),
-    0 10px 30px rgb(0 0 0 / 0.25);
+    0 0 0 4px color-mix(in srgb, var(--ink) 8%, transparent),
+    0 8px 24px rgb(0 0 0 / 0.12);
 }
 
 /* Téléphone : le panneau « Aide » s'ouvre dans le menu, sous sa ligne (pas de place à côté). */

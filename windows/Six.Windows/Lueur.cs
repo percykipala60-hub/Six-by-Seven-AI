@@ -10,7 +10,8 @@ namespace Six.Windows;
 /// </summary>
 internal sealed class Lueur
 {
-    private static readonly (int Epaisseur, byte Alpha)[] Couches = [(4, 235), (9, 120), (16, 62), (26, 25)];
+    // Les opacités superposées donnent 39 %, 23 %, 11 % puis 4 % du bord vers le centre.
+    private static readonly (int Epaisseur, byte Alpha)[] Couches = [(4, 53), (9, 34), (16, 19), (26, 9)];
     private static uint _couleur = 0x00FE7C4D;
     private static readonly WndProc Procedure = PeindreFond;
     private static bool _classe;
@@ -48,20 +49,27 @@ internal sealed class Lueur
             };
             _classe = RegisterClassEx(ref c) != 0;
         }
-        foreach (var ecran in Microsoft.UI.Windowing.DisplayArea.FindAll())
-            Encadrer(instance, ecran.OuterBounds);
+        // La collection WinRT de DisplayArea.FindAll peut refuser GetEnumerator.
+        var ecrans = new List<Rect>();
+        EnumDisplayMonitors(0, 0, (nint moniteur, nint dc, ref Rect zone, nint donnees) =>
+        {
+            ecrans.Add(zone);
+            return true;
+        }, 0);
+        foreach (var zone in ecrans) Encadrer(instance, zone);
     }
 
-    private void Encadrer(nint instance, global::Windows.Graphics.RectInt32 zone)
+    private void Encadrer(nint instance, Rect zone)
     {
-        int l = zone.Width, h = zone.Height;
+        int l = zone.Right - zone.Left, h = zone.Bottom - zone.Top;
         foreach (var (e, alpha) in Couches)
         {
-            foreach (var (x, y, w, hh) in new[] { (0, 0, l, e), (0, h - e, l, e), (0, 0, e, h), (l - e, 0, e, h) })
+            // Éviter de doubler l'opacité dans les angles.
+            foreach (var (x, y, w, hh) in new[] { (0, 0, l, e), (0, h - e, l, e), (0, e, e, h - 2 * e), (l - e, e, e, h - 2 * e) })
             {
                 var f = CreateWindowEx(
                     0x80000 /* LAYERED */ | 0x20 /* TRANSPARENT */ | 0x8 /* TOPMOST */ | 0x80 /* TOOLWINDOW */ | 0x8000000 /* NOACTIVATE */,
-                    "SixLueur", "", 0x80000000 /* POPUP */, zone.X + x, zone.Y + y, w, hh, 0, 0, instance, 0);
+                    "SixLueur", "", 0x80000000 /* POPUP */, zone.Left + x, zone.Top + y, w, hh, 0, 0, instance, 0);
                 if (f == 0) continue;
                 SetLayeredWindowAttributes(f, 0, alpha, 2 /* LWA_ALPHA */);
                 SetWindowDisplayAffinity(f, 0x11 /* WDA_EXCLUDEFROMCAPTURE */);
@@ -79,6 +87,8 @@ internal sealed class Lueur
     }
 
     private delegate nint WndProc(nint h, uint m, nint w, nint l);
+    private delegate bool VisiterEcran(nint moniteur, nint dc, ref Rect zone, nint donnees);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint filtre, VisiterEcran visite, nint donnees);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }
