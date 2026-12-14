@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { mouvementReduit } from '@/lib/accessibilite';
+import { creerFondAurore } from '@/lib/fond-aurore';
 import { creerFondParticules } from '@/lib/fond-particules';
 import {
   estFondPersonnel,
@@ -13,7 +14,8 @@ import {
 /**
  * Fond animé de Six, choisi dans Réglages > Thème (attribut data-fond de la page) :
  * - vagues : une vague faite de voiles transparents à bord lumineux, en biais, qui tourne lentement ;
- * - aurore : de grandes lueurs douces qui dérivent ;
+ * - aurore : des rideaux de lumière striés, qui ondulent lentement ;
+ * - boule de particules : une sphère dense de points sur un ciel étoilé ;
  * - points : de petits points qui montent lentement ;
  * - uni : aucun dessin, la couleur du thème seule.
  * Toujours aux couleurs du thème, immobile quand le téléphone demande moins d'animations.
@@ -133,64 +135,6 @@ const vagues: Peintre = (ctx, largeur, hauteur, secondes, t) => {
   ctx.restore();
 };
 
-/* ---------- Aurore : trois grandes lueurs qui dérivent lentement ---------- */
-const LUEURS = [
-  { x: 0.2, y: 0.25, r: 0.55, vx: 0.07, vy: 0.05, p: 0, second: false },
-  { x: 0.8, y: 0.35, r: 0.5, vx: 0.05, vy: 0.08, p: 2.1, second: true },
-  { x: 0.5, y: 0.8, r: 0.6, vx: 0.06, vy: 0.04, p: 4.2, second: false },
-];
-
-const aurore: Peintre = (ctx, largeur, hauteur, secondes, t) => {
-  const echelle = Math.max(largeur, hauteur);
-  const force = t.clair ? 0.16 : 0.22;
-  ctx.globalCompositeOperation = t.clair ? 'source-over' : 'lighter';
-  for (const l of LUEURS) {
-    const cx = largeur * (l.x + 0.12 * Math.sin(secondes * l.vx + l.p));
-    const cy = hauteur * (l.y + 0.1 * Math.cos(secondes * l.vy + l.p));
-    const r = echelle * l.r * (0.9 + 0.1 * Math.sin(secondes * 0.11 + l.p));
-    const couleur = l.second ? t.rgb2 : t.rgb;
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, `rgba(${couleur}, ${force})`);
-    g.addColorStop(0.55, `rgba(${couleur}, ${force * 0.35})`);
-    g.addColorStop(1, `rgba(${couleur}, 0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, largeur, hauteur);
-  }
-  // Rideaux ondulés avec une arête lumineuse et un dégradé qui disparaît dans le ciel.
-  for (let i = 0; i < 3; i++) {
-    const ligne: [number, number][] = [];
-    const couleur = i % 2 ? t.rgb2 : t.rgb;
-    const bande = hauteur * (0.16 + 0.1 * i);
-    const phase = secondes * (0.18 + i * 0.035) + i * 1.9;
-    for (let j = 0; j <= 64; j++) {
-      const u = j / 64;
-      const x = u * largeur;
-      const y =
-        bande + hauteur * (0.09 * Math.sin(u * 7 - phase) + 0.04 * Math.sin(u * 15 + phase));
-      ligne.push([x, y]);
-    }
-    const voile = ctx.createLinearGradient(0, bande - hauteur * 0.14, 0, bande + hauteur * 0.29);
-    voile.addColorStop(0, `rgba(${couleur}, 0)`);
-    voile.addColorStop(0.42, `rgba(${couleur}, ${t.clair ? 0.23 : 0.35})`);
-    voile.addColorStop(1, `rgba(${couleur}, 0)`);
-    ctx.beginPath();
-    for (const [x, y] of ligne) ctx.lineTo(x, y);
-    for (let j = ligne.length - 1; j >= 0; j--) {
-      const [x, y] = ligne[j];
-      ctx.lineTo(x, y + hauteur * (0.16 + 0.08 * Math.sin(j * 0.15 + phase) ** 2));
-    }
-    ctx.closePath();
-    ctx.fillStyle = voile;
-    ctx.fill();
-    ctx.beginPath();
-    for (const [x, y] of ligne) ctx.lineTo(x, y);
-    ctx.strokeStyle = `rgba(${couleur}, ${t.clair ? 0.19 : 0.26})`;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  }
-  ctx.globalCompositeOperation = 'source-over';
-};
-
 /* ---------- Points : de petits points qui montent lentement, en oscillant ---------- */
 const NB_POINTS = 46;
 const POINTS = Array.from({ length: NB_POINTS }, (_, i) => {
@@ -216,7 +160,7 @@ const points: Peintre = (ctx, largeur, hauteur, secondes, t) => {
   }
 };
 
-const PEINTRES = { vagues, aurore, points };
+const PEINTRES = { vagues, points };
 
 export function Fond() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -236,6 +180,7 @@ export function Fond() {
     let teinte = lireTeinte();
     let fond = fondValide(root.dataset.fond);
     const particules = creerFondParticules();
+    const aurores = creerFondAurore();
     let photo: HTMLImageElement | null = null;
     let urlPhoto: string | null = null;
 
@@ -266,6 +211,16 @@ export function Fond() {
         ctx.fillRect(0, 0, largeur, hauteur);
       } else if (fond === 'particules') {
         particules.dessiner(ctx, largeur, hauteur, temps / 1000, teinte.rgb, teinte.clair);
+      } else if (fond === 'aurore') {
+        aurores.dessiner(
+          ctx,
+          largeur,
+          hauteur,
+          temps / 1000,
+          teinte.rgb,
+          teinte.rgb2,
+          teinte.clair,
+        );
       } else if (fond !== 'uni') PEINTRES[fond](ctx, largeur, hauteur, temps / 1000, teinte);
     };
 

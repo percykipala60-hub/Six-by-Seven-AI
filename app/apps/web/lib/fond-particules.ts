@@ -1,11 +1,37 @@
-const NOMBRE = 360;
+// Boule de particules : une sphère très dense, faite de milliers de points, sur un ciel étoilé.
+// Les valeurs sont fixes (pas de hasard) : même dessin d'une ouverture à l'autre.
+const NOMBRE = 2200;
 const ANGLE_OR = Math.PI * (3 - Math.sqrt(5));
+const NIVEAUX = 12;
+
+function graine(i: number, sel: number): number {
+  const x = Math.sin(i * 12.9898 + sel * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// Points répartis sur la sphère, avec une épaisseur : plus dense au centre, plus léger au bord.
 const SPHERE = Array.from({ length: NOMBRE }, (_, i) => {
-  const y = (i / (NOMBRE - 1)) * 2 - 1;
+  const y = 1 - (i / (NOMBRE - 1)) * 2;
   const rayon = Math.sqrt(1 - y * y);
   const angle = ANGLE_OR * i;
-  return { x: Math.cos(angle) * rayon, y, z: Math.sin(angle) * rayon };
+  const epaisseur = 0.5 + 0.5 * Math.cbrt(graine(i, 1));
+  return {
+    x: Math.cos(angle) * rayon * epaisseur,
+    y: y * epaisseur,
+    z: Math.sin(angle) * rayon * epaisseur,
+    taille: 0.9 + graine(i, 2) * 0.9,
+  };
 });
+
+// Ciel étoilé : quelques étoiles plus vives, qui scintillent doucement.
+const ETOILES = Array.from({ length: 280 }, (_, i) => ({
+  x: graine(i, 5),
+  y: graine(i, 6),
+  t: graine(i, 7) * Math.PI * 2,
+  v: 0.6 + graine(i, 8) * 1.6,
+  taille: graine(i, 9) < 0.08 ? 1.8 : 1,
+}));
+
 const lisser = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
@@ -35,11 +61,11 @@ export function creerFondParticules() {
   let debut: number | null = null;
   let dedans = false;
   let pointeur: { x: number; y: number } | null = null;
-  const geometrie = (l: number, h: number) => ({
-    x: l * (l < 650 ? 0.5 : 0.73),
-    y: h * 0.48,
-    r: Math.min(l * 0.24, h * 0.22, 205),
-  });
+  // Grande boule, au centre droit sur ordinateur ; en haut de l'écran sur téléphone, pour laisser le texte lisible.
+  const geometrie = (l: number, h: number) =>
+    l >= 650
+      ? { x: l * 0.72, y: h * 0.5, r: Math.min(l * 0.3, h * 0.42, 330) }
+      : { x: l * 0.5, y: h * 0.34, r: Math.min(l * 0.4, h * 0.24, 230) };
   return {
     pointer(x: number, y: number, l: number, h: number, temps: number, appui = false) {
       const centre = geometrie(l, h);
@@ -60,20 +86,52 @@ export function creerFondParticules() {
       rgb: string,
       clair: boolean,
     ) {
+      const alphaMax = clair ? 0.5 : 0.8;
+
+      // Ciel étoilé, derrière la boule.
+      for (const e of ETOILES) {
+        const y = (e.y + ((secondes * e.v * 0.003) % 1)) % 1;
+        const scintille = 0.5 + 0.5 * Math.sin(secondes * e.v * 1.3 + e.t);
+        ctx.fillStyle = `rgba(${rgb}, ${(clair ? 0.25 : 0.6) * (0.3 + 0.7 * scintille)})`;
+        ctx.fillRect(e.x * l, y * h, e.taille, e.taille);
+      }
+
       const centre = geometrie(l, h);
+      // Halo doux qui fait ressortir le cœur dense de la boule.
+      const halo = ctx.createRadialGradient(
+        centre.x,
+        centre.y,
+        0,
+        centre.x,
+        centre.y,
+        centre.r * 1.3,
+      );
+      halo.addColorStop(0, `rgba(${rgb}, ${clair ? 0.1 : 0.16})`);
+      halo.addColorStop(0.6, `rgba(${rgb}, ${clair ? 0.04 : 0.06})`);
+      halo.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, l, h);
+
       const t = debut === null ? 0 : secondes - debut;
       const morphose =
         debut === null ? 0 : lisser((t - 0.28) / 0.8) * (1 - lisser((t - 2.3) / 0.9));
       const dispersion = debut === null ? 0 : Math.sin(Math.PI * lisser(t / 0.95)) * 0.33;
       if (t >= 3.2) debut = null;
       if (morphose > 0) lettres ??= pointsSix();
-      const cos = Math.cos(secondes * 0.32);
-      const sin = Math.sin(secondes * 0.32);
+
+      // Niveaux de transparence précalculés : pas de chaîne créée à chaque point.
+      const seaux = Array.from(
+        { length: NIVEAUX + 1 },
+        (_, k) => `rgba(${rgb}, ${((k / NIVEAUX) * alphaMax).toFixed(3)})`,
+      );
+
+      const cos = Math.cos(secondes * 0.22);
+      const sin = Math.sin(secondes * 0.22);
       for (let i = 0; i < SPHERE.length; i++) {
         const p = SPHERE[i];
         const profondeur = p.z * cos - p.x * sin;
         const lettre = lettres?.[Math.floor((i * lettres.length) / NOMBRE)];
-        const projection = 1 + profondeur * 0.17 + dispersion * (0.75 + (i % 7) / 7);
+        const projection = 1 + profondeur * 0.2 + dispersion * (0.75 + (i % 7) / 7);
         let x =
           centre.x +
           centre.r *
@@ -90,11 +148,11 @@ export function creerFondParticules() {
             y += (dy / distance) * effet;
           }
         }
-        const alpha = (clair ? 0.58 : 0.75) * (0.46 + (profondeur + 1) * 0.24 + morphose * 0.25);
-        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(x, y, 1 + (profondeur + 1) * 0.65, 0, Math.PI * 2);
-        ctx.fill();
+        // Les points du devant brillent plus que ceux du fond.
+        const alpha = alphaMax * (0.2 + 0.8 * ((profondeur + 1) / 2)) + morphose * 0.2;
+        const k = Math.max(0, Math.min(NIVEAUX, Math.round((alpha / alphaMax) * NIVEAUX)));
+        ctx.fillStyle = seaux[k];
+        ctx.fillRect(x, y, p.taille, p.taille);
       }
     },
   };
