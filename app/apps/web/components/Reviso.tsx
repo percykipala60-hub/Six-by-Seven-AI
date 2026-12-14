@@ -214,6 +214,7 @@ export function Reviso() {
   const [pret, setPret] = useState(false);
   const [sync, setSync] = useState<EtatSync>('local');
   const [creation, setCreation] = useState<Onglet | null>(null);
+  const [confirmation, demanderConfirmation] = useConfirmer();
 
   useEffect(() => {
     const lire = () => setCarnets(lireCarnetsLocaux());
@@ -238,6 +239,19 @@ export function Reviso() {
 
   const carnet = idOuvert ? carnets.find((c) => c.id === idOuvert) : undefined;
 
+  function confirmerSuppression(c: Carnet) {
+    demanderConfirmation({
+      titre: 'Supprimer ce carnet ?',
+      texte: `« ${c.titre} », ses cours et ses exercices seront supprimés.`,
+      action: 'Supprimer',
+      danger: true,
+      onConfirmer: () => {
+        supprimerCarnet(c.id);
+        if (idOuvert === c.id) ouvrir(null);
+      },
+    });
+  }
+
   const choisirOutil = (id: Onglet | 'nouveau') => {
     // Un outil choisi depuis l'accueil s'ouvre sur le dernier carnet qui a un cours ; sinon, on crée un carnet.
     const recent = carnets.find((c) => c.sources.length);
@@ -248,6 +262,7 @@ export function Reviso() {
   return (
     <>
       <AppBar page="reviso" titre={carnet ? carnet.titre : 'Reviso'} />
+      {confirmation}
       <main className={styles.page}>
         {carnet ? (
           <VueCarnet
@@ -258,6 +273,7 @@ export function Reviso() {
             }
             onOnglet={(o) => ouvrir(carnet.id, o)}
             onRetour={() => ouvrir(null)}
+            onSupprimer={() => confirmerSuppression(carnet)}
           />
         ) : (
           <>
@@ -311,7 +327,7 @@ export function Reviso() {
               ) : (
                 <ul className={styles.carnets}>
                   {carnets.map((c) => (
-                    <li key={c.id}>
+                    <li key={c.id} className={styles.carnetLigne}>
                       <button
                         type="button"
                         className={styles.carnetCarte}
@@ -340,6 +356,15 @@ export function Reviso() {
                           </span>
                         </span>
                         <span className={styles.carnetDate}>{dateCourte(c.maj)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.boutonIcone}
+                        aria-label={`Supprimer le carnet « ${c.titre} »`}
+                        title="Supprimer ce carnet"
+                        onClick={() => confirmerSuppression(c)}
+                      >
+                        <Icon name="trash" size={18} />
                       </button>
                     </li>
                   ))}
@@ -461,13 +486,14 @@ function VueCarnet({
   onglet,
   onOnglet,
   onRetour,
+  onSupprimer,
 }: {
   carnet: Carnet;
   onglet: Onglet;
   onOnglet: (o: Onglet) => void;
   onRetour: () => void;
+  onSupprimer: () => void;
 }) {
-  const [confirmation, demanderConfirmation] = useConfirmer();
   const [occupe, setOccupe] = useState<Outil | null>(null);
   const [erreur, setErreur] = useState('');
   const maj = (c: Carnet) => {
@@ -541,18 +567,7 @@ function VueCarnet({
           className={styles.boutonIcone}
           aria-label="Supprimer ce carnet"
           title="Supprimer ce carnet"
-          onClick={() =>
-            demanderConfirmation({
-              titre: 'Supprimer ce carnet ?',
-              texte: `« ${carnet.titre} », ses cours, ses fiches, ses flashcards et son quiz seront supprimés.`,
-              action: 'Supprimer',
-              danger: true,
-              onConfirmer: () => {
-                supprimerCarnet(carnet.id);
-                onRetour();
-              },
-            })
-          }
+          onClick={onSupprimer}
         >
           <Icon name="trash" size={18} />
         </button>
@@ -613,7 +628,6 @@ function VueCarnet({
           onMaj={maj}
         />
       )}
-      {confirmation}
     </div>
   );
 }

@@ -140,6 +140,15 @@
   display: grid;
   gap: 10px;
 }
+.carnetLigne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.carnetLigne > .carnetCarte {
+  flex: 1;
+  min-width: 0;
+}
 .carnetCarte {
   display: flex;
   align-items: center;

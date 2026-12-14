@@ -109,6 +109,7 @@ export function sauverCarnet(c: Carnet): string | null {
 
 export function supprimerCarnet(id: string) {
   clearTimeout(envois.get(id));
+  envois.delete(id);
   ecrire(lireCarnetsLocaux().filter((c) => c.id !== id));
   const effaces = lireEffaces();
   effaces.add(id);
@@ -143,7 +144,11 @@ export async function synchroniserCarnets(): Promise<EtatSync> {
         .delete()
         .eq('user_id', k.id)
         .in('id', [...effaces]);
-      if (!error) ecrireEffaces(new Set());
+      if (!error) {
+        const restants = lireEffaces();
+        for (const id of effaces) restants.delete(id);
+        ecrireEffaces(restants);
+      }
     }
     const { data, error } = await k.sb
       .from(TABLE)
