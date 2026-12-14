@@ -45,14 +45,17 @@ public sealed partial class Fichiers(nint fenetre, EspaceLocal espace)
     }
 
     /// <summary>
-    /// Bouton VS Code de la barre (comme six:ouvrir-vscode de main.cjs) : la personne choisit le dossier, qui s'ouvre
-    /// dans Visual Studio Code. « ouvert », « annule » ou « indisponible » (VS Code absent, dossier réseau).
+    /// Ouvre le dossier local déjà autorisé de la discussion dans VS Code. Sans dossier utilisable, ouvre le
+    /// sélecteur Windows. Renvoie « ouvert », « annule » ou « indisponible ».
     /// Le dossier n'est pas ajouté à l'espace de travail de Six.
     /// </summary>
-    public async Task<string> OuvrirVSCodeAsync()
+    public async Task<string> OuvrirVSCodeAsync(string? dossierDiscussion)
     {
         try
         {
+            if (Absolu(dossierDiscussion) is { } chemin && !chemin.StartsWith(@"\\", StringComparison.Ordinal)
+                && espace.EstAutorise(chemin) && Directory.Exists(chemin))
+                return await LancerVSCodeAsync(chemin);
             var selecteur = new FolderPicker
             {
                 SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
@@ -64,16 +67,18 @@ public sealed partial class Fichiers(nint fenetre, EspaceLocal espace)
             if (dossier is null) return "annule";
             if (Absolu(dossier.Path) is not { } c || c.StartsWith(@"\\", StringComparison.Ordinal))
                 return "indisponible";
-            var ok = await Launcher.LaunchUriAsync(
-                LienVSCode(c, dossier: true),
-                new LauncherOptions { TreatAsUntrusted = false });
-            return ok ? "ouvert" : "indisponible";
+            return await LancerVSCodeAsync(c);
         }
         catch
         {
             return "indisponible";
         }
     }
+
+    private static async Task<string> LancerVSCodeAsync(string dossier) =>
+        await Launcher.LaunchUriAsync(
+            LienVSCode(dossier, dossier: true),
+            new LauncherOptions { TreatAsUntrusted = false }) ? "ouvert" : "indisponible";
 
     // Encode chaque segment pour que #, %, ? et les accents restent dans le chemin envoyé à VS Code.
     private static Uri LienVSCode(string chemin, bool dossier)

@@ -554,6 +554,7 @@ public sealed partial class Ordinateur : IDisposable
             {
                 var choix = TrouverApplication(await ApplicationsAsync(), S(c["app"]));
                 await ExigerApplicationAsync(choix.Nom, "");
+                Activite?.Invoke($"Ouvre {choix.Nom}");
                 var r = await Envoyer("ouvrir", 30_000, ("appid", choix.Id)) as JsonObject ?? new JsonObject();
                 // Une fenêtre de Six lui-même (pastille, demande d'accord) n'est jamais la fenêtre de travail.
                 if (r["fenetre"] is { } fen && !EstSixLuiMeme(S(r["chemin"])))

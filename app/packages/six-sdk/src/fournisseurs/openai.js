@@ -44,10 +44,18 @@ export function fournisseurOpenAI(o = {}) {
         try {
           d = JSON.parse(texte);
         } catch {
-          throw new ErreurFournisseur(r.status || 502, texte.slice(0, 300) || 'Réponse illisible.');
+          throw new ErreurFournisseur(
+            r.ok ? 502 : r.status,
+            texte.slice(0, 300) || 'Réponse illisible.',
+            r.headers.get('retry-after'),
+          );
         }
         if (!r.ok || d.error)
-          throw new ErreurFournisseur(r.status, d.error?.message || `Erreur ${r.status}`);
+          throw new ErreurFournisseur(
+            r.status,
+            d.error?.message || `Erreur ${r.status}`,
+            r.headers.get('retry-after'),
+          );
         return depuisOpenAI(d, modele);
       }, signal);
     },

@@ -59,6 +59,7 @@ const MATIERES = [
   'Éducation civique',
   'Philosophie',
   'Informatique',
+  'Ingénierie',
   'Économie',
   'Droit',
   'Médecine',

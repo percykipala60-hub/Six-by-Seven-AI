@@ -109,6 +109,14 @@ export function query({ prompt, options = {} }) {
     const ancienne = o.resume ? await lireSession(dossierSessions, o.resume) : null;
     const sessionId = ancienne?.id || o.sessionId || randomUUID();
     const messages = ancienne?.messages ?? [];
+    // Les anciennes sessions peuvent contenir des images au format MCP. La conversion se fait à
+    // la reprise, puisque les nouveaux résultats d'outils sont déjà normalisés.
+    for (const m of messages) {
+      if (m.role !== 'user' || !Array.isArray(m.content)) continue;
+      for (const b of m.content) {
+        if (b?.type === 'tool_result' && Array.isArray(b.content)) b.content = versBlocs(b.content);
+      }
+    }
     const fournisseur = choisirFournisseur(o);
     const modele = o.model || fournisseur.modeleParDefaut || 'claude-sonnet-5-5';
     const corps = [...outilsRetenus(o), ...outilsDesServeurs(o.mcpServers)];
@@ -250,13 +258,6 @@ export function query({ prompt, options = {} }) {
           : 0;
         // Allègement des vieux résultats : seulement pour les cerveaux à petit contexte (format OpenAI). Claude a
         // 1 M de jetons et vérifie que l'historique n'est pas réécrit (réflexion conservée) : on n'y touche pas.
-        // Images d'outils encore à la forme MCP (sessions enregistrées avant la conversion) : réparées sur place,
-        // sinon chaque nouvel essai est refusé par l'API (« image.source: Field required »).
-        for (const m of messages)
-          if (m.role === 'user' && Array.isArray(m.content))
-            for (const b of m.content)
-              if (b?.type === 'tool_result' && Array.isArray(b.content))
-                b.content = versBlocs(b.content);
         const envoyes =
           fournisseur.format !== 'anthropic' && contexte > (Number(o.contexteMax) || 150_000)
             ? alleger(messages)
@@ -373,7 +374,7 @@ export function query({ prompt, options = {} }) {
           resultats.push({
             type: 'tool_result',
             tool_use_id: a.id,
-            content: typeof r2.contenu === 'string' ? r2.contenu : r2.contenu,
+            content: Array.isArray(r2.contenu) ? versBlocs(r2.contenu) : r2.contenu,
             ...(r2.erreur ? { is_error: true } : {}),
           });
         }

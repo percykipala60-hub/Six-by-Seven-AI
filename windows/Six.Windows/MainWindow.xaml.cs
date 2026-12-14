@@ -139,7 +139,8 @@ public sealed partial class MainWindow : Window
             CoreWebView2WebResourceRequestSourceKinds.All);
         c.WebResourceRequested += SurRequeteEspace;
         // Interface de Six embarquée dans l'app (Interface.cs) : servie depuis le .exe, l'API reste en ligne.
-        _interface = new Interface(_app, await InterfaceMaj.ChoisirAsync(_app));
+        _selectionInterface = await InterfaceMaj.ChoisirAsync(_app);
+        _interface = new Interface(_app, _selectionInterface.Dossier);
         if (_interface.Disponible)
         {
             c.AddWebResourceRequestedFilter(
@@ -204,7 +205,7 @@ public sealed partial class MainWindow : Window
             case "choisir-dossier":
                 return await _fichiers.ChoisirDossierAsync();
             case "ouvrir-vscode":
-                return await _fichiers.OuvrirVSCodeAsync();
+                return await _fichiers.OuvrirVSCodeAsync(Texte(args, "dossier"));
             case "ouvrir-element":
                 return await Fichiers.OuvrirElementAsync(Texte(args, "chemin"), Texte(args, "avec"));
             case "agent":
@@ -304,6 +305,7 @@ public sealed partial class MainWindow : Window
         await _uneQuestion.WaitAsync();
         try
         {
+            if (_pastille.Affichee) _pastille.Signaler("Attend votre accord");
             RamenerDevant();
             if (await AccordDansConversationAsync(d) is { } reponse) return reponse;
             var choix = "non";

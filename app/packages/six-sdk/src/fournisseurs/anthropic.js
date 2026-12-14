@@ -63,7 +63,11 @@ export function fournisseurAnthropic(o = {}) {
           } catch {
             /* texte brut */
           }
-          throw new ErreurFournisseur(r.status, message || `Erreur ${r.status}`);
+          throw new ErreurFournisseur(
+            r.status,
+            message || `Erreur ${r.status}`,
+            r.headers.get('retry-after'),
+          );
         }
         return lireFlux(r, modele);
       }, signal);

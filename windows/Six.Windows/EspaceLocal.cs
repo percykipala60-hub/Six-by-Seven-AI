@@ -105,7 +105,7 @@ public sealed partial class EspaceLocal
         }
     }
 
-    private bool EstAutorise(string dossier)
+    internal bool EstAutorise(string dossier)
     {
         lock (_verrou) return _autorises.Contains(Cle(dossier));
     }

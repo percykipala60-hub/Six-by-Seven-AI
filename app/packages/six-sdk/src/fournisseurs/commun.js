@@ -1,8 +1,16 @@
+import { setTimeout as attendre } from 'node:timers/promises';
+
 /** Erreur d'un fournisseur, avec son statut HTTP (pour savoir s'il faut réessayer). */
 export class ErreurFournisseur extends Error {
-  constructor(statut, message) {
+  constructor(statut, message, retryAfter) {
     super(message);
     this.statut = statut;
+    if (retryAfter?.trim()) {
+      const secondes = Number(retryAfter);
+      this.attenteMs = Number.isFinite(secondes)
+        ? secondes * 1000
+        : Date.parse(retryAfter) - Date.now();
+    }
   }
 }
 
@@ -21,9 +29,9 @@ export async function avecReessais(f, signal, essais = 4) {
       const passagere =
         e instanceof ErreurFournisseur ? REESSAYABLES.has(e.statut) : e?.name === 'TypeError';
       if (!passagere || i === essais - 1) throw e;
-      await new Promise((r) =>
-        setTimeout(r, Math.min(20_000, 1000 * 2 ** i + Math.random() * 500)),
-      );
+      const recul = 1000 * 2 ** i + Math.random() * 500;
+      const delai = Math.min(20_000, Math.max(recul, e.attenteMs || 0));
+      await attendre(delai, undefined, { signal });
     }
   }
   throw derniere;

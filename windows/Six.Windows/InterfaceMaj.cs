@@ -25,21 +25,31 @@ public static class InterfaceMaj
 
     private static string Embarquee => Path.Combine(AppContext.BaseDirectory, "interface");
 
-    /// <summary>Dossier d'interface à servir pour ce lancement, ou null (tout vient du site).</summary>
-    public static async Task<string?> ChoisirAsync(Uri app)
+    public sealed record Selection(string? Dossier, string? Version, string Source)
     {
-        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SIX_URL"))) return null;
+        public bool DisponibleAuRedemarrage => Dossier is null && Version is not null
+            && File.Exists(Path.Combine(Telechargees, Version, "version-interface.json"));
+    }
+
+    public static async Task<Selection> ChoisirAsync(Uri app)
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SIX_URL")))
+            return new(null, null, "Serveur de développement");
         var locales = Locales();
         var enLigne = await VersionEnLigneAsync(app);
-        if (enLigne is null) return locales.FirstOrDefault().Dossier; // hors ligne : la plus récente
+        if (enLigne is null)
+        {
+            var locale = locales.FirstOrDefault();
+            return new(locale.Dossier, locale.Commit, locale.Dossier is null ? "Site web" : "Copie locale");
+        }
         var meme = locales.FirstOrDefault(l => l.Commit == enLigne);
         if (meme.Dossier is not null)
         {
             Nettoyer(enLigne);
-            return meme.Dossier;
+            return new(meme.Dossier, meme.Commit, "Copie locale");
         }
         _ = TelechargerAsync(enLigne); // pour le prochain lancement
-        return null;
+        return new(null, enLigne, "Site web");
     }
 
     private static async Task<string?> VersionEnLigneAsync(Uri app)

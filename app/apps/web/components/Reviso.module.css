@@ -84,9 +84,9 @@
 }
 .vignette {
   display: block;
-  width: 88px;
-  height: 88px;
-  border-radius: 22px;
+  width: 60px;
+  height: 60px;
+  border-radius: 15px;
   overflow: hidden;
   margin-bottom: 8px;
   transition:
@@ -841,8 +841,8 @@
     justify-content: start;
   }
   .vignette {
-    width: 72px;
-    height: 72px;
-    border-radius: 18px;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
   }
 }

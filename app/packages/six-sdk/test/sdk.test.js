@@ -9,6 +9,21 @@ import { versOpenAI, depuisOpenAI } from '../src/fournisseurs/openai.js';
 import { globVersRegex } from '../src/outils/fichiers.js';
 import { alleger } from '../src/query.js';
 import { versBlocs } from '../src/outils-perso.js';
+import { avecReessais, ErreurFournisseur } from '../src/fournisseurs/commun.js';
+
+test('annuler une attente fournisseur évite tout nouvel appel', async () => {
+  const controle = new AbortController();
+  let appels = 0;
+  const resultat = avecReessais(async () => {
+    appels++;
+    throw new ErreurFournisseur(429, 'Débit limité', '12');
+  }, controle.signal);
+  await Promise.resolve();
+  controle.abort();
+  await assert.rejects(resultat, { name: 'AbortError' });
+  assert.equal(appels, 1);
+  assert.equal(new ErreurFournisseur(429, 'Débit limité', '12').attenteMs, 12_000);
+});
 
 /** Cerveau simulé : rejoue une suite de réponses et garde ce qu'il a reçu. */
 function cerveau(reponses) {

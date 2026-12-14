@@ -32,6 +32,7 @@ public sealed partial class MainWindow
 
     /// <summary>Ce que la page a signalé (fusionné, comme etatApp dans main.cjs).</summary>
     private readonly Dictionary<string, JsonElement> _etatPage = new();
+    private InterfaceMaj.Selection? _selectionInterface;
 
     private void PreparerBarre()
     {
@@ -197,6 +198,20 @@ public sealed partial class MainWindow
             element.Click += Espace_Click;
             MenuEspaces.Items.Add(element);
         }
+        MenuEspaces.Items.Add(new MenuFlyoutSeparator());
+        var versionApp = MisesAJour.VersionInstallee
+            ?? typeof(MainWindow).Assembly.GetName().Version?.ToString()
+            ?? "inconnue";
+        MenuEspaces.Items.Add(new MenuFlyoutItem { Text = $"Six pour Windows · {versionApp}", IsEnabled = false });
+        if (_selectionInterface is { } selection)
+        {
+            var version = selection.Version is { Length: >= 7 } commit ? $" · {commit[..7]}" : "";
+            MenuEspaces.Items.Add(new MenuFlyoutItem { Text = $"Interface · {selection.Source}{version}", IsEnabled = false });
+            if (selection.DisponibleAuRedemarrage)
+                MenuEspaces.Items.Add(new MenuFlyoutItem { Text = "Copie locale prête pour le prochain lancement", IsEnabled = false });
+        }
+        if (MisesAJour.Etat == "telechargee")
+            MenuEspaces.Items.Add(new MenuFlyoutItem { Text = "Mise à jour Windows prête · redémarrage requis", IsEnabled = false });
     }
 
     private void Reglages_Click(object sender, RoutedEventArgs e)

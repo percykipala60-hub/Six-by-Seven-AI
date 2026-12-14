@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "app/apps/bureau/**"
+      - "app/packages/six-sdk/**"
       - ".github/workflows/bureau-code.yml"
   workflow_dispatch:
 

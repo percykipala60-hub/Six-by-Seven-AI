@@ -218,8 +218,8 @@ public sealed class Pont
                   surEtat: (rappel) => ecouter('navigateur-etat', rappel),
                 }),
                 /** Dossier de la discussion ouvert dans Visual Studio Code (bouton VS Code de la barre). */
-                ouvrirVSCode: () =>
-                  appeler('ouvrir-vscode').then(
+                ouvrirVSCode: (dossier) =>
+                  appeler('ouvrir-vscode', { dossier: typeof dossier === 'string' ? dossier : '' }).then(
                     (r) => (r === 'ouvert' || r === 'annule' ? r : 'indisponible'),
                     () => 'indisponible',
                   ),
