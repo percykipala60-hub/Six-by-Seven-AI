@@ -8,6 +8,17 @@ const RIDEAUX = [
 ];
 
 export function creerFondAurore() {
+  // Profils de lumière indépendants du temps, échantillonnés une seule fois.
+  const n = 4096;
+  const corps = new Float32Array(n + 1);
+  const bord = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) {
+    const d = i / n;
+    corps[i] = (1 - d) ** 1.7 * (0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, d * 3))) * 0.85;
+    bord[i] = Math.exp(-(((d * 0.34) / 0.022) ** 2)) * 0.42;
+  }
+  let intensites = new Float32Array(0);
+  let teintes = new Float32Array(0);
   let tampon: HTMLCanvasElement | null = null;
   let contexte: CanvasRenderingContext2D | null = null;
   let image: ImageData | null = null;
@@ -23,7 +34,7 @@ export function creerFondAurore() {
       clair: boolean,
     ) {
       // Grille fine sur ordinateur (arêtes nettes), plus large sur téléphone (moins de calcul).
-      const pas = Math.max(l < 650 ? 4 : 3, l / 480, h / 270);
+      const pas = Math.max(l < 650 ? 4 : 3, l / 360, h / 203);
       const w = Math.max(1, Math.ceil(l / pas));
       const hauteur = Math.max(1, Math.ceil(h / pas));
       if (!tampon || !contexte) {
@@ -35,70 +46,55 @@ export function creerFondAurore() {
         tampon.width = w;
         tampon.height = hauteur;
         image = contexte.createImageData(w, hauteur);
+        intensites = new Float32Array(hauteur);
+        teintes = new Float32Array(hauteur);
       }
       const a = rgb.split(', ').map(Number);
       const b = rgb2.split(', ').map(Number);
       const force = clair ? 0.45 : 0.75;
       const donnees = image.data;
 
-      for (let y = 0; y < hauteur; y++) {
-        const v = y / hauteur;
-        for (let x = 0; x < w; x++) {
-          const u = x / w;
-          let intensite = 0;
-          let r = 0;
-          let g = 0;
-          let bl = 0;
-          for (const c of RIDEAUX) {
-            // Arête basse du rideau : elle ondule dans le temps et d'un bout à l'autre de l'écran.
-            const bas =
-              c.y +
-              c.amp * Math.sin(u * Math.PI * 2 * c.freq + c.decalage + secondes * c.vitesse) +
-              0.03 * Math.sin(u * 23 - secondes * c.vitesse * 2 + c.decalage);
-            const dist = bas - v; // > 0 au-dessus de l'arête
-            const epaisseur =
-              c.hauteur * (0.75 + 0.25 * Math.sin(u * 3.1 + c.decalage * 2 + secondes * 0.05));
-            if (dist < -0.02 || dist > epaisseur) continue;
-            // Fondu doux sous l'arête : pas de coupure nette, donc pas de crénelage.
+      // Calculer chaque courbe une fois par colonne et parcourir seulement sa partie visible.
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        intensites.fill(0);
+        teintes.fill(0);
+        for (const c of RIDEAUX) {
+          const t = secondes * c.vitesse;
+          const bas =
+            c.y +
+            c.amp * Math.sin(u * Math.PI * 2 * c.freq + c.decalage + t) +
+            0.03 * Math.sin(u * 23 - t * 2 + c.decalage);
+          const epaisseur =
+            c.hauteur * (0.75 + 0.25 * Math.sin(u * 3.1 + c.decalage * 2 + secondes * 0.05));
+          const large = u * Math.PI * 2 * (22 + c.freq * 6) + c.decalage;
+          const fin = u * Math.PI * 2 * (90 + c.freq * 20) - t * 4;
+          const debut = Math.max(0, Math.ceil((bas - epaisseur) * hauteur));
+          const finY = Math.min(hauteur - 1, Math.floor((bas + 0.02) * hauteur));
+          for (let y = debut; y <= finY; y++) {
+            const v = y / hauteur;
+            const dist = bas - v;
+            const d = Math.min(1, Math.max(0, dist / epaisseur));
             const fondu = Math.min(1, Math.max(0, (dist + 0.02) / 0.03));
-            const d = Math.max(0, dist) / epaisseur; // 0 à l'arête, 1 au sommet du voile
-            // Corps du voile : plus lumineux vers le bas, qui s'éteint vers le haut.
-            const corps =
-              Math.pow(1 - d, 1.7) * (0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, d * 3)));
-            // Arête vive, fine et lumineuse.
-            const bord = Math.exp(-((dist / 0.022) ** 2)) * 0.7;
-            // Stries verticales : des rayons larges et fondus, puis un grain fin qui fait la texture.
+            const lumiere =
+              corps[Math.round(d * n)] + bord[Math.round((Math.abs(dist) * n) / 0.34)];
             const rayons =
-              0.6 +
-              0.3 *
-                Math.sin(
-                  u * Math.PI * 2 * (22 + c.freq * 6) +
-                    Math.sin(v * 5 + secondes * c.vitesse) * 2.2 +
-                    c.decalage,
-                ) +
-              0.1 *
-                Math.sin(u * Math.PI * 2 * (90 + c.freq * 20) - secondes * c.vitesse * 4 + v * 3);
-            // Plis le long du rideau, qui se déplacent lentement vers le haut.
-            const plis =
-              0.7 + 0.3 * Math.sin(v * 16 - secondes * c.vitesse * 3 + u * 9 + c.decalage);
-            const force_rideau =
-              (corps * 0.85 + bord * 0.6) * (0.25 + 0.75 * rayons) * plis * fondu;
-            if (force_rideau <= 0) continue;
-            // Du vert-bleu (teinte principale) vers le violet (teinte secondaire) en montant.
-            intensite += force_rideau;
-            r += (a[0] * (1 - d) + b[0] * d) * force_rideau;
-            g += (a[1] * (1 - d) + b[1] * d) * force_rideau;
-            bl += (a[2] * (1 - d) + b[2] * d) * force_rideau;
+              0.6 + 0.3 * Math.sin(large + Math.sin(v * 5 + t) * 2.2) + 0.1 * Math.sin(fin + v * 3);
+            const plis = 0.7 + 0.3 * Math.sin(v * 16 - t * 3 + u * 9 + c.decalage);
+            const poids = lumiere * (0.25 + 0.75 * rayons) * plis * fondu;
+            intensites[y] += poids;
+            teintes[y] += d * poids;
           }
+        }
+        for (let y = 0; y < hauteur; y++) {
           const i = (y * w + x) * 4;
-          if (intensite > 0) {
-            donnees[i] = r / intensite;
-            donnees[i + 1] = g / intensite;
-            donnees[i + 2] = bl / intensite;
-            donnees[i + 3] = Math.min(1, intensite) * force * 255;
-          } else {
-            donnees[i + 3] = 0;
-          }
+          const intensite = intensites[y];
+          donnees[i + 3] = Math.min(1, intensite) * force * 255;
+          if (!intensite) continue;
+          const mix = teintes[y] / intensite;
+          donnees[i] = a[0] + (b[0] - a[0]) * mix;
+          donnees[i + 1] = a[1] + (b[1] - a[1]) * mix;
+          donnees[i + 2] = a[2] + (b[2] - a[2]) * mix;
         }
       }
       contexte.putImageData(image, 0, 0);

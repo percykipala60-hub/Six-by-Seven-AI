@@ -242,7 +242,9 @@ export function Fond() {
     const boucle = (temps: number) => {
       image = requestAnimationFrame(boucle);
       const ecoule = temps - derniere;
-      if (ecoule < IMAGE_MS) return;
+      // À 60 Hz, le seuil de 45 i/s sautait systématiquement une image sur deux.
+      const intervalle = fond === 'aurore' ? 1000 / 60 - 1 : IMAGE_MS;
+      if (ecoule < intervalle) return;
       derniere = temps;
       horloge += Math.min(ecoule, 50);
       dessiner(horloge);

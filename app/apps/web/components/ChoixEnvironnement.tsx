@@ -410,7 +410,6 @@ export function SelecteurEnvironnement({
   );
 }
 
-/** Carte du début d'une discussion : les derniers environnements, puis « Choisir un environnement ». */
 export function CarteEnvironnements({
   actuel,
   onChoisi,
@@ -421,7 +420,6 @@ export function CarteEnvironnements({
   defaut: string;
 }) {
   const envs = useEnvironnements();
-  const masques = useMasques();
   const [ouvert, setOuvert] = useState(false);
   const [creation, setCreation] = useState(false);
   const [ongletCreation, setOngletCreation] = useState<'local' | 'cloud'>('local');
@@ -435,39 +433,6 @@ export function CarteEnvironnements({
   const zone = useFermeture(ouvert, () => setOuvert(false));
   return (
     <div className="env-carte env-carte-v2" ref={zone}>
-      {envs.length > 0 && (
-        <div className="env-tuiles">
-          {sansDoublons(envs)
-            .filter((e) => (e.type !== 'cloud' || cloudVisible(e)) && !masques.has(e.id))
-            .slice(0, 3)
-            .map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                className="env-tuile"
-                data-genre={e.type === 'cloud' ? 'cloud' : 'local'}
-                aria-pressed={e.id === actuel?.id}
-                title={
-                  e.type === 'cloud' ? (e.depot ?? 'Environnement en ligne') : e.dossiers.join('\n')
-                }
-                onClick={() => onChoisi(e)}
-              >
-                <span className="env-tuile-icone" aria-hidden="true">
-                  <Icon name={e.type === 'cloud' ? 'cloud' : 'dossier'} size={17} stroke={1.8} />
-                </span>
-                <span className="env-tuile-textes">
-                  <b>{e.type === 'cloud' ? `Cloud · ${e.nom}` : e.nom}</b>
-                  <small>{sousTitre(e)}</small>
-                </span>
-                {e.id === actuel?.id && (
-                  <span className="env-tuile-coche" aria-hidden="true">
-                    <Icon name="check" size={12} stroke={2.6} />
-                  </span>
-                )}
-              </button>
-            ))}
-        </div>
-      )}
       <div className="env-carte-choisir">
         <button
           type="button"
@@ -476,9 +441,23 @@ export function CarteEnvironnements({
           onClick={() => (envs.length ? setOuvert((v) => !v) : setCreation(true))}
         >
           <Icon name={envs.length ? 'liste' : 'plus'} size={14} stroke={1.9} />
-          {envs.length
-            ? 'Choisir un environnement (facultatif)'
-            : 'Créer un environnement (facultatif)'}
+          {actuel ? (
+            <span
+              title={sousTitre(actuel)}
+              style={{
+                maxWidth: 'min(22ch, 42vw)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {actuel.nom}
+            </span>
+          ) : envs.length ? (
+            'Choisir un environnement (facultatif)'
+          ) : (
+            'Créer un environnement (facultatif)'
+          )}
           {envs.length > 0 && <Icon name="down" size={12} stroke={2} />}
         </button>
         {actuel && (

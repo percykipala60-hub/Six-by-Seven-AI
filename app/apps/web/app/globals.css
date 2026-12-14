@@ -15397,9 +15397,9 @@ html[data-couche-flottante] .seven-fil {
    flouté (le site ou le fond reste deviné derrière). */
 .seven-composer .seven-capsule.carte {
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  background: color-mix(in srgb, var(--panel2) 70%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--panel2) 45%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--ink) 4%, transparent),
     0 0 0 7px color-mix(in srgb, var(--ink) 9%, transparent),
