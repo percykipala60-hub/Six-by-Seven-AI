@@ -41,7 +41,7 @@ function ecrireEffaces(ids: Set<string>) {
 /** Écrit la liste ; renvoie une erreur lisible si l'appareil n'a plus de place. */
 function ecrire(carnets: Carnet[]): string | null {
   try {
-    localStorage.setItem(cleHistorique(CLE), JSON.stringify(carnets.slice(0, CARNETS_MAX)));
+    localStorage.setItem(cleHistorique(CLE), JSON.stringify(carnets));
     window.dispatchEvent(new Event(EVENEMENT));
     return null;
   } catch {
@@ -78,15 +78,19 @@ async function compte() {
 const envois = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Copie un carnet sur le compte, une seconde après la dernière modification (un quiz fait beaucoup de petits pas). */
-function envoyerPlusTard(c: Carnet) {
-  clearTimeout(envois.get(c.id));
+function envoyerPlusTard(id: string) {
+  const cle = cleHistorique(CLE);
+  const envoi = `${cle}:${id}`;
+  clearTimeout(envois.get(envoi));
   envois.set(
-    c.id,
+    envoi,
     setTimeout(() => {
-      envois.delete(c.id);
+      envois.delete(envoi);
       void (async () => {
         const k = await compte();
-        if (!k) return;
+        if (!k || cleHistorique(CLE) !== cle) return;
+        const c = lireCarnetsLocaux().find((carnet) => carnet.id === id);
+        if (!c) return;
         await k.sb
           .from(TABLE)
           .upsert({ user_id: k.id, id: c.id, donnees: c, maj: c.maj })
@@ -101,29 +105,37 @@ function envoyerPlusTard(c: Carnet) {
 
 /** Enregistre (ou ajoute) un carnet. */
 export function sauverCarnet(c: Carnet): string | null {
-  const autres = lireCarnetsLocaux().filter((x) => x.id !== c.id);
+  const carnets = lireCarnetsLocaux();
+  const present = carnets.find((x) => x.id === c.id);
+  if (present?.supprimeLe) return 'Ce carnet est dans la corbeille.';
+  if (!present && carnets.filter((x) => !x.supprimeLe).length >= CARNETS_MAX)
+    return 'La limite de carnets actifs est atteinte. Placez un carnet dans la corbeille.';
+  return enregistrerCarnet(c, carnets);
+}
+
+function enregistrerCarnet(c: Carnet, carnets: Carnet[]): string | null {
+  const autres = carnets.filter((x) => x.id !== c.id);
   const erreur = ecrire([c, ...autres]);
-  if (!erreur) envoyerPlusTard(c);
+  if (!erreur) envoyerPlusTard(c.id);
   return erreur;
 }
 
-export function supprimerCarnet(id: string) {
-  clearTimeout(envois.get(id));
-  envois.delete(id);
-  ecrire(lireCarnetsLocaux().filter((c) => c.id !== id));
-  const effaces = lireEffaces();
-  effaces.add(id);
-  ecrireEffaces(effaces);
-  void (async () => {
-    const k = await compte();
-    if (!k) return;
-    const { error } = await k.sb.from(TABLE).delete().eq('user_id', k.id).eq('id', id);
-    if (!error) {
-      const restants = lireEffaces();
-      restants.delete(id);
-      ecrireEffaces(restants);
-    }
-  })();
+export function mettreEnCorbeille(id: string): string | null {
+  const carnets = lireCarnetsLocaux();
+  const carnet = carnets.find((c) => c.id === id);
+  if (!carnet || carnet.supprimeLe) return null;
+  const maj = new Date(Math.max(Date.now(), (Date.parse(carnet.maj) || 0) + 1)).toISOString();
+  return enregistrerCarnet({ ...carnet, maj, supprimeLe: maj }, carnets);
+}
+
+export function restaurerCarnet(id: string): string | null {
+  const carnets = lireCarnetsLocaux();
+  const carnet = carnets.find((c) => c.id === id);
+  if (!carnet?.supprimeLe) return null;
+  if (carnets.filter((c) => !c.supprimeLe).length >= CARNETS_MAX)
+    return 'La limite de carnets actifs est atteinte. Placez un carnet dans la corbeille.';
+  const maj = new Date(Math.max(Date.now(), (Date.parse(carnet.maj) || 0) + 1)).toISOString();
+  return enregistrerCarnet({ ...carnet, maj, supprimeLe: undefined }, carnets);
 }
 
 export type EtatSync = 'local' | 'compte' | 'hors-ligne';
@@ -133,8 +145,9 @@ export type EtatSync = 'local' | 'compte' | 'hors-ligne';
  * récente d'un carnet gagne. Renvoie où sont gardés les carnets.
  */
 export async function synchroniserCarnets(): Promise<EtatSync> {
+  const cle = cleHistorique(CLE);
   const k = await compte();
-  if (!k) return 'local';
+  if (!k || cleHistorique(CLE) !== cle) return 'local';
   try {
     const effaces = lireEffaces();
     // Effacements faits hors ligne : appliqués d'abord sur le compte.
@@ -144,28 +157,43 @@ export async function synchroniserCarnets(): Promise<EtatSync> {
         .delete()
         .eq('user_id', k.id)
         .in('id', [...effaces]);
+      if (cleHistorique(CLE) !== cle) return 'local';
       if (!error) {
         const restants = lireEffaces();
         for (const id of effaces) restants.delete(id);
         ecrireEffaces(restants);
       }
     }
-    const { data, error } = await k.sb
-      .from(TABLE)
-      .select('donnees')
-      .eq('user_id', k.id)
-      .limit(CARNETS_MAX);
-    if (error) return 'hors-ligne';
-    const distants = lireCarnets((data ?? []).map((l: { donnees: unknown }) => l.donnees));
+    const distants: Carnet[] = [];
+    const taillePage = CARNETS_MAX;
+    for (let debut = 0; ; debut += taillePage) {
+      const { data, error } = await k.sb
+        .from(TABLE)
+        .select('donnees')
+        .eq('user_id', k.id)
+        .order('id')
+        .range(debut, debut + taillePage - 1);
+      if (error) return 'hors-ligne';
+      distants.push(...lireCarnets((data ?? []).map((l: { donnees: unknown }) => l.donnees)));
+      if ((data?.length ?? 0) < taillePage) break;
+    }
+    if (cleHistorique(CLE) !== cle) return 'local';
     const locaux = lireCarnetsLocaux();
     const tous = fusionnerCarnets(locaux, distants, lireEffaces());
-    ecrire(tous);
+    const erreurLocale = ecrire(tous);
+    if (erreurLocale) return 'hors-ligne';
     const surCompte = new Map(distants.map((c) => [c.id, c.maj]));
     const aEnvoyer = tous.filter((c) => surCompte.get(c.id) !== c.maj);
-    if (aEnvoyer.length)
-      await k.sb
+    for (let i = 0; i < aEnvoyer.length; i += taillePage) {
+      const { error } = await k.sb
         .from(TABLE)
-        .upsert(aEnvoyer.map((c) => ({ user_id: k.id, id: c.id, donnees: c, maj: c.maj })));
+        .upsert(
+          aEnvoyer
+            .slice(i, i + taillePage)
+            .map((c) => ({ user_id: k.id, id: c.id, donnees: c, maj: c.maj })),
+        );
+      if (error) return 'hors-ligne';
+    }
     return 'compte';
   } catch {
     return 'hors-ligne';

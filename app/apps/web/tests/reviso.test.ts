@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  lireCarnetsLocaux,
+  mettreEnCorbeille,
+  restaurerCarnet,
+  sauverCarnet,
+} from '@/lib/reviso-stockage';
 import {
   CarnetSchema,
   FichesSchema,
@@ -25,6 +31,38 @@ const T0 = new Date('2026-12-11T08:00:00.000Z');
 const jours = (n: number) => new Date(T0.getTime() + n * 86_400_000);
 
 describe('carnets', () => {
+  it('restaure sur le même appareil un carnet mis en corbeille hors ligne', () => {
+    const stockage = new Map<string, string>();
+    vi.useFakeTimers();
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('localStorage', {
+      getItem: (cle: string) => stockage.get(cle) ?? null,
+      setItem: (cle: string, valeur: string) => stockage.set(cle, valeur),
+    });
+    try {
+      const carnet = creerCarnet('Statique', 'Ingénierie', T0);
+      expect(sauverCarnet(carnet)).toBeNull();
+      expect(mettreEnCorbeille(carnet.id)).toBeNull();
+      expect(lireCarnetsLocaux()[0]?.supprimeLe).toBeDefined();
+      expect(sauverCarnet(carnet)).toBe('Ce carnet est dans la corbeille.');
+      expect(restaurerCarnet(carnet.id)).toBeNull();
+      expect(lireCarnetsLocaux()[0]).toMatchObject({ id: carnet.id, titre: carnet.titre });
+      expect(lireCarnetsLocaux()[0]?.supprimeLe).toBeUndefined();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('synchronise la mise en corbeille puis la restauration avec le contenu intact', () => {
+    const carnet = creerCarnet('Statique', 'Ingénierie', T0);
+    const archive = { ...carnet, maj: jours(1).toISOString(), supprimeLe: jours(1).toISOString() };
+    const restaure = { ...archive, maj: jours(2).toISOString(), supprimeLe: undefined };
+    expect(fusionnerCarnets([carnet], lireCarnets([archive]))).toEqual([archive]);
+    expect(fusionnerCarnets([archive], lireCarnets([restaure]))).toEqual([restaure]);
+  });
+
   it('crée un carnet par matière, avec une teinte stable', () => {
     const c = creerCarnet('  Chapitre 3  ', 'Biologie', T0);
     expect(c.titre).toBe('Chapitre 3');

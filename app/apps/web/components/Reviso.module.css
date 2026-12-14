@@ -149,6 +149,20 @@
   flex: 1;
   min-width: 0;
 }
+.corbeilleLigne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.corbeilleLigne .carnetMeta {
+  display: block;
+}
 .carnetCarte {
   display: flex;
   align-items: center;

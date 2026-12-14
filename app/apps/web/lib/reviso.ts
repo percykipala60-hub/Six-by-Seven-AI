@@ -103,6 +103,7 @@ export type Carnet = {
   teinte: number;
   cree: string;
   maj: string;
+  supprimeLe?: string;
   sources: Source[];
   fiches?: Fiches & { genere: string };
   flashcards: Flashcard[];
@@ -126,6 +127,7 @@ export const CarnetSchema = z.object({
   teinte: z.number().min(0).max(360),
   cree: z.string().max(40),
   maj: z.string().max(40),
+  supprimeLe: z.iso.datetime().optional(),
   sources: z.array(SourceStockee).max(SOURCES_MAX),
   fiches: FichesSchema.extend({ genere: z.string().max(40) }).optional(),
   flashcards: z

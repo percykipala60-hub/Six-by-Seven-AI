@@ -478,7 +478,6 @@ export function AppBar({
         )}
         {/* Navigation et discussions récentes de l'espace ouvert. */}
         <nav aria-label="Navigation principale" className="drawer-nav">
-          <PlusMenu actif={page} onLien={apresLien} />
           <button
             type="button"
             className="drawer-item drawer-grand-seulement"
@@ -512,6 +511,7 @@ export function AppBar({
           {item('/reviso', 'reviso', <Icon name="reviso" />, 'Reviso')}
           {item('/artefacts', 'artefacts', <Icon name="artefacts" />, 'Artéfacts')}
           {grand && item('/plugins', 'plugins', <Icon name="plugins" />, 'Plug-ins')}
+          <PlusMenu actif={page} onLien={apresLien} />
           {/* Téléphone : liste courte (Projets, Artéfacts, Cosinus, Tâches planifiées) ; les espaces se choisissent en
               haut de l'écran, les plug-ins dans les paramètres. */}
           {/* Cosinus aussi au téléphone (13/12) : il mène au choix de l'ordinateur, ou à l'association d'un ordinateur

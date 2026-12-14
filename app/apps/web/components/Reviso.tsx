@@ -31,7 +31,8 @@ import {
   ecouterCarnets,
   lireCarnetsLocaux,
   sauverCarnet,
-  supprimerCarnet,
+  mettreEnCorbeille,
+  restaurerCarnet,
   synchroniserCarnets,
   type EtatSync,
 } from '@/lib/reviso-stockage';
@@ -215,16 +216,29 @@ export function Reviso() {
   const [sync, setSync] = useState<EtatSync>('local');
   const [creation, setCreation] = useState<Onglet | null>(null);
   const [confirmation, demanderConfirmation] = useConfirmer();
+  const [corbeilleOuverte, setCorbeilleOuverte] = useState(false);
+  const [erreurCorbeille, setErreurCorbeille] = useState<string | null>(null);
 
   useEffect(() => {
+    let actif = true;
     const lire = () => setCarnets(lireCarnetsLocaux());
+    const synchroniser = () => {
+      void synchroniserCarnets().then((e) => {
+        if (!actif) return;
+        setSync(e);
+        lire();
+      });
+    };
     lire();
     setPret(true);
-    void synchroniserCarnets().then((e) => {
-      setSync(e);
-      lire();
-    });
-    return ecouterCarnets(lire);
+    synchroniser();
+    window.addEventListener('online', synchroniser);
+    const desabonner = ecouterCarnets(lire);
+    return () => {
+      actif = false;
+      window.removeEventListener('online', synchroniser);
+      desabonner();
+    };
   }, []);
 
   const ouvrir = useCallback(
@@ -237,24 +251,28 @@ export function Reviso() {
     [router],
   );
 
-  const carnet = idOuvert ? carnets.find((c) => c.id === idOuvert) : undefined;
+  const actifs = carnets.filter((c) => !c.supprimeLe);
+  const corbeille = carnets.filter((c): c is Carnet & { supprimeLe: string } =>
+    Boolean(c.supprimeLe),
+  );
+  const carnet = idOuvert ? actifs.find((c) => c.id === idOuvert) : undefined;
 
   function confirmerSuppression(c: Carnet) {
     demanderConfirmation({
-      titre: 'Supprimer ce carnet ?',
-      texte: `« ${c.titre} », ses cours et ses exercices seront supprimés.`,
-      action: 'Supprimer',
-      danger: true,
+      titre: 'Mettre ce carnet dans la corbeille ?',
+      texte: `Vous pourrez restaurer « ${c.titre} » avec ses cours et ses exercices.`,
+      action: 'Mettre dans la corbeille',
       onConfirmer: () => {
-        supprimerCarnet(c.id);
-        if (idOuvert === c.id) ouvrir(null);
+        const erreur = mettreEnCorbeille(c.id);
+        setErreurCorbeille(erreur);
+        if (!erreur && idOuvert === c.id) ouvrir(null);
       },
     });
   }
 
   const choisirOutil = (id: Onglet | 'nouveau') => {
     // Un outil choisi depuis l'accueil s'ouvre sur le dernier carnet qui a un cours ; sinon, on crée un carnet.
-    const recent = carnets.find((c) => c.sources.length);
+    const recent = actifs.find((c) => c.sources.length);
     if (id !== 'nouveau' && recent) ouvrir(recent.id, id);
     else setCreation(id === 'nouveau' ? 'cours' : id);
   };
@@ -264,6 +282,7 @@ export function Reviso() {
       <AppBar page="reviso" titre={carnet ? carnet.titre : 'Reviso'} />
       {confirmation}
       <main className={styles.page}>
+        {erreurCorbeille && <p role="alert">{erreurCorbeille}</p>}
         {carnet ? (
           <VueCarnet
             key={carnet.id}
@@ -311,12 +330,21 @@ export function Reviso() {
                 <button
                   type="button"
                   className={styles.boutonDiscret}
+                  aria-expanded={corbeilleOuverte}
+                  aria-controls="reviso-corbeille"
+                  onClick={() => setCorbeilleOuverte((ouverte) => !ouverte)}
+                >
+                  <Icon name="trash" size={16} /> Corbeille ({corbeille.length})
+                </button>
+                <button
+                  type="button"
+                  className={styles.boutonDiscret}
                   onClick={() => setCreation('cours')}
                 >
                   <Icon name="plus" size={16} /> Nouveau carnet
                 </button>
               </div>
-              {pret && !carnets.length ? (
+              {pret && !actifs.length ? (
                 <div className={styles.vide}>
                   <p>Aucun carnet pour l’instant.</p>
                   <p>
@@ -326,7 +354,7 @@ export function Reviso() {
                 </div>
               ) : (
                 <ul className={styles.carnets}>
-                  {carnets.map((c) => (
+                  {actifs.map((c) => (
                     <li key={c.id} className={styles.carnetLigne}>
                       <button
                         type="button"
@@ -370,6 +398,36 @@ export function Reviso() {
                   ))}
                 </ul>
               )}
+              <section
+                id="reviso-corbeille"
+                hidden={!corbeilleOuverte}
+                aria-label="Corbeille Reviso"
+              >
+                {corbeille.length ? (
+                  <ul className={styles.carnets}>
+                    {corbeille.map((c) => (
+                      <li key={c.id} className={styles.corbeilleLigne}>
+                        <span>
+                          <strong>{c.titre}</strong>
+                          <span className={styles.carnetMeta}>
+                            Dans la corbeille depuis le {dateCourte(c.supprimeLe)}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          className={styles.boutonDiscret}
+                          aria-label={`Restaurer « ${c.titre} »`}
+                          onClick={() => setErreurCorbeille(restaurerCarnet(c.id))}
+                        >
+                          Restaurer
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={styles.vide}>La corbeille est vide.</p>
+                )}
+              </section>
             </section>
           </>
         )}
@@ -387,7 +445,11 @@ export function Reviso() {
         )}
         {pret && idOuvert && !carnet && (
           <div className={styles.vide}>
-            <p>Ce carnet n’est pas sur cet appareil.</p>
+            <p>
+              {corbeille.some((c) => c.id === idOuvert)
+                ? 'Ce carnet est dans la corbeille.'
+                : 'Ce carnet n’est pas sur cet appareil.'}
+            </p>
             <button type="button" className={styles.boutonDiscret} onClick={() => ouvrir(null)}>
               Voir vos carnets
             </button>
