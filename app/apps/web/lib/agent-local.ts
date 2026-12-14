@@ -13,6 +13,12 @@ type PontAgent = {
   disponible: () => Promise<{ ok: boolean; resultat?: boolean }>;
   lancer: (d: Record<string, unknown>) => Promise<{ ok: boolean; erreur?: string }>;
   arreter: (id: string) => Promise<unknown>;
+  /** App de bureau 0.1.24 et plus : message pour la tâche en cours. */
+  ajouter?: (
+    id: string,
+    texte: string,
+    images: { type: string; data: string }[],
+  ) => Promise<{ ok: boolean; resultat?: boolean }>;
   surEvenement: (rappel: (m: { id: string; evenement: Evenement }) => void) => () => void;
 };
 
@@ -43,6 +49,29 @@ export async function moteurLocalDisponible(): Promise<boolean> {
   }
 }
 
+/** Tâche de la page (tacheId de SevenChat) → tâche du moteur de l'ordinateur, tant qu'elle tourne. */
+const tachesLocales = new Map<string, string>();
+
+/**
+ * Message envoyé pendant le travail (13/12) : remis à la tâche du moteur de l'ordinateur, qui le lit entre deux
+ * étapes. Faux si elle n'est pas ici (agent en ligne) ou si l'app de bureau est trop ancienne.
+ */
+export async function ajouterALaTacheLocale(
+  tache: string,
+  texte: string,
+  images: { type: string; data: string }[] = [],
+): Promise<boolean> {
+  const p = pont();
+  const id = tachesLocales.get(tache);
+  if (!p?.ajouter || !id) return false;
+  try {
+    const r = await p.ajouter(id, texte, images);
+    return Boolean(r.ok && r.resultat);
+  } catch {
+    return false;
+  }
+}
+
 /** La tâche lancée sur l'ordinateur, sous forme de réponse en flux (comme /api/chat). */
 export function reponseMoteurLocal(
   demande: {
@@ -55,6 +84,7 @@ export function reponseMoteurLocal(
     contexte?: string;
   },
   signal: AbortSignal,
+  tachePage?: string,
 ): Response {
   const p = pont();
   const id = crypto.randomUUID();
@@ -62,9 +92,11 @@ export function reponseMoteurLocal(
   const flux = new ReadableStream<Uint8Array>({
     start(c) {
       let fini = false;
+      if (tachePage) tachesLocales.set(tachePage, id);
       const finir = () => {
         if (fini) return;
         fini = true;
+        if (tachePage && tachesLocales.get(tachePage) === id) tachesLocales.delete(tachePage);
         desabonner?.();
         c.close();
       };

@@ -213,10 +213,12 @@ function creerOrdinateur(ctx) {
   // Autorisations permanentes (« Toujours autoriser ») : gardées d'un lancement à l'autre, annulées par un rappel à
   // l'ordre (arrêt d'urgence ou « arrête ») ou depuis Réglages → Application de bureau.
   const fs = require('node:fs');
-  const permanentes = { global: false, apps: new Set() };
+  // `active` : réglage « Contrôle de l'ordinateur » (désactivé = Six ne touche à rien, sans même demander).
+  const permanentes = { global: false, apps: new Set(), active: true };
   try {
     const d = JSON.parse(fs.readFileSync(ctx.stockage || '', 'utf8'));
     permanentes.global = d.global === true;
+    permanentes.active = d.active !== false;
     for (const a of Array.isArray(d.apps) ? d.apps : [])
       if (typeof a === 'string') permanentes.apps.add(a);
   } catch {
@@ -227,7 +229,11 @@ function creerOrdinateur(ctx) {
     try {
       fs.writeFileSync(
         ctx.stockage,
-        JSON.stringify({ global: permanentes.global, apps: [...permanentes.apps] }),
+        JSON.stringify({
+          global: permanentes.global,
+          apps: [...permanentes.apps],
+          active: permanentes.active,
+        }),
       );
     } catch {
       /* stockage impossible : valables jusqu'à la fermeture */
@@ -374,6 +380,10 @@ function creerOrdinateur(ctx) {
   const GESTES = new Set(['cliquer', 'remplir', 'taper', 'raccourci', 'ouvrir', 'fermer']);
 
   async function exigerAccordGlobal() {
+    if (!permanentes.active)
+      throw new Error(
+        'Le contrôle de l’ordinateur est désactivé dans les réglages de Six (Réglages → Application de bureau). Dis-le à la personne, sans réessayer.',
+      );
     surveillerArret();
     if (accordGlobal && !arrete) return;
     // « Sans restrictions » choisi par la personne : c'est son accord (interdits inchangés). Après un arrêt
@@ -773,12 +783,22 @@ function creerOrdinateur(ctx) {
     piloter,
     modeFocus,
     /** Réglages : autorisations permanentes, et leur retrait (sans arrêter une tâche en cours). */
-    autorisations: () => ({ global: permanentes.global, apps: [...permanentes.apps] }),
+    autorisations: () => ({
+      global: permanentes.global,
+      apps: [...permanentes.apps],
+      active: permanentes.active,
+    }),
+    /** Réglage « Contrôle de l'ordinateur » (13/12) : activé (accords demandés comme d'habitude) ou désactivé. */
+    activerControle: (oui) => {
+      permanentes.active = oui === true;
+      if (!permanentes.active) accordGlobal = false;
+      garderPermanentes();
+    },
     retirerAutorisations: () => {
       permanentes.global = false;
       permanentes.apps.clear();
       garderPermanentes();
-      return { global: false, apps: [] };
+      return { global: false, apps: [], active: permanentes.active };
     },
     arreter: () => {
       modeFocus(false);

@@ -525,7 +525,7 @@ type InfosBureau = {
   version: string;
   demarrage: boolean;
   eveil: boolean;
-  autorisations?: { global: boolean; apps: string[] };
+  autorisations?: { global: boolean; apps: string[]; active?: boolean };
   /** Scripts de Six (choix de l'installateur, modifiable ici) ; absent dans les anciennes versions de l'app. */
   scripts?: { garder: boolean; dossier: string };
 };
@@ -597,9 +597,16 @@ export function BureauVue() {
           titre="Autorisations permanentes"
           pied="« Toujours autoriser » reste valable d’un lancement à l’autre. L’arrêt d’urgence (Ctrl+Alt+Échap) ou « arrête » les retire aussi."
         >
+          <LigneInterrupteur
+            id="bureau-controle"
+            label="Contrôle de l’ordinateur"
+            sous="Six peut utiliser la souris, le clavier et vos applications ; il demande votre accord dans la discussion. Ctrl+Alt+Échap l’arrête"
+            checked={infos?.autorisations?.active !== false}
+            onChange={(on) => void changer({ action: 'controle', valeur: on })}
+          />
           <LigneInfo
             icon="shield"
-            label="Contrôle de l’ordinateur"
+            label="Accord pour l’ordinateur"
             valeur={
               infos?.autorisations?.global ? 'Toujours autorisé' : 'Demandé à chaque lancement'
             }

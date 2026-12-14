@@ -8,6 +8,7 @@ import { query, tool, createSdkMcpServer } from '../src/index.js';
 import { versOpenAI, depuisOpenAI } from '../src/fournisseurs/openai.js';
 import { globVersRegex } from '../src/outils/fichiers.js';
 import { alleger } from '../src/query.js';
+import { versBlocs } from '../src/outils-perso.js';
 
 /** Cerveau simulé : rejoue une suite de réponses et garde ce qu'il a reçu. */
 function cerveau(reponses) {
@@ -519,4 +520,102 @@ test('fournisseurs à clé API par leur nom (OpenAI, Gemini, Mistral, DeepSeek, 
   } finally {
     globalThis.fetch = avant;
   }
+});
+
+test('image rendue par un outil de l’application (forme MCP) convertie pour l’API', () => {
+  assert.deepEqual(
+    versBlocs([
+      { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' },
+      { type: 'text', text: 'ok' },
+    ]),
+    [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } },
+      { type: 'text', text: 'ok' },
+    ],
+  );
+  const deja = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A' } };
+  assert.deepEqual(versBlocs([deja]), [deja]);
+});
+
+test('la réflexion des échanges précédents n’est jamais renvoyée', async () => {
+  const { oterReflexion } = await import('../src/query.js');
+  const messages = [
+    { role: 'user', content: [{ type: 'text', text: 'ouvre le drone' }] },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: '…', signature: 'abc' },
+        { type: 'text', text: 'Ouvert.' },
+      ],
+    },
+    { role: 'assistant', content: [{ type: 'redacted_thinking', data: 'x' }] },
+  ];
+  oterReflexion(messages);
+  assert.deepEqual(messages[1].content, [{ type: 'text', text: 'Ouvert.' }]);
+  assert.deepEqual(messages[2].content, [{ type: 'text', text: '…' }]);
+});
+
+test('un message envoyé pendant le travail est lu entre deux étapes, sans arrêter la tâche', async () => {
+  const d = await dossierTemp();
+  const f = path.join(d, 'drone.txt');
+  const arrivees = [];
+  const c = cerveau([
+    [texte('Je commence le S500.'), appel('a1', 'Write', { file_path: f, content: 'S500' })],
+    [appel('a2', 'Write', { file_path: f, content: 'F450' })],
+    [texte('Fait : F450.')],
+  ]);
+  // Le message arrive pendant la première étape.
+  const premier = c.appeler.bind(c);
+  let n = 0;
+  c.appeler = async (x) => {
+    const r = await premier(x);
+    if (n++ === 0) arrivees.push({ texte: 'non, un DJI F450' });
+    return r;
+  };
+  const ms = await tout(
+    query({
+      prompt: 'Fais-moi un drone S500',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        permissionMode: 'acceptEdits',
+        sessionsDir: d,
+        messagesArrives: () => arrivees.splice(0),
+      },
+    }),
+  );
+  // Deuxième appel : résultat de l'outil, puis le message de la personne dans le même tour.
+  const envoye = c.recus[1].at(-1);
+  assert.equal(envoye.role, 'user');
+  assert.equal(envoye.content[0].type, 'tool_result');
+  assert.match(envoye.content[1].text, /non, un DJI F450/);
+  assert.equal(ms.at(-1).subtype, 'success');
+  assert.equal(await fs.readFile(f, 'utf8'), 'F450');
+});
+
+test('un message arrivé pendant la réponse finale est traité avant de rendre la main', async () => {
+  const d = await dossierTemp();
+  const arrivees = [];
+  const c = cerveau([[texte('Voilà le plan.')], [texte('D’accord, en plusieurs pièces.')]]);
+  const premier = c.appeler.bind(c);
+  let n = 0;
+  c.appeler = async (x) => {
+    const r = await premier(x);
+    if (n++ === 0) arrivees.push({ texte: 'fais-le en plusieurs pièces' });
+    return r;
+  };
+  const ms = await tout(
+    query({
+      prompt: 'Un drone',
+      options: {
+        cwd: d,
+        fournisseur: c,
+        sessionsDir: d,
+        messagesArrives: () => arrivees.splice(0),
+      },
+    }),
+  );
+  assert.equal(c.recus.length, 2);
+  assert.match(c.recus[1].at(-1).content[0].text, /plusieurs pièces/);
+  assert.equal(ms.at(-1).result, 'D’accord, en plusieurs pièces.');
 });

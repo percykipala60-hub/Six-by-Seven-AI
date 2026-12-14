@@ -49,6 +49,13 @@ const { lireReglageScripts, creerAgent } = require('./agent.cjs');
 const { creerMiseAJour, sourceMiseAJour, sourceCodeMiseAJour } = require('./mise-a-jour.cjs');
 const { SCRIPT_CALME, creerSiteAJour } = require('./site-a-jour.cjs');
 
+/*
+ * Les sites voient un Chrome ordinaire. La marque d'origine (« Electron/… » et le nom de l'app) faisait prendre le
+ * navigateur de Six pour un robot : Google, Cloudflare et d'autres réclamaient « Confirmez que vous n'êtes pas un
+ * robot » à chaque fois (12/12). Toutes les sessions (onglets, profils) reprennent cette marque.
+ */
+app.userAgentFallback = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
+
 /** Hauteur de la barre du haut de Six (barre.html), au-dessus de l'app. */
 const BARRE = 40;
 
@@ -1797,6 +1804,7 @@ else {
     ipcMain.handle('six:reglages-bureau', async (evenement, c) => {
       if (!depuisApp(evenement) || !c || typeof c !== 'object') throw new Error('Origine refusée.');
       if (c.action === 'retirer-autorisations') ordinateur.retirerAutorisations();
+      if (c.action === 'controle') ordinateur.activerControle(c.valeur === true);
       if (c.action === 'demarrage') app.setLoginItemSettings({ openAtLogin: c.valeur === true });
       if (c.action === 'scripts' && process.platform === 'win32')
         ecrireReglageScripts('GarderScripts', 'REG_DWORD', c.valeur === true ? '1' : '0');
@@ -1869,6 +1877,8 @@ else {
         agent.arreter(String(c.id));
         return { ok: true };
       }
+      if (c.action === 'ajouter')
+        return { ok: true, resultat: agent.ajouter(String(c.id), c.texte, c.images) };
       if (c.action !== 'lancer') return { ok: false, erreur: 'Action inconnue.' };
       const dossier = await espaceLocal?.racine(c.dossier);
       if (!dossier) return { ok: false, erreur: 'Dossier non autorisé.' };

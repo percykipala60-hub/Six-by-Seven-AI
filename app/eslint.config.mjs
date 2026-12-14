@@ -19,7 +19,6 @@ export default tseslint.config(
       'apps/web/android/**',
       'apps/web/ios/**',
       'apps/web/public/ocr/**',
-      'apps/web/public/ton-juste/**', // jeu construit par pnpm build:ton-juste
       '_ancien-web-avant-six-app/**',
     ],
   },

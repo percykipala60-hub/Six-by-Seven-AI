@@ -15,11 +15,7 @@ const espaces = new Set([
   '/taches',
   '/artefacts',
   '/sujets',
-  '/jeu',
-  '/espace-jeu',
   '/rapide',
-  '/ton-juste',
-  '/coupe-arnaque',
 ]);
 export function RetourParametres() {
   const chemin = usePathname();

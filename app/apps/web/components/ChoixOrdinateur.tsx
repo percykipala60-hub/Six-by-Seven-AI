@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ScannerQr } from './ScannerQr';
+import { CodeOtp } from './Connexion';
 import {
   appairer,
   demanderQr,
@@ -211,15 +213,7 @@ export function ChoixOrdinateur({
               void terminer(attente.demande, code);
             }}
           >
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={7}
-              placeholder="123 456"
-              aria-label="Code à 6 chiffres"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
+            <CodeOtp value={code} onChange={setCode} />
             <button type="submit" disabled={code.replace(/\D/g, '').length !== 6}>
               Valider
             </button>
@@ -249,10 +243,16 @@ export function ChoixOrdinateur({
           </ul>
         </>
       ) : (
-        <p className="ordi-info">
-          Aucun ordinateur n’est encore associé à ce compte. Installez l’application Six sur votre
-          ordinateur et connectez-vous avec ce compte : il apparaîtra ici.
-        </p>
+        <>
+          <p className="ordi-info">
+            Aucun ordinateur n’est encore associé à ce compte. Installez l’application Six sur votre
+            ordinateur et connectez-vous avec ce compte : il apparaîtra ici.
+          </p>
+          <Link className="ordi-scanner" href="/reglages?v=appareils">
+            <Icon name="ordinateur" size={18} stroke={1.8} />
+            Associer un ordinateur
+          </Link>
+        </>
       )}
       {info && <p className="ordi-info ordi-erreur">{info}</p>}
     </div>

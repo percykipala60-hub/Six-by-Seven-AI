@@ -350,7 +350,6 @@ const PAGES_RACCOURCIS: Record<string, string> = {
   '/sixtouch': '/cosinus',
   '/cosinus': '/cosinus',
   '/sujets': '/sujets',
-  '/espace-jeu': '/espace-jeu',
 };
 
 /** Un message partagé ou une capture à analyser s'ouvre dans Responsive (l'app démarre sur le Chat). */

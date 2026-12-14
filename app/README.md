@@ -20,8 +20,6 @@ apps/
   api/        API Fastify (Node 22) et Agent Six : sert aux essais d'IA et au banc, pas déployée en production
 packages/
   shared/     Contrat front/back : schémas Zod (zod/mini, léger pour la 3G)
-jeu-du-ton-juste/   Le jeu du ton juste (client Vite et serveur), intégré sur /ton-juste
-kin-rush-app/       Kin Rush, jeu autonome en un fichier HTML, intégré sur /jeu
 banc/               Conversations d'exemple pour `pnpm banc`
 docs/               Décisions, faisabilité, apprentissage du style
 setup_complet_supabase.sql   Création de la base Supabase (comptes, mémoire)
@@ -67,15 +65,14 @@ Tests navigateur : Edge est utilisé par défaut sous Windows, Chromium ailleurs
 
 ## Écrans
 
-| Où                                                    | Écrans                                                                                                                                                                                                                                            |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                                   | Six : connexion obligatoire, puis un seul écran comme une messagerie d'IA. On colle ou importe une conversation (texte, `.txt`, `.zip`, captures), Six la masque, l'explique, signale les arnaques et propose trois réponses à ajuster et copier. |
-| `/seven-ai`                                           | Seven AI : plusieurs discussions (menu « Nouvelle discussion »), documents, micro, export PDF                                                                                                                                                     |
-| `/sujets`                                             | « Quoi dire ? » : idées pour lancer ou relancer une conversation                                                                                                                                                                                  |
-| `/rapide`                                             | Page ouverte par la bulle et le clavier Android                                                                                                                                                                                                   |
-| `/reglages`                                           | Apparence (thèmes, polices), style d'écriture, notifications des apps, mémoire et compte                                                                                                                                                          |
-| `/espace-jeu`, `/jeu`, `/ton-juste`, `/coupe-arnaque` | Les jeux : Kin Rush, Le jeu du ton juste, Coupe l'arnaque                                                                                                                                                                                         |
-| `/confidentialite`, `/conditions`, `/mentions`        | Textes légaux                                                                                                                                                                                                                                     |
+| Où                                             | Écrans                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                            | Six : connexion obligatoire, puis un seul écran comme une messagerie d'IA. On colle ou importe une conversation (texte, `.txt`, `.zip`, captures), Six la masque, l'explique, signale les arnaques et propose trois réponses à ajuster et copier. |
+| `/seven-ai`                                    | Seven AI : plusieurs discussions (menu « Nouvelle discussion »), documents, micro, export PDF                                                                                                                                                     |
+| `/sujets`                                      | « Quoi dire ? » : idées pour lancer ou relancer une conversation                                                                                                                                                                                  |
+| `/rapide`                                      | Page ouverte par la bulle et le clavier Android                                                                                                                                                                                                   |
+| `/reglages`                                    | Apparence (thèmes, polices), style d'écriture, notifications des apps, mémoire et compte                                                                                                                                                          |
+| `/confidentialite`, `/conditions`, `/mentions` | Textes légaux                                                                                                                                                                                                                                     |
 
 Le choix entre Six et Seven AI se fait par les deux icônes de la barre du haut.
 

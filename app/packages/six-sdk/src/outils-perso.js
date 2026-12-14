@@ -69,10 +69,26 @@ export function outilsDesServeurs(serveurs) {
               erreur: true,
             };
           const r = await t.handler(v.data, {});
-          return { contenu: r?.content ?? [], erreur: Boolean(r?.isError) };
+          return { contenu: versBlocs(r?.content), erreur: Boolean(r?.isError) };
         },
       });
     }
   }
   return liste;
+}
+
+/**
+ * Contenu rendu par un outil de l'application (forme MCP : image en { data, mimeType }) → blocs de l'API (image en
+ * { source }). Sans cette conversion, l'API refuse toute la suite de la tâche (« image.source: Field required »).
+ */
+export function versBlocs(contenu) {
+  if (!Array.isArray(contenu)) return typeof contenu === 'string' ? contenu : [];
+  return contenu.map((b) =>
+    b?.type === 'image' && !b.source && typeof b.data === 'string'
+      ? {
+          type: 'image',
+          source: { type: 'base64', media_type: b.mimeType || 'image/png', data: b.data },
+        }
+      : b,
+  );
 }

@@ -10,7 +10,6 @@ apps/web/next-env.d.ts
 **/android/**
 **/ios/**
 **/public/ocr/**
-**/public/ton-juste/**
 **/capacitor-www/**
 **/.next/**
 **/dist/**
@@ -20,7 +19,3 @@ apps/web/next-env.d.ts
 # Copies historiques non utilisées par le monorepo actif
 _ancien-web-avant-six-app/
 
-# Copies HTML autonomes et identiques du jeu, avec scripts intégrés volumineux
-apps/web/public/jeu/index.html
-apps/web/public/coupe-arnaque/index.html
-kin-rush-app/index.html

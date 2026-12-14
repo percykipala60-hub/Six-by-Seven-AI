@@ -63,6 +63,7 @@ export function useRemote({
   arreter,
   lectureSeule = false,
   auto = false,
+  file,
 }: {
   discussion: string | null;
   messages: ChatMessage[];
@@ -77,6 +78,8 @@ export function useRemote({
   arreter?: () => void;
   /** App de bureau, Cosinus : la discussion apparaît d'office sur les téléphones du compte (sauf si masquée). */
   auto?: boolean;
+  /** Messages en file d'attente ici : montrés en attente sur le téléphone, qui peut les retirer. */
+  file?: { id: string; texte: string }[];
 }) {
   const [remote, setRemote] = useState<Activation | null>(null);
   const [publique, setPublique] = useState(false);
@@ -112,9 +115,9 @@ export function useRemote({
   }, [direct, charge, chargeDe, discussion]);
   useEffect(() => {
     if (!direct) return;
-    const t = setTimeout(() => void direct.etat(titre, travail, messages), 600);
+    const t = setTimeout(() => void direct.etat(titre, travail, messages, file), 600);
     return () => clearTimeout(t);
-  }, [direct, titre, travail, messages]);
+  }, [direct, titre, travail, messages, file]);
   useEffect(() => {
     courant.current = { messages, titre, disponible, recevoir, travail, arreter };
   });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { CodeOtp } from './Connexion';
 import { envoyerCodeRetrait, retirerAppareil, type CibleRetrait } from '@/lib/appareils';
 
 /**
@@ -24,7 +25,6 @@ export function RetraitAppareil({
   const [motDePasse, setMotDePasse] = useState('');
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
-  const champCode = useRef<HTMLInputElement>(null);
 
   // Installé une seule fois (12/12 : refait à chaque rafraîchissement de la page Appareils, il cachait puis
   // remontrait le navigateur intégré ; tout bougeait et le menu « Coller » se refermait avant qu'on le touche).
@@ -53,7 +53,6 @@ export function RetraitAppareil({
     if ('erreur' in r) return setErreur(r.erreur);
     setMotDePasseRequis(r.motDePasse === true);
     setEtape('saisie');
-    window.setTimeout(() => champCode.current?.focus(), 50);
   }
 
   async function retirer() {
@@ -103,17 +102,7 @@ export function RetraitAppareil({
               Saisissez le code reçu par e-mail
               {motDePasseRequis ? ', puis le mot de passe du compte' : ''}.
             </p>
-            <input
-              ref={champCode}
-              className="confirm-champ confirm-champ-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="000000"
-              maxLength={6}
-              aria-label="Code à 6 chiffres"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            />
+            <CodeOtp value={code} onChange={setCode} premierePlace />
             {motDePasseRequis && (
               <input
                 className="confirm-champ"
@@ -127,7 +116,7 @@ export function RetraitAppareil({
             )}
             <button
               type="button"
-              className="confirm-lien"
+              className="confirm-lien confirm-lien-centre"
               disabled={occupe}
               onClick={() => void envoyer()}
             >

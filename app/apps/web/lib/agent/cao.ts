@@ -400,7 +400,7 @@ async function ecrireProgrammeClaude(
   ]);
   // Le modèle de la gamme choisie (Mercure : Haiku, Vénus : Sonnet, Pluton : Opus), avec l'effort choisi ; aucune
   // méthode imposée : il raisonne seul sur l'objet.
-  const { modeleCao, effortPour, accepteEffort, sansReflexion } =
+  const { modeleCao, effortCao, accepteEffort, sansReflexion } =
     await import('../reglages-modele-serveur');
   const modele = modeleCao(env);
   const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY'), maxRetries: 1 });
@@ -425,7 +425,7 @@ async function ecrireProgrammeClaude(
           model: modele,
           max_tokens: 16000,
           thinking: { type: sansReflexion(modele) ? 'disabled' : 'adaptive' },
-          ...(accepteEffort(modele) ? { output_config: { effort: effortPour(modele) } } : {}),
+          ...(accepteEffort(modele) ? { output_config: { effort: effortCao(modele) } } : {}),
           system: `${CONSIGNE_PYTHON}\n\n${LANGAGE}\n${CONSIGNE_OBJET}`,
           messages: tours as never,
         },

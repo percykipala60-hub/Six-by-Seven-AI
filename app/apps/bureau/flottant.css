@@ -60,7 +60,8 @@ body.reduit .barre {
   align-items: center;
   gap: 6px;
   border: 1px solid rgb(255 255 255 / 0.16);
-  background: color-mix(in srgb, var(--card) 55%, transparent);
+  /* Presque opaque (12/12) : sur une page blanche, le verre devenait gris clair et le curseur de Windows s'y perdait. */
+  background: color-mix(in srgb, var(--card) 92%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   box-shadow:
@@ -84,10 +85,11 @@ body.reduit .barre {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  /* Verre façon Apple : très transparent, le site flouté derrière, un liseré clair et un reflet en haut. */
+  /* Verre : le site à peine visible derrière, un liseré clair et un reflet en haut. */
   border: 1px solid rgb(255 255 255 / 0.18);
   border-radius: 26px;
-  background: color-mix(in srgb, var(--card) 55%, transparent);
+  /* Presque opaque (12/12) : la barre garde sa teinte sur tous les sites, le curseur par défaut reste visible. */
+  background: color-mix(in srgb, var(--card) 92%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   backdrop-filter: blur(28px) saturate(180%);
   box-shadow:

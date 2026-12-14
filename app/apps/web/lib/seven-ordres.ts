@@ -19,20 +19,11 @@ interface Destination {
   nom: string;
 }
 
-// Ordre de test : du plus spécifique au plus général (« jeu du ton juste » avant « jeux »).
+// Ordre de test : du plus spécifique au plus général. Plus aucun jeu (12/12 : retirés de l'app ; « le jeu My Hero » sur
+// Steam ouvrait l'espace jeu).
 const DESTINATIONS: Destination[] = [
   { mots: /cosinus|six ?touch/i, cible: '/cosinus', nom: 'Cosinus' },
   { mots: /responsive/i, cible: '/responsive', nom: 'Responsive' },
-  { mots: /ton juste/, cible: '/ton-juste', nom: 'le jeu du ton juste' },
-  { mots: /kin[- ]?rush|kinshasa/i, cible: '/jeu', nom: 'Kin Rush' },
-  { mots: /arnaque/, cible: '/coupe-arnaque', nom: 'Coupe l’arnaque' },
-  {
-    mots: /défis|defis|devinette|énigme|enigme/,
-    cible: '/ton-juste',
-    nom: 'les devinettes et énigmes',
-  },
-  { mots: /espace jeu|page des jeux/, cible: '/espace-jeu', nom: 'l’espace jeu' },
-  { mots: /jeux?/, cible: '/espace-jeu', nom: 'l’espace jeu' },
   { mots: /sujets?/, cible: '/sujets', nom: 'les sujets' },
   { mots: /mémoire|memoire/, cible: '/reglages?v=votre-six', nom: 'la mémoire de Six' },
   { mots: /compte|profil/, cible: '/reglages?v=compte', nom: 'votre compte' },

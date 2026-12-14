@@ -132,23 +132,52 @@ class Transcription(BaseHTTPRequestHandler):
             # Aperçu (petit modèle, quelques secondes d'audio) : sa détection se trompe trop ; langue par défaut.
             if langue is None and rapide:
                 langue = LANGUE_PAR_DEFAUT
+            melange = False
             if langue is None:
                 # « auto » : la détection (faite tout de suite, le texte n'est pas encore décodé) ne choisit
-                # qu'entre les langues de Six ; si elle hésite, c'est la langue par défaut.
+                # qu'entre les langues de Six. Une langue nettement dominante (80 %) est gardée pour tout le
+                # message ; sinon la personne alterne (français et anglais…) : la langue est détectée morceau par
+                # morceau (12/12, « je parle en anglais, je parle en français, des fois j'alterne »).
                 _, info = model.transcribe(io.BytesIO(audio), vad_filter=True)
                 langue = choisir_langue(info.all_language_probs)
+                permises = [p for l, p in (info.all_language_probs or []) if l in LANGUES]
+                melange = not permises or max(permises) < 0.8
             segments, _ = (modele_apercu if rapide else model).transcribe(
                 io.BytesIO(audio),
-                language=langue,
+                language=None if melange else langue,
+                multilingual=melange,
                 vad_filter=True,
                 beam_size=1 if rapide else 3,
-                condition_on_previous_text=not rapide,
-                initial_prompt=AMORCES.get(langue, 'Six'),
+                # Sans reprise du texte précédent quand les langues alternent : l'une ne déteint pas sur l'autre.
+                condition_on_previous_text=not rapide and not melange,
+                initial_prompt='Six. Bonjour, hello.' if melange else AMORCES.get(langue, 'Six'),
             )
-            self.repondre(200, {'texte': ' '.join(s.text.strip() for s in segments).strip(),
-                               'langue': langue})
+            texte = ' '.join(s.text.strip() for s in segments if not invente(s)).strip()
+            self.repondre(200, {'texte': texte, 'langue': langue})
         except Exception:
             self.repondre(422, {'error': 'Audio illisible.'})
+
+
+# Phrases que le moteur « entend » sur un silence ou un bruit (12/12 : « Il avait acheté des jantes » apparu en pleine
+# dictée). Un morceau est écarté s'il est probablement du silence, si le moteur n'y croit presque pas, s'il se répète
+# en boucle, ou s'il fait partie des phrases fantômes connues.
+FANTOMES = (
+    'sous-titres réalisés par', 'sous-titrage', 'amara.org', "merci d'avoir regardé", 'merci de votre attention',
+    'abonnez-vous', 'thanks for watching', 'thank you for watching', 'subtitles by', 'il avait acheté des jantes',
+)
+
+
+def invente(segment):
+    texte = segment.text.strip().lower()
+    if not texte:
+        return True
+    if any(f in texte for f in FANTOMES):
+        return True
+    if getattr(segment, 'no_speech_prob', 0) > 0.6 and getattr(segment, 'avg_logprob', 0) < -0.8:
+        return True
+    if getattr(segment, 'avg_logprob', 0) < -1.2:
+        return True
+    return getattr(segment, 'compression_ratio', 0) > 2.6
 
 
 print('Transcription locale prête sur 127.0.0.1:8765', flush=True)

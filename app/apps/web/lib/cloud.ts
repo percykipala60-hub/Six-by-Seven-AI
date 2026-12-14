@@ -24,6 +24,8 @@ export type MessagePartage = {
   /** Remote : mesure du dernier appel et modèle, pour le bloc Contexte du téléphone (jamais dans un lien public). */
   usage?: { entree: number; sortie: number; contexte?: number };
   modele?: string;
+  /** Remote : message en file d'attente sur l'ordinateur (son identifiant dans la file), pas encore dans le fil. */
+  enFile?: string;
 };
 export type PartageLu = {
   titre: string;
@@ -57,14 +59,24 @@ function messageErreur(e: { message?: string; code?: string } | null): string {
  * Fil à partager. Par lien public : le texte seulement (jamais les pièces jointes, une photo peut être une pièce
  * d'identité). Remote privé (mêmes appareils du compte, `avecPieces`) : aussi les photos, documents et fichiers.
  */
-export function messagesAPartager(messages: ChatMessage[], avecPieces = false): MessagePartage[] {
-  const choisis = messages
-    .filter(
-      (m) =>
-        (m.role === 'user' || m.role === 'assistant') &&
-        (m.content.trim() || (avecPieces && m.pieces?.length)),
+/**
+ * Position, dans la discussion complète, de chaque message partagé (messagesAPartager garde les mêmes, dans le même
+ * ordre). Sert au téléphone qui demande « relancer le message n » : l'ordinateur retrouve le bon.
+ */
+export function indicesPartages(messages: ChatMessage[], avecPieces = false): number[] {
+  return messages
+    .map((m, i) =>
+      (m.role === 'user' || m.role === 'assistant') &&
+      (m.content.trim() || (avecPieces && m.pieces?.length))
+        ? i
+        : -1,
     )
+    .filter((i) => i >= 0)
     .slice(-MESSAGES_MAX);
+}
+
+export function messagesAPartager(messages: ChatMessage[], avecPieces = false): MessagePartage[] {
+  const choisis = indicesPartages(messages, avecPieces).map((i) => messages[i]);
   // Les images pèsent lourd : seules les plus récentes gardent leur aperçu (budget d'environ 2,5 Mo en tout).
   let budget = 2_500_000;
   const avecImages = new Set<number>();

@@ -72,7 +72,11 @@ function creerCao({ demander, stockage = '' }) {
       throw new Error('SolidWorks n’est disponible que sous Windows.');
     if (!programmeValide(c.programme)) throw new Error('Programme de pièce invalide.');
     await exigerAccord();
-    const executeur = path.join(__dirname, 'executer-cao.ps1');
+    // Hors de l'archive : PowerShell ne lit pas un fichier rangé dans app.asar (13/12 : « SolidWorks n'a pas
+    // répondu » à chaque pièce, le script n'était jamais lancé).
+    const executeur = path
+      .join(__dirname, 'executer-cao.ps1')
+      .replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
     const enregistrer = dossierPieces(c.dossier);
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'six-cao-'));
     const fichier = path.join(tmp, 'piece.json');

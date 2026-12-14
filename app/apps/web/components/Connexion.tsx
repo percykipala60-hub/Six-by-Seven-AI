@@ -65,25 +65,73 @@ function AppleLogo({ size = 20 }: { size?: number }) {
   );
 }
 
-/** Saisie d'un code à 6 chiffres en cases individuelles. */
-export function CodeOtp({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/**
+ * Saisie d'un code à 6 chiffres en cases individuelles. Pas de curseur qui clignote (13/12) : la case en cours
+ * s'allume. Toucher n'importe quelle case ramène à la première case vide ; un chiffre tapé sur une case pleine la
+ * remplace ; coller ou le code proposé par le clavier remplit les 6 cases.
+ */
+export function CodeOtp({
+  value,
+  onChange,
+  premierePlace = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  /** À l'ouverture, la première case vide prend la main (le clavier monte tout de suite). */
+  premierePlace?: boolean;
+}) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const chars = Array.from({ length: 6 }, (_, i) => value[i] ?? '');
+
+  /** La case où écrire : la première vide, ou la dernière si le code est complet. */
+  // Toujours la dernière valeur : le changement de case se fait avant que la page ait redessiné les cases.
+  const valeur = useRef(value);
+  valeur.current = value;
+  const changer = (v: string) => {
+    valeur.current = v;
+    onChange(v);
+  };
+  const caseCourante = () => Math.min(valeur.current.replace(/\D/g, '').length, 5);
+  const aller = (i: number) => {
+    const champ = refs.current[i];
+    champ?.focus();
+    if (window.matchMedia('(pointer: fine)').matches) champ?.select();
+  };
+
+  useEffect(() => {
+    if (premierePlace) refs.current[caseCourante()]?.focus();
+    // Seulement à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ecrire = (i: number, brut: string) => {
     const digits = brut.replace(/\D/g, '');
     if (!digits) {
       // Effacement : on retire le chiffre de cette case et on recule.
-      const reste = (value.slice(0, i) + value.slice(i + 1)).replace(/\D/g, '');
-      onChange(reste);
+      const v = valeur.current;
+      const reste = (v.slice(0, i) + v.slice(i + 1)).replace(/\D/g, '');
+      changer(reste);
       return;
     }
-    // Saisie (ou collage) : on remplit à partir de cette case.
-    const base = value.replace(/\D/g, '').slice(0, i);
-    const suivant = (base + digits).slice(0, 6);
-    onChange(suivant);
-    const cible = Math.min(i + digits.length, 5);
-    refs.current[cible]?.focus();
+    // Un seul chiffre tapé sur une case pleine : il remplace celui qui y était.
+    const ancien = valeur.current[i] ?? '';
+    let nouveaux = digits;
+    if (ancien && digits.length === 2)
+      nouveaux = digits.startsWith(ancien)
+        ? digits.slice(1)
+        : digits.endsWith(ancien)
+          ? digits.slice(0, 1)
+          : digits;
+    if (nouveaux.length >= 6) {
+      changer(nouveaux.slice(0, 6));
+      aller(5);
+      return;
+    }
+    // Saisie (ou collage partiel) : on remplit à partir de cette case.
+    const actuel = valeur.current.replace(/\D/g, '');
+    const suivant = (actuel.slice(0, i) + nouveaux + actuel.slice(i + nouveaux.length)).slice(0, 6);
+    changer(suivant);
+    aller(Math.min(i + nouveaux.length, 5));
   };
 
   return (
@@ -97,20 +145,37 @@ export function CodeOtp({ value, onChange }: { value: string; onChange: (v: stri
           className="otp-box"
           type="text"
           inputMode="numeric"
+          pattern="[0-9]*"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
           maxLength={6}
           aria-label={`Chiffre ${i + 1}`}
           value={chiffre}
+          onFocus={(e) => {
+            // Pas de trou dans le code : une case plus loin que la première vide renvoie à celle-ci.
+            const c = caseCourante();
+            if (i > c) aller(c);
+            // Souris : le chiffre est sélectionné, le suivant le remplace. Au doigt, rien n'est sélectionné, pour
+            // que l'appui long ouvre « Coller » sans que la case bouge (le remplacement se fait dans ecrire).
+            else if (window.matchMedia('(pointer: fine)').matches) e.currentTarget.select();
+          }}
+          onMouseUp={(e) => e.preventDefault()}
           onChange={(e) => ecrire(i, e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Backspace' && !chiffre && i > 0) refs.current[i - 1]?.focus();
-            if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus();
-            if (e.key === 'ArrowRight' && i < 5) refs.current[i + 1]?.focus();
+            if (e.key === 'Backspace' && !chiffre && i > 0) {
+              e.preventDefault();
+              changer(valeur.current.replace(/\D/g, '').slice(0, i - 1));
+              aller(i - 1);
+            }
+            if (e.key === 'ArrowLeft' && i > 0) aller(i - 1);
+            if (e.key === 'ArrowRight' && i < caseCourante()) aller(i + 1);
           }}
           onPaste={(e) => {
             e.preventDefault();
             const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-            if (digits) onChange(digits);
+            if (digits) {
+              changer(digits);
+              aller(Math.min(digits.length, 5));
+            }
           }}
         />
       ))}

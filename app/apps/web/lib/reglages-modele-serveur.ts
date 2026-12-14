@@ -133,19 +133,23 @@ export function effortPour(modele: string, r: ReglagesModele = reglagesCourants(
 }
 
 /**
- * Modèle qui écrit une pièce (SolidWorks) : celui de la gamme choisie, comme le chat. Mercure ou compte gratuit :
- * Haiku ; Vénus : Sonnet ; Pluton : Opus. (Avant, toujours Opus : une pièce demandée en Mercure prenait à elle seule
- * une grande part de la session.)
+ * Modèle qui écrit une pièce (SolidWorks) : au moins Sonnet (13/12 : en Mercure, Haiku sans réflexion sortait une
+ * manette en plaque de 5 mm) ; Pluton : Opus. (Le 04/12, toujours Opus : une pièce demandée en Mercure prenait à elle
+ * seule une grande part de la session.)
  */
 export function modeleCao(
   env: (n: string) => string | undefined,
   r: ReglagesServeur = reglagesCourants(),
 ): string {
-  if (r.premium === false || r.gamme === 'mercure')
-    return env('CLAUDE_MODEL_CAO_MERCURE') || 'claude-haiku-5-5';
-  if (r.gamme === 'pluton')
+  if (r.premium !== false && r.gamme === 'pluton')
     return env('CLAUDE_MODEL_CAO') || env('CLAUDE_MODEL_PLUTON') || 'claude-opus-5-5';
   return env('CLAUDE_MODEL_CAO_VENUS') || env('CLAUDE_MODEL_REDACTION') || 'claude-sonnet-5-5';
+}
+
+/** Effort pour écrire une pièce : celui des réglages, mais jamais moins que « medium » (une pièce se raisonne). */
+export function effortCao(modele: string, r: ReglagesModele = reglagesCourants()): EffortEnLigne {
+  const e = effortPour(modele, r);
+  return e === 'low' ? 'medium' : e;
 }
 
 /** Modèles en ligne qui acceptent le paramètre « effort » (les plus anciens le refusent). */

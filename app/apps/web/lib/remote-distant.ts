@@ -14,6 +14,8 @@ import {
   envoyerDirect,
   evenementsRecents,
   listerDirect,
+  texteCommande,
+  type CommandeDistante,
   type DiscussionDirecte,
   type EvenementDirect,
   type PieceEnvoyee,
@@ -120,13 +122,23 @@ export function useDiscussionDistante(id: string) {
     };
   }, [id]);
 
-  // Un message envoyé reste affiché jusqu'à ce que le fil de l'ordinateur le contienne.
-  const recus = useMemo(() => discussion?.messages ?? [], [discussion]);
+  // Un message envoyé reste affiché jusqu'à ce que le fil de l'ordinateur le contienne (ou sa file d'attente).
+  const tous = useMemo(() => discussion?.messages ?? [], [discussion]);
+  const recus = useMemo(() => tous.filter((m) => !m.enFile), [tous]);
+  // File d'attente de l'ordinateur ; un message retiré d'ici disparaît tout de suite, sans attendre l'ordinateur.
+  const [retires, setRetires] = useState<string[]>([]);
+  const file = useMemo(
+    () =>
+      tous
+        .filter((m) => m.enFile && !retires.includes(m.enFile))
+        .map((m) => ({ id: m.enFile as string, texte: m.content })),
+    [tous, retires],
+  );
   useEffect(() => {
     setEnvois((l) =>
       l.filter(
         (e) =>
-          !recus
+          !tous
             .slice(e.avant)
             .some(
               (m) =>
@@ -135,7 +147,7 @@ export function useDiscussionDistante(id: string) {
             ),
       ),
     );
-  }, [recus]);
+  }, [tous]);
 
   // Photos du fil : rangées dans le stockage privé du compte, affichées par des liens temporaires.
   const [liens, setLiens] = useState<Record<string, string>>({});
@@ -216,6 +228,21 @@ export function useDiscussionDistante(id: string) {
     }
   }
 
+  /** Commande à l'ordinateur (relancer, modifier, retirer de la file, envoyer maintenant). Faux si elle n'est pas partie. */
+  async function commander(c: CommandeDistante): Promise<boolean> {
+    if (!idRef.current) return false;
+    if (c.c === 'retirer' || c.c === 'maintenant') setRetires((l) => [...l.slice(-50), c.id]);
+    try {
+      const sb = await supabase();
+      if (!sb) throw Error();
+      if ((await envoyerDirect(sb, idRef.current, texteCommande(c))) !== 'envoye') throw Error();
+      return true;
+    } catch {
+      if (c.c === 'retirer' || c.c === 'maintenant') setRetires((l) => l.filter((x) => x !== c.id));
+      return false;
+    }
+  }
+
   async function arreter() {
     // Ce qui n'est pas encore parti s'efface tout de suite ici (sinon le téléphone resterait « au travail »).
     setEnvois([]);
@@ -231,6 +258,10 @@ export function useDiscussionDistante(id: string) {
     appareil: discussion?.appareil ?? '',
     occupe: Boolean(discussion?.occupe) || envois.length > 0,
     messages,
+    /** Les messages du fil de l'ordinateur (les suivants, envoyés d'ici, n'y sont pas encore). */
+    nbRecus: recus.length,
+    file,
+    commander,
     actions: travail.actions,
     plan: travail.plan,
     envoyer,

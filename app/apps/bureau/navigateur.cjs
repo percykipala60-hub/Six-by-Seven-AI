@@ -191,11 +191,18 @@ function lireMemoire() {
     return {
       partitions: d && typeof d.partitions === 'object' ? d.partitions : {},
       onglets: d && typeof d.onglets === 'object' ? d.onglets : {},
+      verifs: d && Array.isArray(d.verifs) ? d.verifs : [],
     };
   } catch {
-    return { partitions: {}, onglets: {} };
+    return { partitions: {}, onglets: {}, verifs: [] };
   }
 }
+/**
+ * Marques « vérification réussie » des sites (« Je ne suis pas un robot » de Google, contrôle de Cloudflare) : retenues
+ * une fois pour toutes et données à tous les profils (12/12 : chaque nouvelle discussion a un profil neuf, et la
+ * vérification revenait à chaque onglet). Le reste du profil de chaque discussion reste séparé.
+ */
+const MARQUE_VERIF = /^(GOOGLE_ABUSE_EXEMPTION|cf_clearance)$/;
 const ONGLETS_MAX = 12;
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
@@ -282,7 +289,7 @@ function creerNavigateur(ctx) {
   /** Adresse demandée à un onglet, gardée tant que sa page n'a pas encore d'adresse (chargement en cours). */
   const voulues = new WeakMap();
   const adresseDe = (v) => v.webContents.getURL() || voulues.get(v) || '';
-  /** @type {{ partitions: Record<string, string>, onglets: Record<string, { urls: string[], actif: number }> }} */
+  /** @type {{ partitions: Record<string, string>, onglets: Record<string, { urls: string[], actif: number }>, verifs: Record<string, unknown>[] }} */
   let memoire = null;
   let minuterieMemoire = null;
   const lireMem = () => (memoire ??= lireMemoire());
@@ -468,10 +475,57 @@ function creerNavigateur(ctx) {
     return true;
   }
 
+  /** Pose une marque de vérification dans un profil (sans effet si elle y est déjà). */
+  function poserVerif(s, c) {
+    const hote = String(c.domain || '').replace(/^\./, '');
+    if (!hote) return;
+    if (!s.cookies?.set) return;
+    void s.cookies
+      .set({
+        url: `https://${hote}${c.path || '/'}`,
+        name: c.name,
+        value: c.value,
+        ...(c.domain?.startsWith('.') ? { domain: c.domain } : {}),
+        path: c.path || '/',
+        secure: true,
+        httpOnly: Boolean(c.httpOnly),
+        ...(c.expirationDate ? { expirationDate: c.expirationDate } : {}),
+        ...(c.sameSite ? { sameSite: c.sameSite } : {}),
+      })
+      .catch(() => {});
+  }
+
   function preparerSession(nom = PARTITION) {
     if (preparees.has(nom)) return;
     preparees.add(nom);
     const s = session.fromPartition(nom);
+    // Vérifications déjà réussies ailleurs : ce profil les reçoit (encore valables seulement).
+    const maintenant = Date.now() / 1000;
+    for (const c of lireMem().verifs ?? [])
+      if (!c.expirationDate || c.expirationDate > maintenant) poserVerif(s, c);
+    // Nouvelle vérification réussie dans ce profil : retenue, et donnée aux autres profils ouverts.
+    s.cookies?.on?.('changed', (_e, c, _cause, retire) => {
+      if (retire || !MARQUE_VERIF.test(c.name)) return;
+      const m = lireMem();
+      const avant = (m.verifs ?? []).find((v) => v.name === c.name && v.domain === c.domain);
+      if (avant?.value === c.value) return;
+      const marque = {
+        name: c.name,
+        value: c.value,
+        domain: c.domain,
+        path: c.path,
+        httpOnly: c.httpOnly,
+        expirationDate: c.expirationDate,
+        sameSite: c.sameSite,
+      };
+      m.verifs = [
+        ...(m.verifs ?? []).filter((v) => !(v.name === c.name && v.domain === c.domain)),
+        marque,
+      ].slice(-50);
+      sauverMemoire();
+      for (const autre of preparees)
+        if (autre !== nom) poserVerif(session.fromPartition(autre), marque);
+    });
     // Aucune autorisation accordée d'office (caméra, micro, position, notifications…).
     const permis = (p) => p === 'fullscreen' || p === 'clipboard-sanitized-write';
     s.setPermissionRequestHandler((_wc, p, rappel) => rappel(permis(p)));
