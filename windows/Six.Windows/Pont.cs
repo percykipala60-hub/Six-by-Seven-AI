@@ -31,6 +31,14 @@ public sealed class Pont
         _travailleur = travailleur;
     }
 
+    private static readonly Lazy<string> Palette = new(() =>
+    {
+        using var flux = typeof(Pont).Assembly.GetManifestResourceStream("Six.Palette.js")
+            ?? throw new InvalidOperationException("Palette Windows absente.");
+        using var lecteur = new StreamReader(flux);
+        return lecteur.ReadToEnd();
+    });
+
     public async Task InstallerAsync()
     {
         await _vue.AddScriptToExecuteOnDocumentCreatedAsync(Script(_app, _travailleur));
@@ -249,6 +257,7 @@ public sealed class Pont
                     : Promise.resolve(''),
               });
               Object.defineProperty(window, 'sixBureau', { value: pont, writable: false, configurable: false });
+              {{(travailleur ? "" : Palette.Value)}}
               const suivreTheme = () => {
                 const actualiser = () => appeler('theme').catch(() => {});
                 new MutationObserver(actualiser).observe(document.documentElement, {

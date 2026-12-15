@@ -70,4 +70,5 @@
   <Target Name="PubliePiloteAvecSix" AfterTargets="Publish">
     <MSBuild Projects="..\Six.Pilote.Hote\Six.Pilote.Hote.csproj" Targets="Publish" Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))" />
   </Target>
+  <ItemGroup><EmbeddedResource Include="Palette.js" LogicalName="Six.Palette.js" /></ItemGroup>
 </Project>
