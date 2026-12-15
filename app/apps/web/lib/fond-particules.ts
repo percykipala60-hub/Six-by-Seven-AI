@@ -1,6 +1,6 @@
 // Boule de particules : une sphère très dense, faite de milliers de points, sur un ciel étoilé.
 // Les valeurs sont fixes (pas de hasard) : même dessin d'une ouverture à l'autre.
-const NOMBRE = 3400;
+const NOMBRE = 6400;
 const ANGLE_OR = Math.PI * (3 - Math.sqrt(5));
 const NIVEAUX = 12;
 
@@ -14,7 +14,7 @@ const SPHERE = Array.from({ length: NOMBRE }, (_, i) => {
   const y = 1 - (i / (NOMBRE - 1)) * 2;
   const rayon = Math.sqrt(1 - y * y);
   const angle = ANGLE_OR * i;
-  const epaisseur = 0.3 + 0.7 * Math.cbrt(graine(i, 1));
+  const epaisseur = Math.pow(graine(i, 1), 0.46);
   return {
     x: Math.cos(angle) * rayon * epaisseur,
     y: y * epaisseur,
@@ -29,7 +29,7 @@ const ETOILES = Array.from({ length: 280 }, (_, i) => ({
   y: graine(i, 6),
   t: graine(i, 7) * Math.PI * 2,
   v: 0.6 + graine(i, 8) * 1.6,
-  taille: graine(i, 9) < 0.08 ? 1.8 : 1,
+  taille: graine(i, 9) < 0.14 ? 2 : 1.25,
 }));
 
 const lisser = (x: number) => {
@@ -93,12 +93,25 @@ export function creerFondParticules() {
       const alphaMax = clair ? 0.55 : 0.9;
 
       // Ciel étoilé, derrière la boule.
+      ctx.save();
+      ctx.fillStyle = `rgb(${rgb})`;
       for (const e of ETOILES) {
-        const y = (e.y + ((secondes * e.v * 0.003) % 1)) % 1;
-        const scintille = 0.5 + 0.5 * Math.sin(secondes * e.v * 1.3 + e.t);
-        ctx.fillStyle = `rgba(${rgb}, ${(clair ? 0.25 : 0.6) * (0.3 + 0.7 * scintille)})`;
-        ctx.fillRect(e.x * l, y * h, e.taille, e.taille);
+        const x = e.x * l;
+        const y = ((e.y + secondes * e.v * 0.003) % 1) * h;
+        const phase = secondes * e.v * 2.1 + e.t;
+        const scintille = (0.5 + 0.5 * Math.sin(phase)) ** 2;
+        const taille = e.taille * (0.8 + 0.55 * scintille);
+        const intensite = (clair ? 0.65 : 1) * (0.15 + 0.85 * scintille);
+        ctx.globalAlpha = intensite;
+        ctx.fillRect(x - taille / 2, y - taille / 2, taille, taille);
+        if (e.taille === 2) {
+          const rayon = 2 + 3 * scintille;
+          ctx.globalAlpha = intensite * scintille * 0.6;
+          ctx.fillRect(x - rayon, y - 0.5, rayon * 2, 1);
+          ctx.fillRect(x - 0.5, y - rayon, 1, rayon * 2);
+        }
       }
+      ctx.restore();
 
       const centre = geometrie(l, h);
       // Halo doux qui fait ressortir le cœur dense de la boule.
@@ -150,7 +163,7 @@ export function creerFondParticules() {
         if (pointeur) {
           const dx = x - pointeur.x;
           const dy = y - pointeur.y;
-          const distance = Math.hypot(dx, dy);
+          const distance = Math.sqrt(dx * dx + dy * dy);
           const effet = Math.max(0, 1 - distance / 72) * 24 * (1 - morphose);
           if (distance > 0.1) {
             x += (dx / distance) * effet;
