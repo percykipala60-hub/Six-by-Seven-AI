@@ -10,12 +10,12 @@
     "exe": "node construire-exe.mjs"
   },
   "devDependencies": {
-    "electron": "45.3.4",
-    "electron-builder": "26.0.12"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.336",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@anthropic-ai/claude-agent-sdk": "0.3.352",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@six/sdk": "workspace:*",
     "zod": "4.6.7"
   },
