@@ -10,6 +10,7 @@ import { globVersRegex } from '../src/outils/fichiers.js';
 import { alleger } from '../src/query.js';
 import { versBlocs } from '../src/outils-perso.js';
 import { avecReessais, ErreurFournisseur } from '../src/fournisseurs/commun.js';
+import { fournisseurAnthropic } from '../src/fournisseurs/anthropic.js';
 
 test('annuler une attente fournisseur évite tout nouvel appel', async () => {
   const controle = new AbortController();
@@ -633,4 +634,47 @@ test('un message arrivé pendant la réponse finale est traité avant de rendre 
   assert.equal(c.recus.length, 2);
   assert.match(c.recus[1].at(-1).content[0].text, /plusieurs pièces/);
   assert.equal(ms.at(-1).result, 'D’accord, en plusieurs pièces.');
+});
+
+test('Edit sur plusieurs lignes dans un fichier Windows (CRLF) : trouvé, fins de ligne gardées', async () => {
+  const d = await dossierTemp();
+  const f = path.join(d, 'windows.txt');
+  await fs.writeFile(f, 'un\r\ndeux\r\ntrois\r\n');
+  const c = cerveau([
+    [appel('a1', 'Read', { file_path: f })],
+    [appel('a2', 'Edit', { file_path: f, old_string: 'un\ndeux', new_string: 'a\nb\nc' })],
+    [texte('ok')],
+  ]);
+  await tout(
+    query({
+      prompt: 'p',
+      options: { cwd: d, fournisseur: c, permissionMode: 'acceptEdits', sessionsDir: d },
+    }),
+  );
+  assert.equal(await fs.readFile(f, 'utf8'), 'a\r\nb\r\nc\r\ntrois\r\n');
+});
+
+test('flux coupé avant la fin : la réponse est redemandée, jamais rendue tronquée', async (t) => {
+  const sse = (...l) => new Response(l.map((x) => `data: ${JSON.stringify(x)}\n\n`).join(''));
+  const bloc = (x) => [
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: x } },
+  ];
+  const reponses = [
+    sse(...bloc('La moitié de')),
+    sse(...bloc('La réponse entière.'), {
+      type: 'message_delta',
+      delta: { stop_reason: 'end_turn' },
+    }),
+  ];
+  const appels = t.mock.method(globalThis, 'fetch', async () => reponses.shift());
+  const r = await fournisseurAnthropic({ baseUrl: 'http://test', cle: 'x' }).appeler({
+    modele: 'claude-test',
+    messages: [{ role: 'user', content: [texte('bonjour')] }],
+    outils: [],
+    maxTokens: 100,
+  });
+  assert.equal(appels.mock.callCount(), 2);
+  assert.equal(r.contenu[0].text, 'La réponse entière.');
+  assert.equal(r.arret, 'end_turn');
 });

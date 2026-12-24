@@ -44,7 +44,7 @@ function reglageScripts() {
   try {
     const sortie = require('node:child_process').execFileSync(
       'cmd.exe',
-      ['/d', '/s', '/c', 'chcp 65001 >nul & reg query HKCU\Software\Six'],
+      ['/d', '/s', '/c', 'chcp 65001 >nul & reg query HKCU\\Software\\Six'],
       { encoding: 'utf8', windowsHide: true, timeout: 3000 },
     );
     return lireReglageScripts(sortie, parDefaut);
