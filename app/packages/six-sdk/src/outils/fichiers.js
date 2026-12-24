@@ -149,12 +149,15 @@ export const Edit = {
     if (!existsSync(f)) return { contenu: `Fichier introuvable : ${f}`, erreur: true };
     const refus = await verifierEcriture(f, ctx);
     if (refus) return { contenu: refus, erreur: true };
-    const ancien = String(e.old_string ?? '');
-    const nouveau = String(e.new_string ?? '');
+    const texte = await fs.readFile(f, 'utf8');
+    // Read montre des lignes sans \r : dans un fichier Windows (tout en CRLF), les textes reçus reprennent ses fins de ligne.
+    const crlf = texte.includes('\r\n') && !/(?<!\r)\n/.test(texte);
+    const adapter = (t) => (crlf ? t.replace(/\r?\n/g, '\r\n') : t);
+    const ancien = adapter(String(e.old_string ?? ''));
+    const nouveau = adapter(String(e.new_string ?? ''));
     if (!ancien) return { contenu: 'old_string est vide.', erreur: true };
     if (ancien === nouveau)
       return { contenu: 'old_string et new_string sont identiques.', erreur: true };
-    const texte = await fs.readFile(f, 'utf8');
     const fois = texte.split(ancien).length - 1;
     if (fois === 0)
       return {

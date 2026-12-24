@@ -154,5 +154,7 @@ async function lireFlux(r, modeleDemande) {
       }
     }
   }
-  return { id, contenu: blocs.filter(Boolean), usage, arret: arret ?? 'end_turn', modele };
+  // Flux fermé avant la raison d'arrêt : réponse tronquée, à redemander (jamais montrée comme complète).
+  if (!arret) throw new ErreurFournisseur(502, 'Connexion coupée pendant la réponse.');
+  return { id, contenu: blocs.filter(Boolean), usage, arret, modele };
 }
